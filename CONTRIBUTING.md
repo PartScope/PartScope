@@ -1,19 +1,27 @@
-# 参与 PartScope
+# Contribute to PartScope
 
-程序改动在这里提交。几何、装配参数、型号资料和模型纠错请到[模型仓库](https://github.com/PartScope/PartScope-Models/blob/main/CONTRIBUTING.md)。涉及两边时先让读取端向后兼容，交叉链接两个 PR。
+**English** · [简体中文](CONTRIBUTING.zh-CN.md)
 
-## 本地验证
+Use this repository for the application, renderer, fit rules, local workshop and user interface translations. Send geometry, product descriptions, mounting data and model corrections to [PartScope Models](https://github.com/PartScope/PartScope-Models/blob/main/CONTRIBUTING.md). For a change spanning both repositories, keep the reader compatible with existing data and link the two pull requests.
 
-1. Fork 并从 `main` 建分支。使用 `.node-version` 对应的 Node 和 npm 11，运行 `npm ci`。不要复用含私有文件的工作树。
-2. `npm run dev` 启动本机前端与 API。若只需公开图鉴，使用 `npm run build:cloud` 和 `npm run serve:static`。详见[公开部署](docs/public-site.md)。
-3. 为错误写可复现的最小测试，尤其是单位、方向、占用、边界、安装顺序和资源加载。保持共享文件改动集中。用 `npm run verify` 检查无模型环境，用 `npm run build:cloud` 检查公开构建。
-4. 涉及模型包时运行 `npm run test:pack`。需要 Chrome，Windows 可用环境变量 `PS_CHROME=msedge`。本地全库测试需要先安装对应模型，避免改动日常使用的库。
-5. PR 说明预期、验证命令、结果和未覆盖项。界面附桌面及手机截图，装配附可复现的公开方案。维护者复核后合并。
+## Start locally
 
-## 建模与 AI
+1. Fork the repository and branch from an up-to-date `main`. Use [the pinned Node.js version](.node-version) and npm 11, then run `npm ci`. Use a clean working directory with a disposable library.
+2. Use `npm run dev` for local development or run `npm run build:cloud` and `npm run serve:static` for the [public site](docs/public-site.md). The public build excludes workshop services.
+3. Add a minimal regression test. Cover units, orientation, occupied space, edge cases, installation order or resource loading as appropriate. For a rendering change, compare the same view at the same pixel ratio.
+4. Run `npm run verify` and `npm run build:cloud`. For installation changes, run `npm run test:pack` after building the workshop. It requires Chrome. Set `PS_CHROME=msedge` to use Edge. Use a separate library for full-catalog tests.
+5. Open a pull request with the expected behavior, steps, results and any gaps. Include desktop and narrow screenshots for UI changes. For fit issues, attach a link to a reproducible public build. Keep the branch current, resolve conversations and let the required checks finish.
 
-[建模指南](docs/partscope-modeling/SKILL.md) 说明取证、分件和装配验证。仓库附 [AGENTS.md](AGENTS.md) 和 [项目技能](.agents/skills)，可由贡献者自行选择工具。提交者对模型依据、代码、测试与授权负责。
+## Improve a translation
 
-## 授权与隐私
+English UI messages are grouped in [packages/i18n/en](packages/i18n/en/). The key is the source text. Preserve identifiers, measurements and uncertainty. A source placeholder `{}` maps to `{0}`, `{1}` and so on in source order. Translate at the display boundary so a language switch preserves the selection, scene and export. Check the visible label, accessible name, title and any error message in both languages. Run `node --test tests/i18n.test.ts`.
 
-原创代码按 AGPL-3.0-only 贡献。保留第三方许可和来源。不得提交凭据、工坊目录、客户资料、未授权图片或本地生成物。若涉及安全问题，请看 [SECURITY.md](SECURITY.md)。
+Product-specific translations live in [the model library](https://github.com/PartScope/PartScope-Models/tree/main/locales/en). Report technical wording problems with the product ID, the original wording and a proposed replacement.
+
+## Modeling and AI tools
+
+Read the [modeling guide](docs/partscope-modeling/SKILL.md) for evidence, part separation and fit checks. [AGENTS.md](AGENTS.md) and the [project skills](.agents/skills/) supply repository context to compatible tools. Contributors remain responsible for evidence, test results and redistribution rights.
+
+## Rights and privacy
+
+Contribute original code under AGPL-3.0-only and preserve third-party licenses and sources. Exclude credentials, workshop directories, customer material, unlicensed photos and generated files. Use the [security policy](SECURITY.md) for sensitive reports.

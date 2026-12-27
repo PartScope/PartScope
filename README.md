@@ -1,16 +1,39 @@
-# PartScope 硬件图鉴
+<a href="https://partscope.madtom.us/?lang=en"><img src="docs/media/cover.jpg" width="100%" alt="PartScope · Build your PC in 3D with a motherboard and CPU"></a>
 
-[![CI](https://github.com/PartScope/PartScope/actions/workflows/ci.yml/badge.svg)](https://github.com/PartScope/PartScope/actions/workflows/ci.yml) · [在线图鉴](https://partscope.madtom.us/) · [装机台](https://partscope.madtom.us/#build) · [浏览模型](https://partscope-models.madtom.us/) · [模型源码](https://github.com/PartScope/PartScope-Models) · [下载程序](https://github.com/PartScope/PartScope/releases) · [讨论区](https://github.com/PartScope/PartScope/discussions) · [贡献指南](CONTRIBUTING.md) · [AGPL-3.0-only](LICENSE)
+<p align="center">
+  <a href="https://partscope.madtom.us/?lang=en"><strong>Open the atlas</strong></a>　·　<a href="https://partscope.madtom.us/?lang=en#build/demo/g360-atmos-ii-pro-gold">Try a build</a>　·　<a href="https://github.com/PartScope/PartScope/releases/latest">Download</a>　·　<a href="https://partscope-models.madtom.us/?lang=en">Model library</a>　·　<a href="README.zh-CN.md">简体中文</a>
+</p>
 
-用浏览器查看硬件内部结构、试装整机、检查净空和管线。可在本机工坊制作模型，并通过独立的模型仓库提交 Pull Request。
+# PartScope
 
-[看 G360 水冷](https://partscope.madtom.us/#g360-atmos-ii-pro-gold) · [试装 NH-C14S](https://partscope.madtom.us/#build/demo/nh-c14s) · [体验 EVOLV X2 MATRIX](https://partscope.madtom.us/#build/case/phanteks-evolv-x2-matrix)
+Open a PC component in your browser, take it apart and see how it fits in a complete build. PartScope loads the models you choose. You can try it without an account or a local installation.
 
-## 快速体验
+[![CI](https://github.com/PartScope/PartScope/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PartScope/PartScope/actions/workflows/ci.yml)　[English](https://partscope.madtom.us/?lang=en) · [简体中文](https://partscope.madtom.us/?lang=zh-CN)　·　[Source license](LICENSE)　·　[Discussions](https://github.com/PartScope/PartScope/discussions)
 
-下载[最新发布版](https://github.com/PartScope/PartScope/releases/latest)的 `PartScope-Web.zip`，解压后使用 Node.js 24 运行 `node serve.mjs`，Windows 也可以双击 `start.cmd`。只需静态部署时上传 `site/` 的内容。第一次打开需要联网取模型。
+## Follow a cooler from the bench to the case
 
-从源码构建需要 Node.js 24 和 npm 11。推荐使用 `.node-version` 中的版本。克隆程序仓库或解压 `PartScope-Source.zip`，再执行以下命令。
+[Open the G360 in the atlas](https://partscope.madtom.us/?lang=en#g360-atmos-ii-pro-gold) and select **Exploded view**. Follow the screws through the fan guards into the radiator, or select the pump cover to inspect the fan underneath. **Data sources** shows what the model is based on.
+
+[![G360 exploded view showing three gold fans, guards, radiator and pump parts](docs/media/atlas.jpg)](https://partscope.madtom.us/?lang=en#g360-atmos-ii-pro-gold)
+
+[Fit the same cooler in the MasterFrame 400](https://partscope.madtom.us/?lang=en#build/demo/g360-atmos-ii-pro-gold). Open the side panel, change the PSU mount and check how much room remains for the radiator, its hoses and the graphics card. **Share** creates a link to the parts list.
+
+[![The same cooler mounted in the gold MasterFrame 400, with the PSU mounting options open](docs/media/builder.jpg)](https://partscope.madtom.us/?lang=en#build/demo/g360-atmos-ii-pro-gold)
+
+For a tighter fit, [rotate an NH-C14S above the memory](https://partscope.madtom.us/?lang=en#build/demo/nh-c14s). Check the listed assumptions before ordering parts. Measurements depend on the modeled revisions, and a missing measurement can leave a fit question open.
+
+## Run PartScope
+
+| Goal | What you need |
+| --- | --- |
+| Browse online | [Open the atlas](https://partscope.madtom.us/?lang=en). Use the language button to switch between English and Simplified Chinese without losing your selection. |
+| Keep a browser copy | Visit the parts you need or use **Tools → Download entire atlas**. Test an offline reload before disconnecting. Browser storage can be reclaimed. |
+| Host the web app | Extract [PartScope-Web.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Web.zip). With Node.js 24, run `node serve.mjs` or double-click `start.cmd` on Windows. For static hosting publish the contents of `site/`. |
+| Create and install models | Use [PartScope-Source.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Source.zip) or clone this repository. Follow the workshop steps below. |
+
+### From source
+
+Use the [pinned Node.js version](.node-version) and npm 11. In the repository root run
 
 ```sh
 npm ci
@@ -18,26 +41,26 @@ npm run build:cloud
 npm run serve:static
 ```
 
-打开 [图鉴](http://127.0.0.1:5231/) 或 [装机台](http://127.0.0.1:5231/#build)。程序先读取[公开目录](https://partscope-models.madtom.us/catalog.json)，查看某件硬件或整机才加载相关几何。无需克隆整个模型仓库。可在「微应用」里选择「下载完整图鉴」准备离线使用。
+Open [localhost on port 5231](http://127.0.0.1:5231/). The first visit needs network access. The app reads a [public index](https://partscope-models.madtom.us/catalog.json) and fetches geometry on demand. See [hosting and offline use](docs/public-site.md) to point it at another registry.
 
-## 本机建模与调试
+### Local workshop
+
+After `npm ci`, build the local application and its API in a separate terminal.
 
 ```sh
 npm run build:all
 npm start
 ```
 
-本地默认仅监听回环地址。打开 [模型包](http://127.0.0.1:5230/#packages) 导入[模型发布页](https://github.com/PartScope/PartScope-Models/releases)的 `.psmodel`，到[建模工坊](http://127.0.0.1:5230/#workshop)创建工单。开发期间可改用 `npm run dev`。初始工坊和本机模型库为空，建模工具、代理和素材授权由使用者自行配置。
+Open [Packages](http://127.0.0.1:5230/#packages) and import an individual [model package](https://github.com/PartScope/PartScope-Models/releases/latest). Create a job in the [Workshop](http://127.0.0.1:5230/#workshop). The local library starts empty. You can [opt in to the online library](docs/public-site.md#local-workshop) for public parts and English descriptions. Keep the workshop on loopback. Use `npm run dev` for development.
 
-| 目标 | 从这里开始 |
+## Contribute
+
+| If you want to… | Start here |
 | --- | --- |
-| 做第一个模型 | [建模工作流](docs/partscope-modeling/SKILL.md) · [包格式](docs/model-packages.md) |
-| 测试装配 | [装机工作台](docs/assembly-studio.md) · [走线依据](docs/partscope-modeling/references/wiring.md) |
-| 维护或部署 | [工程规范](docs/engineering.md) · [安装与回退](docs/install-models.md) · [公开站](docs/public-site.md) |
-| 提型号或整机需求 | [填写模型需求](https://github.com/PartScope/PartScope-Models/issues/new?template=request.yml) |
+| Fix a UI problem or fit rule | [Contributing](CONTRIBUTING.md) · [Engineering guide](docs/engineering.md) · [Development skill](.agents/skills/partscope-development/SKILL.md) |
+| Make a model or correct one | [Modeling guide](docs/partscope-modeling/SKILL.md) · [Package format](docs/model-packages.md) · [Model repository](https://github.com/PartScope/PartScope-Models) |
+| Test an assembly | [Install and roll back models](docs/install-models.md) · [Assembly checks](docs/assembly-studio.md) · [Routing](docs/partscope-modeling/references/wiring.md) |
+| Suggest a part or complete build | [Request a model](https://github.com/PartScope/PartScope-Models/issues/new?template=request.yml) · [Report a model issue](https://github.com/PartScope/PartScope-Models/issues/new?template=model-fix.yml) |
 
-## 许可与边界
-
-原创程序采用 [GNU AGPL v3](LICENSE)，独立仓库的原创模型采用 [CC BY-SA 4.0](https://github.com/PartScope/PartScope-Models/blob/main/LICENSE)。改版部署请在「开源与共创」提供实际运行版本的对应源码。第三方资源、商标及归属见 [NOTICE](NOTICE.md)。
-
-尺寸推断和试装结果供参考。采购、加工和接线前请核对实体与厂商说明。
+The software is licensed under [AGPL-3.0-only](LICENSE). If you run a modified version over a network, use **Open source & community** to give users access to its corresponding source. Original models live in a separate [CC BY-SA 4.0 library](https://github.com/PartScope/PartScope-Models/blob/main/LICENSE). See the [notices](NOTICE.md) for third-party work and trademarks.

@@ -114,7 +114,7 @@ export default function Rig({wide,openRoutes,needsReport,onExpand,config,result,
     <RotateCcw/><span className="rigActionFull">{$t(turnText)}{$t(turnNote)}</span><span className="rigActionShort" aria-hidden="true">{$t(turn?'反装':'正装')}</span>
    </button>}
    {!onlyFrame&&!!zones.size&&!open&&measurable.includes('cooler')&&<button className="rigProbe rigContact" aria-label={$t(contactText+' · '+zones.size+' 个部件')} aria-pressed={ruler==='cooler'} onClick={()=>{if(ruler==='cooler'){inspect('');return}if(panels==='closed')panelMode('open');inspect('cooler')}}>
-    <AlertTriangle/><span className="rigActionFull">{$t(contactText)} · {$t(zones.size)} {$t("个部件")}</span><span className="rigActionShort" aria-hidden="true">{$t(ruler==='cooler'?'收起':'交线 '+zones.size)}</span></button>}
+    <AlertTriangle/><span className="rigActionFull">{$t(contactText+' · '+zones.size+' 个部件')}</span><span className="rigActionShort" aria-hidden="true">{$t(ruler==='cooler'?'收起':'交线 '+zones.size)}</span></button>}
    </div>
    {ruler==='board'&&<span className="pegGauge"><i/>{$t("主板孔")} <i/>{$t("支柱")} {$t(Number.isFinite(result.fit.case?.error)?'· 孔心最大偏差 '+result.fit.case.error+' mm':'')}</span>}
    {!onlyFrame&&result.fit.case?.stack&&<button className="rigProbe" onClick={()=>choose('chassis')}><Ruler/>{$t("侧排试尺 ·")} {$t(result.fit.case.stack.sample.span)}{$t(result.fit.case.stack.hits.length?' · 重叠 '+result.fit.case.stack.hits.length+' 处':'')}</button>}

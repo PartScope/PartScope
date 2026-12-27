@@ -1,64 +1,37 @@
-# 电源供应器建模与复核
+# Power supplies
 
-支架改挂、交流入口与线束联动按 [可调机架与装配推理](mounting.md) 取证、试装并留存反例。
+**English** · [简体中文](psu.zh-CN.md)
 
-## 资料与坐标
+Use the [mounting guide](mounting.md) and [wiring guide](wiring.md) when changing brackets, AC extensions or modular leads. Use existing teardown images and technical drawings for internal references.
 
-确认销售名、额定瓦数、地区、ATX 版本、机身长宽高和电缆版本。包装尺寸不进入模型。至少找进风面、交流端、模组端、铭牌和拆解视图。按螺孔、风扇中心、端口边界做配准，记录偏差。额定值、导线和端子结构以本款厂商文件及可读铭牌为准。不能从颜色、瓦数或同品牌相似系列推断接线。
+## Register the enclosure
 
-## 逐层建模
+Identify the exact sales name, continuous wattage, region, ATX revision, body size and cable kit. Gather intake, AC end, modular end, label, underside and open-case views. Center the origin in the housing, view from the intake, place the long axis on X and height on Z. Record the AC end sign. Use asymmetric holes, switch orientation and connector keys to check mirroring. Opposite ends are viewed from opposite directions. Check text on each.
 
-1. 机壳分上下钣金、翻边、压线、接地与紧固结构。真实切出风孔和格栅，保留机壳厚度、漆面与边缘反射。按实物建栅条宽度、折线、卡止、商标和减振支点。
-2. 风扇查确切型号。复用公共件或按机械图建立扇框、叶片扭转和后掠、马达轮毂、支撑、轴心、走线、软角与紧固件。无 RGB 的型号不附会灯光。复核叶尖扫掠空间。
-3. 市电一侧按同款图片确定入口、开关形制及方向、模式按钮、通风网与放电警示。模组一侧逐座数排、孔、颜色和防呆形状，区分电源端插头与设备端接触件。明确端子凹腔、镶件、卡钩、接触簧和焊尾。禁止用一张接口贴纸代替实体。
-4. 转换部分以拆解图装配分立主 PCB、模组子板、控制板、输入滤波器、电容、整流与功率级、磁性元件、变压器、输出部分与内部连接结构。只按能查证的拓扑和实物分区，不虚构导通路径和料号。看不见的必要结构按组标 inferred，位置与用料不能标成实测。
-5. 铭牌用准确字体重排参数。区分黑色喷粉钢板、注塑壳、橡胶、轴承、铜线漆包层、电容套管、锡焊和导热层。贴图只承担图案与可读字。壳、格栅、风扇、模组板、散热件、主板分别可选及拆分。
+Record deviations for screws, fan center, ports, label and seams. Keep packaging size, transient power and continuous output separate. Verify cable assemblies and pinouts against the actual model. A similar wattage, brand or color is insufficient evidence.
 
-## 复查清单
+## Build the layers
 
-核验进风正面、铭牌背面、交流端、模组端、卸盖内部、叶轮或端子特写。必要时用另一侧对照替换常规斜视，明确角度。实测机壳、格栅开孔、叶尖、插头净空，逐座核键位、端子数量和排布。缺失证据须可在详情里查看。不得照搬同瓦数常规版的叶轮、接口或内板。
+- Split the sheet metal shell along physical folds. Include hems, seams, grounding features, screws, thickness, real vent cutouts and grille. Check bar width, shape, clips, support pads and finish.
+- Match the actual fan or build it from the [fan guide](fan.md). Include the hub, curved blades, fixed supports, wiring channel, shaft, soft corners and screws. Sweep the tips against the grille and guides. Register lighting only where fitted.
+- On the AC face reproduce the inlet, switch shape and orientation, mode button, vent and verified warnings. On the modular face count rows, keys, latches, colors and terminals per socket. Model recesses, inserts, springs and solder tails. Distinguish PSU-side plugs from device-side connectors. Check insertion and extraction space.
+- From teardown evidence place the main, control and modular boards, input filter, storage capacitors, rectification and conversion stages, magnetics, transformer, output stage, heatsinks and internal interconnects. Mark hidden groups `inferred` with the donor platform and known differences. Restrict the functional diagram to documented stages. Require both PCB faces before claiming an observed physical path.
+- Rebuild the label with readable ratings, limits, connector counts and protection features. Separate powder coat, molded plastic, rubber, bearing metal, enameled copper, capacitor sleeves, solder and thermal layers. Parent fasteners once. Remove shell and grille, then fan, then boards. Ensure the modular board and main board remain supported.
 
-## 建模工位的逐项执行方法
+## Interaction data
 
-### 照片、图纸与配准
+Use `power.json` in the product folder.
 
-用两端正视照片、两侧铭牌、进风面、底壳和至少一个卸盖视角建坐标表。机身原点定在外壳包络中心，正视进风面，长轴为 X，高度沿 Z。明确交流端处于正负哪一侧并保留实际照片的朝向。以非对称安装孔、开关和端子缺口验证是否误镜像。正视交流端和模组端时相机从相反方向看入，字必须正常阅读。先校正透视，按壳外宽、高和不共线的安装孔求比例，再拿风扇孔距和端口节距做独立复核。把螺丝中心、端口外框、分割缝与外形的像素、毫米、残差和依据保存在坐标表。
+| Entry | Fields and tests |
+| --- | --- |
+| `nodes` | Unique `id` plus `label, description, grade, parts, hide`. Verify the selected and hidden owners. Use nonparallel `direction` and `up` to look into a connector. |
+| `links` | Supply `from, to, label`. Mark sensing, feedback and speed control `kind: "control"`. Keep control loops out of the main power path. |
+| `note` | State the supported topology, inferred groups and unverified electrical or spatial details. |
 
-工程清单区分电源本体、风扇总成、随附模组线、转接件和外包装。机壳标称尺寸不含插入线束的长度，设备端插槽和线缆插头也要区分。版本依据应含准确 SKU、电源代际、地区、铭牌、后缀和照片拍摄时间。产品发布图、工程样机、常规版、后续换代的格栅与接口不一致时，每组图片单独归档，禁拼成一个不存在的版本。
+List only rotor IDs in `spin`. Set each matching `shafts` value to `[x,y]` in millimeters from the final product's top left for a face-on axis. Recalculate after any change in bounds. Check oblique axis support separately. Test start, stop, cover removal and explosion with static frame, braces and fixed labels.
 
-### 机械、风道和端口
+## Review and example
 
-1. 上下壳以钣金展开思路造型。实测翻边、折弯圆角、包边、沉孔及挂耳。折角保留内外不同曲率，冲压网有向内壁厚。规则格栅先测重复周期、行错位、四角裁切和孔径，再做合并实例；安全网、出风网、铭牌与 PCB 互不遮挡。透视看穿格栅应见叶片、支架和真实暗部。冲孔不能烘为点阵图。贴标按边缘留白、覆膜镜面和贴合方向复原，批号缺证时保留空位。
-2. 风扇查公共库，检查实际扇叶数、扭转、轴孔、软角、后支架和电缆出口。原厂叶型用根部、中段和叶尖三组截面控制弯度、后掠和翼型厚度。电源定制版可能与同名零售风扇在引线、贴纸及角垫上不同。给叶轮独立转轴，扇框和防护栅保持不动。用旋转包络逐角度查扇尖、栅架、螺丝与线束间隙。无实测转速曲线只演示启停与相对快慢，不臆造负载响应。
-3. 先做两端的端口表。每一行含组件 ID、可见端面、中心、法向、行列、实际有端子的孔、空孔、防呆键、卡扣方向和照片来源。交流入口按真实轮廓做内壁、金属片和紧固孔，模式键不能与电源开关混为一件。模组面窗口由板上连接器位置反推，侧视露出后端、引脚和焊点。标准件要核对插接公母、间距、端子深度、斜角和锁止面。对于 12V-2x6 类端口检查主端子与四个小信号位的各自高度和开口。不能按连线包的根数直接确定面板孔位。
-4. 给每个可插接面留轴向净空。用相机正视和偏转角分别复核，沿每个腔体打射线，第一处有效相交应是对应端子或设计止面。检查避空孔和定位键。附线束时以实物连接器的两个端面分别建档，线束通过弯曲半径、编织层和护线套表现。没有确证的针脚对应、电气测量及兼容性保持空白。交互只用来辨认部件，不提供带电操作引导。
+Compare intake, label, both ends, open interior and a terminal or rotor macro. Inspect powder coat, stamped edges, windings and terminal reflections with a moving strip light. Measure blade, plug and screw clearance. Inspect each conversion stage, upstream output, standby and fan branches. Check Esc, reset and axial visibility of the inlet and every modular terminal. Log counts, alignment, candidate stock, supporting evidence and uncertainty in `review.md`.
 
-### 转换结构和功能视图
-
-按拆解图先配准主板、竖直子板、导风件和大件，再处理小料。可见的电磁滤波、整流、功率因数校正、主储能、开关功率级、变压器、同步整流、输出滤波和小电压转换逐区列证。按机型校验有无这些级及器件数量，不能套用瓦数相同的拓扑。将元件、金属散热片、绝缘垫与紧固件分开，MOS 管和绝缘片有接触面。电容建套管、收口、端面防爆槽和背侧焊脚，变压器和电感分清磁芯、绝缘胶带、可见绕线、引出与固定胶。仅在实拍能分辨时复原漆包铜线匝数与颜色。禁止以几个大色块代替电路区。
-
-功率路径做可点击的功能分区图。每个节点绑定实有 GLB ID、功能说明、所在板和证据，点击后移除必要遮挡件、聚焦原件，再可回到整机。区分一次侧、隔离边界、二次侧、控制及风扇。电路未披露处的连线只能表示功能关系；没有测量证据时不声称是覆铜、真实网络或逐针接线。铭牌参数、接口数量、持续额定值和保护项目都按对应版本，峰值宣传不能混成额定输出。
-
-### 影棚与验收
-
-- 必须从进风面、两端、铭牌面、卸盖俯视和端口微距各做一张可复核的同角度图。对照实物标出格栅开孔、叶片、两组端口、外壳分线、PCB 支柱和大件的偏差。局部用条灯观察粉末涂层、金属冲压边、注塑光泽、绝缘漆、绕线与铜触点的区分。反光要随相机改变。
-- 装配时检查导风件、板托、外壳螺丝及盖板配合。爆炸顺序先壳和网，再风扇，最后主板和模块。成组紧固件随父件移动，不重复加位移。取下盖、移开风扇后，主体和模组板不得悬空失联。逐端面检查从内部到外壳的相对位置。实际网页复查装配、爆炸、卸壳、翻面、端口选择及复位。
-- 在 review.md 汇总各面配准、已证实拓扑、候选公件与不确定项。机壳内件缺实拍只能作有根据的工程示意并明确告知。每个推定件须说明来自同平台哪一项、和目标版差别在哪里。
-
-## 本批 09
-
-Seasonic PRIME TX-1600 Noctua Edition。海韵官网机身为 210 × 150 × 86 mm，正面建议从进风面看，长轴为 X。用猫头鹰原厂 NF-A12x25 与专用格栅，按联名版实拍复核配色。优先查看 input/sources 下 Noctua 原厂 PDF 与独立拆解记录，再补角度。
-
-- https://seasonic.com/product/prime-tx-1600-noctua-edition/
-- https://cdn.noctua.at/media/seasonic_prime_tx_1600_noctua_edition_datasheet_en.pdf
-- https://www.tomshardware.com/pc-components/power-supplies/seasonic-prime-tx-1600-noctua-edition-power-supply-review
-
-先以 [Noctua 本款规格](https://www.noctua.at/en/products/seasonic-prime-tx-1600-noctua-edition/specifications) 的 NF-A12x25 HS-PWM、专用格栅和线材清单锁定版本。不要混入 Computex 后续平台。检查两路 12V-2x6 的面板位置、主板电源在模组侧分体接口的实物及棕色装饰层方向。独立拆解可用来确定输入端、主储能、全桥 LLC、二次输出及模组板的大致关系，散热片下面的芯片仍需原图核实。
-
-## 电源交互文件与复验
-
-在产品目录放 `power.json`。顶层为 `nodes`、`links` 和 `note`。每个节点有唯一 `id`，并填写 `label`、`description`、`grade`、`parts`、`hide`。列入实际选中分件，逐项检查隐藏列表。面板从插拔方向查看，需要时加 `direction` 和 `up` 控制镜头，避免平行。每条连接给出 `from`、`to`、`label`。检测、反馈和调速线标为 `kind: "control"`，不能算作独立主功率级。展示物理连接前先核对 PCB 双面证据，未确认的只称功能链路。
-
-产品清单 `spin` 列出转子分件 ID，`shafts` 按相同 ID 给出 `[x,y]`，坐标为最终产品左上原点毫米，正面垂直转轴。风扇外框、支撑和静止贴片不得一起转动。改变模型范围后重算轴心，实测慢转、停转、取盖、内部和分解。非正面转轴需另核旋转支持。
-
-在试装中按顺序选中每一转换级，检查具体分件、前后级、镜头朝向和遮挡。查看输出、待机与风扇等分支的上游全程，确认无控制环被反向串入能流。按 Esc 退出后检查恢复状态。复核交流入口与每个模组座的轴向金属端子可见性，记录数量和误差。
+For the PRIME TX-1600 Noctua Edition, compare the [Seasonic page](https://seasonic.com/product/prime-tx-1600-noctua-edition/), [data sheet](https://cdn.noctua.at/media/seasonic_prime_tx_1600_noctua_edition_datasheet_en.pdf), [Noctua specification](https://www.noctua.at/en/products/seasonic-prime-tx-1600-noctua-edition/specifications) and [teardown](https://www.tomshardware.com/pc-components/power-supplies/seasonic-prime-tx-1600-noctua-edition-power-supply-review). Check the 210 × 150 × 86 mm enclosure, NF-A12x25 HS-PWM, special grille, brown trim, cable set, two 12V-2x6 ports and split motherboard sockets. Verify the input, storage, full-bridge LLC, secondary output and modular board independently of later platforms. Leave chips hidden by heatsinks unconfirmed.

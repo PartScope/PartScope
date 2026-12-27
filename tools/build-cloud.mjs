@@ -38,7 +38,7 @@ copyFileSync(new URL('../LICENSE', import.meta.url), join(out, 'LICENSE.txt'))
 writeFileSync(
   join(out, 'NOTICE.md'),
   readFileSync(new URL('../NOTICE.md', import.meta.url), 'utf8')
-    .replace('](LICENSE)', '](LICENSE.txt)')
+    .replaceAll('](LICENSE)', '](LICENSE.txt)')
     .replace('`LICENSE`', '`LICENSE.txt`'),
 )
 writeFileSync(

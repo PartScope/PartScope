@@ -1,68 +1,47 @@
-# 机箱建模与整机装配标准
+# Chassis and full-system assembly
 
-机架、盖板、可换挂位和共用导轨按 [可调机架与装配推理](mounting.md) 取证、试装并留存反例。按 [建议走线与视频取证](wiring.md) 同步建立装机视频账本和 routing 数据，逐项复看实际借道、改道和合盖。
+**English** · [简体中文](chassis.zh-CN.md)
 
-机箱是整机的装配坐标系。图鉴保留完整五金、结构、材质与拆装步骤。装机台直接读取同版 GLB 和安装数据，任何轻量化都应保留安装面、通孔、拆卸边界及净空。按以下四步交接，维护者审核，使用独立固定工位。
+Use [adjustable mounts](mounting.md) and [wiring evidence](wiring.md) for the same revision. Collect a manual, dimension drawing, independent builds, panel removal and internal views. Identify the region, finish, bundled hardware, special edition and optional kits. Compare the closed case with a bare frame. Register known hole pitch and reference planes from multiple angles. Record the source, view, uncertainty and basis of each measurement.
 
-## 1. 取证、版本与配准
+## Build serviceable assemblies
 
-- 锁定厂商、系列、具体结构版本、修订、表面处理、面板选项、标配和选装清单。核实主板朝向、显卡直插或转接、电源方向、立式或卧式。不同底盘或不同修订各用自己的证据。仅当制造商列明可转换、且有配件和定位依据时允许切换。
-- 先归档原厂规格、装配手册、爆炸图、CAD 或机械图，再收集同版正面、背面、两侧、顶底、空框、接线与装机实照。分开登记照片、尺寸和身份置信度。标称尺寸、含脚垫或螺帽的极值、实际内部净空分别记录。规格冲突按具体修订列明用途及取舍。
-- 至少用两个不同方向的视图配准。按同层外缘、标准孔距和板卡轮廓校正透视，记录基准与独立检查点、残差、推断范围。装配示意图可用于识别连接顺序，单张透视不能定出精确厚度。关键面板逐面标注。无依据的孔位和丝印不补造。写 plan.md 和实物对照表，检索、预览、核对标准件后再做几何。
-- 先查公共库中的铜柱、M3、#6-32、手拧螺丝、交流电源座与延长线、按钮、USB、风扇孔距、显卡挡板等。缺件按机械图制作可复用标准件，先入库再装配。机箱定制件和标准件分开。螺纹规格、头形、方向和孔位不可混用。
-
-## 2. 分件和几何
-
-| 结构 | 必须交付并核对 |
+| Group | Geometry and checks |
 | --- | --- |
-| 机身 | 分体前后板、框架和支撑梁、拼缝、舌槽、内台阶、凸耳与定位面、面板间隙、脚垫、卡扣、实际壁厚、孔口倒角和紧固件。外露螺钉核槽型，沉头件有沉孔。 |
-| 网板与风道 | 顶底板、两侧板分别建模。核实冲孔、编织或 CNC 切削方式，记录孔形、孔距、相位、边带、厚度和开孔率。近看和斜看必须能透到内部，孔壁和边界保持厚度。不得用实心底板加圆点冒充网。相同单元可批量生成和实例化，导出后复测透光、摩尔纹与法线。 |
-| 主板 | 托盘或横梁、支柱和锁点、I/O 盾板窗口及台阶、背板和背面 SSD 空间。检查真实板边、背板、竖卡、24 针、侧出 SATA、EPS 和散热器。板型相同仍要测外伸件。 |
-| 显卡 | 逐槽贯通开口、分隔筋和压条、挡片固定和下沿插脚。直插结构以主板 PEG 和后挡板共同定位，转接结构另建转接座、固定件和软排线路径。分别核长、高、厚、接口插头与线束空间。 |
-| 电源 | 支架正反面、开窗、孔距、挡位、进风面、模组插头区，机尾交流入口、固定螺丝、绝缘胶壳、端子和内部延长线及接头。用真实连接端点及合理曲率，空箱未接端和装电源的位置分开。 |
-| 散热与存储 | 可拆风扇架、冷排座、长圆孔、螺丝避位、防尘网、泵管转弯空间、硬盘笼和背部走线。风扇尺寸与孔距分开，冷排看含水室的外形，风扇加冷排总厚度与主板、电源、显卡联合校核。 |
-| 前置与外观 | 按键、固定螺母或卡扣、接线、指示灯、音频和 USB 接口。选配线与标配分开。核实颜色、光泽、表面方向及原始印字。没有印字的版面保持干净。 |
+| Frame and covers | Follow the beams through occlusions. Build true cross-sections, locks, feet, seams, folds, glazing, filters, clips and gaps. Check both sides of a closed opaque panel. Model holes through the material. |
+| Tray | Register standoffs, screw faces, rear I/O, access behind the socket, cable openings, tie points, depth to panel and removable rails. Test [rear connectors](../../rear-connectors.md) separately. |
+| PCIe | Model covers one by one, retention screws, tabs and rails. Direct mounting uses both the slot and rear plane. For a riser, model each socket, restraint and flexible link. Check length, thickness, height, plug and cable space separately. |
+| PSU | Include mount orientations, cutouts, indexing, intake, module plugs, rear AC inlet, insulator, terminals, extension and strain relief. Separate loose and installed cable poses. |
+| Cooling and storage | Model trays, fan rails, slots, fasteners, guards, filter, hose clearance, cages and rear cabling. Check the fan and radiator stack including end tanks against the board, PSU and GPU. |
+| Front panel | Show buttons, clips, wiring, indicators, audio and USB. Separate included and optional leads. Match finish, grain and documented markings. |
 
-- 采用通用材质标准。细喷砂阳极铝、倒角高光、粉末涂层、钢制冲孔面、紧固件、橡胶脚、绝缘外皮和端子各自独立。微纹理按毫米缩放。侧板内外正确受光，合盖不透实板，开孔无黑底假网。锐角不做大圆角。
-- 每个可维护的部件有稳定的 owner、中文用途、拆装顺序、固定方式和依据。螺丝、按钮及线束随所属结构正确移动。装配、分解、开侧板和裸框都能复位。标配空箱不预装用户另购的硬件。
+Use a stable owner ID, description, attachment, motion and evidence for each serviceable part. Fasteners, controls and cable endpoints follow their physical parent. Test assembled, exploded, open-panel and bare-frame reset. The base case includes only factory parts.
 
-### 装机台交接
+## Register in the builder
 
-- 品类 `chassis`。原点按最终导出的几何包络中心，世界坐标为毫米，GLB 为米。推荐机尾在 −X、前脸在 +X、上为 +Y、主板元件侧为 +Z。倒置、水平、背靠背结构需明确旋转基底。禁止为装下配件缩放实体。ps-kit.finish 会以实际外露件重置中心，导出后重新核对原点。
-- 在产品目录交付 `chassis.json`。记录版次、机身尺寸、含外露件的偏移、安装面的 owner 与位置、坐标依据和选配关系。用与 GLB 相同的参数生成，数字不得从展示文案反推。安装点按实物平面定义，区分 PCB 元件面与铜柱承托面、挡片接触面与 GPU 散热器外边界。
-- 图鉴与装机台共用该文件。至少有主板基准和四处 ITX 安装孔或相应板型的孔位、后 I/O 窗口、槽位和固定基准、电源 AC 安装面与出线方向、风扇中心与法向、冷排和线束限制、各面可拆件列表。区分选装套件与基础版，说明由哪一件改变空间。仅有尺寸的选件在装机台显示为标名的轮廓。
-- 兼容性分别输出冲突、需复核、通过或未安装。明确用量、限值、余量、相互影响的配件和修正动作。实装可能受挡板、接头、线束、卡扣、安装顺序和开盖方向限制。缺乏机械证据时给出需复核，不把全局长宽高之内视为已能合盖。
+Category `chassis`. Use millimeters for assembly and meters for GLB. Prefer rear −X, front +X, top +Y, component side +Z. Declare the basis for rotated, horizontal and sandwich layouts. Use the final export center. `ps-kit.finish` may recenter after adding protrusions. Never scale hardware to make it fit.
 
-### 机器可读的安装数据
+Generate `chassis.json` alongside the GLB using the same inputs. `tools/ps/chassis.mjs` reads this contract. Identify each physical mounting face and owner. Put dimension-only options into labeled envelopes.
 
-`tools/ps/chassis.mjs` 读取 `chassis.json`。模型生成脚本应同时写出此文件。前端根据安装数据定位，不能读取宣传文案来猜位置，也不能按商品名另写一套运动路径。字段名、轴向和单位按下表交接。
-
-| 字段 | 约定 |
+| Field | Meaning |
 | --- | --- |
-| `version`、`revision`、`layout` | 数据版本为数字 1。另写厂商修订和 `direct` 或 `riser`。自动放置目前支持有登记基准的直插结构。转接结构保留图鉴，需先有两端座标与转接卡安装规则再启用试装。 |
-| `size`、`center` | `[长,高,宽]` 与标称机身中心在最终 GLB 内的三维位置，均为 mm。两项不要用最大外廓替代。BOM 的左上角坐标要转换为机身世界坐标。 |
-| `formats`、`maxW`、`maxH`、`maxAir` | 板型数组、可选基板最大宽和高、CPU 风冷限高。孔型符合还须核对超出基板的部分与板背。 |
-| `maxGpu`、`gpuH`、`gpuD`、`gpuSupport` | 显卡限长、限高、限厚与原厂明确列出的型号数组。厚度按真实零件外廓核查，只有槽数时写明包络估算。不要把装了选配件才成立的值用于原装机身。 |
-| `power`、`maxPsu`、`psuLengthBasis` | 电源版型数组、长度值和依据。取 `published`、`measured` 或 `reference`。厂商只列 SFX-L 等版型时，长度用 reference 并提示实测。 |
-| `fanSizes`、`fanPos`、`topRad`、`sideRad` | 风扇外框规格数组、文字说明、顶排最大规格和侧排规格数组。没有顶排时为 0。冷排名义规格和带水室的长宽厚分别建档。 |
-| `mounts.board` | `at` 为 PCB 元件面左上角。每个 `holes[]` 为支柱承托面中心，装机时用承托面加实际板厚修正 Z。`trayZ` 为托盘内表面，`io.min/max` 为后窗边界，`owner` 指向托盘实体。 |
-| `mounts.gpu` | `at` 为卡体机尾端、靠主板侧、厚度起点，沿 +X 延伸、−Y 增厚、+Z 增高。登记 `slots` 和压条 `owner`，另核主板的 PEG 位置。 |
-| `mounts.psu` | `at` 为 AC 面中心。`into` 是从交流面进入机身的单位向量，`across` 是与之正交的宽度轴，`owner` 指向悬架。 |
-| `mounts.fans[]` | 每个物理位置分别写 `id,label,owner,size,pitch,at,into`。外框、孔距和安装厚度分开核验。同支架多组孔互斥，用四孔中心确定安装面。风扇裸框、双面防振垫、线束不能混为同一尺寸。 |
-| `groups` | 按实体 ID 定义 `open,frame,top,front,back,bottom,sideBracket,rearBracket,power,looseCable`。每组主体在前，固定件和子件随后。open 和 frame 是两个状态各自完整的隐藏清单。装入电源后停用仅适用于空箱的线和插头。侧扇跟所属支架一起拆。 |
-| `manual`、`desc`、`notes` | 手册链接、布局说明和限制数组。所有推定的风扇位、隐藏五金、线缆路径和未证实的开孔单独列出。 |
+| `version, revision, layout` | Numeric version 1, manufacturer revision, `direct` or `riser`. Direct placement needs registered datums. Riser trials need both endpoints and mounting rules. |
+| `size, center` | Nominal length, height and width, then nominal body center in final GLB space in mm. Convert from the BOM's top-left origin. |
+| `formats, maxW, maxH, maxAir` | Board formats, optional PCB width and height, air cooler height. Check overhang and board underside independently. |
+| `maxGpu, gpuH, gpuD, gpuSupport` | Maximum length, height, thickness and explicitly supported cards. Record any slot-count approximation. Reserve kit-dependent limits for that configuration. |
+| `power, maxPsu, psuLengthBasis` | PSU formats and length. Mark the basis `published`, `measured` or `reference`. A form factor alone gives only a reference. |
+| `fanSizes, fanPos, topRad, sideRad` | Frame sizes, notes, maximum top size or zero, side sizes. Record real radiator extents separately. |
+| `mounts.board` | `at` is the top left of the component face. Each `holes[]` entry is a standoff bearing center. Add the actual board thickness for Z. Record `trayZ`, `io.min/max` and tray `owner`. Use all matching holes, including four on Mini-ITX. |
+| `mounts.gpu` | `at` is the rear, board-side origin at the start of card thickness. Length is +X, thickness −Y and height +Z. Store `slots` and retention `owner`. Cross-check the PEG slot. |
+| `mounts.psu` | Center `at` on the AC face. Unit vector `into` points inside, `across` is the orthogonal width axis. Set `owner` to the supporting mount. |
+| `mounts.fans[]` | Each physical site needs `id, label, owner, size, pitch, at, into`. Use four-hole centers. Check alternate pitches, mutually exclusive holes, pads, frame depth and leads. |
+| `groups` | Provide `open, frame, top, front, back, bottom, sideBracket, rearBracket, power, looseCable` by ID. Put parents first. Give complete hide lists for open and frame. Side fans follow their bracket. Disable loose inlet leads after seating the PSU. |
+| `manual, desc, notes` | Manual link, layout and limits. List estimated hardware, openings and guide paths. |
 
-图鉴、预览、复核页和装机台必须引用相同版次。确有缺项时，外观样件可预览，未建立基准的配置不参与自动放置。试装结果单独标注图鉴实模、规格轮廓和试尺。更换产品修订后重新核对配合关系。
+## Compare and test
 
-## 3. 实物对照和实装复核
+Inspect front, rear, oblique, underside, bare frame and rear bracket macro under studio lighting. Check hole walls, seams, fasteners, surface grain and highlights against the same views of the case. Probe the export with sections and rays through posts, panel holes, slots and fan rails. Check screw tails, tools, plug insertion and closure.
 
-- 与主站同款 PBR 影棚渲染正面、背面、斜俯视、底部、去板空框、后挡板微距，补网孔厚度、按钮和连接器。提交实物并排拼图。复核轴向、孔数、缝线、外形比例、边角反光及未覆盖的区域。物理观察与逻辑兼容须分列。
-- 检查导出 GLB 的真实网格。用截面和射线复核通孔、挡板、槽位、支柱、风扇孔列，验证螺钉与受力面、四角及侧板复位。核查各面运动至少五个姿态，装入路径和最终接触分开记录。安装面正常接触不能当碰撞。线束穿板和绝缘皮互穿均须修正。
-- 至少一套可落位组合，外加超宽显卡、超高散热、板型不合、非适配电源、风扇冷排争位等反例及临界值。记录实装图、检查脚本、锚点偏差和未验证限制。门板打开和闭合、装机分解和还原、跨机箱切换、清单分享与恢复均在实际网页测试。隐藏的板件不得遮挡点击或留下阴影。
+Run `tools/ps-rig.mjs` with the exported build. Change the board, PSU, fans, GPU, drives and radiator orientation. Compare a valid assembly and a conflicting one. Confirm free covers stay installed, the correct covers come off and undo restores both. Recheck the installer, atlas, trial and builder on the same revision.
 
-- 用 `tools/ps-rig.mjs` 检查真实箱体与主板。三角面相交、表面最近距离、整块平面净空和选件包络重叠分栏记录。网孔附近的凸点可能越过理论板面，须检查最近网筋。不要将包络重叠宣称为实体相交，也不要将小于配准误差的余量写成肯定兼容。
-- 同一副支架按实际扇厚和水室总长测试。试放矩形冷排时另记放置中心、先后顺序、后架占位、开关线、交流入口与接头。区分刚性件冲突和可重新布放的线束。不能把试尺列为已购买项目，也不能靠矩形轮廓保证一体水冷可安装。
-
-## 4. 工位交付
-
-完成 `product.glb`、`product.json`、`catalog.json`、`chassis.json`、证据索引、配准记录、标准件键、可复现构建与实测检查、拼图和 `review.md`。清单逐项写依据、状态、遗漏与原因，未配附件不能当作标配。首个可装配版本立即走预览并回读工位，最终走试装，维护者复核后再发布。发布后从机箱详情加入装机台，核对实际版本、装机基准和成品缩略图。
+Deliver `product.glb`, `product.json`, `chassis.json`, the reproducible script, registered references and `review.md`. Keep the source inventory private where required. Report used space, limit, signed margin, affected components and corrective action for each conflict. Separate passed, review, conflicting and unplaced results. Missing registration prevents automatic placement even when a preview is available.

@@ -1,13 +1,17 @@
-# 光驱扩展与扩展卡
+# Drive cages and PCIe cards
 
-## 光驱扩展
+**English** · [简体中文](expansion.zh-CN.md)
 
-- 区分机箱的 5.25 英寸母位、转接笼占用的连续母位和子托盘。按定位孔和前面板定义局部基准。两个母位的笼子不能安装在不相邻的空位。换装、卸下后同步释放母位和子盘引用。
-- 对每一格记录兼容协议、物理规格、支持厚度、托盘和背板的接合面。检查 E1.S 厚度、U.2 与 SAS/SATA 接口、闩锁运动、风道以及后部接线空间。物理能插入不代表主机支持该协议。
-- 在图鉴直接试填空位、半满、满载与不合规格的盘。装机台再做同样检查，并复测母位冲突、共享方案恢复和设备数。
+## Optical bay adapters
 
-## PCIe 扩展卡
+- Track the case's 5.25-inch bays, the consecutive bays occupied by an adapter and its child trays separately. Register the mounting holes and front fascia. A two-bay cage requires adjacent bays. On replacement or removal, release all parent slots and clear references to their child drives.
+- For each tray record protocol, form factor, thickness and the mating planes on the sled and backplane. Check E1.S thickness, U.2 and SAS/SATA connectors, latch travel, airflow and rear cable clearance. Check host protocol support separately.
+- Try an empty, partial, full and incompatible load directly in the atlas. Repeat in the builder. Check parent conflicts, device counts and restoring a shared build.
 
-- 分开记录电气通道数、金手指长度、所需物理槽长、挡片高度、PCB 方向和实体占用。板端插槽基准与机箱挡板序号由同一装配变换计算。仅移除实际占用的挡板。验证第二槽起插的双槽卡会保留第一槽和第四槽。
-- 核对元器件布局和缺失封装，样机外壳与量产版分开记录。未经授权的 CAD 和 PCB 源档保留在本机。实物未确认时不推断可量产性。
-- 覆盖直插、转接、背靠背、显卡共存、短槽、不够净空和侧板合盖场景。确认供电、数据线以及螺钉定位。无法确认电气支持的情况在结论里单列。
+## PCIe cards
+
+Record lane count, edge length, required physical slot length, bracket height, PCB orientation and occupied volume separately. Derive the motherboard datum and case bracket index from the same assembly transform. Remove only occupied covers. A two-slot card starting in slot 2 leaves covers 1 and 4 installed.
+
+Verify the component grid and resolve missing packages. Distinguish prototype housings from production parts. Keep restricted CAD and PCB files local. Flag unverified manufacturing assumptions.
+
+Test direct and riser mounts, sandwich layouts, a neighboring GPU, a short slot, a tight fit and closed panels. Check screws, power and signal routes. Report unknown electrical support separately.

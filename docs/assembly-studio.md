@@ -1,61 +1,64 @@
-# T1 Reference 实装、影棚与电源架构图
+# T1 Reference fit study, lighting and PSU diagrams
 
-本机默认端口为 5230。如运行在自定义端口或子目录，保留链接里井号后的内容。
+**English** · [简体中文](assembly-studio.zh-CN.md)
 
-## 从散热器到整机
+The following figures describe a specific model revision. Check the installed versions before using the results. The local app uses port 5230 by default. On a different installation keep the fragment after `#`.
 
-从 [NH-C14S](http://127.0.0.1:5230/#nh-c14s) 单品点「整机演示」，或[打开预置整机](http://127.0.0.1:5230/#build/demo/nh-c14s)。试用方案期间原来保存的装机清单保留。点左下角方向按钮可在正装和反装之间切换，也可在「CPU 散热」里切换朝向、5-in-1 XPANDER 和后框交流入口。选择「查看交线」复核不同角度下的接触区域，选「后置」看交流入口。「测量」可切换机箱、主板、显卡、电源和风冷。修改后可撤销，也可「分享」或「导出清单」。
+## From the cooler to a complete PC
 
-![反装 180°、原配 NF-A14 下置和 XPANDER 竖卡](images/c14s-demo.png)
+Open the [NH-C14S](http://127.0.0.1:5230/#nh-c14s) and choose its demo build, or [open the example](https://partscope.madtom.us/?lang=en#build/demo/nh-c14s) online. The demo preserves your saved list. Use the orientation control to reverse the cooler. Under CPU cooling, change the XPANDER card or rear AC inlet position. Inspect intersections from several angles. Check the inlet from the rear, measure individual parts, then try undo, share and export.
 
-| 硬件 | 本版包 | 试装依据与范围 |
-| --- | --- | --- |
-| FormD T1 Reference V2.1 | formd-t1-reference 1.0.3 | 直插双槽，拆侧扇架，保留独立侧梁和网板。按手册可选择上下两种交流入口 |
-| MSI MPG Z890I EDGE TI WIFI | mpg-z890i-edge-ti-wifi 1.0.1 | 使用安装孔、后置 I/O、CPU 座、内存座、PCIe 及扩展卡基准，保留 5-in-1 XPANDER |
-| Intel Core Ultra 5 225F | core-ultra-5-225f 1.0.0 | LGA1851。单品内部微观资料有同系列参照，不能视为本颗开盖实拍 |
-| Noctua NH-C14S | nh-c14s 1.0.2 | 原配 NF-A14 下置。转动鳍片、支撑、风扇和热管，扣条及锁座留在主板上 |
-| Kingston ValueRAM DDR5-5600 | kvr56u46bs8-16 1.0.1 ×2 | 两条 16 GB，模组高 31.25 mm，装入后顶边距板面 33.25 mm |
-| Samsung 990 PRO 2TB | s990-2tb-bare 1.0.1 | 标准裸板，M2_1 |
-| NVIDIA GeForce RTX 5070 FE | geforce-rtx-5070-fe 1.0.0 | 采用公版双槽，直接插入主板。芯片功能区资料的等级见单品 |
-| Corsair SF1000 | corsair-sf1000 1.0.0 | 2024 SFX，固定座和模组线出线空间分别复核 |
+![The original study with a 180° cooler rotation, bottom-mounted NF-A14 and XPANDER card](images/c14s-demo.png)
 
-### 如何读间距
+| Package in this study | Conditions |
+| --- | --- |
+| `formd-t1-reference` 1.0.3 | V2.1, two direct slots, side fan bracket removed. Keep the separate rail and mesh. Test upper and lower AC inlets. |
+| `mpg-z890i-edge-ti-wifi` 1.0.1 | Reference mounting holes, rear I/O, socket, RAM, PCIe and 5-in-1 XPANDER. |
+| `core-ultra-5-225f` 1.0.0 | LGA1851. Internal illustrations may use related products as references. |
+| `nh-c14s` 1.0.2 | NF-A14 underneath. Fins, supports, fan and heat pipes rotate while mounting hardware stays on the board. |
+| `kvr56u46bs8-16` 1.0.1 × 2 | 16 GB each, 31.25 mm tall, top edge 33.25 mm above the board when installed. |
+| `s990-2tb-bare` 1.0.1 | Bare 990 PRO 2 TB in M2_1. |
+| `geforce-rtx-5070-fe` 1.0.0 | Reference dual-slot card in the motherboard. See the atlas for evidence grades. |
+| `corsair-sf1000` 1.0.0 | 2024 SFX. Check both the fixed bracket and modular cable space. |
 
-| 对象 | 模型结果 | 解释 |
-| --- | --- | --- |
-| XPANDER 与散热器 | 反装 18.86 mm | 原配下置风扇，弯管朝内存。正装时风扇与竖卡相交，支撑结构还碰到供电区及 I/O 罩。单独取下竖卡不能消除其余交线 |
-| DIMMA1 / DIMMB1 与散热器 | 2.89 / 11.52 mm | 分别由支架至 PCB 与芯片近点量得。换用高马甲内存会另算限高 |
-| 主板板边与 SF1000 | 15.00 mm | 按实际支架及铜柱落位。此前以电源包络紧贴主板计算，误报约 2.88 mm 重叠 |
-| 竖卡突出件与 SF1000 | 12.01 mm | 取 XP_TRIM 与电源外廓的横向间距，模组出线还有约 52.75 mm 空间 |
-| 散热器和机箱 | 115 / 115 mm | 名义限高无余量。模型中至主侧网约 2.14 mm，至侧梁约 1.88 mm。侧面装风扇架时需要重新核对 |
-| 后框中筋和风扇角垫 | 两处接触待核 | 交线沿 Z 跨约 0.995 mm。软胶的压缩量、支架公差和振动余量需实测 |
-| 后框交流入口和鳍片 | 上下装法均有交线 | 上置集中到冲压折边，交线沿 Z 跨约 1.41 mm。该跨度只描述交段所占范围，不能当作穿透深度。原厂安装资料未给出包胶剖面 |
-| 板背 M2_3 与托盘网孔 | 最近约 0.15 mm | 无限平面近似为 −0.10 mm，实际冲孔网格间存在小间隙，标为临界待核 |
-| 5070 FE 供电口 | 沿插头轴线约 19.32 mm 到侧网（按当前 PCIe 座高和 45° 出口测量） | 该量不含线束和弯折。核对电源线插头、走线及显卡实物修订 |
+### Reading the measurements
 
-以上均为模型计算，未做实物试装、热测试或布线验收。装机台保留有交线的装法供复核，检查项目会随选择变化。换成规格型 225T 时会按外廓优先避开竖卡，界面不再显示 225F 的精确距离。沿用截图中较高的 ROG 幻刃条会触发下置风扇限高，和竖卡是否装入是独立的判断。
+| Pair | Modeled result and limits |
+| --- | --- |
+| XPANDER and cooler | 18.86 mm with the heat pipe bends toward RAM, fan below. In the original orientation the fan intersects the card, and supports reach the VRM and I/O cover. Removing the card alone leaves those contacts. |
+| DIMMA1 and DIMMB1 | 2.89 and 11.52 mm respectively, measured to the PCB and nearby chips. Taller heat spreaders change these results. |
+| Board edge and PSU | 15.00 mm using the bracket and standoffs. A flush envelope previously suggested a false overlap of about 2.88 mm. |
+| Riser trim and PSU | 12.01 mm laterally between XP_TRIM and the PSU envelope. About 52.75 mm remains for the modular cable exit. |
+| Cooler and case | 115 mm in a nominal 115 mm space. The model leaves about 2.14 mm to the mesh and 1.88 mm to the rail. Recheck with a side fan bracket. |
+| Rear rib and corner pads | Two potential contacts span 0.995 mm in Z. Pad compression, bracket tolerance and vibration require measurement. |
+| AC inlet and fins | Both positions show intersections. The upper position spans about 1.41 mm in Z at the folded lip. This is the extent of the contact region. Penetration depth and the molded plug profile remain unknown. |
+| Rear M2_3 and tray | Approx. 0.15 mm at the perforated mesh. An infinite plane gives −0.10 mm. Treat this as borderline. |
+| 5070 FE power outlet | About 19.32 mm to the mesh along the plug axis at 45°. Account separately for the harness, cable bend and hardware revision. |
 
-[Noctua 朝向说明](https://www.noctua.at/en/support/faqs/in-which-orientation-should-noctua-coolers-be-installed) 及[安装手册](https://cdn.noctua.at/media/noctua_nh_c14s_manual_en_web.pdf?download=true)用于判断方向与扣具。[主板兼容表](https://www.noctua.at/en/compatibility/by-components/motherboards/msi-mpg-z890i-edge-ti-wifi)与 [MSI 规格](https://www.msi.com/Motherboard/MPG-Z890I-EDGE-TI-WIFI/Specification)说明板级条件。[机箱规格](https://formdt1.com/products/t1ref)列出 SFX、115 mm 限高及 5070 FE 支持。[机箱手册 P8–10](https://cdn.shopify.com/s/files/1/0829/9839/5198/files/20250415_FT2.1_REFManual_V2_HY_C.pdf?v=1744687965#page=9)用于定位固定座和后框安装方向。保留 [NVIDIA 手册](https://www.nvidia.com/content/geforce-gtx/geforce-rtx-5070-user-guide-r2.pdf#page=2)的安装外廓与机箱限值差异，分别检查实体卡、外廓及接头。
+These are geometric checks. Physical assembly, temperature and wiring have not been validated here. A specification-only CPU such as the 225T uses envelope estimates and drops 225F measurements. Tall ROG Arcana memory can hit the lower fan independently of the XPANDER.
 
-## 实现和复测
+[Cooler orientation](https://www.noctua.at/en/support/faqs/in-which-orientation-should-noctua-coolers-be-installed) · [Cooler manual](https://cdn.noctua.at/media/noctua_nh_c14s_manual_en_web.pdf?download=true) · [Noctua compatibility](https://www.noctua.at/en/compatibility/by-components/motherboards/msi-mpg-z890i-edge-ti-wifi) · [MSI specifications](https://www.msi.com/Motherboard/MPG-Z890I-EDGE-TI-WIFI/Specification) · [Case specifications](https://formdt1.com/products/t1ref) · [Case manual pp. 8–10](https://cdn.shopify.com/s/files/1/0829/9839/5198/files/20250415_FT2.1_REFManual_V2_HY_C.pdf?v=1744687965#page=9) · [GPU manual](https://www.nvidia.com/content/geforce-gtx/geforce-rtx-5070-user-guide-r2.pdf#page=2)
 
-- 客户端读取独立模型包、安装基准及 `rig.example`。装机台、清单导出、试装工具和公开站共用 `@partscope/fit`。原位旋转绕冷板接触中心，后架翻转按机箱指定的安装位进行。主板、插槽和电源不跟着散热器旋转。
-- 工位发布时通过 three-mesh-bvh 计算原模三角形的交线、分离接触区及最近点。主板或机箱版本不匹配、内存变动、冷板基准改变、替换风扇时舍弃相应旧数据。外廓避让仅作估计。清单记录显式方向和包版本。网页不会在每次拖拽时重做离线计算。
-- 在工程根目录用 `npm run test:rig` 复现反装、切换入口、正装、取下竖卡、撤销、刷新、导出、窄屏界面和规格 CPU 的检查。设 `PS_URL` 可改测试地址，末尾保留斜杠。Chrome 需可用。
-- 重新测量时将导出文件另存为 `build.json`，在源码项目根目录执行下面的命令。它使用当前已启用模型，始终复核装入竖卡和原配风扇时的全部已登记方向与后框位置。报告中每个位置分别记录，不会改动已安装模型。涉及工位候选时见[工位步骤](partscope-modeling/references/cooler.md)。
+## Reproduce the study
 
-```powershell
+The viewer, export, fit tools and public site share `@partscope/fit`. The cooler rotates around the cold plate center. Rear mounts use the frame defined by the case. The board, slots and PSU stay fixed. Workstation publication uses three-mesh-bvh to measure triangle intersections, connected contact regions and nearest points. A changed board, case, RAM, fan or contact plane invalidates affected results. The viewer can fall back to an envelope estimate. Exported configurations retain orientation and versions.
+
+Use `npm run test:rig` in the app checkout for the demo checks. Set `PS_URL` with a trailing slash if needed. With the matching library enabled, export the build to `build.json` and run
+
+```sh
 node apps/workshop/tools/ps-mating.mjs --id nh-c14s --config build.json --out fit-review.json
 ```
 
-## 影棚和神光同步
+This checks registered orientations and rear mounts with the expansion card and stock fan. Reports are separate from installed models. See the [cooler guide](partscope-modeling/references/cooler.md) for staged candidates.
 
-「影棚灯光」控制摄影棚曝光、灯位与画质，可让支持 RGB 的设备整机同步、沿用单件设置或单独关闭。设备按真实登记的灯组参与，未建灯组的零件保持原状。这是浏览器内的灯光模拟。演示默认的猫头鹰风扇与 ValueRAM 本身无灯，测试灯光可换用带灯光区域的主板、内存、显卡或风扇。
+## Studio lighting
 
-- Three.js 原生材质、预过滤 HDR 环境、PCF 阴影、一盏方向光和六个矩形光源共用造型光。桌面静帧最多 8 次累积，最高 4096 阴影图和 4 倍 MSAA，取决于硬件。斜视采用 65 mm 等效焦距，测量和正投影视角维持平行投影。
-- 自定义着色器用屏幕深度计算接触遮蔽、近场间接色和受控光晕。HDR 线性结果经 ACES 和 sRGB 输出。屏幕外间接光与遮挡仍靠环境和模型近似。轻量画质单独限制分辨率和采样。
-- 支持的浏览器在独立渲染线程和 OffscreenCanvas 装配。选件先响应，异步资源按选择批次提交，丢弃过期结果。适时回收上一批材质、几何和纹理，闲置的共享线程延时约 25 秒释放。不支持时回到主线程。首帧编译、解码、显存和设备性能仍可能影响流畅度。
+Adjust exposure, lights and quality in the lighting panel. Synchronize RGB groups, keep their individual settings or turn them off. The stock Noctua fan and ValueRAM have no RGB groups. Test with a supported lit device.
 
-## 电源
+The renderer uses Three.js materials, filtered HDR, PCF shadows, a directional light and six area lights. Desktop stills can use up to eight samples, a 4096 shadow map and 4× MSAA depending on the device. Oblique views use a 65 mm equivalent lens. Measurement views use parallel projection. Screen-space contact shading and bloom feed ACES and sRGB output. Offscreen lighting and occlusion are approximate.
 
-打开 [Corsair SF1000](http://127.0.0.1:5230/#corsair-sf1000)、[FSP HYDRO Ti PRO 1000W](http://127.0.0.1:5230/#fsp-hydro-ti-pro-1000w)、[长城猎金 K10MT 1050W](http://127.0.0.1:5230/#greatwall-k10) 或 [海韵 PRIME TX-1600 Noctua Edition](http://127.0.0.1:5230/#prime-tx-1600-noctua-edition)。进入「电源架构图」可点节点、高亮路径、切换主路与待机路，并对照不同架构。四款分别有 14、14、13、14 个节点。16 个对照示例覆盖输入与 PFC、隔离变换、输出与待机。通用示例和各机型的图分开呈现。图中标明来源与推定范围，未获实物板图时不据此认定器件坐标或具体连线。
+Supported browsers use a worker and OffscreenCanvas. Asset batches follow the latest selection. Stale batches are discarded and old resources released. Idle shared workers can take about 25 seconds to stop. Main-thread fallback, shader compilation, decoding and GPU memory can affect responsiveness.
+
+## PSU diagrams
+
+Try [SF1000](http://127.0.0.1:5230/#corsair-sf1000), [HYDRO Ti PRO](http://127.0.0.1:5230/#fsp-hydro-ti-pro-1000w), [K10MT](http://127.0.0.1:5230/#greatwall-k10) or [PRIME TX-1600 Noctua Edition](http://127.0.0.1:5230/#prime-tx-1600-noctua-edition). Select a node to trace a main or standby path. The four diagrams have 14, 14, 13 and 14 nodes. Sixteen comparison examples cover input and PFC, isolation, output and standby. Diagrams identify inferred elements. Board positions and actual traces require separate evidence.

@@ -1,10 +1,12 @@
-# 背插主板与机箱托盘
+# Rear connectors and motherboard trays
 
-装机台以毫米计算。仅含 `rig.info.rules.frame.rearConnectors` 的主板启用此检查。先核对板型，再分别判断插座本体和线头。判定结果在 `evaluate(...).fit.rearConnectors`，页面通过普通兼容性列表显示。
+**English** · [简体中文](rear-connectors.zh-CN.md)
 
-## 主板端记录插座与直出包络
+The builder evaluates boards that declare `rig.info.rules.frame.rearConnectors`. It checks the form factor, the connector body and the straight plug envelope separately. See `evaluate(...).fit.rearConnectors` or the compatibility list. All dimensions are in millimeters.
 
-在 PCB 元件面左上角设原点，X 向右，Y 向下，Z 向元件面。以零件的实测投影登记 `box`，包含锁扣。以插合面中心登记 `at`。从插合面向后直出的线头包络 `straight` 用同一坐标系，锁扣较宽时单独加宽。以下为测试尺寸。
+## Board data
+
+Use the upper left corner on the component side of the PCB. X points right, Y down and Z toward the components. Include the latch in `box`. Set `at` to the center of the mating face. Extend `straight` toward the rear, allowing for a wider latch. The values below are test data.
 
 ```json
 {
@@ -18,11 +20,11 @@
 }
 ```
 
-没有配套线头测量时可省略 `straight`，或加 `grade: "inferred"` 表示试算。背插板自己的 `frame.trayWindows` 仅为开孔建议，不参与机箱证据判定。暂只自动评估已注册、无平面旋转且沿 −Z 出线的插座。其他方向或缺少基准时提示核实。
+If the plug is unmeasured, omit `straight` or mark it `grade: "inferred"`. A board's `frame.trayWindows` only suggests where openings should go. Automatic evaluation currently requires a registered frame with no in-plane rotation and connectors exiting along −Z. Other cases need review.
 
-## 机箱端登记通孔
+## Chassis data
 
-`chassis.json` 的 `mounts.board` 可附以下字段。坐标为机箱绝对坐标，Y 向上。只录入扣除包边、胶圈和局部挡边后的通透区域。
+Inside `chassis.json` add the following fields to `mounts.board`. Use absolute chassis coordinates with Y pointing up. Measure usable openings after subtracting hems, lips and grommets.
 
 ```json
 {
@@ -33,15 +35,15 @@
 }
 ```
 
-- `trayZ` 是托盘靠近主板的表面。窗口的二维 `min/max` 表示 XY 投影。相邻矩形可拼合，中间保留金属筋时不能跨越。
-- `trayWindows` 应覆盖有效的整套开孔。缺少可靠完整表时省略该字段，结果为待核。显式空数组 `[]` 表示已确认的实心托盘。不能用空数组代替缺失数据。
-- `backZ` 可登记该窗口背后的局部固定限位。与机箱 `sideInnerZ.negative` 同时存在时取更靠近主板的一面。没有侧板数据时，局部限位须覆盖整个待测投影，才计算直出距离。
+- `trayZ` locates the surface facing the board. The XY rectangles may touch. Preserve any metal between them.
+- Supply the complete usable set of `trayWindows`. Omit it when evidence is incomplete. An empty array `[]` explicitly confirms a solid tray.
+- `backZ` describes a local obstruction. If `sideInnerZ.negative` also exists, take the nearer limit. Without a side panel reference, local limits must cover the whole projected area before calculating clearance.
 
-铜柱承托面加实际板厚得到 PCB 正面 Z。插座穿过托盘的投影必须被窗口并集完整覆盖，直出段穿过托盘时另检线头。直出余量等于插合面至后侧限位的距离减去线头所需长度。已确认的本体冲突使主板及其依赖件退出装机位置。线头冲突单独报告，避免一个选配接口影响整板位置。推定线头只提示核实。卡扣操作、线缆弯折及其余走线障碍仍需另检。
+The standoff bearing surface plus board thickness sets front Z. The union of windows must contain the full body projection where it crosses the tray. Check the straight plug segment separately. Subtract the required straight length from the distance between the mating face and the rear limit. A confirmed body collision unplaces the board and its dependents. Plug conflicts stay local to the affected connector. Estimated plugs trigger a review. Check latch access, bends and cable routing independently.
 
-## 复核
+## Regression
 
-从项目根目录执行 `node --test apps/workshop/tests/skill-rear-connectors.test.mjs`。测试覆盖坐标反转、板厚、完整开孔、孔间窄筋、局部深度、缺证回退及普通主板。
+Run `node --test apps/workshop/tests/skill-rear-connectors.test.mjs` at the repository root. It covers axis reversal, PCB thickness, complete windows, narrow ribs, local depth, missing data and conventional boards.
 
-以当前工位的 B850M AORUS STEALTH ICE 配合 MasterFrame 400 Mesh 和 FLP02 试算，均缺完整开孔表。对 21 个插座逐个核对侧板上限，最紧的 SATA3_0 按约 24.4 mm 的推定线头，分别剩约 13.01 mm 与短约 1.35 mm。两者保留待核。仅在内存中给两台机箱注入六处测试开窗时，21 个插座全通过，改成实心托盘时 21 个全受阻。真实机箱资料未改动。这组数值不能作为机箱兼容承诺。
+In the reference test with B850M AORUS STEALTH ICE, neither MasterFrame 400 Mesh nor FLP02 had complete tray data. Of 21 connectors, SATA3_0 was tightest. Its estimated 24.4 mm plug left about +13.01 mm and −1.35 mm respectively against panel limits alone. Both results require review. In memory, six synthetic openings passed all 21 bodies and a solid tray blocked all 21. These fixtures leave real chassis data unchanged.
 

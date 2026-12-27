@@ -1,29 +1,33 @@
-# CPU 散热器工位
+# CPU coolers
 
-独立冷排、冷头转向与水管按 [可调机架与装配推理](mounting.md) 取证、试装并留存反例。
+**English** · [简体中文](cooler.zh-CN.md)
 
-固定工位品类用 `cooler`。图鉴和装机台使用 type 8。先读总纲、公共件、材质、风扇及机箱章节。复用四步工序，保留产品修订、扣具套件和主板版本。机箱风扇作为独立品类，原配扇同时保留在散热器的实装模型内。
+Use category `cooler`, type 8 in the atlas and builder. Review [mounting](mounting.md), [fans](fan.md), [chassis](chassis.md) and [materials](materials-and-ux.md). Preserve the cooler revision, mounting kit, board revision and factory fan configuration. Give replacement fans independent identities.
 
-## 一、查明交付的实际配置
+## Identify the configuration
 
-- 分清名称接近的型号、扣具更新、顶部或下置风扇、原配或换扇。以厂商三视图、风扇和扣具说明、主板兼容清单、机箱手册及同版装机照片分别核对。记录投影、可读尺寸、安装方向、限制和来源。注意表格里说明的外伸方向、拆卸条件和风道。
-- 列出接触平面、主板安装孔、扣具、内存、后置 I/O、VRM、上边缘、竖卡、机箱加强梁、可拆托架、交流入口、侧板和显卡供电口。区分名义限高、几何净距、插拔行程和软线弯折空间。查不到的孔位或包胶剖面标为估计。
-- 搜索公共件并在工作记录中列明命中的版本和适用性。风扇、标准螺钉、垫圈、夹具、四针座都要查。对不上则按尺寸图补公共件或单独建模，保留复用依据。
+Check orthographic drawings, fan and bracket instructions, board support list, case manual and installed photos. Separate similar variants and updated kits. Record upper or lower fans, projection, airflow, required removals and supported directions. Match fans, screws, washers, clips and four-pin sockets in the shared library by dimensions and version.
 
-## 二、配准与装配计划
+Check the cold plate, board holes, rails, DIMMs, rear I/O, VRM, board edge, vertical cards, case beams, detachable brackets, AC inlet, side cover and GPU plug. Record nominal height, solid clearance, insertion travel and bend space individually. Label hidden profiles and unmeasured holes.
 
-- GLB 用米，装机参数用毫米。以冷板接触面中心为基准核对相对 IHS 高度和偏置，用正视、侧视和俯视三向配准。逐方向核对热管走向、鳍片缺口、铜底偏置、支撑柱和首尾片回折。避免把散热器包围盒中心当成旋转轴。
-- `rig.json` 填写 `info.size`、`sockets`、`contact`、`offset`、`zones` 和有安装依据的 `mountTurns`。0 和 2 分别表示原位和绕冷板法线转 180°。方向来源写入 `orientationUrl`。将随板固定的扣条和螺母列入 `fixedParts`，锁紧压桥和塔身随冷板转。列出 `fanParts`、`clipParts`、`fanCenter`。仅在有依据时登记 `swapMount`。
-- `fitHidden` 仅登记脱离图鉴预摆姿态的软线和实际不在该装法内的附件。不得为消除碰撞隐藏角垫、卡扣、鳍片、后框、扩展卡等实物。标明哪个支架按手册拆下，哪些梁必须留下。完整的 `example` 应包含主板、处理器、内存及数量、系统盘、显卡、电源、机箱、散热器、方向和扩展卡状态。
+## Register the contact plane
 
-## 三、几何、材质和交互
+Use meters in GLB and millimeters in assembly data. Center the pivot on the cold plate contact face. Verify IHS offset from the front, side and top. Compare heatpipe bends, fin cutouts, copper base, posts and folded returns in every allowed orientation.
 
-- 按照片和机械图建接触铜底、镀层、实心热管弯段与封端、鳍片间隙、翻边、避位、支撑柱、压梁、弹簧螺钉、绝缘垫片、板背紧固件、风扇及钢丝扣。逐一确认风扇进风面、叶片弯扭、轮毂、减震脚、螺孔、引线、插头防呆。保留完整外形和实际扇厚。
-- 按总纲区分镀镍、拉丝、冲压铝、弹簧钢、玻纤增强塑料及软胶。字标用可读出处重排或矢量重绘。单品、拆件和装机共用结构与材质，减面版保持轮廓、最薄折边和碰撞关键面。勾对交互分组、爆炸方向、特写和来源。水冷产品另核对泵、冷头、管路、接头、螺距、端室及风扇堆叠，缺少可变管路实装依据时明确未覆盖。
+- In `rig.json` record `info.size`, `sockets`, `contact`, `offset`, `zones`, `mountTurns` and `orientationUrl`. Turns 0 and 2 mean original and 180° about the plate normal.
+- Put board-fixed rails and nuts in `fixedParts`. Move the clamping bridge and cooler with the plate. Define `fanParts`, `clipParts` and `fanCenter`. Add `swapMount` only for documented mounts.
+- Limit `fitHidden` to display-only flexible leads and accessories actually removed for that installation. Retain clips, rubber pads, fins, rear frames and expansion cards. Record required removals.
+- Supply an `example` with board, CPU, memory and count, boot drive, GPU, PSU, case, cooler, orientation and expansion card state.
 
-## 四、并排复核各安装方向
+## Model each interface
 
-在 `apps/workshop` 下用工位文件或启用中的模型编号复测。命令示例中的文件名换成当前工件和装机台导出清单。
+Build the base and plating, pipe bends and sealed ends, fin gaps and returns, supports, bridge, spring screws, insulating washers, rear fasteners, fans and wire clips. Check blade twist, inlet, hub, pads, holes, lead and key. Distinguish plated nickel, brushed or stamped aluminum, spring steel, reinforced plastic and rubber. Preserve thin bends, silhouettes, critical faces, materials, grouping and close-ups in the assembly representation.
+
+For liquid cooling check the pump, cold plate, paired fittings, tubes, hole pitch, tanks and fan stack. Register the radiator independently and declare any unsupported variable routing.
+
+## Compare orientations
+
+Run from `apps/workshop` with a candidate and the active package. Substitute the current order and exported build.
 
 ```powershell
 node tools/ps-mating.mjs products/23-noctua-nh-c14s/product.json --config build.json --out trial-check.json
@@ -31,6 +35,8 @@ node tools/ps-mating.mjs --id nh-c14s --config build.json --out active-check.jso
 node tools/ps-rig.mjs products/13-formd-t1-reference/product.json --config build.json --out case-check.json
 ```
 
-- 前两条用同一套网格工具扫所有允许方向、所有已配准的后框装法及原装风扇。测量时装入板载扩展卡，记录交线和内存各槽的最近点。第三条补查指定机箱、侧面风扇、水排和其他硬件。留存模型版本、复测命令、剖面和装配截图。工位内的首次检查用本地候选，发布复核后再复测活动包。
-- 交线范围是相交三角形交段的坐标范围。不得把跨度写作穿透深度，也不能用软胶可压缩推定硬件可无条件装入。分列可验证间距、明确相交及实物待核项。更换板型、风扇、内存、机箱或产品版本时重新验证相应数据。
-- 装机台实际切换方向和扩展卡，检查风扇随塔身、扣条留在主板、镜头高亮、过渡、导出、刷新与撤销。选择机箱另一个后板装法时，确认显示与测量同步变动。实物兼容表和软件曲面检查各自保留边界。单品可独立验收，整机有待核项时保留提示。
+The first two commands compare permitted turns and registered rear configurations. Include the board's expansion module. Save intersections and nearest points for each DIMM. The final command checks the selected chassis and surrounding parts. Record package versions, section views, commands and screenshots.
+
+The span of intersecting line segments describes their coordinate range. Measure penetration separately. Report clearances, intersections and real-world uncertainties, including pad compression. Repeat on relevant hardware changes.
+
+Switch orientation, rear panel and expansion card in the builder. Verify fans follow the tower, mounting rails stay on the board, and camera, measurements, export, reload and undo agree. Report manufacturer support and geometric results independently.

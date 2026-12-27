@@ -1,4 +1,18 @@
-# PartScope · 授权范围
+# PartScope · Licensing and credits
+
+Copyright PartScope contributors. Original application code and tools use [GNU AGPL v3](LICENSE) (`AGPL-3.0-only`). If users interact with your modified version over a network, provide a prominent way for them to obtain its corresponding source at no charge under section 13. Update the source link when you deploy.
+
+Original models in the separate [PartScope Models library](https://github.com/PartScope/PartScope-Models) use CC BY-SA 4.0. The software license leaves the terms of models, user imports and third-party dependencies unchanged. Keep the credits and licenses for library parts, fonts and lighting assets.
+
+Product names and trademarks identify compatible hardware and belong to their respective owners. Linked images, manuals and videos remain subject to their own terms.
+
+The public web build includes the program license (`LICENSE.txt`), web and font credits (`NOTICE.txt`) and compiled dependency notices (`THIRD-PARTY.md`). Choose **Open source & community** for the source corresponding to the running build. For workshop-only materials see `apps/workshop/licenses/`, `apps/workshop/lib/type/` and `apps/workshop/parts/kicad/LICENSE.md`.
+
+README images use renders by PartScope contributors under [CC BY-SA 4.0](https://github.com/PartScope/PartScope-Models/blob/main/LICENSE). The cover combines the [MPG Z890I](https://github.com/PartScope/PartScope-Models/tree/main/models/board/mpg-z890i-edge-ti-wifi) with the [Core Ultra 5 225F](https://github.com/PartScope/PartScope-Models/tree/main/models/cpu/core-ultra-5-225f). Screenshots show the [G360](https://github.com/PartScope/PartScope-Models/tree/main/models/cooler/g360-atmos-ii-pro-gold) in the atlas and the [MasterFrame 400 assembly](https://github.com/PartScope/PartScope-Models/tree/main/models/chassis/masterframe-400-mesh-gold). See the [individual model credits](https://github.com/PartScope/PartScope-Models/tree/main/models/).
+
+---
+
+## PartScope · 授权范围
 
 Copyright PartScope contributors. 程序的原创源码及配套工具采用 [GNU AGPL v3](LICENSE)（SPDX `AGPL-3.0-only`）。如果修改本程序并让用户通过计算机网络与修改版交互，须按第 13 条向这些用户显著提供免费获取该运行版本对应源码的途径。部署改版时请同步更新界面中的源码链接。
 
@@ -7,3 +21,5 @@ Copyright PartScope contributors. 程序的原创源码及配套工具采用 [GN
 产品名和商标仅用于说明兼容的硬件，权利归各自权利人。第三方链接指向的图像、手册与视频不在本项目的开源授权范围内。
 
 公开站静态包附带程序许可 `LICENSE`、网页与字体声明 `NOTICE.txt` 和构建时汇总的依赖许可 `THIRD-PARTY.md`。可在「开源与共创」获取运行版本对应源码。工坊单独使用的文件另见 `apps/workshop/licenses/`、`apps/workshop/lib/type/` 和 `apps/workshop/parts/kicad/LICENSE.md`。
+
+README 配图使用 PartScope contributors 按 [CC BY-SA 4.0](https://github.com/PartScope/PartScope-Models/blob/main/LICENSE) 发布的渲染。封面将 MPG Z890I 与 Core Ultra 5 225F 组合排版。两张截图分别展示 G360 拆解与 MasterFrame 400 装机。各型号的署名见[模型源目录](https://github.com/PartScope/PartScope-Models/tree/main/models/)。

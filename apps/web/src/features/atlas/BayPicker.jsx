@@ -308,8 +308,8 @@ export function BayPicker({ picker }) {
           <p>{$t(seat.bank.label)}</p>
           {usage?.lanes > 0 && (
             <p>
-              {$t("已选")} {usage.drives.length} {$t("盘，目标 PCIe ×")}{$t(usage.lanes)}
-              {$t(Number.isFinite(usage.max) && '，背板 ×' + usage.max)}。
+              {$t('已选 ' + usage.drives.length + ' 盘，目标 PCIe ×' + usage.lanes +
+                (Number.isFinite(usage.max) ? '，背板 ×' + usage.max : '') + '。')}
             </p>
           )}
           {seat.tray.note && <p>{$t(seat.tray.note)}</p>}
@@ -325,7 +325,7 @@ export function BayPicker({ picker }) {
         {$t(picker.saved === false
           ? '浏览器未能保存，本次选择仅在当前页面有效。'
           : '仅保存在本机图鉴，不改动装机清单。')}
-        {$t("每位限装一块，主机链路和供电需另核对。")}
+        {' '}{$t("每位限装一块，主机链路和供电需另核对。")}
       </p>
     </section>
   )

@@ -44,6 +44,20 @@ async function file(path, src = join(projectRoot, path)) {
   if (!(await stat(src)).isFile()) throw Error('Expected a regular file ' + path)
   enqueue(path, path.endsWith('.cmd') ? command(await readFile(src, 'utf8')) : src)
 }
+async function addGuide(stem) {
+  for (const suffix of ['', '.zh-CN']) {
+    let text = await readFile(join(projectRoot, 'docs', stem + suffix + '.md'), 'utf8')
+    for (const ext of ['.md', '.zh-CN.md']) {
+      text = text
+        .replaceAll('](' + stem + ext + ')', '](README' + ext + ')')
+        .replaceAll(
+          '](processors' + ext + ')',
+          '](https://github.com/PartScope/PartScope/blob/main/docs/processors' + ext + ')',
+        )
+    }
+    enqueue('README' + suffix + '.md', Buffer.from(text))
+  }
+}
 async function walk(from, to, exclude = () => false) {
   const rows = (await readdir(from, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))
   for (const row of rows) {
@@ -85,10 +99,12 @@ if (type === 'source' || type === 'win') {
     await walk(join(projectRoot, rel), rel, sourceExclusions)
   for (const rel of [
     'README.md',
+    'README.zh-CN.md',
     'AGENTS.md',
     'LICENSE',
     'NOTICE.md',
     'CONTRIBUTING.md',
+    'CONTRIBUTING.zh-CN.md',
     'SECURITY.md',
     '.node-version',
     '.gitattributes',
@@ -163,12 +179,12 @@ if (type === 'site') {
   await walk(join(projectRoot, 'apps/web/dist-public'), 'site')
   await file('serve.mjs', join(projectRoot, 'tools/static-server.mjs'))
   enqueue('start.cmd', command('@echo off\ncd /d "%~dp0"\nnode serve.mjs 5231\nif errorlevel 1 pause\n'))
-  await file('README.md', join(projectRoot, 'docs/public-site.md'))
+  await addGuide('public-site')
 }
 if (type === 'packages') {
   const dir = resolve(opts.deliveries || join(projectRoot, 'deliveries'))
   await walk(dir, '', (path) => path.includes('.') && !path.endsWith('.psmodel') && path !== 'catalog.json')
-  await file('README.md', join(projectRoot, 'docs/install-models.md'))
+  await addGuide('install-models')
 }
 await mkdir(dirname(output), { recursive: true })
 const tmp = join(dirname(output), '.' + randomUUID() + '.tmp')

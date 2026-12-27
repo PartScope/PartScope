@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { sataFace } from '../packages/renderer/src/boards/board.js'
 import { chassisMarkers } from '../packages/renderer/src/boards/chassis-markers.js'
 import { assemblyProfile } from '../packages/renderer/src/boards/assembly-profile.js'
 import assert from 'node:assert/strict'
@@ -124,4 +125,19 @@ test('a measured point on a perforated tray retains its view, owner and independ
   assert.deepEqual(spot, { ...base, origin: at })
   assert.notEqual(spot.origin, at)
   assert.deepEqual(chassisMarkers(parts, { ...frame, markerOrigins: { tray: [9, 2, Infinity] } }), [base])
+})
+
+test('SATA hit rectangles respect independently keyed in-plane orientations', () => {
+  const d = {
+    sataAxis: [0, 0, 1],
+    sataAcross: [
+      [0, -1, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+  }
+  assert.deepEqual(sataFace(d, 0), { normal: d.sataAxis, across: [0, -1, 0], up: [1, 0, 0] })
+  assert.deepEqual(sataFace(d, 1), { normal: d.sataAxis, across: [0, 1, 0], up: [-1, 0, 0] })
+  assert.deepEqual(sataFace(d, 2), sataFace({ sataAxis: [0, 0, 1] }, 0))
+  assert.deepEqual(sataFace({}, 0), { normal: [1, 0, 0], across: [0, 1, 0], up: [0, 0, 1] })
 })

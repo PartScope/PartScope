@@ -1,3 +1,4 @@
+import { profileCheckKey } from './case-profiles.js'
 // A measurement tool. The radiator is never billed as an installed cooler.
 // Lengths include end tanks. A hose, fitting or offset port needs its own drawing.
 const url = (sku, size) =>
@@ -53,7 +54,7 @@ export function checkStack({ rows, v, config, unplaced, fit, add }) {
   const stack = sideStack(h, sample, matched ? f.thickness : 25)
   if (!stack) return
   reg.stack = stack
-  const known = rows.chassis.product?.sideChecks?.[stack.key]
+  const known = rows.chassis.product?.sideChecks?.[profileCheckKey(h, stack.key)]
   stack.surveyed = !!known
   stack.hits = (known || []).filter(
     (a) => !h.groups.looseCable.includes(a.id) || unplaced.has('psu') || !reg.psu,

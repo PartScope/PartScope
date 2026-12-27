@@ -1,5 +1,6 @@
 import { $t } from '@partscope/i18n'
 import {LanguageSwitch, useLocale} from '@partscope/i18n/react'
+import {atlasProfile,buildPath,buildRoute,catalogProfileId} from '../features/atlas/case-profile.js'
 import {useBayPicker} from '../features/atlas/BayPicker.jsx'
 import {productFinish} from '@partscope/fit/finishes'
 import {microscope,chipIndex} from '@partscope/renderer/microscopy'
@@ -34,8 +35,8 @@ const emptySelection={id:'',name:'PartScope',type:-1,parts:[],tags:[],specs:[]}
 const localKey=()=>location.hash.slice(1).split('/')[0]
 const Live=studio?React.lazy(()=>import('../features/live/Live.jsx')):null
 function currentArea(){
- const [a,id,tab,finish]=location.hash.slice(1).split('/')
- if(a==='build')return {area:'build',id,tab,...((id==='add'||id==='case')&&finish?{finish}:{})}
+ const [a,id,tab,finish,caseProfile]=location.hash.slice(1).split('/')
+ if(a==='build')return buildRoute(id,tab,finish,caseProfile)
  if(studio&&['live','progress','workshop'].includes(a))return {area:a==='progress'?'live':a,id:id||(a==='workshop'?'unify-x':'current'),tab}
  const item=byId(a),mate=id==='pair'&&byId(tab)
  if(id==='die'&&microscope(item)?.dies?.some(d=>d.id===tab))return {area:'catalog',id:a,die:tab}
@@ -66,7 +67,8 @@ function fromHash(){
  const h=location.hash.slice(1).split('/')
  if(!products.length)return [emptySelection,-1,0]
  const product=byId(currentArea().id)||products[0],k=h[1]==='die'?chipIndex(product,h[2]):Number(h[1])
- const selected=resolvePartId(product,k)
+ const index=resolvePartId(product,k)
+ const selected=atlasProfile(product,catalogProfileId(location.hash))?.blocked(index)?-1:index
  const n=/^p[1-9]\d{0,2}$/.test(h[2])?Number(h[2].slice(1)):0
  return [product,selected,resolveSite(product,selected,n)?.n||0]
 }
@@ -80,11 +82,21 @@ export default function App({revision,catalogPending}){
  const [route,navigate]=useState(currentArea)
  const inCatalog=route.area==='catalog'
  const finish=productFinish(p,location.hash.match(/\/finish\/([a-z][a-z0-9_-]*)$/)?.[1])
- const suffix=finish&&finish.id!==p.rig.finishes.default?'/finish/'+finish.id:''
+ const profileId=catalogProfileId(location.hash)
+ const caseLayout=React.useMemo(()=>atlasProfile(p,profileId),[p,profileId])
+ const finishSuffix=finish&&finish.id!==p.rig.finishes.default?'/finish/'+finish.id:''
+ const suffix=(caseLayout?.suffix||'')+finishSuffix
+ function chooseProfile(id){
+   const next=atlasProfile(p,id)
+   if(!next||next.active.id===caseLayout?.active.id)return
+   const part=next.blocked(selected)?-1:selected
+   history.replaceState(null,'',catalogPath(p,part,siteIndex)+next.suffix+finishSuffix)
+   setActive([p,part,siteIndex])
+ }
  function selectFinish(id){
    const next=productFinish(p,id)
    if(!next)return
-   history.replaceState(null,'',catalogPath(p,selected,siteIndex)+(next.id===p.rig.finishes.default?'':'/finish/'+next.id))
+   history.replaceState(null,'',catalogPath(p,selected,siteIndex)+(caseLayout?.suffix||'')+(next.id===p.rig.finishes.default?'':'/finish/'+next.id))
    navigate(currentArea())
  }
  const inQueue=route.area==='workshop'&&route.id==='crew'
@@ -194,7 +206,7 @@ export default function App({revision,catalogPending}){
  },[route.area,inQueue,p,locale])
  function select(item,filter=null,part=-1,n=0){
   if(!item){manage();return}
-  if(!item.parts[part])part=-1
+  if(!item.parts[part]||(item===p?caseLayout:atlasProfile(item))?.blocked(part))part=-1
   navigate({area:'catalog',id:item.id})
   setFiltered(filter);setActive([item,part,resolveSite(item,part,n)?.n||0]);setTab(0);writeModal('');setFull(false)
   const hash=catalogPath(item,part,n)+(item.id===p.id?suffix:"")
@@ -202,6 +214,7 @@ export default function App({revision,catalogPending}){
   document.querySelector('.workspace')?.scrollTo(0,0)
  }
  function setSelected(i,n=0){
+  if(caseLayout?.blocked(i))return
   setActive([p,i,resolveSite(p,i,n)?.n||0]);history.replaceState(null,'',catalogPath(p,i,n)+suffix)
  }
  function toggleFav(id){
@@ -217,7 +230,7 @@ export default function App({revision,catalogPending}){
   const link=location.href.split('#')[0]+catalogPath(p,selected,siteIndex)+suffix
   try{await navigator.clipboard.writeText(link);notify(selected>=0?'已复制部件链接':'已复制型号链接')}catch{setModal('share')}
  }
- const visibility=usePartVisibility(p,selected,setSelected)
+ const visibility=usePartVisibility(p,selected,setSelected,caseLayout)
  const review=p.verification,def=profileFor(p)
  const chosen=compare.includes(p.id),saved=favorite.includes(p.id)
  const {ref:track,prev,next,page,overflow}=usePager(p.id+'/'+list.map(row=>row.id).join(',')+'/'+route.area)
@@ -271,11 +284,11 @@ export default function App({revision,catalogPending}){
    <IconBtn title={$t("使用帮助")} className="help" onClick={()=>setModal('help')}><CircleHelp/></IconBtn>
   </aside>
   <main className="workspace" inert={!inCatalog||!!route.die}>
-   <ViewBoundary key={p.id+'@'+p._bundle?.version}><Stage visibility={visibility} plate={plate} bayPicker={bayPicker} pickedFinish={finish?.id} changeFinish={selectFinish} active={inCatalog&&!resolving&&!route.die} {...{p,full,setFull,selected,setSelected,siteIndex}}/></ViewBoundary>
-   <ProductInfo visibility={visibility} finish={finish?.id} plate={plate} choosePlate={choosePlate} bayPicker={bayPicker} products={products} variants={p.family?all.filter(x=>x.family===p.family):[]} {...{select,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def}}>
+   <ViewBoundary key={p.id+'@'+p._bundle?.version}><Stage caseLayout={caseLayout} chooseProfile={chooseProfile} visibility={visibility} plate={plate} bayPicker={bayPicker} pickedFinish={finish?.id} changeFinish={selectFinish} active={inCatalog&&!resolving&&!route.die} {...{p,full,setFull,selected,setSelected,siteIndex}}/></ViewBoundary>
+   <ProductInfo caseLayout={caseLayout} chooseProfile={chooseProfile} visibility={visibility} finish={finish?.id} plate={plate} choosePlate={choosePlate} bayPicker={bayPicker} products={products} variants={p.family?all.filter(x=>x.family===p.family):[]} {...{select,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def}}>
     {p.draft?<div className="actions reviewActions"><button className="primary" onClick={()=>location.hash='#live/'+p.id}>{$t("返回实时预览")}</button><button className="filter" onClick={()=>location.hash='#workshop/'+p.id+'/model'}>{$t("查看工单")}</button></div>:<div className="actions">
      <button className="primary" onClick={()=>chosen?setModal('compare'):toggleCompare(p.id)}>{chosen?<Check/>:<Plus/>}{$t(chosen?'查看对比台':'加入对比')}</button>
-     <button className="toBuild" title={$t("加入装机清单")} onClick={()=>{previous.current.catalog=location.hash||'#'+p.id;location.hash='#build/add/'+p.id+(finish?'/'+finish.id:'')}}><PcCase/>{$t("装机")}</button>
+     <button className="toBuild" title={$t("加入装机清单")} onClick={()=>{previous.current.catalog=location.hash||'#'+p.id;location.hash=buildPath('add',p.id,finish?.id,caseLayout)}}><PcCase/>{$t("装机")}</button>
      <IconBtn title={$t(saved?'取消收藏':'收藏此型号')} className={'save '+(saved?'saved':'')} onClick={()=>toggleFav(p.id)}><Heart fill={saved?'currentColor':'none'}/></IconBtn>
     </div>}
    </ProductInfo>

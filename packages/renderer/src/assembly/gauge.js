@@ -56,9 +56,10 @@ export function caseGauges(result) {
     }
   }
   if (reg.gpu) {
-    const dims = reg.riser
-      ? reg.riser.axes.map((a, i) => {
-          const start = reg.riser.corner
+    const seat = reg.riser || reg.rearDirect
+    const dims = seat
+      ? seat.axes.map((a, i) => {
+          const start = seat.corner
           const end = start.map((n, k) => n + a[k] * v.gpu.size[i])
           return {
             ...from(['卡长', '卡高', '卡厚'][i]),
@@ -337,12 +338,14 @@ export function dimensionLines(gauge, project, w, h) {
     .join('')
   return { labels, contour, contacts, holes: circles(gauge.points, 4), seats: circles(gauge.seats, 7) }
 }
-export function projectGauge(svg, gauge, camera, w, h, scale = 1) {
+export function projectGauge(svg, gauge, camera, w, h, scale = 1, rotation) {
   if (!svg || !gauge) return
   const lines = dimensionLines(
     gauge,
     (x, y, z) => {
-      const v = new Vector3(x, y, z).multiplyScalar(scale).project(camera)
+      const v = new Vector3(x, y, z)
+      if (rotation) v.applyQuaternion(rotation)
+      v.multiplyScalar(scale).project(camera)
       return [((v.x + 1) * w) / 2, ((1 - v.y) * h) / 2]
     },
     w,

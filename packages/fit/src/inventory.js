@@ -1,3 +1,4 @@
+import { caseProfile, caseProfiles, selectCaseProfile } from './case-profiles.js'
 import { productFinish } from './finishes.js'
 import { cardInterface } from './pcie.js'
 import { portMeasurements } from './installed-ports.js'
@@ -156,20 +157,27 @@ export function availablePlans(index) {
   const available = (config) =>
     roles.every((key) => !config[key] || index.groups[key].some((row) => row.id === config[key]))
   const samples = index.groups.chassis
-    .filter((row) => row.info.mounts && row.product?.rig?.example)
-    .map((row) => ({
-      name: row.name,
-      label:
-        (row.info.mounts.gpu.slots === 2 ? '双槽' : row.info.mounts.gpu.slots + ' 槽') +
-        (row.info.layout === 'direct' ? '直插' : '转接') +
-        ' · ' +
-        (index.lookup.get(row.product.rig.example.board)?.info.shape || row.info.formats[0]).replace(
+    .filter((row) => row.info.mounts)
+    .flatMap((row) => {
+      const modes = caseProfiles(row.info)
+      return (modes.length ? modes : [null]).flatMap((mode) => {
+        const h = selectCaseProfile(row.info, mode?.id)
+        const example =
+          mode?.example || (!mode || mode.id === h.profiles.default ? row.product?.rig?.example : null)
+        if (!example) return []
+        const config = mode ? { ...example, chassis: row.id, caseProfile: mode.id } : example
+        const shape = (index.lookup.get(config.board)?.info.shape || h.formats[0]).replace(
           /^Mini-ITX$/,
           'ITX',
-        ),
-      config: row.product.rig.example,
-      caseSample: true,
-    }))
+        )
+        const slots = h.mounts.gpu.slots
+        const label =
+          mode?.label ||
+          (slots === 2 ? '双槽' : slots + ' 槽') +
+            (h.layout === 'direct' ? '直插' : h.layout === 'bkb' ? '背面直插' : '转接')
+        return [{ name: row.name, label: label + ' · ' + shape, config, caseSample: true }]
+      })
+    })
   const seen = new Set()
   return [...presets, ...(index.demos || []), ...samples]
     .map((p) => ({ ...p, config: suggestedBuild(index, p.config) }))
@@ -187,10 +195,18 @@ export function availablePlans(index) {
       return true
     })
 }
-export function exampleFor(index, id, finish) {
+export function exampleFor(index, id, finish, profileId) {
   const row = index.lookup.get(id)
   if (row?.role !== 'chassis' || !row.info.mounts) return
-  const config = suggestedBuild(index, { ...row.product?.rig?.example, chassis: id })
+  const active = caseProfile(row.info, profileId)
+  if (profileId && profileId !== active?.id) return
+  const sample =
+    active?.example || (!active || active.id === row.info.profiles.default ? row.product?.rig?.example : null)
+  const config = suggestedBuild(index, {
+    ...sample,
+    chassis: id,
+    ...(active ? { caseProfile: active.id } : {}),
+  })
   const option = finish && productFinish(row.product, finish)
   if (option && option.id === finish) {
     const finishes = { ...config.finishes }
@@ -276,6 +292,30 @@ const ranges = [
   ],
   [
     'cooler',
+    'axp90-x47-full',
+    'Thermalright',
+    'AXP90-X47 FULL',
+    'https://www.thermalright.com/product/axp90-x47-full/',
+    // Stock TL-9015R adds 15 mm to the 32 mm copper heatsink.
+    {
+      size: [94.5, 95, 47],
+      sockets: ['AM5', 'AM4', 'LGA1700', 'LGA1851', 'LGA1200', 'LGA1151', 'LGA1150', 'LGA1155', 'LGA1156'],
+    },
+  ],
+  [
+    'cooler',
+    'axp120-x67',
+    'Thermalright',
+    'AXP120-X67',
+    'https://www.thermalright.com/product/axp120-x67/',
+    // 52 mm fin stack plus the stock 15 mm TL-C12015.
+    {
+      size: [123.5, 120, 67],
+      sockets: ['AM5', 'AM4', 'LGA1700', 'LGA1851', 'LGA1200', 'LGA1151', 'LGA1150', 'LGA1155', 'LGA1156'],
+    },
+  ],
+  [
+    'cooler',
     'l9i',
     'Noctua',
     'NH-L9i-17xx',
@@ -289,6 +329,32 @@ const ranges = [
     'NH-D9L chromax.black',
     'https://www.noctua.at/en/products/nh-d9l-chromax-black/specifications',
     { size: [95, 95, 110], sockets: ['LGA1700', 'LGA1851', 'AM5'] },
+  ],
+  [
+    'gpu',
+    'zephyr-rtx-4070-itx',
+    'ZEPHYR',
+    'GeForce RTX 4070 ITX Sakura Blizzard',
+    'https://www.zephyrsz.com/productinfo/2804695.html?templateId=1133605',
+    { size: [172, 123, 42], slots: 2, tgp: 200, gen: 4, gpu8: 1 },
+  ],
+  [
+    'gpu',
+    'galax-rtx-5080-shengren',
+    'GALAX',
+    'GeForce RTX 5080 圣刃',
+    'https://detail.zol.com.cn/2120/2119811/param.shtml',
+    // Bare card, excluding the retention tab. The two I/O openings in the
+    // mounted example (BV1kaFKeLE63) are independent of the 50 mm shroud.
+    {
+      size: [305, 125, 50],
+      slots: 2.5,
+      bracketSlots: 2,
+      tgp: 360,
+      gen: 5,
+      minimum: 850,
+      gpu16: 1,
+    },
   ],
   [
     'gpu',

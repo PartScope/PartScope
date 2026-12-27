@@ -4,6 +4,8 @@ import {ArrowLeft,ChevronRight,Search,MessageSquareText,Boxes,PanelRight,Check,X
 import products from '../../platform/data.js'
 import {registeredCase} from '@partscope/fit/riser'
 const TrialBuild=React.lazy(()=>import('../builder/Builder.jsx'))
+import {atlasProfile} from '../atlas/case-profile.js'
+import {CaseProfileNote} from '../atlas/CaseProfile.jsx'
 import {Stage} from '../atlas/Stage.jsx'
 import './trial.css'
 const DieLens=React.lazy(()=>import('../atlas/DieLens.jsx'))
@@ -55,11 +57,27 @@ export default function Trial({stream,seq,published}){
   request(0)
   return()=>{clearTimeout(wait);ctl.abort()}
  },[id,seq,stream.model?.hash,reload])
- const sandbox=React.useMemo(()=>registeredCase(p?.chassis)?{products:[...products.filter(x=>x.id!==p.id),{...p,rig:p.rig||products.find(x=>x.id===p.id)?.rig}],route:{id:'case',tab:p.id}}:null,[p])
+ const [choice,setChoice]=useState(null)
+ const sample=choice?.product===p?choice:undefined
+ const caseLayout=React.useMemo(()=>atlasProfile(p,sample?.id),[p,sample?.id])
+ // Keep cosmetic choices while the single-product stage is unmounted.
+ // The mechanical build always uses its original insert.
+ const pickedInsert=sample?.insert
+ const changeInsert=caseLayout?.inserts?insert=>setChoice({...sample,product:p,insert}):undefined
+ const pickedFinish=sample?.finish
+ const changeFinish=caseLayout?finish=>setChoice({...sample,product:p,finish}):undefined
+ const finishSuffix=pickedFinish&&pickedFinish!==p?.rig?.finishes?.default?'/finish/'+pickedFinish:''
+ const chooseProfile=id=>{
+  const next=atlasProfile(p,id)
+  if(!next||next.active.id===caseLayout?.active.id)return
+  if(next.blocked(selected))select(-1)
+  setChoice({...sample,product:p,id:next.active.id})
+ }
+ const sandbox=React.useMemo(()=>registeredCase(p?.chassis)?{products:[...products.filter(x=>x.id!==p.id),{...p,rig:p.rig||products.find(x=>x.id===p.id)?.rig}],route:{id:'case',tab:p.id,caseProfile:caseLayout?.active.id,finish:pickedFinish}}:null,[p,caseLayout,pickedFinish])
  const parts=p?.profile?.parts||p?.detail||[],query=normal(search)
- const inferred=parts.filter(c=>c.grade==='inferred'||c.level==='inferred').length
- const matches=parts.map((item,i)=>({item,i})).filter(({item})=>!query||normal([item.label,item.id,item.description,item.title].join(' ')).includes(query))
- const choose=index=>{select(index);if(mobile)expand(false)}
+ const inferred=parts.filter((c,i)=>!caseLayout?.blocked(i)&&(c.grade==='inferred'||c.level==='inferred')).length
+ const matches=parts.map((item,i)=>({item,i})).filter(({item,i})=>!caseLayout?.blocked(i)&&(!query||normal([item.label,item.id,item.description,item.title].join(' ')).includes(query)))
+ const choose=index=>{if(caseLayout?.blocked(index))return;select(index);if(mobile)expand(false)}
  const active=parts[selected]
  const focus=p?.profile?.targets||{}
  const anchors=p?.profile?[['CPU',focus.cpu],['芯片组',focus.pch],['M.2',focus.m2all],['内存',focus.ram],['后置 I/O',focus.io]]:
@@ -68,22 +86,23 @@ export default function Trial({stream,seq,published}){
   <header>
    <a href={'#live/'+id} aria-label={$t("返回实时预览")} title={$t("返回实时预览")}><ArrowLeft/>{$t("实时预览")}</a>
    <b title={$t(p?.name||name)}>{$t(p?.name||name)}</b><span>{$t("试装 · 第")} {$t(seq)} {$t("帧")}</span>
-   {published&&<a href={'#'+id} aria-label={$t("正式图鉴")} title={$t("在正式图鉴中打开此产品")}><Boxes/>{$t("正式图鉴")}</a>}
+   {published&&<a href={'#'+id+(caseLayout?.suffix||'')+finishSuffix} aria-label={$t("正式图鉴")} title={$t("在正式图鉴中打开此产品")}><Boxes/>{$t("正式图鉴")}</a>}
    <a href={'#workshop/crew/'+id} aria-label={$t("工位对话")} title={$t("与本工位沟通")}><MessageSquareText/>{$t("工位对话")}</a>
    {sandbox&&<button aria-label={$t(build?'查看机箱':'整机试装')} aria-pressed={build} onClick={()=>simulate(!build)}><Boxes/>{$t(build?'查看机箱':'整机试装')}</button>}
    {!build&&<button disabled={!p} aria-pressed={panel} aria-expanded={!!p&&panel} aria-label={$t("切换部件目录")} onClick={()=>expand(!panel)}><PanelRight/>{$t("部件目录")}</button>}
   </header>
   {error?<div role="alert" className="trial-load"><AlertCircle/><strong>{$t("交互试装暂时无法打开")}</strong><p>{$t(error)}</p>
    <button onClick={()=>refresh(v=>v+1)}><RefreshCw size={16}/>{$t("重新加载")}</button></div>:!p?<p className="trial-load" role="status">{$t("正在载入本帧分件和交互资料…")}</p>:build&&sandbox?<React.Suspense fallback={<p>{$t("正在装入当前帧…")}</p>}><TrialBuild key={seq} {...sandbox} revision={seq} trial/></React.Suspense>:<>
-   <Stage key={p.id} {...{p,selected,full,setFull}} setSelected={choose} onLens={open}/>
+   <Stage key={p.id} {...{p,selected,full,setFull,caseLayout,chooseProfile,pickedInsert,changeInsert,pickedFinish,changeFinish}} setSelected={choose} onLens={open}/>
    {panel&&<Tray mobile={mobile} close={()=>expand(false)}>
-    <h2><Boxes/>{$t("部件目录")}<small role="status">{search?matches.length+' / ':''}{parts.length}</small>
+    <h2><Boxes/>{$t("部件目录")}<small role="status">{search?matches.length+' / ':''}{caseLayout?.count??parts.length}</small>
      {mobile&&<button aria-label={$t("关闭部件目录")} className="trial-dismiss" onClick={()=>expand(false)}><X/></button>}
     </h2>
     <label><Search/><input ref={find} type="search" placeholder={$t("搜索部件、型号或位号")} aria-label={$t("搜索试装部件")} value={search} onChange={e=>{type(e.target.value);more(48);list.current.scrollTop=0}}/></label>
+    <CaseProfileNote profile={caseLayout}/>
     <div className="trial-shortcuts">{anchors.map(([label,k])=>{
      const i=parts.findIndex(q=>q.id===k)
-     return i>=0?<button key={k} aria-pressed={i===selected} title={$t(label)} onClick={()=>choose(i)}>{$t(label)}</button>:null
+     return i>=0&&!caseLayout?.blocked(i)?<button key={k} aria-pressed={i===selected} title={$t(label)} onClick={()=>choose(i)}>{$t(label)}</button>:null
     })}</div>
     {active&&<button className="trial-on" onClick={()=>choose(-1)} title={$t("取消选中")}><Check/>{$t(active.label)}<span>{$t("取消")}</span></button>}
     <div className="trial-list" ref={list}>

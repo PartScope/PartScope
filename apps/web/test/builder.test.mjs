@@ -159,9 +159,21 @@ test('5090 一体水冷保持双管原长、避开另一根管并坐落在顶部
  scene.group.traverse(o=>{if(o.name)parts.set(o.name.toLowerCase(),o)})
  const anchor=new T.Box3().setFromObject(parts.get('x16'),true).getCenter(new T.Vector3())
  const gpu={fitLoop:radiatorKit(parts,anchor)}
- for(const {id,board}of boards){
+ let seated=0
+ for(const {id,board,info}of boards){
   const config={board:id,chassis:'northxl',gpu:'waterforce'}
-  const pose=plan(run(config),{board,gpu},config).plan.gpu[0]
+  const result=run(config)
+  const positions=plan(result,{board,gpu},config).plan
+  // North XL only accepts a conventional front slot. A rear-direct board
+  // must leave both parts unseated instead of inventing a radiator pose.
+  if(info.pegMount?.kind==='rear-direct'){
+   assert.ok(result.unplaced.has('board')&&result.unplaced.has('gpu'),id)
+   assert.ok(result.issues.some(i=>i.level==='bad'&&i.keys.includes('chassis')&&i.keys.includes('board')&&i.keys.includes('gpu')),id)
+   assert.ok(!positions.board?.length&&!positions.gpu?.length,id)
+   continue
+  }
+  const pose=positions.gpu[0]
+  seated++
   gpu.fitLoop(pose)
   const at=v=>v.sub(anchor).applyQuaternion(pose.rot).add(pose.center)
   const rad=new T.Box3().setFromObject(parts.get('radiator'),true)
@@ -174,5 +186,6 @@ test('5090 一体水冷保持双管原长、避开另一根管并坐落在顶部
   const clearance=tubes[0].radius+tubes[1].radius+.5
   for(const pt of a)assert.ok(b.every(other=>pt.distanceToSquared(other)>clearance**2),id)
  }
+ assert.ok(seated>0,'check at least one physically seated radiator')
  scene.dispose()
 })

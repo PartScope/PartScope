@@ -1,3 +1,21 @@
+.stage[data-case-profile]:has(.coolingDock) .guide{display:none}
+@container (max-width:530px){
+ .stage[data-case-profile] .coolingDock{left:calc(50% + 10px);max-width:calc(100% - 132px);bottom:10px}
+ .stage[data-case-profile] .coolingDock>div{gap:2px}
+ .stage[data-case-profile] .coolingDock span{display:none}
+ .stage[data-case-profile] .coolingDock button{padding-inline:5px;line-height:1.25}
+ .stage[data-case-profile] .coolingDock>div:has(button[data-insert-id]:nth-of-type(2):last-child){flex-wrap:nowrap}
+ .stage[data-case-profile] .coolingDock button[data-insert-id]{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;text-wrap:balance}
+ .stage[data-case-profile] .coolingDock small{max-width:60px;padding-inline:1px;line-height:1.25;text-align:center}
+}
+@container (max-width:375px){
+ .stage[data-case-profile]:not(:lang(en)) .stageTop>.caseViews:has(>button:nth-child(7)){column-gap:0}
+ .stage[data-case-profile]:not(:lang(en)) .stageTop>.caseViews:has(>button:nth-child(7)) button{padding-inline:2px}
+}
+@container (min-width:740px){
+ .stage[data-case-profile] .coolingDock{display:flex;align-items:center}
+ .stage[data-case-profile] .coolingDock>div+div{margin:0 0 0 5px;border-top:none;border-left:1px solid #ffffff20;padding:0 0 0 5px}
+}
 .coolingDock{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:5;border-radius:12px;padding:5px;color:#e4edf5;max-width:calc(100% - 156px);width:max-content}
 .coolingDock>div{display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:12px;font-variant-numeric:tabular-nums}
 .coolingDock>div+div{border-top:1px solid #ffffff20;padding-top:5px;margin-top:5px}

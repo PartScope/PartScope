@@ -52,7 +52,8 @@ const count = (n, max) => Number.isInteger(n) && n > 0 && n <= max
 export function sockets(board) {
   const seats = board?.rules?.frame?.seats || {}
   const slots = Array.isArray(board?.expansionSlots) ? board.expansionSlots : []
-  if (!slots.length && board?.peg && seats[board.peg] && Number.isFinite(seats[board.peg].at?.[1])) {
+  const rear = board?.pegMount?.kind === 'rear-direct'
+  if (!rear && !slots.length && board?.peg && seats[board.peg] && Number.isFinite(seats[board.peg].at?.[1])) {
     // Standard rear opening pitch. Only the explicitly identified primary
     // x16 slot can be recovered from the legacy single-GPU datum.
     const y = seats[board.peg].at[1],
@@ -72,9 +73,42 @@ export function sockets(board) {
   const verified = slots.filter(
     (s) => token(s?.id) && count(s.position, 16) && [1, 2, 4, 8, 16].includes(s.mechanical),
   )
-  return verified.map((s) => ({ ...s, seat: seats[s.id] })).sort((a, b) => a.position - b.position)
+  return verified
+    .map((s) => {
+      const slot = { ...s, seat: seats[s.id] }
+      // Bank membership comes from the host registration, never from an
+      // unrelated vendor extension named "side" on a legacy slot.
+      delete slot.side
+      if (rear && (s.primary || s.id === board.peg)) {
+        slot.side = 'rear'
+        slot.disabled = '背面插槽仅登记了显卡直插位置'
+      }
+      return slot
+    })
+    .sort((a, b) => a.position - b.position)
 }
 export const slotCount = (info) => Math.max(1, Math.ceil(info?.slots || info?.size?.[2] / 20.32 || 1))
+export const gpuCoverCount = (info) => info?.removeSlots || info?.bracketSlots || slotCount(info)
+
+// The two opening banks can both start at window one. Share the actual
+// removal list across the renderer, cable keepouts and triangle review.
+export function expansionHidden(h, c, plan, assets, gpu, dims = []) {
+  const mount = h?.mounts?.gpu
+  if (!mount || !c) return []
+  const hidden = new Set()
+  const remove = (covers, key, first, span) => {
+    const locks = c.rearLocks?.[key]?.locks || []
+    const retain = new Set(locks.filter((l) => l.seated).flatMap((l) => l.screws))
+    for (const lock of locks) if (!lock.seated) for (const id of lock.screws) hidden.add(id)
+    for (const id of (covers || []).slice(first, first + span).flat()) if (!retain.has(id)) hidden.add(id)
+  }
+  const front = h.layout === 'bkb' ? mount.rearDirect?.frontCovers : mount.covers
+  for (const card of plan.aic || [])
+    if (front && assets[card.assetKey]) remove(front, card.slot, card.first, card.span)
+  if ((plan.gpu?.length && assets.gpu) || dims.some((item) => item.id === 'gpu'))
+    remove(mount.covers, 'gpu', c.firstSlot ?? 0, gpuCoverCount(gpu))
+  return [...hidden]
+}
 // One cover may span several sockets. Remove it once, only for a mounted card.
 export function slotCovers(slots, plan) {
   const used = new Set((plan.aic || []).map((p) => p.location))
@@ -96,29 +130,46 @@ export function cardConflict(s, info, layout, key) {
   const n = slotCount(info)
   if (s.position + n - 1 > layout.capacity) return '超出机箱挡片位'
   if (layout.lowProfile && info.profile === 'full' && !info.brackets?.low) return '机箱仅支持半高挡板'
-  if (info.length > layout.maxLength) return '长度超过当前扩展区上限'
+  const length = info.length ?? info.size?.[0]
+  if (length > layout.maxLength)
+    return '扩展卡长 ' + length + ' mm，当前扩展区限长 ' + layout.maxLength + ' mm'
   for (let i = s.position; i < s.position + n; i++) {
-    const conflict = layout.occupied.find((e) => e.position === i && e.key !== key)
+    const conflict = layout.occupied.find((e) => e.side === s.side && e.position === i && e.key !== key)
     if (conflict) return '第 ' + i + ' 挡已由' + conflict.name + '占用'
   }
   if (travelAt(s, info, layout)?.blocked) return '有效插入行程内无空位' + obstruction(s, info, layout)
+}
+function unavailableSlot(slots, info, state) {
+  // Rear PEG and front expansion windows can share number 1. Explain the
+  // front bank's actual limit when it is the only place an add-in card can go.
+  const front = slots.filter((s) => !s.disabled)
+  const reasons = new Set((front.length ? front : slots).map((s) => cardConflict(s, info, state)))
+  if (reasons.size === 1) return [...reasons][0]
+  return '没有可用的 PCIe 插槽或挡片位'
 }
 export function expansionLayout({ index, config, v, rows, add }) {
   const riser = riserPosition(v.chassis, config)
   const slots = sockets(v.board),
     mount = v.chassis?.mounts?.gpu
+  const rear = v.chassis?.layout === 'bkb' && mount?.rearDirect
+  const rearBoard = v.board?.pegMount?.kind === 'rear-direct'
   if (riser) for (const slot of slots) slot.disabled = '此机箱只登记了显卡转接座，未登记扩展卡直插位置'
+  if (rear && !rear.frontSlots)
+    for (const slot of slots) if (!slot.side) slot.disabled = '此布局没有正面扩展卡挡片位'
+  if (v.chassis && !riser && rearBoard !== !!rear)
+    for (const slot of slots) slot.disabled = '主板与机箱布局不匹配'
   const state = {
     boardKey: rows.board?.id + '@' + rows.board?.product?._bundle?.version,
     slots,
     cards: [],
     occupied: [],
-    capacity: mount?.slots,
-    lowProfile: mount?.lowProfile,
-    maxLength: v.chassis?.maxGpu,
+    capacity: rear ? rear.frontSlots : mount?.slots,
+    lowProfile: rear ? rear.frontLowProfile : mount?.lowProfile,
+    maxLength: rear ? rear.frontMaxLength : v.chassis?.maxGpu,
   }
   const claim = (key, name, pos, n) => {
-    for (let i = 0; i < Math.min(n, 16); i++) state.occupied.push({ key, name, position: pos + i })
+    const side = key === 'gpu' && rearBoard ? { side: 'rear' } : {}
+    for (let i = 0; i < Math.min(n, 16); i++) state.occupied.push({ key, name, position: pos + i, ...side })
   }
   if (v.gpu)
     claim(
@@ -130,7 +181,7 @@ export function expansionLayout({ index, config, v, rows, add }) {
             ?.position ||
             v.board?.primaryPosition ||
             1,
-      slotCount(v.gpu),
+      rearBoard ? gpuCoverCount(v.gpu) : slotCount(v.gpu),
     )
   const choices = cardList(config)
   for (const item of choices.slice().sort((a, b) => Number(!!b.slot) - Number(!!a.slot))) {
@@ -168,7 +219,9 @@ export function expansionLayout({ index, config, v, rows, add }) {
             : riser
               ? slots[0].disabled
               : !slot && !item.slot
-                ? '没有可用的 PCIe 插槽或挡片位'
+                ? rear && !rear.frontSlots
+                  ? '此布局没有正面扩展卡挡片位'
+                  : unavailableSlot(slots, info, state)
                 : cardConflict(slot, info, state)
     if (reason) {
       c.reason = reason
@@ -193,7 +246,7 @@ export function expansionLayout({ index, config, v, rows, add }) {
     )
       issue('check', slot.id + ' · 仅占位', '缺少安装基准，保留插槽和挡片，不显示悬空的卡。')
     else c.place = true
-    const wanted = mount && (mount.lowProfile ? 'low' : 'full')
+    const wanted = mount && (state.lowProfile ? 'low' : 'full')
     c.bracket = (wanted && info.brackets?.[wanted]) || null
     if (c.bracket)
       issue(
@@ -201,7 +254,7 @@ export function expansionLayout({ index, config, v, rows, add }) {
         c.bracket.label,
         '已换装' + (wanted === 'low' ? '半高' : '全高') + '挡片。' + c.bracket.detail,
       )
-    else if (!mount?.lowProfile && mount && info.profile === 'low')
+    else if (!state.lowProfile && mount && info.profile === 'low')
       issue('check', '半高挡片 · 核对固定高度', '当前卡带半高挡片，请核对是否有全高替换挡板。')
     for (const lead of Array.isArray(info.power) ? info.power : [])
       if (lead?.requiredFor?.length) {
@@ -225,7 +278,7 @@ export function expansionLayout({ index, config, v, rows, add }) {
       'note',
       ['board', ...(choices.length ? ['aic'] : ['gpu'])],
       '拆下 PCIe 插槽饰板',
-      '安装前先取下覆盖 ' + affected.join('、') + ' 的饰板。装机预览已自动移除，退出相应插槽后恢复。',
+      '安装前先取下覆盖 ' + affected.join('、') + ' 的饰板。装机预览会在卡片落位后移除对应饰板。',
       rows.board?.url,
       'board',
     )

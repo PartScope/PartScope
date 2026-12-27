@@ -138,7 +138,7 @@ export function keepFrame(mesh){
 
 // Inspect the final decoded asset, after vertex reordering and encoding.
 // 'low' includes intentional hard edges and is a review signal only.
-export function surveyFit(doc){
+export function surveyFit(doc,onZeroArea){
  let triangles=0,degenerate=0,back=0,low=0,area=0,nonUnit=0,invalid=0
  for(const mesh of doc.getRoot().listMeshes())for(const prim of mesh.listPrimitives()){
   if(prim.getMode()!==4)continue
@@ -157,7 +157,7 @@ export function surveyFit(doc){
    const x=dy*ez-dz*ey,y=dz*ex-dx*ez,z=dx*ey-dy*ex
    const len=Math.sqrt(x*x+y*y+z*z)
    if(!Number.isFinite(len)){invalid++;continue}
-   if(!len){degenerate++;continue}
+   if(!len){degenerate++;onZeroArea?.(mesh,prim,i/3);continue}
    if(!n)continue
    const na=n[a]*x+n[a+1]*y+n[a+2]*z,nb=n[b]*x+n[b+1]*y+n[b+2]*z,nc=n[c]*x+n[c+1]*y+n[c+2]*z
    if(Math.max(na,nb,nc)<-.1*len){back++;area+=len/2}
@@ -166,8 +166,34 @@ export function surveyFit(doc){
  }
  return {triangles,degenerate,back,low,area,nonUnit,invalid}
 }
-export function assertFitSurface(doc) {
- const r=surveyFit(doc)
- if(r.invalid||r.nonUnit||r.degenerate||r.back)throw Error('Invalid assembly surfaces: '+JSON.stringify(r))
+export function assertFitSurface(doc,stage) {
+ // Count a shared primitive once. Report its owners separately so an
+ // author can repair the source without flattening every instance.
+ const faults=new Map()
+ const r=surveyFit(doc,(mesh,prim,face)=>{
+  const entry=faults.get(prim)
+  if(entry)entry.count++
+  else if(faults.size<8)faults.set(prim,{mesh,firstFace:face,count:1})
+ })
+ if(r.invalid||r.nonUnit||r.degenerate||r.back){
+  const report={...r,stage}
+  if(faults.size){
+   const root=doc.getRoot(),meshes=root.listMeshes(),owners=new Map()
+   for(const {mesh} of faults.values())owners.set(mesh,new Set())
+   for(const node of root.listNodes()){
+    const ids=owners.get(node.getMesh())
+    if(!ids||ids.size>=8)continue
+    let owner=node
+    while(owner&&!owner.getExtras().partscopeId)owner=owner.getParentNode()
+    const id=owner?.getExtras().partscopeId||node.getName()
+    if(id)ids.add(id)
+   }
+   report.zeroArea=[...faults].map(([prim,{mesh,firstFace,count}])=>({
+    mesh:meshes.indexOf(mesh),primitive:mesh.listPrimitives().indexOf(prim),
+    firstFace,count,owners:[...owners.get(mesh)]
+   }))
+  }
+  throw Error('Invalid assembly surfaces: '+JSON.stringify(report))
+ }
  return r
 }

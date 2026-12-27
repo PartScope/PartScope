@@ -89,7 +89,7 @@ export function checkRigid({ v, fit, unplaced, add }) {
     (b.rules?.frame?.turns && b.rules.frame.pciSpace !== 'installed')
   )
     return
-  const moves = caseMatrices(c, unplaced)
+  const moves = caseMatrices(c, unplaced, false)
   const hidden = parkedHardware(h, c.powerMount, !!v.psu && !unplaced.has('psu'))
   for (const k of storageHidden(fit)) hidden.add(k)
   for (const k of replacedFans(h, fit, unplaced)) hidden.add(k)

@@ -1,5 +1,5 @@
 import { Box3, Ray, Vector3 } from 'three'
-import { bendLimits } from './flex.js'
+import { bendLimits, preferredLeadRadius } from './flex.js'
 
 // Evidence is tied to a specific PSU package. The PCIe 6+2 device end is
 // standardised mechanically. Neither colours nor connector keying establish
@@ -30,6 +30,9 @@ const leads = {
     hash: 'v-3a90238a668346',
     ports: /^cpu-pcie-[1-6]$/,
     pitch: 3,
+    // Same pin-plane offset on all three Type 5 housing widths,
+    // measured between the two rows in the released connector model.
+    rowOffset: -0.7135,
     singles: 3,
     overallLength: 400,
     source:
@@ -67,6 +70,19 @@ function receptacle(p, lead) {
   return { at, axis, up, depth: 16, plug: [13.2, 9.6] }
 }
 
+// The 8/10/18-position modular outlets share the same pitch and latch
+// offset on this measured revision. Keep the motherboard end at 4.2 mm.
+export function boardPowerOutlet(data, part, port) {
+  const spec = leads[data?.id]
+  if (
+    spec?.rowOffset == null ||
+    data.hash !== spec.hash ||
+    !(spec.ports.test(part.id) || /^(mb|atx)-?(10|18)$/i.test(part.id))
+  )
+    return port
+  return { ...port, at: port.at.clone().addScaledVector(port.up, spec.rowOffset), pitch: spec.pitch }
+}
+
 function outlets(spec, dc, outlet, used) {
   const choices = []
   const small = spec.pitch === 3
@@ -86,7 +102,7 @@ function outlets(spec, dc, outlet, used) {
     if (!port?.at?.isVector3 || !port.axis?.isVector3 || !port.up?.isVector3) continue
     // outlet() returns the AABB face centre and PSU +Z. Pin row midpoints
     // from the released GLBs differ from the latch-inclusive body centres.
-    const at = port.at.clone().addScaledVector(port.up, small ? -0.7135 : 0.7925)
+    const at = port.at.clone().addScaledVector(port.up, spec.rowOffset ?? 0.7925)
     const up = port.up.clone().multiplyScalar(small ? 1 : -1)
     const tail = at.clone().addScaledVector(port.axis, port.depth)
     if (point(tail.toArray())) choices.push({ id: part.id, source: { ...port, at, up }, tail })
@@ -97,42 +113,41 @@ function outlets(spec, dc, outlet, used) {
 // Prefer a port with room to turn after the straight exit. The closest
 // Type 5 outlet can otherwise point directly into the card's blower. This
 // is an ordering heuristic only. The full solver still checks every bend.
-function firstTurnBlocked(cards, choice, rule, turn) {
+function firstTurnBlocked(cards, choice, rule, turn, gpu) {
   const hit = new Vector3()
+  const blocked = (solid, ray) => {
+    if (!point(solid?.min) || !point(solid?.max)) return false
+    const box = new Box3(new Vector3(...solid.min), new Vector3(...solid.max)).expandByScalar(rule.radius)
+    return (
+      box.containsPoint(ray.origin) ||
+      (ray.intersectBox(box, hit) && hit.distanceTo(ray.origin) <= rule.fromStraight + turn)
+    )
+  }
+  if (gpu && blocked(gpu, new Ray(choice.tail, choice.source.axis))) return true
   for (const p of cards) {
     if (!p.info?.keepouts || !p.rot?.isQuaternion || !p.center?.isVector3 || !p.datum?.isVector3) continue
     const inv = p.rot.clone().invert()
     const origin = choice.tail.clone().sub(p.center).applyQuaternion(inv).add(p.datum)
     const ray = new Ray(origin, choice.source.axis.clone().applyQuaternion(inv))
     for (const solid of p.info.keepouts) {
-      if (solid.kind === 'intake' || p.hide?.includes(solid.id) || !point(solid.min) || !point(solid.max))
-        continue
-      const box = new Box3(new Vector3(...solid.min), new Vector3(...solid.max)).expandByScalar(rule.radius)
-      if (
-        box.containsPoint(origin) ||
-        (ray.intersectBox(box, hit) && hit.distanceTo(origin) <= rule.fromStraight + turn)
-      )
-        return true
+      if (solid.kind !== 'intake' && !p.hide?.includes(solid.id) && blocked(solid, ray)) return true
     }
   }
   return false
 }
 
-// Only mounted instances participate. An empty connector on a PSU is not
-// evidence for a lead, and reserved GPU / EPS ports stay reserved even if
-// their own route could not be solved.
+// A GPU with a single 8-pin socket and USB cards with 6-pin sockets use
+// the same stock of independent 6+2 leads. Reserve EPS first, then the GPU
+// and finally each add-in card. Do not mutate the caller's occupied set.
 export function expansionLeads(result, layout, assets, config, utils = {}) {
   const plan = layout.plan
   const blocked = result.unplaced
-  if (
-    !plan?.aic?.length ||
-    !plan.board?.length ||
-    ['board', 'chassis', 'aic'].some((key) => blocked?.has(key))
-  )
-    return []
-  const { dc, outlet, wire, occupied } = utils
+  const { dc, outlet, wire, occupied, gpu8 } = utils
+  if (!plan?.board?.length || blocked?.has('board') || blocked?.has('chassis')) return []
+  const cards = blocked?.has('aic') ? [] : plan.aic || []
+  if (!cards.length && !gpu8) return []
   const used = new Set(occupied)
-  const psu = result.rows.psu
+  const psu = result.rows?.psu
   const spec = leads[psu?.id]
   const hash = psu?.product?.assembly?.hash
   const ready =
@@ -148,7 +163,49 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
   let remaining = known ? spec.singles : 0
   if (known && spec.dedicated) for (const id of used) if (spec.ports.test(id)) remaining--
   const output = []
-  for (const p of plan.aic) {
+  function connect(row, dest, pins) {
+    const pending = (unavailable) => output.push({ ...row, unavailable, unassessed: true })
+    if (!ready || !known)
+      return pending(
+        !ready ? '电源尚未装入或模组端定位缺失' : '当前电源的随附 PCIe 6+2 线材或适用模组口待核实',
+      )
+    const end = dest.at.clone().addScaledVector(dest.axis, dest.depth)
+    const rule = {
+      radius: pins === 8 ? 3.7 : 3.1,
+      fromStraight: 12,
+      toStraight: 10,
+      overallLength: spec.overallLength,
+      source: spec.source,
+    }
+    const turn = preferredLeadRadius(bendLimits({ ...rule, maxBendDegPer10: config?.wireBend }).radius)
+    const choices = outlets(spec, dc, outlet, used).sort(
+      (a, b) => a.tail.distanceToSquared(end) - b.tail.distanceToSquared(end),
+    )
+    const gpu = !blocked?.has('gpu') && result.fit.case?.gpu
+    const choice = choices.find((c) => !firstTurnBlocked(cards, c, rule, turn, gpu)) || choices[0]
+    if (!choice || remaining <= 0)
+      return pending(
+        !choice
+          ? '未找到空闲且已核实的 PCIe 模组口，请核对 CPU 和显卡占用'
+          : '已分配全部可核实的独立 PCIe 线束，请核对随箱线材',
+      )
+    used.add(choice.id)
+    remaining--
+    const line = wire(row.family, row.id, choice.source, dest, rule, config?.wireBend)
+    Object.assign(line.plugs[0], { pins: 8, pitch: spec.pitch })
+    if (pins === 8) line.plugs[0].keyed = true
+    Object.assign(line.plugs[1], { pins, pitch: 4.2 })
+    output.push({
+      ...row,
+      ...line,
+      cores: pins,
+      psuPort: choice.id,
+      leadNote: spec.note,
+      sampleSource: spec.sample,
+    })
+  }
+  if (gpu8) connect(gpu8.row, gpu8.dest, 8)
+  for (const p of cards) {
     const card = result.fit.expansion?.cards?.find((c) => c.key === p.slot)
     const data = assets[p.assetKey]?.data
     if (
@@ -176,7 +233,6 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
       cardSource: lead?.source,
       note: lead?.note,
     }
-    const pending = (unavailable) => output.push({ ...row, unavailable, unassessed: true })
     const dest =
       lead?.type === 'pcie6' &&
       lead.pins === 6 &&
@@ -184,41 +240,8 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
       lead.source &&
       data.components?.some((c) => c.id === lead.id) &&
       receptacle(p, lead)
-    if (!dest) {
-      pending('卡端 USB 辅助供电座的类型、位置或方向待核实')
-      continue
-    }
-    if (!ready || !known) {
-      pending(!ready ? '电源尚未装入或模组端定位缺失' : '当前电源的随附 PCIe 6+2 线材或适用模组口待核实')
-      continue
-    }
-    const end = dest.at.clone().addScaledVector(dest.axis, dest.depth)
-    const rule = {
-      radius: 3.1,
-      fromStraight: 12,
-      toStraight: 10,
-      overallLength: spec.overallLength,
-      source: spec.source,
-    }
-    const turn = bendLimits({ ...rule, maxBendDegPer10: config?.wireBend }).radius
-    const choices = outlets(spec, dc, outlet, used).sort(
-      (a, b) => a.tail.distanceToSquared(end) - b.tail.distanceToSquared(end),
-    )
-    const choice = choices.find((c) => !firstTurnBlocked(plan.aic, c, rule, turn)) || choices[0]
-    if (!choice || remaining <= 0) {
-      pending(
-        !choice
-          ? '未找到空闲且已核实的 PCIe 模组口，请核对 CPU 和显卡占用'
-          : '已分配全部可核实的独立 PCIe 线束，请核对随箱线材',
-      )
-      continue
-    }
-    used.add(choice.id)
-    remaining--
-    const line = wire('pcie', row.id, choice.source, dest, rule, config?.wireBend)
-    Object.assign(line.plugs[0], { pins: 8, pitch: spec.pitch })
-    Object.assign(line.plugs[1], { pins: 6, pitch: 4.2 })
-    output.push({ ...row, ...line, psuPort: choice.id, leadNote: spec.note, sampleSource: spec.sample })
+    if (dest) connect(row, dest, 6)
+    else output.push({ ...row, unavailable: '卡端 USB 辅助供电座的类型、位置或方向待核实', unassessed: true })
   }
   return output
 }

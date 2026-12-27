@@ -6,6 +6,7 @@ import { profileFor, indexFor } from './index.js'
 import { projectLanes } from '../lane-view.js'
 import { accepts, widthOf, lengthOf, sataFace, drivePoint } from './board.js'
 import { layoutLabels } from '../label-view.js'
+import { caseView } from './case-view.js'
 import { chassisMarkers, chassisMarkerVisible } from './chassis-markers.js'
 
 function footprintLayer(root, def, parts, state, project, omitted) {
@@ -316,10 +317,22 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
       return { origin, part: t.id, i: indexFor(def, t.id) }
     })
     .filter((t) => t?.i >= 0)
-  const labels = packageMarkers(p, def, parts)
-    .map((m) => ({ ...m, i: indexFor(def, m.part) }))
-    .filter((m) => m.i >= 0)
-  const match = (hit) => pickedPart(groups, def.pick, hidden, hit?.id)
+  const readCase = () =>
+    p.chassis?.profiles
+      ? caseView(p.chassis, state.caseProfile, def, parts, p.data.dimensions, state.caseInsert)
+      : undefined
+  let profileId = state.caseProfile,
+    insertId = state.insertId,
+    chassis = readCase()
+  // Install the initial pose before the first GLB frame, including in a worker.
+  const casePose = chassis?.pose
+  const markers = () =>
+    (chassis?.markers || packageMarkers(p, def, parts))
+      .map((m) => ({ ...m, i: indexFor(def, m.part) }))
+      .filter((m) => m.i >= 0)
+  let labels = markers()
+  const match = (hit) =>
+    chassis?.pose.hidden.has(hit?.id) ? -1 : pickedPart(groups, def.pick, hidden, hit?.id)
   let shape = '',
     fx = '',
     layoutKey = '',
@@ -348,13 +361,14 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
       ? labels.filter((m) => m.covered).map((m) => ({ id: m.owner || m.part, origin: m.origin }))
       : []
     stage = isolatedPackage(host, source, p.data, status, {
+      casePose,
       pick: selected,
       hover,
       covered,
       blockers: layerOwners,
       fallback: threadFallback,
     })
-  } else stage = mountStage(host, source, p.data, status, { pick: selected, hover })
+  } else stage = mountStage(host, source, p.data, status, { pick: selected, hover, casePose })
   const canvas = host.querySelector('canvas')
   canvas.tabIndex = 0
   canvas.setAttribute('role', 'img')
@@ -377,6 +391,7 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
         ? trays.filter((m, i) => i % 2 === 0 || m.part === state.activeTray)
         : trays
     const activeLabels = overview ? bank : labels
+    const viewHidden = (chassis?.def || def).views[state.side]?.hidden
     if (trays.length) {
       for (const { i } of [...labels, ...trays]) {
         if (activeLabels.some((m) => m.i === i)) continue
@@ -395,9 +410,9 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
         : marker.axis
           ? chassisMarkerVisible(
               marker,
-              direction,
+              marker.toLocal ? direction.clone().applyQuaternion(marker.toLocal) : direction,
               state.explode ? 'explode' : state.side || 'normal',
-              state.explode ? null : def.views[state.side]?.hidden,
+              state.explode ? null : viewHidden,
             )
           : rear
             ? direction.z < -0.055
@@ -407,8 +422,7 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
         def.assembly &&
         !state.explode &&
         (def.chassis
-          ? def.views[state.side]?.hidden?.includes(owner || part) ||
-            (covered && !['frame', 'inside'].includes(state.side))
+          ? viewHidden?.includes(owner || part) || (covered && !['frame', 'inside'].includes(state.side))
           : (covered && state.side !== 'inside') || (cover && state.side === 'inside'))
       const show =
         pt &&
@@ -479,6 +493,17 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
       }
       return
     }
+    const profileChanged = profileId !== state.caseProfile || (!!chassis && insertId !== state.insertId)
+    if (profileChanged) {
+      profileId = state.caseProfile
+      insertId = state.insertId
+      chassis = readCase()
+      for (const { i } of labels) {
+        tags[i].hidden = true
+        lines[i].style.display = 'none'
+      }
+      labels = markers()
+    }
     const next = [
       state.selected,
       state.side,
@@ -521,33 +546,45 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
           ? [desk.offsetWidth + 28, 0, 10, 0]
           : [10, 0, desk.offsetWidth + 28, 0]
       : null
+    const tool = chassis && root.querySelector('.stageTop')
+    const dock = chassis && root.querySelector('.coolingDock')
+    const topInset = tool ? tool.offsetTop + tool.offsetHeight + 6 : 0
+    const lowInset = dock ? root.clientHeight - dock.offsetTop + 6 : 0
     const k = [
       root.clientWidth,
       root.clientHeight,
       inset?.join(','),
+      topInset,
+      lowInset,
       state.length,
       state.clay,
       state.cpuSpread,
       state.insertId,
+      state.caseProfile,
       root.querySelector('.routeControl')?.offsetHeight,
       root.querySelector('.tip:not(.hovered),.groupGuide')?.offsetHeight,
     ].join('|')
     const viewChanged = shape !== next
     if (viewChanged || layoutKey !== k || force) {
-      const plan = placement(root, def, state, parts)
+      const plan = placement(root, chassis?.def || def, state, parts)
+      if (chassis) {
+        if (profileChanged) plan.casePose = chassis.pose
+        plan.padding[1] = Math.max(plan.padding[1], Math.min(root.clientHeight * 0.38, topInset))
+        plan.padding[3] = Math.max(plan.padding[3], Math.min(root.clientHeight * 0.32, lowInset))
+      }
       if (inset) plan.padding = inset.map((n, i) => Math.max(n, plan.padding?.[i] || 0))
       const keep =
         !viewChanged &&
         !force &&
-        layoutKey.split('|').slice(0, 3).join('|') === k.split('|').slice(0, 3).join('|')
+        layoutKey.split('|').slice(0, 5).join('|') === k.split('|').slice(0, 5).join('|')
       shape = next
       layoutKey = k
       stage.arrange({
         ...plan,
         plate: state.plate,
         ...(state.selector ? { offset: state.selector } : {}),
-        instant: instant || !viewChanged || force,
-        stay: keep,
+        instant: instant || !viewChanged || force || profileChanged,
+        stay: keep && (!profileChanged || (state.selected < 0 && !state.explode)),
       })
     }
     const settings = {

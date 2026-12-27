@@ -13,12 +13,14 @@ import LightPanel from './LightPanel.jsx'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Fan,AlertCircle,Check,ChevronRight,CircleCheck,ExternalLink,Info,Search,Trash2,TriangleAlert,X} from 'lucide-react'
 import {asset} from '../../platform/preview.js'
-import {title} from '@partscope/fit/inventory'
+import {exampleFor,roles,title} from '@partscope/fit/inventory'
 import {moduleOptions,radiatorChoices} from '@partscope/fit/cooling'
 import {rearOptions,powerPositions} from '@partscope/fit/case-fit'
 import {sideSamples,sideStack} from '@partscope/fit/side-stack'
 import './mounts.css'
-import {evaluate,replace} from '@partscope/fit/selection'
+import {CaseProfilePicker} from '../atlas/CaseProfile.jsx'
+import {caseProfiles,changeCaseProfile} from '@partscope/fit/case-profiles'
+import {caseCandidate,encode,evaluate,replace} from '@partscope/fit/selection'
 const stamps={bad:'冲突',warn:'有影响',check:'需核实',ok:'匹配',note:'提示'}
 function Stamp({level}){
  const Icon=level==='ok'?CircleCheck:level==='bad'?AlertCircle:level==='warn'?TriangleAlert:Info
@@ -220,7 +222,7 @@ function Options({config,result,edit,k,choose}){
    {rear.map(r=><button key={r.id} aria-pressed={fit.case.rear?.id===r.id} onClick={()=>edit({rearMount:r.id})}>{$t(r.label)}</button>)}
    <Ref url={fit.case.rear?.url||rear[0]?.url||v.chassis.manual}>{$t("后架图")}</Ref>
  </div>
- if(k==='chassis'&&fit.case)return <>{$t(inlet)}<RiserBracket {...{result,edit}}/><PowerBracket {...{result,edit}} showGuide/><CaseAccessories key={config.chassis} {...{result,edit}}/><FactoryFans {...{result,edit}}/><Clearances {...{result,choose}}/><StackStudy {...{result,edit}}/></>
+ if(k==='chassis'&&fit.case)return <>{$t(inlet)}<RiserBracket {...{result,edit}}/><PowerBracket {...{result,edit}} showGuide/><CaseAccessories key={config.chassis+config.caseProfile} {...{result,edit}}/><FactoryFans {...{result,edit}}/><Clearances {...{result,choose}}/><StackStudy {...{result,edit}}/></>
  const extension=<Daughtercard card={v.board?.extension} selection={fit.extension} edit={edit}/>
  if(k==='cooler'&&v.cooler?.radiator){
    const loop=v.cooler.radiator
@@ -366,12 +368,14 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort})
  const [fanHost,openFans]=useState(null)
  const options=useMemo(()=>index.groups[active].map((row,i)=>{
   const selected=config[active]===row.id
-  const choice=selected?config:replace(config,active,row.id)
+  const candidate=!selected&&active==='chassis'?caseCandidate(index,config,row.id):null
+  const choice=selected?config:candidate?.choice||replace(config,active,row.id)
   if(active==='drive'&&!selected){
     const slot=availableDriveSlot(result.fit.storage,row.info,'system')
     if(slot)choice.driveSlot=slot
   }
-  const test=selected?result:evaluate(index,choice)
+  const test=selected?result:candidate?.test||evaluate(index,choice)
+  const shell=active==='chassis'&&test.v.chassis?.activeProfile?test.v.chassis:null
   const relevant=test.issues.filter(item=>item.keys.includes(active))
   let issue=relevant.find(item=>item.level==='bad')||relevant.find(item=>item.level==='warn')||removedHardware(active,test)||relevant.find(item=>item.source==='observedContact')||relevant.find(item=>item.level!=='note')||relevant[0]
   if(active==='psu' && issue?.source!=='observedContact' && test.fit.case?.psu && !test.unplaced.has('psu') && !relevant.some(i=>i.level==='bad'||i.level==='warn')) {
@@ -380,7 +384,7 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort})
   }
   const level=issue?.level||'none'
   const weight=selected?-1:level==='bad'?4:level==='warn'?2:level==='check'?1:0
-  return {row,choice,selected,issue,level,weight,i,order:row.product?.installOrder||0,matches:searchIndex(row)}
+  return {row,choice,selected,issue,level,weight,i,shell,order:row.product?.installOrder||0,matches:searchIndex(row)}
  }),[index,active,config,result])
  const terms=searchTerms(query,active==='board')
  const complete=terms.join('')
@@ -388,23 +392,31 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort})
  const shown=hide?found.filter(({level})=>level!=='bad'):found
  shown.sort((a,b)=>(recent?b.order-a.order:a.weight-b.weight)||a.i-b.i)
  const hidden='已隐藏 '+(found.length-shown.length)+' 款冲突'
+ const h=active==='chassis'?result.v.chassis:null
+ const profile=h?.activeProfile?{options:caseProfiles(h),active:h.activeProfile}:null
+ const sample=profile?.active.example&&exampleFor(index,config.chassis,config.finishes?.chassis,profile.active.id)
+ const canApply=sample&&roles.every(k=>!sample[k]||index.groups[k]?.some(item=>item.id===sample[k]))&&encode(sample)!==encode(config)
  const row=result.rows[active],issues=result.issues.filter(i=>i.keys.includes(active))
  const sites=['cooler','gpu'].includes(active)?fanSites(row?.info):[]
  const altered=result.fit.rotors?.filter(u=>u.owner===active&&!u.reason).length||0
  if(sites.length&&fanHost===row.id)return <CoolingFans key={row.id} {...{sites,index,result,config,change,Photo}} owner={active} back={()=>openFans(null)}/>
  const alert=issues.find(v=>v.level==='bad')||issues.find(v=>v.level==='warn')||removedHardware(active,result)||issues.find(v=>v.source==='observedContact')||issues.find(v=>v.level==='check'&&!(active==='psu'&&v.label.startsWith('电源模组出线空间')))
+ const above=profile&&alert?.level==='bad'
+ const warning=alert&&<div className={'fitWarning lvl-'+alert.level} role={above?'alert':undefined}><span>{$t(alert.label)}</span>{$t(alert.text)}<Ref url={alert.url}>{$t("依据")}</Ref></div>
  return <>
   <div className="fitFixed">
    <div className="fitPickerTitle"><b>{$t(title[active])}</b><small aria-live="polite">{(hide||terms.length>0)&&shown.length+' / '}{options.length} {$t("款")}</small>
-    {row?.product?.trial?<Ref url={row.url}>{$t("规格来源")}</Ref>:row?.product?<a className="fitRef" href={'#'+row.id}>{$t("查看图鉴")}<ChevronRight/></a>:row&&<Ref url={row.url}>{$t("规格来源")}</Ref>}
+    {row?.product?.trial?<Ref url={row.url}>{$t("规格来源")}</Ref>:row?.product?<a className="fitRef" href={'#'+row.id+(profile?'/profile/'+profile.active.id:'')+(config.finishes?.[active]?'/finish/'+config.finishes[active]:'')}>{$t("查看图鉴")}<ChevronRight/></a>:row&&<Ref url={row.url}>{$t("规格来源")}</Ref>}
     {config[active]&&<button title={$t('移除'+title[active])} onClick={()=>change(replace(config,active,''))}><Trash2/></button>}
    </div>
    <FinishPicker place="fitFinish" spec={row?.product?.rig?.finishes} value={config.finishes?.[active]} change={id=>edit({finishes:{...config.finishes,[active]:id===row.product.rig.finishes.default?undefined:id}})}/>
    {!!sites.length&&<button className="rotorEntry" aria-label={$t("更换风扇")} onClick={()=>openFans(row.id)}>
       <Fan/>{$t("更换风扇")}<small>{$t(sites[0].radiator?'冷排':sites.length===1?sites[0].label:'塔体')} · {sites.length} {$t("个扇位")}{$t(altered?' · 已改 '+altered:'')}</small><ChevronRight/>
    </button>}
+   {profile&&<CaseProfilePicker profile={profile} choose={id=>change(changeCaseProfile(config,h,id))} onExample={canApply?()=>change(sample):undefined}/>}
+   {above&&warning}
    <Options {...{config,result,edit,choose}} k={active}/>
-   {alert&&<div className={'fitWarning lvl-'+alert.level}><span>{$t(alert.label)}</span>{$t(alert.text)}<Ref url={alert.url}>{$t("依据")}</Ref></div>}
+   {!above&&warning}
    <div className="fitPickTools">
     <div className="fitFind"><label><Search/><input type="text" placeholder={$t('搜索'+title[active]+'、品牌或规格')} aria-label={$t('搜索'+title[active])} value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label={$t("清空搜索")} onClick={()=>setQuery('')}><X/></button>}</label></div>
     <div className="fitPickOrder">
@@ -417,10 +429,10 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort})
    </div>
   </div>
   <div className="fitChoices" key={query+hide+recent} aria-label={$t(title[active]+'选项')}>
-   {shown.map(({row,choice,selected,issue,level})=><button key={row.id} data-option={row.id} aria-pressed={selected} className="fitChoice" onClick={()=>{if(!selected)change(choice)}}>
+   {shown.map(({row,choice,selected,issue,level,shell})=><button key={row.id} data-option={row.id} aria-pressed={selected} className="fitChoice" onClick={()=>{if(!selected)change(choice)}}>
     <Photo row={row} Icon={icons[active]}/>
     <span className="fitMeta"><small>{$t(row.brand)}{$t(row.product?.variant?' · '+row.product.variant:'')}</small>
-     <strong>{$t(row.name)}</strong><span>{$t(row.sub)}</span>
+     <strong>{$t(row.name)}</strong><span>{shell?<>{$t(shell.activeProfile.label)} · GPU ≤ {shell.maxGpu} mm · CPU ≤ {shell.maxAir} mm</>:$t(row.sub)}</span>
      {issue&&<span className={'fitSummary lvl-'+level} title={$t(issue.text)}><Stamp level={level}/>{$t(issue.label)}</span>}
     </span>
     {selected&&<Check/>}

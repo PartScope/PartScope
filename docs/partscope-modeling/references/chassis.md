@@ -25,18 +25,33 @@ Generate `chassis.json` alongside the GLB using the same inputs. `tools/ps/chass
 
 | Field | Meaning |
 | --- | --- |
-| `version, revision, layout` | Numeric version 1, manufacturer revision, `direct` or `riser`. Direct placement needs registered datums. Riser trials need both endpoints and mounting rules. |
-| `size, center` | Nominal length, height and width, then nominal body center in final GLB space in mm. Convert from the BOM's top-left origin. |
+| `version, revision, layout` | Numeric version 1, manufacturer revision and a layout of `direct`, `riser` or `bkb`. Riser trials need both endpoints and mounting rules. |
+| `size, center` | Nominal length, height, width and body center in mm. Convert from the drawing origin to the centered GLB, then use the layout’s fit axes. |
 | `formats, maxW, maxH, maxAir` | Board formats, optional PCB width and height, air cooler height. Check overhang and board underside independently. |
 | `maxGpu, gpuH, gpuD, gpuSupport` | Maximum length, height, thickness and explicitly supported cards. Record any slot-count approximation. Reserve kit-dependent limits for that configuration. |
 | `power, maxPsu, psuLengthBasis` | PSU formats and length. Mark the basis `published`, `measured` or `reference`. A form factor alone gives only a reference. |
 | `fanSizes, fanPos, topRad, sideRad` | Frame sizes, notes, maximum top size or zero, side sizes. Record real radiator extents separately. |
 | `mounts.board` | `at` is the top left of the component face. Each `holes[]` entry is a standoff bearing center. Add the actual board thickness for Z. Record `trayZ`, `io.min/max` and tray `owner`. Use all matching holes, including four on Mini-ITX. |
-| `mounts.gpu` | `at` is the rear, board-side origin at the start of card thickness. Length is +X, thickness −Y and height +Z. Store `slots` and retention `owner`. Cross-check the PEG slot. |
+| `mounts.gpu` | `at` is the rear, board-side origin at the start of card thickness. For front direct insertion, length is +X, thickness −Y and height +Z. Store `slots` and retention `owner`. Cross-check the PEG slot. |
 | `mounts.psu` | Center `at` on the AC face. Unit vector `into` points inside, `across` is the orthogonal width axis. Set `owner` to the supporting mount. |
 | `mounts.fans[]` | Each physical site needs `id, label, owner, size, pitch, at, into`. Use four-hole centers. Check alternate pitches, mutually exclusive holes, pads, frame depth and leads. |
 | `groups` | Provide `open, frame, top, front, back, bottom, sideBracket, rearBracket, power, looseCable` by ID. Put parents first. Give complete hide lists for open and frame. Side fans follow their bracket. Disable loose inlet leads after seating the PSU. |
 | `manual, desc, notes` | Manual link, layout and limits. List estimated hardware, openings and guide paths. |
+
+### PSU mounts and shared drive brackets
+
+List `mounts.psu.positions[]` in preference order. Specify exact `factors` and the inclusive PSU `depth` range. An explicit `psuMount` takes priority. Otherwise the PSU and drive brackets use the first mount matching both factor and depth. With no PSU selected, preview the chosen or first mount and flag its conditions for review.
+
+Each `storage.bays[].donors[]` entry lists the `psuMount` IDs that supply a bracket, plus the associated `hide` and `fanSlots` arrays. Each mount may appear once per bay. Use optional `factors` to distinguish SFX from SFX-L, `maxPsuDepth` to limit PSU length (PSU `size[0]`), and `maxHeight` to override the bay's drive thickness limit for this mount. Bay `maxWidth` and `maxDepth` refer to local drive dimensions, normally drive `size[0]` and `size[1]`. Limits are inclusive and measured in millimeters.
+
+Test different PSU factors and lengths, then change mount positions. Verify that drives losing their brackets return to the pending list and release shared seats and hardware.
+
+### Convertible cases and rear graphics slots
+
+1. Keep a single physical GLB. For a case such as the V99, cite the manual page and footage timestamp for each bracket orientation, cable, cover and lock. In `chassis.json`, give `profiles` a numeric `version` of 1, a `default` ID and up to 16 `options`. Each option has a unique `id`, a `label`, a `rotation` and a `hide` list. The default uses the top-level data. Give every other option a complete `spec` without nested `profiles`. Select the demo with `example.caseProfile` in `rig.json`.
+2. The atlas keeps the physical orientation. Convert GLB meters to millimeters. For each `moves[].ids` group, rotate from its original pose in XYZ Euler degrees, then add `translation`. Hide unused owners. Apply the option’s `rotation` in 90° increments to put the board upright for fitting. Write mounts, openings, limits and cable guides in that frame. Invert only the layout rotation for display. When a front fan consumes card length, record the empty clearance in `maxGpu` and set `reducesGpuLength` on that fan seat.
+3. Pair `layout: "bkb"` with a [rear-slot board](board.md) without a riser. In `mounts.gpu`, use `at/slots/covers` for the rear bank. Set `rearDirect.at` to the expected installed finger tip and `along/up` to the card length and extraction directions. Register `frontSlots`, separate `frontCovers` and optional `frontLowProfile/frontMaxLength` on `rearDirect`. For a receiver whose up axis differs from +Z, supply the 3D bearing point at `receiver.windows[].lock.bearingAt`.
+4. Set `caseProfile` in each build file. From `apps/workshop`, run `node tools/ps-rig.mjs <product.json> --config <build.json> --out <report.json>` per layout. Save window, plug and closed-panel clearances. Test an overlong card or thicker front fan, switch back, then compare screws, posts and covers in both full and lightweight meshes.
 
 ## Compare and test
 

@@ -93,7 +93,13 @@ export function previewPort(canvas, mode, payload, receive, fallback) {
   return { post, close }
 }
 
-export function isolatedPackage(host, source, data, report, { pick, hover, covered, blockers, fallback }) {
+export function isolatedPackage(
+  host,
+  source,
+  data,
+  report,
+  { pick, hover, covered, blockers, fallback, casePose },
+) {
   const canvas = document.createElement('canvas')
   canvas.className = 'studio3d'
   host.appendChild(canvas)
@@ -124,7 +130,7 @@ export function isolatedPackage(host, source, data, report, { pick, hover, cover
   const port = previewPort(
     canvas,
     'package',
-    { source: new URL(source, document.baseURI).href, data, covered, blockers },
+    { source: new URL(source, document.baseURI).href, data, covered, blockers, casePose },
     (op, value) => {
       if (op === 'frame') {
         frame = value

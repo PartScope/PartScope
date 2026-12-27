@@ -1,4 +1,5 @@
 import { modelBuffer } from '../remote.js'
+import { bindCasePose } from './case-pose.js'
 import { trayDrives } from './tray-drives.js'
 import { surfaceOptions } from './finish-options.js'
 import * as T from 'three'
@@ -143,6 +144,8 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
   const omitted = new Set(),
     muted = new Set(),
     parts = new Map(data.components.map((x) => [x.id, x]))
+  let pose = options.casePose || remote?.casePose,
+    positionCase
   let motion = explodeTimeline(data),
     placedAmount = 0
   const items = new Map(),
@@ -511,7 +514,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
       for (const [id, e] of items) {
         if (frame && (Array.isArray(frame) ? !frame.includes(id) : id !== frame)) continue
         if (!e.node.visible) continue
-        const shape = parts.get(id),
+        const shape = e.caseBounds || parts.get(id),
           radius = V(...shape.size).multiplyScalar(0.0005)
         const cen = e.node.getWorldPosition(V()).sub(center)
         // The transfer GLB may have frozen transforms and an origin shared by
@@ -590,6 +593,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
     straighten()
     const from = placedAmount
     layout = plan
+    if (plan.casePose) pose = plan.casePose
     view = layout.view || 'angle'
     target = layout.target || ''
     amount = layout.amount || 0
@@ -605,7 +609,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
     const offsets = timed ? new Map() : null
     if (offsets)
       for (const [id, e] of items) {
-        const delta = V(...motion.at(id, from)).multiplyScalar(0.001)
+        const delta = displacement(id, e, from)
         offsets.set(id, e.node.getWorldPosition(V()).sub(e.base).sub(delta))
       }
     apply()
@@ -669,12 +673,14 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
     controls.update()
     shifting = false
   }
+  function displacement(id, entry, progress) {
+    const delta = V(...motion.at(id, progress)).multiplyScalar(0.001)
+    return entry.caseTurn ? delta.applyQuaternion(entry.caseTurn) : delta
+  }
   function place(progress, offsets, a = 1) {
     placedAmount = progress
     for (const [id, e] of items) {
-      const pos = V(...motion.at(id, progress))
-        .multiplyScalar(0.001)
-        .add(e.base)
+      const pos = displacement(id, e, progress).add(e.base)
       const nudge = layout?.offset?.[id]
       if (nudge) pos.addScaledVector(V(nudge[0], -nudge[1], nudge[2]), 0.001 * a)
       if (offsets) pos.addScaledVector(offsets.get(id), 1 - a)
@@ -686,6 +692,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
   function apply() {
     if (!loaded) return
     straighten()
+    if (pose) positionCase?.(pose)
     const internal = view === 'inside'
     state.yaw =
       userYaw +
@@ -707,7 +714,12 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
       const sample = q.mark?.partscopeMarkId === state.sample && !!state.sample
       const showMark =
         q.mark?.partscopeMark === 'sample' ? sample : q.mark?.partscopeMark === 'installed' ? !sample : true
-      const alternate = !layout?.inserts && target !== q.owner && data.skill?.defaultHidden?.includes(q.owner)
+      const alternate =
+        pose?.hidden.has(q.owner) ||
+        (!pose?.alternatives.has(q.owner) &&
+          !layout?.inserts &&
+          target !== q.owner &&
+          data.skill?.defaultHidden?.includes(q.owner))
       const insert = data.brackets?.[layout?.plate]
       const display = q.mesh.userData.psPlate
         ? q.mesh.userData.psPlate === insert?.profile
@@ -989,6 +1001,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
     rotors = []
     spinAt = 0
     pickingStart = null
+    positionCase = null
     items.clear()
     meshes.length = 0
     disposeMeshes(baseObject)
@@ -1144,6 +1157,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
       e.node = pivot
       e.base = pivot.getWorldPosition(V())
     }
+    if (pose) positionCase = bindCasePose(items)
     if (!parts.has(target)) target = ''
     optics.prime(state.rgb, state.recipe)
     bindDisplay()

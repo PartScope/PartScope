@@ -144,3 +144,90 @@ test('encoding an assembly preserves opposing faces whose separation is below a 
   assert.ok(Math.abs(Math.max(...z) - Math.min(...z) - 0.0000005) < 1e-12)
   assert.equal(assertFitSurface(r).triangles, 2)
 })
+
+test('chassis diagnostics identify a zero-area source face before any reduction', async () => {
+  const { d, scene, mesh } = part()
+  const cap = mesh(
+    [0, 0, 0, 0.001, 0, 0, 0.002, 0, 0, 0, 0.002, 0],
+    [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
+    [0, 1, 3, 0, 1, 2],
+  )
+  const plate = d.createNode('plate').setExtras({ partscopeId: 'carrier' })
+  scene.addChild(plate.addChild(d.createNode('cap').setMesh(cap)))
+  const bytes = await io.writeBinary(d)
+  await assert.rejects(buildFitAsset(bytes, 'chassis', {}), (error) => {
+    assert.match(error.message, /Invalid assembly surfaces/)
+    const report = JSON.parse(error.message.slice(error.message.indexOf('{')))
+    assert.equal(report.stage, 'source')
+    assert.equal(report.degenerate, 1)
+    assert.deepEqual(report.zeroArea, [
+      { mesh: 0, primitive: 0, firstFace: 1, count: 1, owners: ['carrier'] },
+    ])
+    return true
+  })
+})
+
+test('a shared shell keeps its fine seam, hard normals, transforms and every rotating owner', async () => {
+  const { d, scene, mesh } = part()
+  const plate = mesh(
+    [0, 0, 0, 0.004, 0, 0, 0.002, 1e-10, 0, 0, 0, 0, 0.004, 0, 0, 0, 0, 0.002],
+    [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, -1, 0, 0, -1, 0, 0, -1, 0],
+    [0, 1, 2, 3, 4, 5],
+  )
+  for (const [i, id] of ['panel', 'rotor'].entries()) {
+    const owner = d
+      .createNode(id)
+      .setExtras({ partscopeId: id })
+      .setTranslation([0.25, 0.1, i * 0.044])
+    scene.addChild(owner.addChild(d.createNode().setMesh(plate)))
+  }
+  const bytes = await io.writeBinary(d)
+  const data = { spin: ['rotor'], rotors: [{ ids: ['rotor'] }] }
+  const result = await buildFitAsset(bytes, 'chassis', {}, [], data)
+  assert.equal(result.stats.triangles, 4)
+  assert.equal(result.stats.uniqueTriangles, 2)
+  assert.deepEqual(gunzipSync(result.asset), Buffer.from(bytes))
+  assert.equal(assertFitSurface(await io.readBinary(gunzipSync(result.asset))).triangles, 2)
+  await assert.rejects(buildFitAsset(bytes, 'chassis', {}, [], { rotors: [{ ids: ['gone'] }] }), /gone/)
+})
+
+test('an encoded part retains a spinning group apart from its static frame', async () => {
+  const { d, scene, mesh } = part()
+  const cap = mesh([0, 0, 0, 0.02, 0, 0, 0, 0.02, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 1, 2])
+  scene.addChild(d.createNode('frame').setMesh(cap))
+  const rotor = d.createNode('blade').setExtras({ partscopeId: 'rotor' })
+  scene.addChild(rotor.addChild(d.createNode().setMesh(cap).setTranslation([0, 0, 0.001])))
+  const bytes = await io.writeBinary(d)
+  const { asset } = await buildFitAsset(bytes, 'psu', {}, [], { spin: ['rotor'] })
+  const doc = await io.readBinary(gunzipSync(asset))
+  const groups = doc
+    .getRoot()
+    .listScenes()[0]
+    .listChildren()
+    .map((n) => n.getExtras().partscopeId)
+  assert.deepEqual(groups.sort(), ['rotor', 'static'])
+  await assert.rejects(buildFitAsset(bytes, 'psu', {}, [], { spin: ['gone'] }), /gone/)
+})
+
+test('a collinear reduction restores the complete original shell without dropping its thin faces', async (t) => {
+  await MeshoptSimplifier.ready
+  const g = new PlaneGeometry(0.008, 0.004, 4, 2)
+  const original = new Uint32Array(g.index.array)
+  const stats = { preserved: 0, retry: 0 }
+  const simplify = t.mock.method(MeshoptSimplifier, 'simplifyWithAttributes', () => [
+    new Uint32Array([0, 1, 2, 0, 5, 1]),
+    0,
+  ])
+  const result = simplifySurface(
+    original,
+    g.attributes.position.array,
+    g.attributes.normal.array,
+    12,
+    0.001,
+    stats,
+  )
+  assert.equal(simplify.mock.callCount(), 2)
+  assert.equal(stats.retry, 1)
+  assert.deepEqual(result, original)
+  g.dispose()
+})

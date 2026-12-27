@@ -1,4 +1,6 @@
 import { compactRoutes } from './compact-routes.js'
+import { bankReturns, inletReturns, reserveBank } from './routing-bank.js'
+import { gpuPlugIssue } from './routing-plug.js'
 import { crossedSections } from './threading.js'
 import { packSplitPower } from './split-power.js'
 import { alignBank } from './align-bank.js'
@@ -22,6 +24,10 @@ const valid = (a) =>
 const clamp = (n, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
 const gap = 0.6
 const round = (x) => (Number.isFinite(x) ? +x.toFixed(3) : null)
+
+// When spare length permits a wider turn, allocation and the final
+// fillets should reserve the same space after the straight departure.
+export const preferredLeadRadius = (minimum) => minimum * 1.4
 
 export function bendLimits(line) {
   const maxAngle = line.maxBendDegPer10
@@ -160,7 +166,7 @@ function skeleton(points, spec, solve = true) {
     if (length > free + epsilon || (!allowSlack && length < free - epsilon)) return null
   } else {
     radius = (length - free) / loss
-    if (allowSlack) radius = Math.max(radius, Math.min(upper, minR * 1.4))
+    if (allowSlack) radius = Math.max(radius, Math.min(upper, preferredLeadRadius(minR)))
     if (radius + epsilon < minR || radius > upper + epsilon) return null
     radius = clamp(radius, minR, upper)
   }
@@ -475,7 +481,7 @@ function inspect(c, spec, scene, blocked) {
         i = after
         continue
       }
-      if (!box) continue
+      if (!box || (box.outlet === spec.h && part.flat && part.s === 0)) continue
       // A fitted sleeve can meet its own mating face within export
       // precision. Keep the ferrule solid for all turns and other lines.
       const dist = boxGap(part, box)
@@ -803,6 +809,9 @@ function findPaths(spec, scene, budget) {
   if (!allowSlack && spec.h.bundle) spreadHoses(spec, side, collect, budget > 1000)
   if (allowSlack && spec.h.family === 'pwm' && (!choices.length || budget > 1000))
     fanApproaches(spec, (points) => collect(skeleton(points, spec)), budget > 1000)
+  if (scene.bank && budget > 1000) bankReturns(spec, halton, (points) => collect(skeleton(points, spec)))
+  if (spec.h.family === 'ac' && budget > 1000 && !choices.length)
+    inletReturns(spec, halton, (points) => collect(skeleton(points, spec)))
   const result = finish()
   const label = [...hits].sort((a, b) => b[1] - a[1])[0]?.[0]
   return { ...result, reason: label ? '未避开' + label : '未满足弯曲限制或端口方向' }
@@ -1188,6 +1197,10 @@ function fitModules(lines, scene) {
     modules.push({ ...b, label, index: i, port: 'cable-adapter:' + i })
   }
   for (const b of modules) if (!blocked.has(b.index)) scene.obstacles.push(b)
+  for (const [i, line] of lines.entries()) {
+    const reason = gpuPlugIssue(line, scene)
+    if (reason) blocked.set(i, reason)
+  }
   return blocked
 }
 
@@ -1238,6 +1251,7 @@ export function solveFlexible(lines, world = {}) {
     if (primary) primary.exits = exits
     return primary
   })
+  scene.bank = reserveBank(requests, scene)
   const candidates = requests.map((s, i) => exitPaths(s, scene, 480, blocked.get(i)))
   let selected = pack(candidates, requests)
   if (selected.size < lines.length) {

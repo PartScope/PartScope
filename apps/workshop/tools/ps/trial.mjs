@@ -10,6 +10,7 @@ import {projectProduct,localAsset} from './product-view.mjs'
 import {bindBrackets} from './brackets.mjs'
 import {bindOptions} from './options.mjs'
 import {markNotice,productMark} from './mark.mjs'
+import {boardFit} from '../../engine/stock/board-fit.mjs'
 import {registeredCase} from '@partscope/fit/riser'
 
 export async function saveTrial(lib,{p,dir},snap){
@@ -29,6 +30,9 @@ export async function saveTrial(lib,{p,dir},snap){
  if(result.rig)bindOptions(dir,result.rig,()=>liveBytes(lib,id,model.hash))
  if(p.category==='aic')bindBrackets(dir,result.rig?.info,result.data,liveBytes(lib,id,model.hash),save)
  if(result.profile&&result.data){
+  // Trial boards must expose the same physical datums as a sealed package.
+  const info=result.rig?.info
+  if(info)info.mount=boardFit(result.data,result.profile,info)
   const {boardContours}=await import('./routing-contours.mjs')
   result.data.routingContours=await boardContours(liveBytes(lib,id,model.hash),result.data)
  }

@@ -6,7 +6,8 @@ import {availableDriveSlot,reviseRack,rackReason,exportDrives,driveList,pinStora
 import React,{useMemo,useState,useRef,useEffect} from 'react'
 import {CircuitBoard,Server,Microchip,Cpu,MemoryStick,Fan,HardDrive,PcCase,PlugZap,PanelTop,Snowflake,Check,ChevronDown,Share2,ArrowUpRight,Undo2,Redo2,Download,Plus,SlidersHorizontal,AlertCircle,ChevronRight,RotateCcw,ListChecks,Box} from 'lucide-react'
 import {roles,inventory,resolveConfig,availablePlans,exampleFor,title} from '@partscope/fit/inventory'
-import {decode,encode,localKey,replace,evaluate,sanitize} from '@partscope/fit/selection'
+import {buildPath} from '../atlas/case-profile.js'
+import {caseCandidate,decode,encode,localKey,replace,evaluate,sanitize} from '@partscope/fit/selection'
 import {selectedFans,exportFans,withFans} from '@partscope/fit/fan-bank'
 import {fanChoices} from '@partscope/fit/case-fit'
 import Selector,{Photo} from './Selector.jsx'
@@ -30,6 +31,13 @@ function download(result,config,links){
   gpuClearance: result.fit.case?.gpuClearance,
   gpuPsuGap: result.fit.case?.gpuPsuGap,
   riser:result.fit.case?.riser,
+  rearDirect:result.fit.case?.rearDirect,
+  caseProfile:result.v.chassis?.activeProfile&&{
+    id:result.v.chassis.activeProfile.id,
+    label:result.v.chassis.activeProfile.label,
+    layout:result.v.chassis.layout,
+    source:result.v.chassis.activeProfile.url,
+  },
   radiatorMounts:['loop','gpuLoop'].flatMap(k=>{
     const r=result.fit.case?.[k]
     const role=k==='loop'?'cooler':'gpu'
@@ -74,7 +82,7 @@ function Summary({result}){
 export default function Builder({products,route,revision,notify,trial=false}){
  const index=useMemo(()=>inventory(products),[revision,products])
  const demo=useMemo(()=>index.demos.find(d=>d.demo===route.tab),[index,route.tab])
- const example=useMemo(()=>route.id==='case'?exampleFor(index,route.tab,route.finish):route.id==='demo'&&demo?sanitize(demo.config):undefined,[index,route.id,route.tab,route.finish,demo])
+ const example=useMemo(()=>route.id==='case'?exampleFor(index,route.tab,route.finish,route.caseProfile):route.id==='demo'&&demo?sanitize(demo.config):undefined,[index,route.id,route.tab,route.finish,route.caseProfile,demo])
  const choices=useMemo(()=>availablePlans(index),[index])
  const [selection,set]=useState(()=>example||route.id==='list'&&decode(route.tab)||saved()||(route.id==='add'?{}:choices[0]?.config||{}))
  const config=useMemo(()=>resolveConfig(index,selection),[index,selection])
@@ -154,7 +162,7 @@ export default function Builder({products,route,revision,notify,trial=false}){
      if(!next){choose(k);notify('没有可直接使用的空位，请先选择要替换的安装位');history.replaceState(null,'','#build');return}
      change(next);choose({role:'fan',slot:next.fans.at(-1).slot})
    }else{
-     const chosen=config[k]===tab?config:replace(config,k,tab)
+     const chosen=k==='chassis'?caseCandidate(index,config,tab,route.caseProfile).choice:config[k]===tab?config:replace(config,k,tab)
      if(k==='drive'&&chosen!==config){
        const slot=availableDriveSlot(result.fit.storage,row.info,'system')
        if(slot)chosen.driveSlot=slot
@@ -245,8 +253,9 @@ export default function Builder({products,route,revision,notify,trial=false}){
    return
   }
   if(id!=='blank'&&chosen?.config&&chosen.caseSample){
-   location.hash='#build/case/'+chosen.config.chassis
-   if(config!==chosen.config&&route.id==='case'&&route.tab===chosen.config.chassis){change(chosen.config);shareFlag(true);activate('chassis');setCheck(false);pane('view')}
+   const layout=chosen.config.caseProfile
+   location.hash=buildPath('case',chosen.config.chassis,chosen.config.finishes?.chassis,layout?{active:{id:layout}}:undefined)
+   if(config!==chosen.config&&route.id==='case'&&route.tab===chosen.config.chassis&&route.caseProfile===layout){change(chosen.config);shareFlag(true);activate('chassis');setCheck(false);pane('view')}
    return
   }
   change(id==='blank'?{}:chosen.config)

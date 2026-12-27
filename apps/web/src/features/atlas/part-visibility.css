@@ -23,6 +23,10 @@
 .hiddenTrigger{color:#d2dae3;gap:6px;font-size:12px;min-height:32px;padding:4px 7px;border-radius:7px;white-space:nowrap}
 .hiddenTrigger:hover,.hiddenTrigger[aria-expanded=true],.hiddenTrigger[data-active=true]{background:#1a3435;color:var(--t)}
 .hiddenTrigger b,.hiddenPanel header b{font:600 11px/1.6 Inter,sans-serif;min-width:18px;min-height:18px;text-align:center;border-radius:5px;padding:0 4px;background:#ffffff12;color:inherit;font-variant-numeric:tabular-nums}
+@container (max-width:365px){
+ .stage[data-case-profile] .stageTop .hiddenTrigger[data-active=false] b{display:none}
+ .stage[data-case-profile] .stageTop:has(.hiddenTrigger) .tools{gap:2px}
+}
 .stageTop:has(.hiddenTrigger[aria-expanded=true]){z-index:12}
 .stageTop .hiddenPanel{position:absolute;z-index:4;top:calc(100% + 9px);right:0;width:min(314px,100%);max-height:calc(100cqh - 100% - 54px);display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;border:1px solid #394952;border-radius:12px;background:#11191ff7;box-shadow:0 12px 36px #05090e70;outline:none;color:#e0edf4;font-size:13px}
 .hiddenPanel header{flex:none;display:flex;align-items:center;gap:9px;padding:6px 8px 6px 15px;border-bottom:1px solid var(--line)}

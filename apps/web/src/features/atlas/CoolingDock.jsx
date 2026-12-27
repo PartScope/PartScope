@@ -8,7 +8,7 @@ export function CoolingDock({inserts,installed,choose,spinning,pace,setPace,hubs
  return <div className="coolingDock frosted">
   {installed&&<div role="group" aria-label={$t(inserts.label)}>
     <span><Layers2 size={15}/>{$t(inserts.label)}</span>
-    {inserts.options.map(option=><button key={option.id} aria-pressed={option.id===installed.id}
+    {inserts.options.map(option=><button key={option.id} data-insert-id={option.id} aria-pressed={option.id===installed.id}
       onClick={()=>choose(option.id)}>{$t(option.label)}</button>)}
    </div>}
    {spinning&&<div role="group" aria-label={$t("叶轮慢放速度")}>

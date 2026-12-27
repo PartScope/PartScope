@@ -2,7 +2,7 @@ import { $t } from '@partscope/i18n'
 import React,{useEffect,useState} from 'react'
 import {ArrowLeft,ArrowUpRight,Check,ChevronRight,CircuitBoard,HardDrive,Plus,Server,Trash2,TriangleAlert} from 'lucide-react'
 import {reviseCard,cardConflict,cardInfo,cardSummary,slotWarning} from '@partscope/fit/expansion'
-import {pinStorage,rackReason,reviseRack,rackLimit} from '@partscope/fit/storage'
+import {pinStorage,rackReason,reviseRack,rackLimit,tailSupportNote} from '@partscope/fit/storage'
 import {stackAt} from '@partscope/fit/optical'
 import './expansion.css'
 
@@ -96,6 +96,7 @@ export default function ExpansionPicker({active,index,result,config,change,choos
          {p.reason?<TriangleAlert/>:<ChevronRight/>}
        </button>
        {!!children.length&&!activeBays.length&&!p.reason&&<span className="xCardBays"><HardDrive/>{$t('已拆下盘架，装回外壳后可用')}</span>}
+       {activeBays.some(s=>s.tailNote)&&!p.reason&&<span className="xCardBays"><TriangleAlert/>{$t('盘尾需独立支撑')}</span>}
        {!!activeBays.length&&!p.reason&&<button className="diskLink" onClick={()=>choose({role:'second',[board?'card':'rack']:p.key})}>
        <HardDrive/>{$t("管理硬盘 ·")} {activeBays.filter(x=>x.taken).length} / {activeBays.length} {$t("已用")}<ChevronRight/></button>}
       </div>
@@ -123,6 +124,7 @@ export default function ExpansionPicker({active,index,result,config,change,choos
       </div>}
       <a className="diskLink" href={'#'+selected.id+(bare?'/shell/off':'')}>{$t("查看图鉴")}<ArrowUpRight/></a>
       <p className="diskHint">{$t(board?currentInfo.hostNote:spec?.note)}</p>
+      {bare&&currentInfo.drives?.some(d=>d.needsTailSupport&&d.shellOffTailSupport===undefined)&&<p className="diskHint">{$t(tailSupportNote)}</p>}
       {!board&&spec?.width&&spec.height&&<p className="diskHint">{$t("宽")} {$t(spec.width)} {$t("× 高")} {$t(spec.height)} {$t("× 深")} {$t(spec.depth)} mm</p>}
       <div className="bayGroup">{seats.map(s=>{
         const current=location===s.id&&!instance?.reason

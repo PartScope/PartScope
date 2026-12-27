@@ -1167,5 +1167,13 @@
   "已拆下扩展卡外壳": "Shell removed",
   "已拆下外壳和盘架，请装回后再安装硬盘": "Refit the shell and drive carriers before installing drives.",
   "扩展卡拆壳数据不可用": "Missing measurements for the card without its shell",
-  "按带壳状态核对尺寸和安装位。": "Clearance and slot checks use the complete card."
+  "按带壳状态核对尺寸和安装位。": "Clearance and slot checks use the complete card.",
+  "盘尾需独立支撑": "Drive ends need separate support",
+  "拆壳后可插盘，通电前请另行支撑并固定盘尾，核对散热与周边净空。": "The slots remain usable without the shell. Support and secure the free ends of the drives, then check cooling and clearance before powering on.",
+  "备用钢丝夹": "Alternate wire clips",
+  "散热器与内存包络重叠": "Cooler and memory envelopes overlap",
+  "散热器与主板包络重叠": "Cooler and motherboard envelopes overlap",
+  "按当前装向和分段外廓估算，请核对实物间隙或切换装向。": "Estimated from component bounds in this orientation. Check physical clearance or try another orientation.",
+  "请核对鳍片、风扇与后板的间隙。": "Check clearance between the fins, fan and rear panel.",
+  "弯头": "Elbow"
 }

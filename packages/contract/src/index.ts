@@ -152,6 +152,9 @@ const trial = z.strictObject({
     .optional(),
 })
 const insertionChecks = z.record(boardRevision, z.record(partId, trial))
+const solid = z
+  .strictObject({ min: corner, max: corner })
+  .refine((s) => s.min.every((v, i) => v < s.max[i]!), '子包围盒无效')
 const shellOffSchema = z
   .strictObject({
     ids: z.array(partId).min(1),
@@ -170,8 +173,17 @@ const shellOffSchema = z
             max: corner,
             kind: short.optional(),
             label: short.optional(),
+            solids: z.array(solid).min(1).max(256).optional(),
           })
-          .refine((k) => k.min.every((v, i) => v < k.max[i]!), '保留分件包围盒无效'),
+          .refine((k) => k.min.every((v, i) => v < k.max[i]!), '保留分件包围盒无效')
+          .refine(
+            (k) =>
+              !k.solids ||
+              k.solids.every((s) =>
+                s.min.every((v, i) => v >= k.min[i]! - 0.001 && s.max[i]! <= k.max[i]! + 0.001),
+              ),
+            '子包围盒超出保留分件',
+          ),
       )
       .min(1),
     boardChecks: insertionChecks.optional(),
@@ -199,6 +211,16 @@ export const assemblySchema = z.strictObject({
         for (const issue of low.error.issues)
           ctx.addIssue({ code: 'custom', path: ['lowProfileChecks', ...issue.path], message: issue.message })
     }
+    if (Array.isArray(info.drives))
+      for (const [i, drive] of info.drives.entries()) {
+        if (drive?.shellOffTailSupport === undefined) continue
+        if (typeof drive.shellOffTailSupport !== 'boolean' || info.shellOff === undefined)
+          ctx.addIssue({
+            code: 'custom',
+            path: ['drives', i, 'shellOffTailSupport'],
+            message: '盘尾支撑状态须为布尔值且需登记拆壳方案',
+          })
+      }
     if (info.shellOff === undefined) return
     const checked = shellOffSchema.safeParse(info.shellOff)
     if (!checked.success) {

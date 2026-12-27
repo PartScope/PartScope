@@ -5,7 +5,7 @@ const fit = (name: string) => import('@partscope/fit/' + name)
 const { cardInfo, cardList, cardSummary, cardConflict, reviseCard, exportCards, packCards } =
   await fit('expansion')
 const { evaluate, sanitize, encode, decode } = await fit('selection')
-const { exportDrives } = await fit('storage')
+const { addDrives, exportDrives, mismatch, tailSupportNote } = await fit('storage')
 const { plan } = await fit('placement')
 const { routingSpace, powerLines } = await fit('routing')
 const along = [1, 0, 0],
@@ -116,7 +116,7 @@ function fixture(rear = true) {
     shellOff,
   }
   const gpu = { size: [172, 123, 42], slots: 2, gen: 4, lanes: 16, edge: { tip: [-10, -60, -5] } }
-  const specs = { board, chassis, aic, gpu, drive: { form: 'M.2', format: 2280, gen: 4 } }
+  const specs = { board, chassis, aic, gpu, drive: { form: 'M.2', format: 2280, length: 80, gen: 4 } }
   const assets = {
     board: {
       data: {
@@ -134,6 +134,9 @@ function fixture(rear = true) {
     'aic@c2': {},
     drive: {},
     'disk@d1': {},
+    'disk@d2': {},
+    'disk@d3': {},
+    'disk@d4': {},
   }
   const run = (extra: Record<string, unknown> = {}) => {
     const rows = Object.entries(specs).map(([role, info]) => ({
@@ -285,7 +288,95 @@ test('removing a shroud preserves drives with independent mounting hardware', ()
   }
 })
 
-test('removing the four carriers preserves pinned disks and restores them only after reassembly', () => {
+function exposedSockets(legacy: boolean, rear = false) {
+  const t = fixture(rear)
+  const { drives, shellOff } = t.aic
+  if (!legacy) shellOff.disabledDrives = []
+  for (const [i, port] of drives.entries()) {
+    const side = i % 2 ? -1 : 1
+    port.at = [40, i < 2 ? -16 : 16, 4 * side]
+    port.normal = [0, 0, side]
+    Object.assign(port, { singleOnly: true, ...(legacy ? {} : { shellOffTailSupport: false }) })
+    shellOff.ids.push('tail-' + (i + 1))
+    shellOff.keepouts.push({
+      ...solid(port.id),
+      min: port.at.map((x) => x - 1),
+      max: port.at.map((x) => x + 1),
+    })
+  }
+  return t
+}
+
+test('retained sockets keep four drives, individually anchored, across shell changes and sharing', () => {
+  for (const legacy of [true, false]) {
+    const t = exposedSockets(legacy)
+    const original = structuredClone(t.aic)
+    const slots = t.aic.drives.map((_, i) => 'card/c1/' + (i + 1))
+    const config = { cards: [stock], drive: 'drive', driveSlot: slots[0] }
+    const initial = t.run(config)
+    const full = addDrives(config, initial.fit.storage, initial.fit.storage.units[0].row, slots.slice(1))
+    const off = reviseCard(full, 'c1', bare)
+    const result = t.run(decode(encode(off).split('#build/list/')[1]))
+    assert.deepEqual(
+      result.disks.map((d: { slot: string }) => d.slot),
+      slots,
+    )
+    assert.ok(
+      result.disks.every(
+        (d: { installed: boolean; steps: string }) => d.installed && d.steps === tailSupportNote,
+      ),
+    )
+    assert.equal(result.issues.filter((q: { text: string }) => q.text === tailSupportNote).length, 1)
+    assert.equal(result.place.info.length, t.aic.shellOff.length)
+    const stockPlan = t.run(full).plan
+    for (const [i, place] of [...result.plan.drive, ...result.plan.second].entries()) {
+      const installed = [...stockPlan.drive, ...stockPlan.second][i]
+      assert.equal(place.face, 'plug')
+      assert.equal(place.location, slots[i])
+      assert.deepEqual(place.center, installed.center)
+      assert.deepEqual(place.rot, installed.rot)
+    }
+    const back = t.run(reviseCard(off, 'c1', stock))
+    assert.ok(back.disks.every((d: { installed: boolean; steps?: string }) => d.installed && !d.steps))
+    assert.deepEqual(t.aic, original)
+  }
+})
+
+test('a retained contact, its own removed carrier and its own removed tail are all needed to recover an old socket', () => {
+  const { aic } = exposedSockets(true)
+  const off = aic.shellOff
+  off.ids = off.ids.filter((k) => !['carrier-1', 'tail-3'].includes(k))
+  off.keepouts = off.keepouts.filter((k) => k.id !== 'm2-2')
+  aic.drives[3]!.at[0] = 50
+  assert.ok(cardInfo(aic, true).drives.every((p: { disabled?: string }) => !!p.disabled))
+})
+
+test('the disk picker and fitting agree about depth, protocol, occupancy and unsupported formats', () => {
+  const t = exposedSockets(false, true)
+  t.aic.drives[0]!.along = [-1, 0, 0]
+  const r = t.run({ drive: 'drive', driveSlot: 'card/c1/1' })
+  const [outward, inward] = r.fit.storage.positions
+  assert.match(r.disks[0].note, /限深/)
+  const drive = r.fit.storage.units[0].row.info
+  assert.match(mismatch(outward, drive), /限深/)
+  assert.equal(mismatch(inward, drive), undefined)
+  for (const patch of [{ dual: true }, { sata: true }, { format: 2230 }])
+    assert.ok(mismatch(inward, { ...drive, ...patch }))
+  const chosen = t.run({ drive: 'drive' })
+  assert.equal(chosen.disks[0].slot, inward.id)
+  const duplicate = t.run({
+    drive: 'drive',
+    driveSlot: inward.id,
+    disks: [{ key: 'd1', id: 'drive', slot: inward.id }],
+  })
+  assert.deepEqual(
+    duplicate.disks.map((d: { installed: boolean }) => d.installed),
+    [true, false],
+  )
+  assert.equal(duplicate.plan.second, undefined)
+})
+
+test('a genuinely disabled socket preserves pinned disks and restores them only after reassembly', () => {
   const t = fixture(false)
   const config = {
     cards: [stock],

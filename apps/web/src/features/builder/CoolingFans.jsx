@@ -12,7 +12,7 @@ const mm=n=>Number(n.toFixed(3))+' mm'
 const find=(units,key)=>units.find(u=>u.site?.id===key)
 const tag=u=>!u?'原装':u.reason?'未换装':u.off?'空位':u.row?.name
 function propose(site,row){
- const bare=!!row.info.guard?.depth
+ const bare=!!fanAccessory(row.info)
  const stock=replacement(site,row,{id:row.id})
  if(!stock.reason)return stock
  if(!bare)return stock
@@ -48,8 +48,9 @@ export default function CoolingFans({sites,index,owner,result,config,change,back
  const head=result.v[owner],loop=head.radiator
  const target=owner==='gpu'?'显卡冷排':loop?'CPU 冷排':'CPU 散热器'
  const clips=active.mounts?.filter(m=>m.clip)
+ const sameSize=clips?.some(m=>m.size===active.size)
  const instructions=active.note||(active.radiator?'更换风扇保留冷排与水管，按新厚度重新检查机箱净空。':
-   clips?.length?'原装 '+active.size+' mm 风扇使用随附扣夹。'+clips.map(m=>'改装 '+m.size+' mm 风扇需另配 '+m.clip+' 固定夹。').join(''):
+   clips?.length?'原装 '+active.size+' mm 风扇使用随附扣夹。'+clips.map(m=>m.size===active.size&&m.note?m.note:'改装 '+m.size+' mm 风扇需另配 '+m.clip+' 固定夹。').join(''):
    '请核对风扇的固定方式、安装厚度和出线方向。')
  return <section className="rotorPane" aria-label={$t(target+'换扇')}>
   <div className="rotorHeader">
@@ -69,7 +70,7 @@ export default function CoolingFans({sites,index,owner,result,config,change,back
   <div className="rotorContent" ref={content}>
     <div className="rotorSummary">
       <div><b>{$t(active.label)}</b>{loop&&<span>{$t("总厚")} {$t(mm(loop.stackDepth))}</span>}</div>
-      <small>{$t([active,...active.mounts||[]].map(s=>mm(s.size)+' · 孔距 '+mm(s.pitch)).join(' ／ '))}</small>
+      <small>{$t([active,...active.mounts||[]].map(s=>(sameSize?s.size+' × '+mm(s.stockThickness):mm(s.size))+' · 孔距 '+mm(s.pitch)).join(' ／ '))}</small>
       <div className="fitOptions">
         <button aria-pressed={!choice&&!legacy} onClick={()=>edit(null)}>{$t("原装扇")}</button>
         <button aria-pressed={!!unit?.off} onClick={()=>edit({id:'off'})}><MinusCircle/>{$t("拆下")}</button>

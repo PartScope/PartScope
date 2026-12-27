@@ -72,6 +72,12 @@ function paths(lines, solved, boxes, minCos = 0.995) {
     for (const p of [...(h.plugs || []), h.commonPlug]) {
       const b = p && plugBox(p)
       if (b) boxes.push(b)
+      const elbow = p?.elbow
+      if (elbow) {
+        const foot = plugBox({ ...p, depth: elbow.rise + elbow.size[1] / 2 })
+        const lateral = plugBox({ ...elbow, axis: elbow.axis.map((x) => -x), depth: elbow.reach })
+        if (foot && lateral) boxes.push(foot, lateral)
+      }
     }
     const sample = (s) => vec(path.getPoint(s / length))
     // A bundle opens out to the width of the plug rows. Protect that sweep

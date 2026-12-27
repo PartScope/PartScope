@@ -178,6 +178,29 @@ test('rear GPU and front x4 can occupy independent window ones, including remova
   vector(noModel.dims[0].size, t.gpu.size)
 })
 
+test('a measured shroud follows the inserted edge, including its backplate and fan-side overhang', () => {
+  const t = trial()
+  Object.assign(t.gpu, {
+    size: [172, 123, 42],
+    edge: { tip: [88.285, -60, -16.6] },
+    bodyBounds: { min: [0, -60, -21], max: [172, 63, 21] },
+  })
+  const r = t.build()
+  vector(r.plan.gpu[0].center.toArray(), [97, 100, -6])
+  vector(r.fit.case.gpu.min, [8.715, -23, -43.6])
+  vector(r.fit.case.gpu.max, [180.715, 100, -1.6])
+  t.chassis.sideInnerZ.negative = -43.5
+  assert.ok(t.build().unplaced.has('gpu'))
+  Reflect.deleteProperty(t.mount, 'rearDirect')
+  Reflect.deleteProperty(t.board, 'pegMount')
+  t.chassis.layout = 'direct'
+  t.board.rules.frame.seats.PEG.at = [87, 162, 4]
+  const normal = t.build()
+  vector(normal.plan.gpu[0].center.toArray(), [97, -52, 10])
+  vector(normal.fit.case.gpu.min, [8.715, -89.6, 10])
+  vector(normal.fit.case.gpu.max, [180.715, -47.6, 133])
+})
+
 test('bare board uses the actual negative-Z edge tip and extraction axis, including a rotated native board', () => {
   const t = trial()
   const config = { chassis: undefined, cards }

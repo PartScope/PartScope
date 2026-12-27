@@ -336,6 +336,8 @@ export function mismatch(bay, d, replacing) {
     if (d.sata && !bay.m2.sata) return '仅支持 PCIe 协议'
     if (bay.m2.singleOnly && d.dual) return '仅支持单面盘'
     if (bay.m2.noSink && d.heatsink) return '需移除自带散热片'
+    if (bay.card && d.length > bay.maxDepth)
+      return '盘深 ' + d.length + ' mm，限深 ' + +bay.maxDepth.toFixed(2) + ' mm'
     return
   }
   if (!bay.formats.includes(formatOf(d))) return '需要 ' + textFormat(formatOf(d)) + ' 安装位'
@@ -419,6 +421,20 @@ function donorMismatch(donor, position, h, p, requested) {
   if (!matchesPowerPosition(position, p) || (h.psuLengthBasis !== 'reference' && p.size[0] > h.maxPsu))
     return '当前电源与所选挂位不匹配'
 }
+// A drive extends from its contact datum towards local -X. Only a seat
+// facing back towards the bracket consumes additional case depth. Recover
+// the bracket reference from the same retained tail used by checkShell.
+function cardDriveDepth(info, port, limit) {
+  const axis = info.edge?.along
+  if (!Number.isFinite(limit) || !Array.isArray(axis) || !port.at || !port.along) return
+  const project = (a) => axis.reduce((sum, n, j) => sum + n * a[j], 0)
+  if (project(port.along) > -0.99999) return
+  let tail = -Infinity
+  for (const { min, max } of info.keepouts)
+    tail = Math.max(tail, project(axis.map((n, j) => (n > 0 ? max[j] : min[j]))))
+  return limit - info.length + tail - project(port.at)
+}
+export const tailSupportNote = '拆壳后可插盘，通电前请另行支撑并固定盘尾，核对散热与周边净空。'
 export function storageLayout({ v, config, index, add, rows, fit }) {
   const board = v.board,
     h = v.chassis
@@ -453,6 +469,8 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
         group: 'rack',
         formats: port.formats,
         card: card.key,
+        maxDepth: card.bare ? cardDriveDepth(card.row.info, port, fit.expansion.maxLength) : undefined,
+        tailNote: card.bare && port.needsTailSupport ? tailSupportNote : undefined,
         location: card.row.name + ' · ' + (card.socket?.id || '未安装'),
         m2: { ...port, name: id, card: card.key },
         disabled: port.disabled || (!card.place ? '请先安装扩展卡' : undefined),

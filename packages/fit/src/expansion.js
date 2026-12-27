@@ -53,6 +53,30 @@ const isVec = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFini
 const count = (n, max) => Number.isInteger(n) && n > 0 && n <= max
 const millimetres = (n) => (Number.isFinite(n) ? +n.toFixed(2) : n)
 
+// Early carrier assemblies treated removal of the sliding frame and tail
+// support as loss of the socket. Only recover that registration when the
+// matching socket body still encloses the measured contact datum.
+function exposedDrive(port, disabled, hidden, kept) {
+  const missing = disabled.includes(port.id)
+  if (!missing && port.shellOffTailSupport !== false) return port
+  const n = /^m2-([1-9]\d*)$/.exec(port.id)?.[1]
+  const legacy =
+    missing &&
+    port.shellOffTailSupport === undefined &&
+    n &&
+    hidden.has('carrier-' + n) &&
+    hidden.has('tail-' + n)
+  const socket = kept.get(port.owner ?? port.id)
+  if (
+    (!missing || legacy) &&
+    socket &&
+    isVec(port.at) &&
+    port.at.every((v, i) => v >= socket.min[i] && v <= socket.max[i])
+  )
+    return { ...port, needsTailSupport: true }
+  return { ...port, disabled: '已拆下外壳和盘架，请装回后再安装硬盘' }
+}
+
 // A shell change is local to one card instance. Keep the source mesh, edge
 // datum and bracket reference fixed. Old insertion trials and keepouts are
 // specific to the assembled housing and cannot describe the exposed board.
@@ -105,6 +129,7 @@ export function cardInfo(info, bare) {
     new Set(off.keepouts.map((p) => p.id.toLowerCase())).size !== off.keepouts.length
   )
     return info
+  const kept = new Map(off.keepouts.map((p) => [p.id, p]))
   return {
     ...info,
     length: off.length,
@@ -114,9 +139,7 @@ export function cardInfo(info, bare) {
     lowProfileChecks: off.lowProfileChecks,
     hostNote: off.note,
     rotors: info.rotors?.filter((r) => !r.ids.some(removed)),
-    drives: info.drives?.map((d) =>
-      disabled.includes(d.id) ? { ...d, disabled: '已拆下外壳和盘架，请装回后再安装硬盘' } : d,
-    ),
+    drives: info.drives?.map((d) => exposedDrive(d, disabled, hidden, kept)),
   }
 }
 

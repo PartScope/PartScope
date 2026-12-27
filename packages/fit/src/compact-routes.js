@@ -104,3 +104,49 @@ export function compactRoutes(spec, scene, evaluate) {
     belowSupply(spec, submit)
   return accepted
 }
+
+// A straight plug can be reachable even when the shortest turn runs into
+// the component carrying it. Travel along a free plane near a case wall,
+// then turn back towards the socket. The return may be oblique: if the
+// wall gap is narrower than a U turn, borrow the remaining width sideways.
+export function perimeterRoutes(s, bounds, submit) {
+  const { av, bv, ta, tb, minR: r, h } = s
+  if (!bounds || !s.allowSlack || !h.termination || Math.abs(ta.dot(tb)) > 0.0001) return
+  const delta = bv.clone().sub(av)
+  const along = delta.dot(tb),
+    across = delta.dot(ta)
+  if (along < 2 * r) return
+  const normal = ta.clone().cross(tb).normalize()
+  for (const sign of [1, -1]) {
+    const out = normal.clone().multiplyScalar(sign)
+    let room = Infinity
+    for (let i = 0; i < 3; i++) {
+      const d = out.getComponent(i)
+      if (Math.abs(d) < 1e-7) continue
+      const limit = d > 0 ? bounds.max[i] - h.radius : bounds.min[i] + h.radius
+      room = Math.min(room, (limit - av.getComponent(i)) / d)
+    }
+    for (const pad of [0.35, 0.12, 0.04, 0.012]) {
+      const depth = room - pad * r
+      if (depth < r) continue
+      const leg = depth - delta.dot(out)
+      const shift = Math.sqrt(Math.max(0, 4 * r * r - leg * leg))
+      for (const offset of [shift + 0.03 * r, -shift - 0.03 * r, shift + 0.28 * r, -shift - 0.28 * r, 0]) {
+        const span = across + offset
+        if (span < r) continue
+        const first = av.clone().addScaledVector(ta, span)
+        const shoulder = first.clone().addScaledVector(out, depth)
+        for (const extra of [1.02, 1.2, 1.55]) {
+          const edge = shoulder.clone().addScaledVector(tb, along + extra * r)
+          const back = bv.clone().addScaledVector(tb, extra * r)
+          // A shallow entry can gain turning room by approaching the
+          // wall diagonally. Both fillets still obey the same radius.
+          for (const lean of depth < 2 * r ? [0.4, 0.75, 1.1] : [0, 0.6]) {
+            const near = first.clone().addScaledVector(ta, -lean * r)
+            if (span > lean * r) submit([av, near, shoulder, edge, back, bv])
+          }
+        }
+      }
+    }
+  }
+}

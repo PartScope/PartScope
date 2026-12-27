@@ -3,6 +3,7 @@
 // chipset, case family or user-facing product name.
 import { readInstalled } from '@partscope/store'
 import { inventory } from '@partscope/fit/inventory'
+import { profileBasis, profileHidden, selectCaseProfile } from '@partscope/fit/case-profiles'
 import { insertAt, moduleOptions, radiatorChoices, selectMountKit } from '@partscope/fit/cooling'
 import { evaluate } from '@partscope/fit/selection'
 import { radiatorPose } from '@partscope/fit/liquid'
@@ -113,17 +114,61 @@ function inspectPairs(target, body, labels, origin) {
     }
   return contacts
 }
+// A U-shaped pipe can surround an entire DIMM without touching it. Rank
+// pairs by a lower bound from their BVH cells, so a nearby fin or frame
+// supplies a tight search radius before testing the detailed pipe surfaces.
+// The fixture creates one ungrouped geometry per primitive. Never use cell
+// bounds as the reported clearance or as a contact witness.
 function nearest(target, body) {
+  if (!target.length || !body.length) return
+  const distance = (a, b) => {
+    const x = Math.max(0, b.min.x - a.max.x, a.min.x - b.max.x)
+    const y = Math.max(0, b.min.y - a.max.y, a.min.y - b.max.y)
+    const z = Math.max(0, b.min.z - a.max.z, a.min.z - b.max.z)
+    return Math.sqrt(x * x + y * y + z * z)
+  }
+  const pieces = (rows) =>
+    rows.flatMap((part) => part.meshes.map((m) => ({ id: part.id, bounds: m.bounds, meshes: [m] })))
+  const cells = (p) => {
+    if (p.cells) return p.cells
+    const { g, m } = p.meshes[0]
+    // Indexed groups can generate independent BVH roots. A traversal of
+    // root zero alone would exclude entire faces from the search.
+    if (g.groups?.length) return [p.bounds]
+    const boxes = []
+    tree(g).traverse((depth, leaf, box) => {
+      if (!leaf && depth < 5) return false
+      boxes.push(new Box3(vec().fromArray(box), vec().fromArray(box, 3)).applyMatrix4(m))
+      return true
+    })
+    p.cells = boxes
+    return boxes
+  }
+  const lowerBound = (a, b) => {
+    let min = Infinity
+    const right = cells(b)
+    for (const x of cells(a)) {
+      if (distance(x, b.bounds) >= min) continue
+      for (const y of right) {
+        min = Math.min(min, distance(x, y))
+        if (!min) return 0
+      }
+    }
+    return min
+  }
+  const pairs = [],
+    right = pieces(body)
+  for (const a of pieces(target))
+    for (const b of right) {
+      if (distance(a.bounds, b.bounds) > 50) continue
+      const d = lowerBound(a, b)
+      if (d <= 50) pairs.push({ a, b, d })
+    }
+  pairs.sort((a, b) => a.d - b.d)
   let closest
-  const distance = (a, b) =>
-    Math.hypot(...['x', 'y', 'z'].map((k) => Math.max(0, b.min[k] - a.max[k], a.min[k] - b.max[k])))
-  const pairs = target
-    .flatMap((a) => body.map((b) => ({ a, b, d: distance(a.bounds, b.bounds) })))
-    .sort((a, b) => a.d - b.d)
   for (const { a, b, d } of pairs) {
     const gap = closest?.gap ?? 50
     if (d > gap) break
-    if (!a.bounds.clone().expandByScalar(gap).intersectsBox(b.bounds)) continue
     const hit = nearestSurface(a, b, gap)
     if (hit && hit.gap < gap) closest = hit
     if (closest?.gap === 0) return closest
@@ -241,8 +286,12 @@ export async function coolerSurvey(store, entry, rig, bytes, read = readInstalle
   const get = (k) => catalog.find((p) => p.id === sample[k])
   const board = get('board'),
     cpu = get('cpu'),
-    shell = get('chassis')
-  if (!board?.rig?.info.mount || !board.viewerUrl || !shell?.chassis?.mounts || !cpu) return
+    source = get('chassis')
+  if (!board?.rig?.info.mount || !board.viewerUrl || !source?.chassis?.mounts || !cpu) return
+  const h = selectCaseProfile(source.chassis, sample.caseProfile)
+  const caseProfile = h.activeProfile?.id
+  if (sample.caseProfile && sample.caseProfile !== caseProfile) return
+  const shell = { ...source, chassis: h }
   const model = (p) => fixture(read(p.modelUrl, store.root))
   const viewer = (p) => JSON.parse(read(p.viewerUrl, store.root))
   const boardFile = viewer(board),
@@ -267,8 +316,10 @@ export async function coolerSurvey(store, entry, rig, bytes, read = readInstalle
   const edge=kits.find(q=>q.module===memory)?.edge
   const models = { board: boardFile, cooler: {}, chassis: {}, cpu: {}, memory: edge ? {} : undefined }
   const idx = inventory([...catalog, { ...entry, rig }])
+  // Survey in the same board-up frame as the builder. A physical GLB
+  // contains inactive trays as well as the selected layout's owners.
   const pieces = await model(board),
-    frame = await model(shell),
+    frame = await fixture(read(shell.modelUrl, store.root), profileBasis(h), [...profileHidden(h)]),
     cold = await fixture(bytes)
   const mounted=selectMountKit(rig.info,cpu.rig?.info?.socket||board.rig?.info?.socket).info
   const fixed = new Set(mounted.fixedParts || [])
@@ -288,6 +339,8 @@ export async function coolerSurvey(store, entry, rig, bytes, read = readInstalle
     const cfg = {
       board: board.id,
       chassis: shell.id,
+      caseProfile,
+      ...(caseProfile ? {riserMount: sample.riserMount, psuMount: sample.psuMount} : {}),
       cpu: cpu.id,
       memory: edge ? memory.id : undefined,
       // Survey every slot on the reference board, independently of
@@ -307,7 +360,15 @@ export async function coolerSurvey(store, entry, rig, bytes, read = readInstalle
       ...(shell.chassis.groups.looseCable || []),
       ...(r.fit.case.removeSideBracket ? shell.chassis.groups.sideBracket : []),
     ])
-    const walls = frame.filter((p) => !exclude.has(p.id))
+    const c = r.fit.case
+    if (caseProfile) {
+      for (const id of parkedHardware(r.v.chassis, c.powerMount, false)) exclude.add(id)
+      for (const id of [...layout.riserParts, ...(c.posts?.hidden || [])]) exclude.add(id)
+    }
+    const active = frame.filter((p) => !exclude.has(p.id))
+    const walls = caseProfile
+      ? installedFrame(active, null, caseMatrices({ ...c, rear: undefined }, r.unplaced))
+      : active
     const bodies = place(pieces, layout.plan.board[0], null, layout.hidden)
     const rails = place(
       cold.filter((p) => fixed.has(p.id)),
@@ -335,7 +396,7 @@ export async function coolerSurvey(store, entry, rig, bytes, read = readInstalle
         const aligned = place(sticks, slot, edge)
         const result = witness(nearest(aligned, moving), datum)
         if(result){
-          if(loop && result.gap===0)result.intersections=inspectPairs(aligned,moving,new Map(),datum)
+          if(result.gap===0)result.intersections=inspectPairs(aligned,moving,new Map(),datum)
           dimms[r.fit.dimm[i]] = result
         }
       }
@@ -364,7 +425,8 @@ export async function coolerSurvey(store, entry, rig, bytes, read = readInstalle
   if(runs) {
     delete surveyed[first]
     const mounts=await mountingGaps({loop,shell,psu:get('psu'),idx,sample,models,model,viewer,frame,cold,caseFile})
-    const stockFans = stockFanClearances({loop, shell, frame, cold, hidden:mounted.fitHidden, model:entry.assembly?.hash})
-    return {board:key(board),chassis:key(shell),runs,...(mounts?{mounts}:{}),...(stockFans?{stockFans}:{}),...(modules.length?{defaultInsert:first,byInsert:surveyed}:{})}
+    const stockFrame = loop && caseProfile ? installedFrame(frame, null, caseMatrices({ activeProfile: h.activeProfile })) : frame
+    const stockFans = stockFanClearances({loop, shell, frame:stockFrame, cold, hidden:mounted.fitHidden, model:entry.assembly?.hash})
+    return {board:key(board),chassis:key(shell),...(caseProfile?{caseProfile}:{}),runs,...(mounts?{mounts}:{}),...(stockFans?{stockFans}:{}),...(modules.length?{defaultInsert:first,byInsert:surveyed}:{})}
   }
 }

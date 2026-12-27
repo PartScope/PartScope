@@ -7,6 +7,7 @@ import { expansionLayout, packCards, withCards, reconcileExpansion } from './exp
 import {
   diskSlot,
   driveList,
+  mismatch,
   packStorage,
   rackList,
   storageLayout,
@@ -22,6 +23,7 @@ import { finishBayClearance } from './bay-clearance.js'
 import { roles } from './inventory.js'
 import {
   coolerParts,
+  clearCoolerTurn,
   swappedRamMargin,
   boardOrigin,
   checkCase,
@@ -266,24 +268,27 @@ function mountDisks(ctx) {
       )
       continue
     }
-    const daughter = state.positions.find((p) => p.card && p.id === u.choice.slot)
+    const manual = u.choice.slot
+    const disabled = (key) => config.omitCard && b.extension?.slots.includes(key)
+    const daughter = manual
+      ? state.positions.find((p) => p.card && p.id === manual)
+      : !b?.slots?.some((s) => supports(d, s) && !disabled(s.name) && !used.has(s.name)) &&
+        state.positions.find((p) => p.card && !used.has(p.id) && !mismatch(p, d))
     if (daughter) {
       const slot = daughter.m2
-      if (daughter.disabled || used.has(slot.name) || !supports(d, slot)) {
-        issue(
-          'bad',
-          daughter.label + ' · 未装入',
-          daughter.disabled || (used.has(slot.name) ? '该卡位已有硬盘。' : '长度、协议或盘体厚度不符。'),
-        )
+      const reason = used.has(slot.name) ? '该卡位已有硬盘。' : mismatch(daughter, d)
+      if (reason) {
+        issue('bad', daughter.label + ' · 未装入', reason)
       } else {
         used.add(slot.name)
+        if (daughter.tailNote) u.install = daughter.tailNote
         u.m2 = {
           slot,
           link:
             (slot.gen ? 'Gen ' + Math.min(d.gen || slot.gen, slot.gen) + ' ' : '') +
             (slot.width ? '×' + slot.width : '卡端') +
             ' · 上行待核对',
-          manual: true,
+          manual: !!manual,
         }
         issue(
           'check',
@@ -297,8 +302,6 @@ function mountDisks(ctx) {
       if (b) issue('check', '盘位尚未核实', '缺少完整的长度和协议支持表。')
       continue
     }
-    const manual = u.choice.slot
-    const disabled = (key) => config.omitCard && b.extension?.slots.includes(key)
     const candidates = b.slots
       .filter((s) => supports(d, s) && !disabled(s.name))
       .sort((a, c) => bestSlot(d, a, b) - bestSlot(d, c, b))
@@ -360,6 +363,16 @@ function mountDisks(ctx) {
   // of install order or identical SKUs installed on another card.
   for (const card of fit.expansion.cards) {
     const attached = state.units.filter((u) => u.m2?.slot.card === card.key)
+    const support = attached.find((u) => u.install)?.install
+    if (support)
+      add(
+        'check',
+        ['aic', ...new Set(attached.map((u) => u.role))],
+        card.socket.id + ' · 盘尾需独立支撑',
+        support,
+        card.row.url,
+        'aic',
+      )
     const populated = new Set(attached.map((u) => u.m2.slot.id))
     const changed = []
     for (const unit of attached) {
@@ -734,6 +747,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
         )
     }
   }
+  clearCoolerTurn(v, rows, fit, config)
   if (r?.modules || r?.bridge) {
     const model = rows.board?.product
     const frame = model?.data && boardFrame(model, b)

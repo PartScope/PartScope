@@ -2,6 +2,7 @@ import { $t } from '@partscope/i18n'
 import FinishPicker from '../FinishPicker.jsx'
 import ExpansionPicker from './ExpansionPicker.jsx'
 import StoragePicker from './StoragePicker.jsx'
+import {storageText} from './storage-text.js'
 import MemoryPicker from './MemoryPicker.jsx'
 import {availableDriveSlot,mismatch} from '@partscope/fit/storage'
 import CoolingFans from './CoolingFans.jsx'
@@ -214,7 +215,9 @@ function Options({config,result,edit,k,choose}){
 
  const {rows,v,fit}=result
  const isDisk=(k==='drive'||k==='second')&&v[k]?.form==='M.2'
- const disk=fit[k],choices=v.board?.slots
+ const own=isDisk&&fit.storage.units.find(t=>t.role===k)
+ const disk=own?.m2,choices=isDisk&&fit.storage.positions.filter(b=>b.m2)
+ const format=isDisk&&storageText(fit)
  const rear=rearOptions(v.chassis)
  const inlet=rear.length>0&&fit.case&&<div className="fitOptions" role="group" aria-label={$t("后板交流入口")}>
    <span>{$t("交流入口")}</span>
@@ -247,7 +250,7 @@ function Options({config,result,edit,k,choose}){
       <span>{$t("散热器朝向")}</span>
       {[[0,'正装'],[2,'反装 180°']].map(([n,label])=><button key={n} aria-pressed={fit.coolerTurn===n} onClick={()=>edit({coolerTurn:n})}>{$t(label)}</button>)}
       <Ref url={v.cooler.orientationUrl}>{$t("依据")}</Ref>
-      <small>{$t(fit.coolerAuto?'自动避让竖卡 · ':'')}{$t(v.cooler.swapMount?(fit.coolerTurn?'弯管朝内存':'弯管朝后置 I/O')+' · '+(fit.case?.swapFan||v.cooler.changedFans?'自定义下置扇':'原配风扇下置'):fit.coolerTurn?'反装 180°':'标准朝向')}{$t(fit.extension?.coolerGap>0?' · 竖卡净距约 '+fit.extension.coolerGap+' mm':fit.extension?.omitted?' · 竖卡已取下':fit.extension?.coolerCheck==='bounds'?fit.extension.coolerClear?' · 竖卡外廓分离（估算）':' · 按外廓估算':'')}</small>
+      <small>{$t(fit.coolerAuto?'自动避让竖卡 · ':fit.coolerAutoClearance?'自动避让主板 · ':'')}{$t(v.cooler.swapMount?(fit.coolerTurn?'弯管朝内存':'弯管朝后置 I/O')+' · '+(fit.case?.swapFan||v.cooler.changedFans?'自定义下置扇':'原配风扇下置'):fit.coolerTurn?'反装 180°':'标准朝向')}{$t(fit.extension?.coolerGap>0?' · 竖卡净距约 '+fit.extension.coolerGap+' mm':fit.extension?.omitted?' · 竖卡已取下':fit.extension?.coolerCheck==='bounds'?fit.extension.coolerClear?' · 竖卡外廓分离（估算）':' · 按外廓估算':'')}</small>
     </div>
     {$t(extension)}
     {$t(inlet)}
@@ -291,14 +294,16 @@ function Options({config,result,edit,k,choose}){
  }
  if(isDisk&&choices?.length)return <div className="fitOptions"><label>{$t("安装位置")}
   <select aria-label={$t(title[k]+'安装位置')} value={config[k+'Slot']||''} onChange={e=>edit({[k+'Slot']:e.target.value})}>
-   <option value="">{$t("自动选择")}{$t(disk?' · '+disk.slot.name:'')}</option>
-   {choices.map(d=>{
-     const bay=fit.storage.positions.find(p=>p.id===d.name)
+   <option value="">{$t("自动选择")}{format(disk?' · '+own.label:'')}</option>
+   {choices.map(bay=>{
+     const d=bay.m2
      const reason=bay?.taken&&bay.taken!=='system'?'已占用':mismatch(bay,v[k])
+     if(bay.card)return <option key={bay.id} value={bay.id} disabled={!!reason}>{format([bay.label,bay.location,reason].filter(Boolean).join(' · '))}</option>
      return <option key={d.name} value={d.name} disabled={!!reason}>{$t(d.name)} · Gen{$t(d.gen)} ×{$t(d.width)}{d.sata?' / SATA':''}{$t(bay?.group==='rack'?' · 扩展卡':'')}{$t(reason?' · '+reason:'')}</option>
    })}
   </select></label>
-  {disk&&<small>{$t(disk.slot.origin)} · {$t(disk.link)}</small>}
+  {disk&&<small>{$t([disk.slot.origin,disk.link].filter(Boolean).join(' · '))}</small>}
+  {own?.install&&<small>{$t(own.install)}</small>}
   {disk?.split&&<label>{$t("通道分配")}<select value={config.fullM2?'full':'split'} onChange={e=>edit({fullM2:e.target.value==='full'})}>
    <option value="split">{$t("自动 · 盘 ×2 + USB4 ×2")}</option><option value="full">{$t("盘 ×4 · 关闭 USB4 高速")}</option>
   </select></label>}</div>
@@ -364,6 +369,7 @@ function removedHardware(active,test){
    url:test.v.chassis.manual}
 }
 function Pick({index,active,config,result,edit,change,icons,choose,recent,sort}){
+ const format=storageText(result.fit)
  const [query,setQuery]=useState(''),[hide,filter]=useState(false)
  const [fanHost,openFans]=useState(null)
  const options=useMemo(()=>index.groups[active].map((row,i)=>{
@@ -402,7 +408,7 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort})
  if(sites.length&&fanHost===row.id)return <CoolingFans key={row.id} {...{sites,index,result,config,change,Photo}} owner={active} back={()=>openFans(null)}/>
  const alert=issues.find(v=>v.level==='bad')||issues.find(v=>v.level==='warn')||removedHardware(active,result)||issues.find(v=>v.source==='observedContact')||issues.find(v=>v.level==='check'&&!(active==='psu'&&v.label.startsWith('电源模组出线空间')))
  const above=profile&&alert?.level==='bad'
- const warning=alert&&<div className={'fitWarning lvl-'+alert.level} role={above?'alert':undefined}><span>{$t(alert.label)}</span>{$t(alert.text)}<Ref url={alert.url}>{$t("依据")}</Ref></div>
+ const warning=alert&&<div className={'fitWarning lvl-'+alert.level} role={above?'alert':undefined}><span>{format(alert.label)}</span>{format(alert.text)}<Ref url={alert.url}>{$t("依据")}</Ref></div>
  return <>
   <div className="fitFixed">
    <div className="fitPickerTitle"><b>{$t(title[active])}</b><small aria-live="polite">{(hide||terms.length>0)&&shown.length+' / '}{options.length} {$t("款")}</small>
@@ -433,7 +439,7 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort})
     <Photo row={row} Icon={icons[active]}/>
     <span className="fitMeta"><small>{$t(row.brand)}{$t(row.product?.variant?' · '+row.product.variant:'')}</small>
      <strong>{$t(row.name)}</strong><span>{shell?<>{$t(shell.activeProfile.label)} · GPU ≤ {shell.maxGpu} mm · CPU ≤ {shell.maxAir} mm</>:$t(row.sub)}</span>
-     {issue&&<span className={'fitSummary lvl-'+level} title={$t(issue.text)}><Stamp level={level}/>{$t(issue.label)}</span>}
+     {issue&&<span className={'fitSummary lvl-'+level} title={format(issue.text)}><Stamp level={level}/>{format(issue.label)}</span>}
     </span>
     {selected&&<Check/>}
    </button>)}
@@ -443,14 +449,16 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort})
 }
 function Checks({result,choose,report,config,setCheck}){
  const {issues,missing,counts}=result
+ const format=storageText(result.fit)
  return <section className="fitChecks">
   <p>{$t(counts.bad?'有 '+counts.bad+' 处硬冲突，点击对应项替换。':result.fit.intersections?.length?'有需要复核的模型交线，见下方标记。':'已选件之间未发现已知硬冲突。')}{$t("检查依据为厂商资料及尺寸估算，不代替实机装配、散热测试和 BIOS 验证。")}</p>
   {routesFor(report,config).filter(r=>!r.ok).map(r=><article key={r.name} className="fitIssue lvl-warn"><div><Stamp level="warn"/><strong>{$t(r.name)} {$t(r.unassessed?'待核实':'未接通')}</strong></div><p>{$t(r.reason)}</p><div><button onClick={()=>setCheck('routing')}>{$t("检查管线")}<ChevronRight/></button></div></article>)}
+  {routesFor(report,config).filter(r=>r.ok&&r.elbow).map(r=><article key={r.name} className="fitIssue lvl-warn"><div><Stamp level="warn"/><strong>{$t(r.name)} · {$t('需配弯头')}</strong></div><p>{$t(r.straightIssue)}</p><div><button onClick={()=>setCheck('routing')}>{$t('检查管线')}<ChevronRight/></button></div></article>)}
   <Clearances {...{result,choose}}/>
   {missing.length>0&&<div className="fitMissing">{$t("待选")} {missing.map(k=><button key={k} onClick={()=>choose(k)}>{$t(title[k])}<ChevronRight/></button>)}</div>}
   {issues.map(({level,keys,label,text,url,jump},i)=><article key={i} className={'fitIssue lvl-'+level}>
-   <div><Stamp level={level}/><strong>{$t(label)}</strong></div>
-   <p>{$t(text)}</p>
+   <div><Stamp level={level}/><strong>{format(label)}</strong></div>
+   <p>{format(text)}</p>
    <div>{keys.map(k=><button className={jump===k?'mainJump':''} key={k} onClick={()=>choose(k)}>{$t(title[k])}<ChevronRight/></button>)}<Ref url={url}>{$t("依据")}</Ref></div>
   </article>)}
  </section>

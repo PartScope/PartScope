@@ -1,10 +1,10 @@
 # PartScope 硬件图鉴
 
-[![CI](https://github.com/PartScope/PartScope/actions/workflows/ci.yml/badge.svg)](https://github.com/PartScope/PartScope/actions/workflows/ci.yml) · [在线图鉴](https://partscope-app.pages.dev/) · [装机台](https://partscope-app.pages.dev/#build) · [浏览模型](https://partscope-models.pages.dev/) · [模型源码](https://github.com/PartScope/PartScope-Models) · [下载程序](https://github.com/PartScope/PartScope/releases) · [讨论区](https://github.com/PartScope/PartScope/discussions) · [贡献指南](CONTRIBUTING.md) · [AGPL-3.0-only](LICENSE)
+[![CI](https://github.com/PartScope/PartScope/actions/workflows/ci.yml/badge.svg)](https://github.com/PartScope/PartScope/actions/workflows/ci.yml) · [在线图鉴](https://partscope.madtom.us/) · [装机台](https://partscope.madtom.us/#build) · [浏览模型](https://partscope-models.madtom.us/) · [模型源码](https://github.com/PartScope/PartScope-Models) · [下载程序](https://github.com/PartScope/PartScope/releases) · [讨论区](https://github.com/PartScope/PartScope/discussions) · [贡献指南](CONTRIBUTING.md) · [AGPL-3.0-only](LICENSE)
 
 用浏览器查看硬件内部结构、试装整机、检查净空和管线。可在本机工坊制作模型，并通过独立的模型仓库提交 Pull Request。
 
-[看 G360 水冷](https://partscope-app.pages.dev/#g360-atmos-ii-pro-gold) · [试装 NH-C14S](https://partscope-app.pages.dev/#build/demo/nh-c14s) · [体验 EVOLV X2 MATRIX](https://partscope-app.pages.dev/#build/case/phanteks-evolv-x2-matrix)
+[看 G360 水冷](https://partscope.madtom.us/#g360-atmos-ii-pro-gold) · [试装 NH-C14S](https://partscope.madtom.us/#build/demo/nh-c14s) · [体验 EVOLV X2 MATRIX](https://partscope.madtom.us/#build/case/phanteks-evolv-x2-matrix)
 
 ## 快速体验
 
@@ -18,7 +18,7 @@ npm run build:cloud
 npm run serve:static
 ```
 
-打开 [图鉴](http://127.0.0.1:5231/) 或 [装机台](http://127.0.0.1:5231/#build)。程序先读取[公开目录](https://partscope-models.pages.dev/catalog.json)，查看某件硬件或整机才加载相关几何。无需克隆整个模型仓库。可在「微应用」里选择「下载完整图鉴」准备离线使用。
+打开 [图鉴](http://127.0.0.1:5231/) 或 [装机台](http://127.0.0.1:5231/#build)。程序先读取[公开目录](https://partscope-models.madtom.us/catalog.json)，查看某件硬件或整机才加载相关几何。无需克隆整个模型仓库。可在「微应用」里选择「下载完整图鉴」准备离线使用。
 
 ## 本机建模与调试
 
@@ -35,7 +35,6 @@ npm start
 | 测试装配 | [装机工作台](docs/assembly-studio.md) · [走线依据](docs/partscope-modeling/references/wiring.md) |
 | 维护或部署 | [工程规范](docs/engineering.md) · [安装与回退](docs/install-models.md) · [公开站](docs/public-site.md) |
 | 提型号或整机需求 | [填写模型需求](https://github.com/PartScope/PartScope-Models/issues/new?template=request.yml) |
-| 自带模型做视频 | [合作投稿](https://github.com/PartScope/PartScope-Models/issues/new?template=video.yml) |
 
 ## 许可与边界
 

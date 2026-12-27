@@ -20,12 +20,12 @@
 
 | 变量 | 作用 |
 | --- | --- |
-| `PARTSCOPE_CATALOG` | 模型库 HTTPS 清单，默认 `https://partscope-models.pages.dev/catalog.json`。本地测试允许 HTTP 回环地址 |
+| `PARTSCOPE_CATALOG` | 模型库 HTTPS 清单，默认 `https://partscope-models.madtom.us/catalog.json`。本地测试允许 HTTP 回环地址 |
 | `VITE_PARTSCOPE_SOURCE` | 部署改版时填入对应源码的公开 HTTPS 地址。官方站默认指向本次构建提交 |
 | `VITE_PARTSCOPE_BILIBILI` / `VITE_PARTSCOPE_AFDIAN` | 自选的 B 站、爱发电主页 |
 | `VITE_PARTSCOPE_X` / `VITE_PARTSCOPE_PATREON` | 自选的 X、Patreon 主页 |
 
-主页为空或域名与平台不符时不显示入口。需求与投稿引导至 GitHub，不处理扣款或订阅身份。自行部署请核对链接归属和源码可获取性。
+主页为空或域名与平台不符时不显示入口。需求与纠错引导至 GitHub，不处理扣款或订阅身份。自行部署请核对链接归属和源码可获取性。
 
 ## 离线与排错
 

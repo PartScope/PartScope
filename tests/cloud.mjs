@@ -72,7 +72,11 @@ try {
     const link = await anchor.getAttribute('href')
     assert.ok(link.startsWith('https://'))
     const models = page.getByRole('link', { name: /硬件模型库/ })
-    assert.equal(await models.getAttribute('href'), 'https://partscope-models.pages.dev/')
+    assert.equal(await models.getAttribute('href'), 'https://partscope-models.madtom.us/')
+    for (const template of ['request', 'model-fix']) {
+      assert.equal(await page.locator('.psCommunity a[href$="template=' + template + '.yml"]').count(), 1)
+    }
+    assert.equal(await page.locator('.psCommunity a[href*="template=video."]').count(), 0)
     if (revision && !process.env.VITE_PARTSCOPE_SOURCE) assert.ok(link.endsWith('/' + revision))
     await page.keyboard.press('Escape')
     console.log('On-demand geometry', meshes.length, start.id)

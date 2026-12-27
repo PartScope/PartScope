@@ -16,9 +16,9 @@
 
 ## 试装与升级
 
-先备份原来的模型库和工单。使用同一批[公开模型包](https://github.com/PartScope/PartScope-Models/releases/latest)进行试装，可在对应版本的 `SHA256SUMS` 中核对准确文件名和摘要。在 Windows PowerShell 中可用 `Get-FileHash -Algorithm SHA256 <文件路径>` 检查下载结果。完整型号、版本和来源可通过[模型目录](https://partscope-models.pages.dev/)查看。
+先备份原来的模型库和工单。使用同一批[公开模型包](https://github.com/PartScope/PartScope-Models/releases/latest)进行试装，可在对应版本的 `SHA256SUMS` 中核对准确文件名和摘要。在 Windows PowerShell 中可用 `Get-FileHash -Algorithm SHA256 <文件路径>` 检查下载结果。完整型号、版本和来源可通过[模型目录](https://partscope-models.madtom.us/)查看。
 
-例如试装 NH-C14S 时，可导入 FormD T1 Reference、MPG Z890I EDGE TI WIFI、Core Ultra 5 225F、ValueRAM KVR56U46BS8-16、990 PRO 裸板、GeForce RTX 5070 FE、SF1000 和 NH-C14S。在散热器页打开「整机演示」，或访问 [NH-C14S 在线试装](https://partscope-app.pages.dev/#build/demo/nh-c14s)。切换方向后检查净距与交流入口。变更机箱或主板版本后，应核对新版几何。缺少对应测量记录时，软件只显示已知条件和待核项目。
+例如试装 NH-C14S 时，可导入 FormD T1 Reference、MPG Z890I EDGE TI WIFI、Core Ultra 5 225F、ValueRAM KVR56U46BS8-16、990 PRO 裸板、GeForce RTX 5070 FE、SF1000 和 NH-C14S。在散热器页打开「整机演示」，或访问 [NH-C14S 在线试装](https://partscope.madtom.us/#build/demo/nh-c14s)。切换方向后检查净距与交流入口。变更机箱或主板版本后，应核对新版几何。缺少对应测量记录时，软件只显示已知条件和待核项目。
 
 CPU 背面、开盖与芯粒特写的检查方法见[处理器复核](processors.md)。公开包只包含可分发的内容，部分图像或查看模式取决于型号和来源授权。
 

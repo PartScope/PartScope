@@ -94,10 +94,12 @@ if (location.protocol !== 'file:' && 'serviceWorker' in navigator && import.meta
     navigator.serviceWorker.addEventListener(
       'controllerchange',
       () => {
-        const covers = performance
-          .getEntriesByType('resource')
-          .map((e) => e.name)
-          .filter((name) => name.startsWith(prefix) && /\.(webp|png|jpe?g)$/.test(name))
+        // Resource Timing only lists completed requests. Images already in
+        // flight at clients.claim() were also outside the worker's control.
+        const covers = [
+          ...performance.getEntriesByType('resource').map((e) => e.name),
+          ...Array.from(document.images, (image) => image.currentSrc || image.src),
+        ].filter((name) => name.startsWith(prefix) && /\.(webp|png|jpe?g)$/.test(name))
         navigator.serviceWorker.controller?.postMessage({ type: 'opened', covers })
       },
       { once: true },

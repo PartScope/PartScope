@@ -8,7 +8,9 @@
 
 ## 快速体验
 
-需要 Node.js 24 和 npm 11。推荐使用 `.node-version` 中的版本。先克隆本仓库，再执行以下命令。
+下载[最新发布版](https://github.com/PartScope/PartScope/releases/latest)的 `PartScope-Web.zip`，解压后使用 Node.js 24 运行 `node serve.mjs`，Windows 也可以双击 `start.cmd`。只需静态部署时上传 `site/` 的内容。第一次打开需要联网取模型。
+
+从源码构建需要 Node.js 24 和 npm 11。推荐使用 `.node-version` 中的版本。克隆程序仓库或解压 `PartScope-Source.zip`，再执行以下命令。
 
 ```sh
 npm ci

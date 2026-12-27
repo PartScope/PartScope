@@ -20,7 +20,7 @@ const type = positionals[0]
 const names = {
   source: 'PartScope-Source',
   win: 'PartScope-Windows-x64',
-  site: 'PartScope-Public-Site',
+  site: 'PartScope-Web',
   packages: 'PartScope-Models',
 }
 if (!Object.hasOwn(names, type)) throw Error('Select source, win, site or packages')
@@ -158,6 +158,8 @@ if (type === 'win') {
     await file('apps/web/dist/' + rel)
 }
 if (type === 'site') {
+  await file('LICENSE')
+  await file('NOTICE.md')
   await walk(join(projectRoot, 'apps/web/dist-public'), 'site')
   await file('serve.mjs', join(projectRoot, 'tools/static-server.mjs'))
   enqueue('start.cmd', command('@echo off\ncd /d "%~dp0"\nnode serve.mjs 5231\nif errorlevel 1 pause\n'))

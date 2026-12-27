@@ -5,6 +5,7 @@ import { strict as assert } from 'node:assert'
 import { readFile, mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
+import { registryCache } from '@partscope/renderer/remote'
 import { publicServer } from '../tools/static-server.mjs'
 const root = resolve('apps/web/dist-public')
 const { registry, revision } = JSON.parse(await readFile(join(root, 'remote.json'), 'utf8'))
@@ -85,6 +86,20 @@ try {
       await page.getByText('整库已保存在此浏览器').waitFor({ timeout: 600000 })
       console.log('Download resumed and complete')
     }
+    // A fresh install may take control while thumbnails are still loading.
+    // Require the first visible shelf to survive a reload without the network.
+    const prefix = new URL('./objects/', registry).href
+    await page.waitForFunction(
+      async ({ prefix, registryCache }) => {
+        const covers = Array.from(document.images).filter(
+          (image) => image.src.startsWith(prefix) && image.offsetWidth,
+        )
+        const stored = new Set((await (await caches.open(registryCache)).keys()).map((key) => key.url))
+        return covers.length > 0 && covers.every((image) => image.naturalWidth && stored.has(image.src))
+      },
+      { prefix, registryCache },
+      { timeout: 15000, polling: 250 },
+    )
     offline = true
     await context.setOffline(true)
     await page.reload({ waitUntil: 'domcontentloaded' })
@@ -92,6 +107,16 @@ try {
       .locator('[data-stage=ready][data-product="' + start.id + '"] canvas')
       .first()
       .waitFor()
+    await page.waitForFunction(
+      (prefix) => {
+        const covers = Array.from(document.images).filter(
+          (image) => image.src.startsWith(prefix) && image.offsetWidth,
+        )
+        return covers.length > 0 && covers.every((image) => image.complete && image.naturalWidth)
+      },
+      prefix,
+      { timeout: 15000 },
+    )
     await page.screenshot({ path: join(dir, 'offline.png') })
     if (full) {
       let count = 0

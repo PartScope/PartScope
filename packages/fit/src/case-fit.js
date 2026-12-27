@@ -6,7 +6,7 @@ import { blockFan, finishFans, pairedSpeed } from './fan-bank.js'
 import { inletAway, removedFanKeys, fanContact } from './fan-pose.js'
 import { packagePlanes, seatOffset } from './cpu-seat.js'
 import { gpuLimits, occupiedFan } from './bay-clearance.js'
-import { cardOverlaps, checkRearDirect, checkRiser, rearPowerAxis } from './riser.js'
+import { cardOverlaps, checkRearDirect, checkRiser, directCardEnvelope, rearPowerAxis } from './riser.js'
 import { cardTrial, gpuCoverCount, slotCount } from './expansion.js'
 import { reference, plateRegistration, plateRegistrationAt, alternatePlate } from './pcie.js'
 import { bearingDepth, registerStandoffs, postInstructions } from './board-posts.js'
@@ -265,16 +265,24 @@ function validWitness(sample) {
 // a rotated cooler and the alternative lower wire. With no DIMM datum we
 // cannot claim extra clearance from removing a fan.
 export function swappedRamMargin(v, rows, fit) {
-  const t = v.cooler,
-    f = v.board?.rules?.frame
-  if (!t?.changedFans || t.radiator || !fit.dimm?.length || f?.turns || !v.memory?.height) return
-  const base = coldPlate(v, [0, 0, 0]),
+  if (!v.cooler?.changedFans || v.cooler.radiator) return
+  return zoneRamMargin(v, rows, fit, overhangs(v))
+}
+
+function overhangs(v) {
+  const base = coldPlate(v, [0, 0, 0])
+  if (!base || !Array.isArray(v.cooler?.zones)) return []
+  return v.cooler.zones
+    .filter((z) => validContact(z) && (z.id === 'fins' || ['fan', 'clip', 'pipe', 'fins'].includes(z.role)))
+    .map((g) => ({ ...g, ...move(turned(g, v.cooler.turns), base) }))
+}
+
+function zoneRamMargin(v, rows, fit, zones) {
+  const f = v.board?.rules?.frame,
     summary = rows.memory?.product?.assembly
+  if (!fit.dimm?.length || f?.turns || !v.memory?.height || !zones.length) return
   const kit = fit.memoryBridge
-  if (!base || (kit ? !kit.boxes : !summary?.width || !summary?.depth)) return
-  const zones = t.zones
-    .filter((z) => z.role === 'fan' || z.id === 'fins' || z.role === 'clip')
-    .map((g) => ({ ...g, ...move(turned(g, t.turns), base) }))
+  if (kit ? !kit.boxes : !summary?.width || !summary?.depth) return
   if (kit) {
     const gaps = []
     for (const body of kit.boxes)
@@ -301,14 +309,15 @@ export function swappedRamMargin(v, rows, fit) {
   }
   return gaps.sort((a, b) => a.gap - b.gap)[0]
 }
-export function matchingSurvey(rows, role = 'cooler') {
+export function matchingSurvey(rows, role = 'cooler', profile) {
   const root = rows?.[role]?.product?.coolerSurvey
   if (!root) return
   const studies = [root, ...(Array.isArray(root.variants) ? root.variants : [])]
   const paired = studies.filter((s) => sameRelease(rows.board, s?.board))
-  return paired.find((s) => sameRelease(rows.chassis, s.chassis)) || paired[0]
+  const shells = paired.filter((s) => sameRelease(rows.chassis, s.chassis))
+  return shells.find((s) => s.caseProfile === profile) || shells[0] || paired[0]
 }
-function matingSample(v, rows, config, study = matchingSurvey(rows)) {
+function matingSample(v, rows, config, study = matchingSurvey(rows, 'cooler', v.chassis?.activeProfile?.id)) {
   if (
     !study ||
     !sameRelease(rows.board, study.board) ||
@@ -347,6 +356,81 @@ function matingSample(v, rows, config, study = matchingSurvey(rows)) {
   }
   return run
 }
+
+// Top-mounted wire fans can sit above a stepped fin stack. A single RAM
+// height cannot describe both mounting directions on the same motherboard.
+function topFan(t) {
+  return Array.isArray(t?.fanSites) && t.fanSites.some((s) => s?.mount === 'wire' && s.into?.[2] > 0.99)
+}
+
+function dimmWitnesses(run, rows, fit) {
+  if (fit.memoryBridge || !fit.dimm?.length) return
+  const kit = [run?.dimms, ...(Array.isArray(run?.dimmSets) ? run.dimmSets : [])].find(
+    (d) => d && sameRelease(rows.memory, d.model),
+  )
+  if (kit && fit.dimm.every((id) => validWitness(kit.slots?.[id]))) return kit.slots
+}
+
+// Only a measured collision and a verified alternative may change the
+// default. Respect explicit choices and independent daughtercard checks.
+export function clearCoolerTurn(v, rows, fit, config) {
+  if (
+    config.coolerTurn != null ||
+    fit.coolerTurn !== 0 ||
+    !topFan(v.cooler) ||
+    v.cooler.changedFans ||
+    (fit.extension && !fit.extension.omitted)
+  )
+    return
+  const profile = v.chassis?.activeProfile?.id
+  const study = matchingSurvey(rows, 'cooler', profile)
+  const first = matingSample(v, rows, config, study)
+  if (!first?.board.length) return
+  const alt = { ...v, cooler: { ...v.cooler, turns: 2 } }
+  const second = matingSample(alt, rows, config, study)
+  if (!second || second.board.length) return
+  if (sameRelease(rows.chassis, study.chassis) && profile === study.caseProfile && second.chassis.length)
+    return
+  if (v.memory) {
+    const slots = dimmWitnesses(second, rows, fit)
+    if (!slots || fit.dimm.some((id) => slots[id].gap <= 0 || slots[id].intersections?.length)) return
+  }
+  v.cooler = alt.cooler
+  fit.coolerTurn = 2
+  fit.coolerAutoClearance = true
+}
+
+// Envelopes are conservative. A missing survey can justify a warning,
+// never a mesh intersection or the automatic removal of a component.
+function checkTopFan({ v, rows, fit, unplaced, add }, run, measuredDimm) {
+  if (!v.cpu || !topFan(v.cooler)) return
+  const zones = overhangs(v)
+  const warn = (key, title, id, part) =>
+    add(
+      'check',
+      ['cooler', key],
+      title,
+      id + ' · ' + part + '。按当前装向和分段外廓估算，请核对实物间隙或切换装向。',
+      v.cooler.orientationUrl || rows.cooler.url,
+      'cooler',
+    )
+  if (!measuredDimm && !unplaced.has('memory') && !Number.isFinite(v.cooler.ramClearance)) {
+    const near = zoneRamMargin(v, rows, fit, zones)
+    if (near?.gap < 0) warn('memory', '散热器与内存包络重叠', near.id, near.part)
+  }
+  if (run && !v.cooler.changedFans) return
+  const parts = v.board?.mount?.outliers
+  if (!Array.isArray(parts)) return
+  for (const zone of zones) {
+    if (run && !['fan', 'clip'].includes(zone.role)) continue
+    const hit = parts.find(
+      (q) =>
+        validContact(q) && !v.board.extension?.members?.includes(q.id) && Math.min(...overlap(zone, q)) > 0.1,
+    )
+    if (hit) return warn('board', '散热器与主板包络重叠', hit.id, zone.label || zone.id)
+  }
+}
+
 export function checkCoolerMating({ v, rows, fit, config, unplaced, add }) {
   if (fit.coolerTurn == null || ['board', 'cooler', 'cpu'].some((k) => unplaced.has(k))) return
   const liquid = !!v.cooler?.radiator
@@ -355,7 +439,7 @@ export function checkCoolerMating({ v, rows, fit, config, unplaced, add }) {
     : fit.coolerTurn
       ? '反装'
       : '正装'
-  const study = matchingSurvey(rows)
+  const study = matchingSurvey(rows, 'cooler', v.chassis?.activeProfile?.id)
   const run = matingSample(v, rows, config, study)
   const ext = fit.extension
   const variant = fit.case?.rear
@@ -365,6 +449,7 @@ export function checkCoolerMating({ v, rows, fit, config, unplaced, add }) {
     fit.case &&
     validGroup(shell) &&
     sameRelease(rows.chassis, study.chassis) &&
+    v.chassis?.activeProfile?.id === study.caseProfile &&
     run.bracketRemoved === !!fit.case.removeSideBracket &&
     !unplaced.has('chassis')
   if (fit.coolerTurn && !liquid && v.chassis && !verifiedCase)
@@ -372,10 +457,14 @@ export function checkCoolerMating({ v, rows, fit, config, unplaced, add }) {
       'check',
       ['cooler', 'chassis'],
       '反装 · 核对后板净空',
-      '当前组合没有对应的后板交线数据，请核对鳍片、下置风扇与交流入口。',
+      topFan(v.cooler)
+        ? '请核对鳍片、风扇与后板的间隙。'
+        : '当前组合没有对应的后板交线数据，请核对鳍片、下置风扇与交流入口。',
       rows.chassis?.url,
       'cooler',
     )
+  const measuredDimm = dimmWitnesses(run, rows, fit)
+  checkTopFan({ v, rows, fit, unplaced, add }, run, measuredDimm)
   if (!run) return
   if (validGroup(run.mating) && run.mating.length) {
     const touch = run.mating.flatMap(
@@ -408,27 +497,26 @@ export function checkCoolerMating({ v, rows, fit, config, unplaced, add }) {
   const contacts = []
   const slots = fit.dimm || []
   // A single-stick witness does not cover a shared frame or a changed bore group.
-  const kit =
-    !fit.memoryBridge &&
-    [run.dimms, ...(Array.isArray(run.dimmSets) ? run.dimmSets : [])].find(
-      (d) => d && sameRelease(rows.memory, d.model),
-    )
-  if (slots.length && kit && !unplaced.has('memory') && slots.every((id) => validWitness(kit.slots?.[id]))) {
+  if (measuredDimm && !unplaced.has('memory')) {
     fit.coolerMemory = slots
-      .map((id) => ({ id, ...kit.slots[id], gap: mm(kit.slots[id].gap) }))
+      .map((id) => ({ id, ...measuredDimm[id], gap: mm(measuredDimm[id].gap) }))
       .sort((a, b) => a.gap - b.gap)
     const nearest = fit.coolerMemory[0]
     for (const q of fit.coolerMemory)
-      if (liquid && validGroup(q.intersections)) {
+      if (validGroup(q.intersections)) {
         for (const item of q.intersections) contacts.push({ ...item, host: q.id, name: q.id, key: 'memory' })
       }
     const blocked = contacts.length > 0
     add(
       blocked ? 'bad' : nearest.gap < 1 ? 'check' : 'ok',
       ['memory', 'cooler'],
-      blocked ? '冷头与 ' + nearest.id + ' 模型相交' : '散热器至 ' + nearest.id + ' 约 ' + fmt(nearest.gap),
+      blocked
+        ? (liquid ? '冷头' : '散热器') + '与 ' + contacts[0].host + ' 模型相交'
+        : '散热器至 ' + nearest.id + ' 约 ' + fmt(nearest.gap),
       (blocked
-        ? '冷头出管端占用内存空间。可切换出管方向检查其他部件。'
+        ? liquid
+          ? '冷头出管端占用内存空间。可切换出管方向检查其他部件。'
+          : '请切换散热器装向或更换内存。'
         : '按当前装向和插槽计算网格最短距离。') +
         fit.coolerMemory.map((m) => m.id + ' 约 ' + fmt(m.gap)).join('，') +
         (blocked ? '。保留两件显示交线，请勿据此直接装配。' : '。内存限高单独核对。'),
@@ -855,7 +943,7 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
     }
     if (!oriented) {
       const at = plus(m.gpu.at, [0, -c.firstSlot * (m.gpu.receiver?.pitch || reference.pitch), 0])
-      c.gpu = { min: plus(at, [0, -g.size[2], 0]), max: plus(at, [g.size[0], 0, g.size[1]]) }
+      c.gpu = directCardEnvelope(g, mounted && b, c, at)
     }
   }
   for (const card of fit.expansion?.cards || [])

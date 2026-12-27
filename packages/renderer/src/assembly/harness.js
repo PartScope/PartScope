@@ -15,7 +15,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { gpuPlugPins, gpuPlugSize } from '@partscope/fit/pcie'
 
-import { fitting, gpuShell, grid, localBasis } from '@partscope/fit/conductors'
+import { elbowOutlet, fitting, gpuShell, grid, localBasis } from '@partscope/fit/conductors'
 export { conductorPaths } from '@partscope/fit/conductors'
 
 const vec = (a) => new Vector3(...a)
@@ -97,14 +97,16 @@ export function loomMesh(tracks, sides = 10) {
 
 // Raised ferrules at the rear plane. Each lip surrounds its wire. The
 // annular section is shared in the same draw call as the rest of the shell.
+const lipHeight = 0.43
 function ferrule(parts, x, y, z, r, wall = 0.19) {
-  const h = 0.43
+  const h = lipHeight
+  const bevel = Math.min(1, wall / 0.19)
   const profile = [
     [r, 0],
     [r + wall, 0],
     [r + wall, h - 0.065],
-    [r + wall - 0.055, h],
-    [r + 0.035, h],
+    [r + wall - 0.055 * bevel, h],
+    [r + 0.035 * bevel, h],
     [r, h - 0.055],
     [r, 0],
   ].map((q) => new Vector2(...q))
@@ -154,6 +156,49 @@ function modularBoot(add, cavities, pitch, d, w, h) {
   for (let i = 0; i < 3; i++) add(clip - 0.38, 0.32, 0.36, 0, h / 2 + 1.13, d * 0.595 + (i - 1) * 0.72, 0.07)
 }
 
+function elbowHousing(add, parts, p, outlet, cavities, pitch, base) {
+  const [w, h] = p.size
+  const {
+    rise,
+    reach,
+    side,
+    size: [ew, eh],
+    inset,
+    holes,
+  } = outlet
+  const neck = rise - eh / 2
+  // The stepped nose and the spring tab retain the original mating frame.
+  // Keep the end of the tab below the cap, even on a latch-side exit.
+  add(w - 0.6, h - 0.9, neck * 0.48, 0, -0.12, neck * 0.24, 0.29)
+  add(w, h - 0.82, neck * 0.34, 0, -0.36, neck * 0.61, 0.3)
+  for (const [x, y] of cavities) add(pitch - 0.36, pitch - 0.36, neck * 0.28, x, y, neck * 0.89)
+  const clip = Math.min(w * 0.36, 5.6)
+  for (const sign of [-1, 1])
+    add(0.83, 1.35, neck * 0.24, sign * (clip / 2 - 0.56), h / 2 - 0.57, neck * 0.4, 0.14)
+  add(clip, 0.84, neck * 0.7, 0, h / 2 + 0.16, neck * 0.44, 0.2)
+  add(clip - 0.36, 0.87, neck * 0.22, 0, h / 2 + 0.56, neck * 0.7, 0.17)
+  for (let i = -1; i <= 1; i++) add(clip - 0.68, 0.27, 0.26, 0, h / 2 + 1.04, neck * 0.7 + i * 0.52, 0.07)
+  const top = rise + eh / 2
+  add(w, h, eh - 1.14, 0, 0, rise - 0.57, 0.65)
+  add(w - 0.75, h - 0.75, 0.66, 0, 0, top - 1.18, 0.2)
+  add(w - 0.08, h - 0.08, 1, 0, 0, top - 0.5, 0.43)
+
+  // Build the strain relief in the solver's side frame, then merge it
+  // into the socket-local mesh. Only the visible stem receives grip ribs.
+  const first = parts.length
+  const stem = reach - (side.endsWith('x') ? w : h) / 2
+  const start = -stem - 1.2,
+    end = -inset - 0.4
+  add(ew - 0.61, eh - 0.82, end - start, 0, 0, (start + end) / 2, 0.5)
+  add(ew, eh, 0.78, 0, 0, -inset - 0.39, 0.26)
+  for (let i = 1; i <= 2; i++) add(ew - 0.08, eh - 0.15, 0.44, 0, 0, -1 - ((stem - 1) * i) / 3, 0.17)
+  for (const [x, y] of holes) ferrule(parts, x, y, -lipHeight, 0.89, 0.05)
+  const { x, y, z } = localBasis(outlet)
+  const pose = new Matrix4().makeBasis(x, y, z).setPosition(vec(outlet.at).sub(vec(p.at)))
+  pose.premultiply(base.clone().transpose())
+  for (let i = first; i < parts.length; i++) parts[i].applyMatrix4(pose)
+}
+
 // Moulding seams, the release tab and the individual rear strain reliefs.
 // Keep these in the same frame as the termination used by the fit solver.
 export function powerHousing(p, n, mat) {
@@ -164,7 +209,10 @@ export function powerHousing(p, n, mat) {
   const add = (a, b, c, i, j, k, r = 0.19) =>
     parts.push(new RoundedBoxGeometry(a, b, c, 1, r).translate(i, j, k))
   const { count, pitch, cavities, boot } = fitting(n, p)
-  if (n === 16) gpuHousing(add, parts, d)
+  const base = new Matrix4().makeBasis(x, y, z)
+  const outlet = elbowOutlet(n, p)
+  if (outlet) elbowHousing(add, parts, p, outlet, cavities, pitch, base)
+  else if (n === 16) gpuHousing(add, parts, d)
   else if (n === 5 && p.sata) {
     add(w - 1, h - 1, d * 0.4, 0, 0, d * 0.2, 0.32)
     add(w, h, d * 0.35, 0, 0, d * 0.56, 0.36)
@@ -189,9 +237,10 @@ export function powerHousing(p, n, mat) {
   for (const g of parts) g.dispose()
   const mesh = new Mesh(geo, mat)
   mesh.position.copy(vec(p.at))
-  mesh.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z))
+  mesh.quaternion.setFromRotationMatrix(base)
   mesh.name = 'connector-' + count
   mesh.userData = { pins: count, cores: n, pitch: n === 16 ? 3 : pitch, boot, unused: count - n }
+  if (outlet) mesh.userData.elbow = outlet.side
   mesh.castShadow = mesh.receiveShadow = true
   return mesh
 }

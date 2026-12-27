@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import { FlexPath, solveFlexible } from '@partscope/fit/flex'
+import { fittedLine, FlexPath, solveFlexible } from '@partscope/fit/flex'
 import { pickRetainers } from '@partscope/fit/loom-ties'
 
 function openWorker() {
@@ -41,7 +41,8 @@ export function routePlanner(create = typeof Worker === 'function' ? openWorker 
     if (ticket?.key === key) return ticket
     if (ticket) cancel()
     const remember = (solved) => {
-      const result = { solved, retainers: pickRetainers(lines, solved, space) }
+      const fitted = lines.map((h, i) => fittedLine(h, solved[i].report))
+      const result = { solved, fitted, retainers: pickRetainers(fitted, solved, space) }
       if (cache.size >= 2) cache.delete(cache.keys().next().value)
       cache.set(key, result)
       return result

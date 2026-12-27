@@ -159,8 +159,23 @@ export function riserPosition(h, config) {
   return positions.find((p) => p.id === config?.riserMount) || positions[0]
 }
 
-// The case supplies a nominal envelope corner independently from the exact
-// edge seat. Project all three signed axes, including for oblique mounts.
+// A calibrated card locates its shroud relative to the actual insertion
+// tip. A chassis corner is only a fallback for envelopes and legacy cards.
+function bodyCorner(g, at, axes) {
+  const box = g.bodyBounds,
+    tip = g.edge?.tip
+  if (
+    !point(at) ||
+    !point(tip) ||
+    !point(box?.min) ||
+    !point(box?.max) ||
+    g.size.some((n, i) => Math.abs(box.max[i] - box.min[i] - n) > 0.05)
+  )
+    return
+  return add(at, mapAxis(axes, diff(box.min, tip)))
+}
+
+// Project all three signed axes, including for oblique mounts.
 function envelope({ corner, axes }, size) {
   const extent = zero.map((_, i) => axes.reduce((v, a, j) => v + Math.abs(a[i]) * size[j], 0))
   const center = add(
@@ -264,7 +279,20 @@ export function checkPegMount({ v, rows, fit, add: report, unplaced }) {
     stop('显卡金手指末端待定位', '此显卡缺少金手指末端基准，暂不装入背面插槽。')
 }
 
-function seatEnvelope(h, c, seat, size) {
+export function directCardEnvelope(g, board, c, fallback) {
+  const axes = [
+    [1, 0, 0],
+    [0, 0, 1],
+    [0, -1, 0],
+  ]
+  const at = c.rearLocks?.gpu?.at || (board && boardTip(board, c.origin))
+  const corner = bodyCorner(g, at, axes) || fallback
+  return envelope({ corner, axes }, g.size)
+}
+
+function seatEnvelope(h, c, seat, g) {
+  const { size } = g
+  seat.corner = bodyCorner(g, seat.at, seat.axes) || seat.corner
   seat.size = size
   c.gpu = envelope(seat, size)
   const { corner, axes } = seat
@@ -364,7 +392,7 @@ export function checkRearDirect({ v, fit, add: report, unplaced }) {
     h.manual,
   )
   if (!point(g?.size)) return
-  seatEnvelope(h, c, seat, g.size)
+  seatEnvelope(h, c, seat, g)
   if (!unplaced.has('gpu') && (g.size[2] > seat.depth + 0.0001 || crossesPanel(h, c.gpu))) {
     unplaced.add('gpu')
     report(
@@ -456,7 +484,7 @@ export function checkRiser({ v, rows, fit, config, add: report, unplaced }) {
     stop('缺少显卡外廓', '无法核对转接座与机箱挡片，暂不装入。')
     return
   }
-  seatEnvelope(h, c, seat, g.size)
+  seatEnvelope(h, c, seat, g)
   if (rows.gpu.product && !point(g.edge?.tip) && !unplaced.has('gpu'))
     stop('显卡金手指末端待定位', '当前模型缺少卡边末端基准，无法与转接座配准。请换用已登记该基准的显卡。')
   if (g.size[2] <= h.gpuD && g.size[2] > seat.depth + 0.0001) {

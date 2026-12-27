@@ -28,6 +28,8 @@ Represent individual power conductors through to their pins. Group them at real 
 
 ## Exercise the solver
 
+- Try straight plugs first. For a registered PCIe 6/8 or EPS 8 connection that fails, try all four keyed side exits. Check the rigid housing, strain relief, longest conductor, nearby wires and closed panel. Flag estimated dimensions and extra accessories. Keep 12+4 connectors out of this search.
+- Reassign modular positions only within a documented shared bank on the same PSU revision, with matching mechanical frames. Keep each cable's own electrical role and device end. Re-solve the full set and preserve existing connections.
 - Recompute active guides and unavailable reasons for every mount. Compare guided and free routes under identical length, straight exit, bend, panel, obstacle and separation constraints. Include gravity for flexible hoses. Solve runs jointly. Preserve feasible fixed lengths and maximize completed runs before preferring suggested paths.
 - Check the final rounded curve against the ordered, reduced zones. Explain missed zones. Check connector insertion, removal, EPS access before fitting a radiator, sleeves, ties, excess lead and cover pressure separately. Mark unseen installation steps for review.
 - Vary PSU position, tank direction, fan count, cable length and GPU length. Remove a bridge, block a hole, tighten bend limits and disable suggestions. Reproduce a guided route, a detour and a disconnected lead. Older packages without guidance should retain free routing.

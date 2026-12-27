@@ -72,6 +72,27 @@ test('shell declarations reject unsafe IDs, duplicate owners, impossible bounds 
   const valid = (shellOff: unknown) => assemblySchema.safeParse({ info: { ...stock, shellOff } })
   assert.ok(valid({ ...off, boardChecks: checks, disabledDrives: ['disk-b'] }).success)
   assert.ok(valid({ ...off, disabledDrives: [] }).success)
+  const box = keepouts[0]!
+  const detail = { min: box.min, max: box.max }
+  const split = (solids: unknown) => valid({ ...off, keepouts: [{ ...box, solids }] })
+  const parsed = split([detail])
+  assert.ok(parsed.success)
+  assert.deepEqual(parsed.data.info.shellOff, { ...off, keepouts: [{ ...box, solids: [detail] }] })
+  for (const value of [
+    [],
+    [{ ...detail, min: detail.max }],
+    [{ ...detail, max: [Infinity, 1, 2] }],
+    [{ ...detail, min: detail.min.map((v) => v - 0.01) }],
+    Array(257).fill(detail),
+  ])
+    assert.ok(!split(value).success)
+  const drives = [{ ...stock.drives[0], shellOffTailSupport: false }]
+  assert.ok(assemblySchema.safeParse({ info: { ...stock, drives, shellOff: off } }).success)
+  assert.ok(!assemblySchema.safeParse({ info: { ...stock, drives } }).success)
+  for (const value of [null, 0, 'false', {}]) {
+    const invalid = [{ ...drives[0], shellOffTailSupport: value }]
+    assert.ok(!assemblySchema.safeParse({ info: { ...stock, drives: invalid, shellOff: off } }).success)
+  }
   assert.ok(
     !assemblySchema.safeParse({ info: { ...stock, lowProfileChecks: { missingRevision: {} } } }).success,
   )
@@ -257,6 +278,20 @@ test('a shell needs matching physical owners in every declared mesh and an exact
     ].map((patch) => [{ copy: { ...sceneOff, ...patch } }, /viewer.scene.shellOff/] as const),
   ] as const)
     await assert.rejects(inspect(await delivery(root, options)), reason)
+})
+
+test('a removable tail support must leave an available socket at its registered contact', async (t) => {
+  const { root, close } = await sandbox()
+  t.after(close)
+  const disk = { ...stock.drives[0], at: [-23, 0, 0], shellOffTailSupport: false }
+  const info = { drives: [disk] }
+  await inspect(await delivery(root, { info }))
+  for (const options of [
+    { info, shell: { ...off, disabledDrives: ['disk-a'] } },
+    { info: { drives: [{ ...disk, at: [0, 0, 0] }] } },
+    { info: { drives: [{ ...disk, id: 'missing' }] } },
+  ])
+    await assert.rejects(inspect(await delivery(root, options)), /shellOffTailSupport/)
 })
 
 test('the bracket datum, fixed contacts, rotor sets and measured bare tail cannot be edited away', async (t) => {

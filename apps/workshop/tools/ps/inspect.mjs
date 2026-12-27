@@ -8,6 +8,7 @@ import {checkBoardRegistration,caseProfileId} from '@partscope/contract'
 import {auditSurfaces,surfaceReport} from './surface-audit.mjs'
 import {checkTravel} from './clearance.mjs'
 import {validExplodeWindow} from '../../lib/motion-space.js'
+import {auditMarks} from './mark-audit.mjs'
 import {packagePlates} from '../../engine/package-plates.mjs'
 import {contactMeshes,contactPoses,readContactField} from './contacts.mjs'
 import {socketPlans,readSocketInputs} from './socket-view.mjs'
@@ -106,7 +107,8 @@ export async function inspect(file){
  if(existsSync(resolve(dir,'packages.json'))){
   const {plates,warnings:alerts}=await packagePlates(dir,p,{materials:g.materials||[]})
   result.packages={references:plates.length,parts:new Set(plates.flatMap(q=>q.parts)).size,withText:plates.filter(q=>q.lines.length).length,unread:plates.filter(q=>q.relationship==='unresolved').length}
-  warnings.push(...alerts)
+  result.packages.marks=await auditMarks(dir,bytes,result.findings)
+  result.warnings.push(...alerts)
  }else if(p.category==='ram'||p.category==='ssd'){
   warnings.push('缺少封装裁图与上模微距对照，颗粒字标待复核')
  }

@@ -166,7 +166,7 @@ export async function buildFitAsset(bytes,kind,profile,removable=[],data){
  io.setLogger(new Logger(Logger.Verbosity.ERROR))
  const doc=await io.readBinary(bytes),root=doc.getRoot(),scene=root.listScenes()[0]
  if(!scene||root.listAnimations().length||root.listSkins().length)throw Error('Expected a static component assembly')
- const accurate=new Set(kind==='board'?['PCB','pcb',profile?.pcbId].filter(Boolean):[])
+ const accurate=new Set(kind==='board'?['PCB','pcb',profile?.pcbId,profile?.targets?.back].filter(Boolean):[])
  // An attached PCB can carry drilled vias as small as those on its host.
  // Preserve each declared substrate owner before joining static surfaces.
  if(kind==='board')for(const c of data?.components||[])

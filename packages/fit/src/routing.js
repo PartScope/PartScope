@@ -3,7 +3,7 @@ import { preferClearOutlet } from './routing-bank.js'
 import { bendLimits } from './flex.js'
 import { fastenerBounds } from './fasteners.js'
 import { chassisCircuits } from './chassis-leads.js'
-import { boardPowerOutlet, expansionLeads } from './card-leads.js'
+import { boardPowerOutlet, expansionLeads, sharedOutlet } from './card-leads.js'
 import { gpuPlug, gpuPlugSize } from './gpu-plug.js'
 import { x16Size } from './pcie.js'
 import { gpuOutletLimit } from './riser.js'
@@ -175,11 +175,25 @@ export function routingSpace(result, layout, assets = {}, exclude) {
       .multiply(new Matrix4().makeTranslation(...card.datum.clone().negate().toArray()))
     for (const p of [...(card.info.keepouts || []), ...(card.bracket ? [card.bracket] : [])]) {
       if (!xyz(p.min) || !xyz(p.max) || card.hide?.includes(p.id) || p.kind === 'intake') continue
-      const b = new Box3(v(p.min), v(p.max)).applyMatrix4(transform)
-      add(
-        { min: b.min.toArray(), max: b.max.toArray(), owner: 'aic/' + card.slot + '/' + p.id },
-        '扩展卡 · ' + p.label,
-      )
+      // A single render group may contain widely spaced surface-mount
+      // parts. Prefer verified sub-volumes to filling the air between them.
+      const fine =
+        Array.isArray(p.solids) &&
+        p.solids.length &&
+        p.solids.length <= 256 &&
+        p.solids.every(
+          (q) =>
+            xyz(q?.min) &&
+            xyz(q.max) &&
+            q.min.every((x, i) => x < q.max[i] && x >= p.min[i] - 0.001 && q.max[i] <= p.max[i] + 0.001),
+        )
+      for (const solid of fine ? p.solids : [p]) {
+        const b = new Box3(v(solid.min), v(solid.max)).applyMatrix4(transform)
+        add(
+          { min: b.min.toArray(), max: b.max.toArray(), owner: 'aic/' + card.slot + '/' + p.id },
+          '扩展卡 · ' + p.label,
+        )
+      }
     }
   }
   // An empty backplane still occupies its whole housing. The front datum
@@ -346,6 +360,7 @@ function wire(family, id, source, dest, rule, angle) {
     kind: 'wire',
     family,
     cores: { eps: 8, gpu: 16, pcie: 6 }[family],
+    ...(family === 'eps' && dest.registered && dest.pins === 8 ? { termination: 'eps8' } : {}),
     radius: rule.radius,
     length,
     lengthMode: 'maximum',
@@ -652,16 +667,17 @@ export function powerLines(result, layout, assets, config) {
       }
       for (let i = 0; i < Math.min(eps.length, available.length - used, power?.eps || 0); i++) {
         occupied.add(available[i].id)
-        lines.push(
-          wire(
-            'eps',
-            'EPS · ' + eps[i].id,
-            boardOutlet(available[i]),
-            inlet(eps[i]),
-            cpuLead,
-            config.wireBend,
-          ),
+        const lead = wire(
+          'eps',
+          'EPS · ' + eps[i].id,
+          boardOutlet(available[i]),
+          inlet(eps[i]),
+          cpuLead,
+          config.wireBend,
         )
+        const outletBank = sharedOutlet(data, available[i])
+        if (outletBank) Object.assign(lead, { outletBank, psuPort: available[i].id })
+        lines.push(lead)
       }
       const atx =
         boardHeaders(layout, info.board, 'atx').find((p) => p.pins === 24) ||

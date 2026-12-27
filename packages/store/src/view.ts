@@ -200,9 +200,20 @@ function checkShell(
     const list = info[key]
     if (list == null) continue
     requireValid(Array.isArray(list) && list.every(obj), 'rig.info.' + key + ' · 端口声明无效')
-    for (const r of list) {
+    for (const [i, r] of list.entries()) {
       protect(r.id)
       protect(r.owner)
+      if (key === 'drives' && r.shellOffTailSupport === false) {
+        const id = r.owner ?? r.id
+        const socket = typeof id === 'string' && kept.get(id)?.q
+        requireValid(
+          socket &&
+            vector(r.at) &&
+            r.at.every((v, j) => v >= socket.min[j]! && v <= socket.max[j]!) &&
+            !off.disabledDrives?.includes(String(r.id)),
+          'rig.info.drives.' + i + '.shellOffTailSupport · 需保留具有插入基准的可用插座',
+        )
+      }
     }
   }
   if (obj(info.edge)) {

@@ -63,6 +63,7 @@ run(async () => {
         file: opt.out,
         board: study.board,
         chassis: study.chassis,
+        caseProfile: study.caseProfile,
         poses: Object.entries(study.runs).map(([turn, r]) => ({
           degrees: Number(turn) * 90,
           cardGap: r.extensionGap,

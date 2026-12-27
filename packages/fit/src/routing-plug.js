@@ -68,6 +68,13 @@ function contact(p, role, cores, scene) {
   )
 }
 
+// A device-side elbow never clears an obstruction at the PSU. Both
+// PCIe 6+2 and EPS use the same two-row supply-end envelope check.
+export function supplyBlocked(line, scene) {
+  const p = line.plugs?.[0]
+  return p && contact({ ...p, keyed: true }, 'psu', 8, scene)
+}
+
 export function gpuPlugIssue(line, scene) {
   if (line?.family !== 'gpu' || ![8, 16].includes(line.cores) || line.plugs?.length !== 2) return
   const gpu = contact(line.plugs[1], 'gpu', line.cores, scene)

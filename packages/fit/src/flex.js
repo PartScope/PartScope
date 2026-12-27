@@ -1,6 +1,8 @@
-import { compactRoutes } from './compact-routes.js'
+import { compactRoutes, perimeterRoutes } from './compact-routes.js'
 import { bankReturns, inletReturns, reserveBank } from './routing-bank.js'
-import { gpuPlugIssue } from './routing-plug.js'
+import { elbowOptions, pairedOutlets } from './power-elbows.js'
+export { fittedLine } from './power-elbows.js'
+import { gpuPlugIssue, supplyBlocked } from './routing-plug.js'
 import { crossedSections } from './threading.js'
 import { packSplitPower } from './split-power.js'
 import { alignBank } from './align-bank.js'
@@ -298,8 +300,23 @@ function spacing(p, q, margin) {
   s = clamp((t * b - d) / a)
   return w.addScaledVector(u, s).addScaledVector(v, -t).length() - p.r - q.r
 }
+// Unlike a sliding fan tap, each elbow candidate occupies different space.
+// Carry its two housings with this route through packing and refinement.
+const housings = new WeakMap()
+function housingGap(p, q) {
+  const a = housings.get(p),
+    b = housings.get(q)
+  let d = Infinity
+  if (a)
+    for (const box of a) {
+      for (const t of q) d = Math.min(d, boxGap(t, box))
+      if (b && b.some((other) => box.obb.intersectsOBB(other.obb))) return -1
+    }
+  if (b) for (const box of b) for (const t of p) d = Math.min(d, boxGap(t, box))
+  return d
+}
 function between(p, q, skipAdjacent = false) {
-  let min = Infinity
+  let min = skipAdjacent ? Infinity : housingGap(p, q)
   for (let i = 0; i < p.length; i++) {
     const a = p[i]
     for (let j = skipAdjacent ? i + 1 : 0; j < q.length; j++) {
@@ -498,6 +515,17 @@ function inspect(c, spec, scene, blocked) {
     }
   }
   if (between(segments, segments, true) < gap) return blocked('自身回折')
+  if (spec.fitting) {
+    const { bodies, wall: room } = spec.fitting
+    for (const box of bodies)
+      for (const part of segments) {
+        // The final straight is anchored on its own exit face.
+        if (part === segments.at(-1)) continue
+        if (boxGap(part, box) < -epsilon) return blocked('弯头')
+      }
+    wall = Math.min(wall, room)
+    housings.set(segments, bodies)
+  }
   const split = spec.h.joint
   if (split && (!split.optional || c.path.length > split.before)) {
     const fitted = inlineFitting(c.path, segments, spec, scene)
@@ -809,6 +837,8 @@ function findPaths(spec, scene, budget) {
   if (!allowSlack && spec.h.bundle) spreadHoses(spec, side, collect, budget > 1000)
   if (allowSlack && spec.h.family === 'pwm' && (!choices.length || budget > 1000))
     fanApproaches(spec, (points) => collect(skeleton(points, spec)), budget > 1000)
+  if (!choices.length && budget > 1000)
+    perimeterRoutes(spec, scene.bounds, (points) => collect(skeleton(points, spec)))
   if (scene.bank && budget > 1000) bankReturns(spec, halton, (points) => collect(skeleton(points, spec)))
   if (spec.h.family === 'ac' && budget > 1000 && !choices.length)
     inletReturns(spec, halton, (points) => collect(skeleton(points, spec)))
@@ -849,6 +879,7 @@ function runBoxes(segs) {
   return groups
 }
 function clearanceTest(a, b, margin = gap) {
+  if (housingGap(a, b) < margin) return false
   const p = runBoxes(a),
     q = runBoxes(b)
   for (const u of p)
@@ -945,7 +976,13 @@ function diversePaths(all, limit = 64) {
   const seen = new Set()
   for (const c of all) {
     const step = Math.max(3, c.spec.h.radius * 1.6)
-    const key = [c.guide?.id, !!c.backRun, c.spec.h.exitIndex, c.path.pieces.length]
+    const key = [
+      c.guide?.id,
+      !!c.backRun,
+      c.spec.h.exitIndex,
+      c.spec.fitting?.h.plugs[1].elbow.side,
+      c.path.pieces.length,
+    ]
     for (const t of [0.25, 0.63, 0.84])
       for (const v of c.path.getPoint(t).toArray()) key.push(Math.round(v / step))
     const name = key.join('/')
@@ -1220,7 +1257,98 @@ function exitPaths(spec, scene, budget, reason) {
   return { choices, freeChoices, terminal: solutions.every((s) => s.terminal), reason: failure.reason }
 }
 
+// Try the stock cable first, including the normal deeper whole-build search.
+// Only unresolved lines with a known connector family offer another shape.
+function recoverPower(selected, candidates, requests, scene, blocked) {
+  const extras = new Map()
+  for (const [i, s] of requests.entries()) {
+    if (!s?.h.termination || selected.has(i) || s.exits || supplyBlocked(s.h, scene)) continue
+    const straightIssue =
+      blocked.get(i) || (!candidates[i].choices.length ? candidates[i].reason : '与其他管线间距不足')
+    const exits = []
+    for (const fitting of elbowOptions(s.h, scene)) {
+      const alt = parse(fitting.h)
+      if (!alt) continue
+      Object.assign(alt, { guides: s.guides, fitting, straightIssue })
+      const found = findPaths(alt, scene, 4000)
+      for (const c of found.choices) {
+        // Keep some slack for the longest of the separated conductors.
+        const longest = longestConductor(c.path, alt.h)
+        if (!(longest <= alt.h.length + epsilon)) continue
+        c.longest = longest
+        exits.push(c)
+      }
+    }
+    if (exits.length)
+      extras.set(
+        i,
+        exits.sort((a, b) => Number(!!b.guide) - Number(!!a.guide) || a.score - b.score),
+      )
+  }
+  if (!extras.size) return selected
+  const next = candidates.map((row, i) =>
+    extras.has(i) ? { choices: [...row.choices, ...extras.get(i)] } : row,
+  )
+  let fit = pack(next, requests)
+  // A previously successful signal lead can be occupying the only viable
+  // exit. Re-sample only those neighbours and keep their original choices.
+  if (fit.size < viableRows(next, requests).length) {
+    let retry = false
+    for (const [i, c] of selected) {
+      if (
+        !c.spec.allowSlack ||
+        c.spec.h.bundle ||
+        c.spec.h.module ||
+        ![...extras.values()].some((list) => list.every((alt) => !clearanceTest(alt.segments, c.segments)))
+      )
+        continue
+      const bodies = [...extras.values()].map((list) => list[0]).flatMap((p) => p.spec.fitting.bodies)
+      const deeper = findPaths(c.spec, { ...scene, obstacles: [...scene.obstacles, ...bodies] }, 12000)
+      if (!deeper.choices.length) continue
+      next[i] = { choices: [...next[i].choices, ...deeper.choices] }
+      retry = true
+    }
+    if (retry) {
+      const joint = pack(next, requests)
+      if (joint.size > fit.size) fit = joint
+    }
+  }
+  // Never trade a connected line or a sealed pair for an optional plug.
+  if (fit.size <= selected.size || [...selected.keys()].some((k) => !fit.has(k))) return selected
+  for (const [i, c] of fit) {
+    if (!c.spec.fitting) continue
+    requests[i] = c.spec
+    candidates[i] = { choices: extras.get(i).filter((q) => q.spec === c.spec) }
+  }
+  return fit
+}
+
+// A shared modular bank can untangle two paths. Re-solve only for a failed
+// lead, and accept a swap only when every previous connection survives.
 export function solveFlexible(lines, world = {}) {
+  let rows = solveRoutes(lines, world),
+    attempts = 0
+  const failed = rows.flatMap((row, i) => (!row.report.ok && lines[i]?.outletBank ? [i] : []))
+  for (const i of failed) {
+    if (rows[i].report.ok) continue
+    for (let j = 0; j < lines.length; j++) {
+      if (i === j) continue
+      const pair = pairedOutlets(lines, i, j)
+      if (!pair) continue
+      if (++attempts > 4) return rows
+      const next = solveRoutes(pair.trial, world)
+      if (!next[i].report.ok || !next[j].report.ok || rows.some((r, k) => r.report.ok && !next[k].report.ok))
+        continue
+      for (const [k, outlet] of pair.outlets) {
+        next[k].report.outlet = outlet
+        next[k].report.psuPort = outlet.psuPort
+      }
+      return next
+    }
+  }
+  return rows
+}
+function solveRoutes(lines, world) {
   const bounds = world.bounds
   const scene = {
     tray: world.tray,
@@ -1278,6 +1406,7 @@ export function solveFlexible(lines, world = {}) {
       m.size + [...m.values()].filter((c) => !c.spec.allowSlack).length * (lines.length + 1)
     if (quality(baseline) > quality(selected)) selected = baseline
   }
+  if (selected.size < requests.length) selected = recoverPower(selected, candidates, requests, scene, blocked)
   const check = (s, points) => {
     const curve = skeleton(points, s)
     if (!curve) return
@@ -1331,6 +1460,7 @@ export function solveFlexible(lines, world = {}) {
       row.exit = candidate.spec.h.from
       row.exitAxis = candidate.spec.h.fromAxis
     }
+    if (line?.outletBank) row.psuPort = line.psuPort
     if (line?.chassisCircuit)
       Object.assign(row, {
         chassisCircuit: line.chassisCircuit,
@@ -1423,6 +1553,15 @@ export function solveFlexible(lines, world = {}) {
         leadSource: source,
         overall,
         available: budget,
+      })
+    }
+    if (candidate?.spec.fitting) {
+      const { h, straightIssue } = candidate.spec
+      Object.assign(row, {
+        elbow: h.plugs[1].elbow,
+        straightIssue,
+        available: h.budget,
+        lengthLimit: h.length,
       })
     }
     return { path: candidate?.path, report: row }

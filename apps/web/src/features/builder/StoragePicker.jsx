@@ -1,4 +1,5 @@
 import { $t } from '@partscope/i18n'
+import {storageText} from './storage-text.js'
 import {selectedFans,withFans} from '@partscope/fit/fan-bank'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRightLeft,Check,ChevronRight,Copy,HardDrive,Layers,Plus,Search,Trash2,TriangleAlert,ArrowUpRight,Server} from 'lucide-react'
@@ -12,7 +13,7 @@ const display=bay=>bay.m2?['M.2 '+bay.formats.join(' / '),'Gen'+bay.m2.gen+' ×'
 const labelOf=u=>u?.row?.name||u?.choice.id
 const short=(s,max=48)=>s?.length>max?s.slice(0,max)+'…':s
 
-function BayRow({bay,state,open,move}){
+function BayRow({bay,state,open,move,format}){
  const u=state.units.find(q=>q.key===bay.taken)
  const adapter=state.adapters.find(q=>q.key===bay.taken)
  const locked=u?.role==='drive'
@@ -20,7 +21,7 @@ function BayRow({bay,state,open,move}){
  return <button className="bayRow" data-bay={bay.id} data-used={!!bay.taken} data-off={!!bay.disabled} disabled={!!bay.disabled&&!bay.taken}
    onClick={()=>locked?move('drive'):open(u?{unit:u.key}:adapter?{rack:adapter.key}:{seat:bay.id,mode:bay.external?'carrier':'pick'})}>
   <span className="bayRowMain">
-    <span><b>{$t(bay.label)}</b>{bay.location&&bay.m2&&<em>{$t(bay.location)}</em>}{locked?<em>{$t("系统盘")}</em>:adapter?<em>{$t("已转接")}</em>:u?<em>{$t("扩展盘")}</em>:null}</span>
+    <span><b>{$t(bay.label)}</b>{bay.location&&bay.m2&&<em>{format(bay.location)}</em>}{locked?<em>{$t("系统盘")}</em>:adapter?<em>{$t("已转接")}</em>:u?<em>{$t("扩展盘")}</em>:null}</span>
     <small>{$t(detail)}</small>
   </span>
   {bay.disabled?<TriangleAlert/>:bay.taken?<ChevronRight/>:<Plus/>}
@@ -29,6 +30,7 @@ function BayRow({bay,state,open,move}){
 
 export default function StoragePicker({config,index,result,change,choose,Photo,diskFocus}){
  const state=result.fit.storage
+ const format=storageText(result.fit)
  const {positions,units,adapters,budget,catalog:carriers}=state
  const selected=units.filter(t=>t.role==='second'),all=driveList(config)
  const [section,tab]=useState(()=>positions.find(p=>p.id===selected[0]?.position)?.group||(!config.board&&config.chassis?'chassis':'board'))
@@ -95,7 +97,9 @@ export default function StoragePicker({config,index,result,change,choose,Photo,d
  const options=index.groups.drive.filter(row=>(row.brand+' '+row.name+' '+row.sub).toLowerCase().includes(query.trim().toLowerCase()))
  const nextChoice=(row)=>!seat?null:seat.taken&&seat.taken!==u?.key?'盘位已占用':mismatch(seat,row.info)
  const slotsFor=row=>positions.filter(b=>compatible(b,row.info))
- const tile=(bay)=><BayRow key={bay.id} bay={bay} state={state} open={open} move={choose}/>
+ const optionsWithNotes=home?occupied:bulk?slotsFor(bulk):moving?slotsFor(u.row):seat?[seat]:[]
+ const tailNote=optionsWithNotes.find(b=>b.tailNote&&!b.disabled)?.tailNote
+ const tile=(bay)=><BayRow key={bay.id} bay={bay} state={state} open={open} move={choose} format={format}/>
  const opt=seat?.group==='chassis'&&carriers.some(r=>seat.formats.includes(r.input))
  const top=seat?[seat.location,seat.label,display(seat)].filter(Boolean).join(' · '):u?labelOf(u):null
  const split=selected.find(t=>t.m2?.split)
@@ -110,7 +114,8 @@ export default function StoragePicker({config,index,result,change,choose,Photo,d
     {sections.map(([k,name])=><button key={k} aria-pressed={section===k} onClick={()=>{open();tab(k)}}>{$t(name)}<small aria-hidden="true">{positions.filter(p=>p.group===k&&!p.disabled&&!p.taken).length} {$t("空闲")}</small></button>)}
    </div>}
    <div ref={scroll} className="diskBody">
-    <div className="diskToast" role="status">{$t(note)}</div>
+    <div className="diskToast" role="status">{format(note)}</div>
+    {tailNote&&<p className="diskHint">{$t(tailNote)}</p>}
     {home&&<>
      {deficit.length>0&&<div role="status" className="diskWarn"><TriangleAlert/>{$t(deficit.map(p=>p.label+'不足 · 需要 '+p.used+' 个，只有 '+p.max+' 个').join('，'))}</div>}
      {orphan&&<button className="diskWide diskRemove" onClick={()=>choose('drive')}><TriangleAlert/>{$t("系统盘待选位")}<ChevronRight/></button>}
@@ -152,14 +157,14 @@ export default function StoragePicker({config,index,result,change,choose,Photo,d
      <div className="bayTitle"><b>{$t("已选扩展盘")}</b><span>{selected.filter(d=>d.position).length} {$t("已分配")}</span></div>
      {selected.length===0&&<p className="diskHint">{$t("点空位挑选硬盘，或用「添加硬盘」自动分配。系统盘会预留原位。")}</p>}
      {selected.map(d=><button key={d.key} className="unitLine" data-disk={d.key} data-off={!d.position} onClick={()=>open({unit:d.key})}>
-      <Photo row={d.row} Icon={HardDrive}/><span className="bayRowMain"><b title={$t(labelOf(d))}>{$t(short(labelOf(d),36))}</b><small>{$t(d.reason||[d.label,d.link].filter(Boolean).join(' · ')||'待选位')}</small></span><ChevronRight/>
+      <Photo row={d.row} Icon={HardDrive}/><span className="bayRowMain"><b title={$t(labelOf(d))}>{short($t(labelOf(d)),36)}</b><small>{format(d.reason||[d.label,d.link].filter(Boolean).join(' · ')||'待选位')}</small></span><ChevronRight/>
      </button>)}
      {!!budget.length&&<div className="diskBudget">
       <div className="bayTitle"><b>{$t("数据与供电")}</b><span>{$t("清单需要 / 已登记")}</span></div>
       {budget.map(q=><div key={q.label} data-level={q.level}><span>{$t(q.label)}</span><b>{$t(q.used)} / {$t(q.max??'待核')}{$t(q.level==='bad'?' · 不足':'')}</b></div>)}
      </div>}
     </>}
-    {!home&&top&&<div className="diskLead">{$t(top)}</div>}
+    {!home&&top&&<div className="diskLead">{format(top)}</div>}
     {picking&&<>
       {seat&&!u&&pending.filter(d=>d.row&&compatible(seat,d.row.info)).map(d=><button className="diskWide" key={d.key} onClick={()=>addDisk(d.choice.id,seat,d.key)}><ArrowRightLeft/><span className="bayRowMain"><b>{$t("装入已选的")} {$t(short(labelOf(d),30))}</b><small>{$t("待分配 ·")} {$t(d.key)}{$t("，不增加数量")}</small></span></button>)}
       {opt&&!u&&<button className="diskWide" disabled={adapters.length>=rackLimit} onClick={()=>open({mode:'carrier',seat:seat.id})}><Layers/>{$t("改为转接安装")}<ChevronRight/></button>}
@@ -188,14 +193,14 @@ export default function StoragePicker({config,index,result,change,choose,Photo,d
              const on=checked.includes(b.id),alternative=bays.find(o=>o.alternatives?.includes(b.id)&&checked.includes(o.id))
              return <label key={b.id} className="bayCheck" data-used={on}><input type="checkbox" checked={on} disabled={!on&&(!!alternative||checked.length>=max)}
                onChange={()=>toggle(on?checked.filter(n=>n!==b.id):[...checked,b.id])}/>
-               <span className="bayRowMain"><b>{$t(pinNames(b))}</b><small>{$t(alternative?'与'+alternative.label+'共用托架':display(b))}</small></span></label>
+               <span className="bayRowMain"><b>{format(pinNames(b))}</b><small>{$t(alternative?'与'+alternative.label+'共用托架':display(b))}</small></span></label>
           })}
         </div>
       })}
       {!slotsFor(bulk).length&&<p className="diskHint">{$t("没有适配的空位，请返回重新选择。")}</p>}
     </>}
     {u&&!mode&&<>
-     <p className="diskHint">{$t(u.reason||[u.label,u.link].filter(Boolean).join(' · ')||'待选位')} · {$t(u.row?.sub)}</p>
+     <p className="diskHint">{format(u.reason||[u.label,u.link].filter(Boolean).join(' · ')||'待选位')} · {$t(u.row?.sub)}</p>
      {u.install&&<p className="diskHint">{$t(u.install)}</p>}
      <button className="diskWide" disabled={!u.row} onClick={()=>open({...screen,mode:'move'})}><ArrowRightLeft/>{$t("移动到其他盘位")}</button>
      <button className="diskWide" onClick={()=>open({...screen,seat:current?.id,mode:'pick'})}><HardDrive/>{$t("更换此盘")}</button>
@@ -207,7 +212,7 @@ export default function StoragePicker({config,index,result,change,choose,Photo,d
       {sections.map(([group,label])=><React.Fragment key={group}>
        <div className="bayTitle"><b>{$t(label)}</b></div>
        {positions.filter(p=>p.group===group).map(b=><button key={b.id} className="bayRow" data-move={b.id} disabled={!!b.taken||!!mismatch(b,u.row?.info,u.key)} onClick={()=>addDisk(u.choice.id,b,u.key)}>
-        <span className="bayRowMain"><b>{$t([b.location,b.label].filter(Boolean).join(' · '))}</b><small>{$t(b.taken===u.key?'当前盘位':b.by||mismatch(b,u.row?.info,u.key)||display(b))}</small></span>{b.taken===u.key?<Check/>:<ChevronRight/>}
+        <span className="bayRowMain"><b>{format([b.location,b.label].filter(Boolean).join(' · '))}</b><small>{$t(b.taken===u.key?'当前盘位':b.by||mismatch(b,u.row?.info,u.key)||display(b))}</small></span>{b.taken===u.key?<Check/>:<ChevronRight/>}
        </button>)}
        {!positions.some(p=>p.group===group)&&<p className="diskHint">{$t("暂无可用位置")}</p>}
       </React.Fragment>)}

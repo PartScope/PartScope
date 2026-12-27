@@ -60,6 +60,12 @@ function pack(n) {
   const rows = { 5: [2, 3], 6: [3, 3], 8: [3, 2, 3], 10: [3, 4, 3], 18: [3, 4, 4, 4, 3] }[n]
   return rows && grid(rows, 1.89)
 }
+// A factory side exit keeps the packed bundle all the way into its
+// ferrules. The wider keyed pin grid belongs to the mating face only.
+export function elbowOutlet(n, p) {
+  if (p.elbow && (n === 6 || n === 8)) return { ...p.elbow, holes: pack(n), inset: 0.4 }
+}
+
 export function localBasis(p) {
   const z = vec(p.axis).normalize(),
     x = vec(p.up).cross(z).normalize()
@@ -124,8 +130,9 @@ export function conductorPaths(path, h, insideShell = true) {
   if (!layout || !h.plugs?.[0]) return
   const plug = h.commonPlug || h.plugs[1] || h.tail
   if (!plug?.up || !h.plugs[0].up) return
+  const outlet = elbowOutlet(n, plug)
   const head = localBasis(h.plugs[0]),
-    tail = localBasis(plug)
+    tail = localBasis(outlet || plug)
   // Rotate the whole cross section by parallel transport. Reinitializing
   // the normal at each corner twists the leads at close-to-vertical runs.
   const frames = [],
@@ -159,7 +166,7 @@ export function conductorPaths(path, h, insideShell = true) {
   const first = assign(layout, entries(n, h.plugs[0], false))
   const final = assign(
     layout,
-    entries(n, plug, !!h.commonPlug).map(([x, y]) => [-x, y]),
+    (outlet?.holes || entries(n, plug, !!h.commonPlug)).map(([x, y]) => [-x, y]),
   )
   const radii = layout.map((_, i) => (n === 16 ? gpuWireRadius(i) : n === 18 ? 0.81 : 0.852))
   const scale = Math.min(1, h.radius / Math.max(...layout.map(([x, y], i) => Math.hypot(x, y) + radii[i])))
@@ -182,7 +189,8 @@ export function conductorPaths(path, h, insideShell = true) {
       // Allow the wires to open sideways before two pin rows settle
       // into four or five stacked rows. Linear interpolation pinches the
       // inner diagonals even with a collision-free centreline.
-      const loose = 1 + (n === 16 ? 0.25 : n === 18 ? 0.29 : 0.08) * 4 * amount * (1 - amount)
+      const loose =
+        outlet && !entrance ? 1 : 1 + (n === 16 ? 0.25 : n === 18 ? 0.29 : 0.08) * 4 * amount * (1 - amount)
       const u = xx * scale * (1 - amount) * loose + px * amount,
         v = yy * scale * (1 - amount) * loose + py * amount
       tracks[i].points.push(
@@ -192,6 +200,9 @@ export function conductorPaths(path, h, insideShell = true) {
           .addScaledVector(y, v * cs + u * sn),
       )
     }
+  }
+  if (insideShell && outlet) {
+    for (const { points } of tracks) points.push(points.at(-1).clone().addScaledVector(tail.z, -outlet.inset))
   }
   if (insideShell && n === 16) {
     // Extend the insulated conductors inside the rigid exit allowance.

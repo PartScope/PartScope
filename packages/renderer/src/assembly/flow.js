@@ -246,7 +246,7 @@ export function loom() {
       }))
     }
     const sharedPlugs = new Set()
-    for (const [i, h] of lines.entries()) {
+    for (const [i, h] of data.fitted.entries()) {
       const { path, report } = solved[i]
       const wire = h.kind === 'wire'
       const row = wire

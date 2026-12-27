@@ -146,13 +146,13 @@ async function createEdition({dir,p,bytes,meta,result,sockets},{site,lib,store,v
      if(!example?.board||!example.chassis||example.cooler!==entry.id)throw Error('附加装配清单缺少板、机箱或散热器不匹配')
      const match=await coolerSurvey(store,entry,{...rig,example},bytes)
      if(!match)throw Error('附加装配清单未生成交线数据 '+example.board)
-     if([checked,...variants].some(s=>s.board===match.board&&s.chassis===match.chassis))
+     if([checked,...variants].some(s=>s.board===match.board&&s.chassis===match.chassis&&s.caseProfile===match.caseProfile))
       throw Error('附加装配清单存在重复板箱组合 '+example.board)
      variants.push(match)
     }
     if(variants.length){
      checked.variants=variants
-     result.coolerHosts=[checked,...variants].map(q=>({board:q.board,chassis:q.chassis,turns:Object.keys(q.runs)}))
+     result.coolerHosts=[checked,...variants].map(q=>({board:q.board,chassis:q.chassis,...(q.caseProfile?{caseProfile:q.caseProfile}:{}),turns:Object.keys(q.runs)}))
     }
    }
   }else (result.warnings??=[]).push('没有相应版本的板、CPU 或机箱，尚无装向实模交线数据。')

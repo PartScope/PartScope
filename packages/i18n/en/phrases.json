@@ -835,5 +835,9 @@
   "蓝色": "Blue",
   "双 8 针": "Dual 8-pin",
   "ATX 24 针": "ATX 24-pin",
-  "可用长度": "Available length"
+  "可用长度": "Available length",
+  "散热器与 {} 模型相交": "Cooler intersects the {0} model",
+  "{} × {} mm 基板。{}": "{0} × {1} mm PCB. {2}",
+  "裸框 {}，安装防振垫后厚 {}。": "Bare frame {0}, {1} with vibration pads.",
+  "裸框 {}，安装护网后厚 {}。": "Bare frame {0}, {1} with the grille."
 }

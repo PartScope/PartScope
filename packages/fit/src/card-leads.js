@@ -70,6 +70,16 @@ function receptacle(p, lead) {
   return { at, axis, up, depth: 16, plug: [13.2, 9.6] }
 }
 
+// Only interchangeable sockets on a measured shared bank may participate.
+// CPU and PCIe cables keep their own device ends and electrical roles.
+export function sharedOutlet(data, part) {
+  const spec = leads[data?.id]
+  if (!spec || spec.dedicated || spec.hash !== data.hash || !spec.ports.test(part?.id)) return
+  const label = part.label || part.name || ''
+  if (!/PCIe/i.test(label) || !/CPU|EPS/i.test(label)) return
+  return spec.hash
+}
+
 // The 8/10/18-position modular outlets share the same pitch and latch
 // offset on this measured revision. Keep the motherboard end at 4.2 mm.
 export function boardPowerOutlet(data, part, port) {
@@ -199,7 +209,12 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
       ...row,
       ...line,
       cores: pins,
+      termination: pins === 6 ? 'pcie6' : 'pcie8',
       psuPort: choice.id,
+      outletBank: sharedOutlet(
+        assets.psu.data,
+        dc.find((p) => p.id === choice.id),
+      ),
       leadNote: spec.note,
       sampleSource: spec.sample,
     })

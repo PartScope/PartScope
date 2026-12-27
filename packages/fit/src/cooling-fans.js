@@ -16,6 +16,30 @@ const error = (passed, why) => {
   if (!passed) throw Error('换扇基准无效 · ' + why)
 }
 
+// Alternate wire kits use the same cold-plate frame as the original fan.
+// Keep the fit volumes and the renderer within the same polyline limits.
+function wireKit(m, allowMissingPath = false) {
+  return (
+    positive(m?.size) &&
+    positive(m.pitch) &&
+    m.pitch < m.size &&
+    positive(m.stockThickness) &&
+    (m.maxThickness == null || (positive(m.maxThickness) && m.maxThickness >= m.stockThickness)) &&
+    typeof m.clip === 'string' &&
+    m.clip.trim().length > 0 &&
+    (m.at == null || axes(m.at)) &&
+    (m.wireDiameter == null ||
+      (Number.isFinite(m.wireDiameter) && m.wireDiameter >= 0.3 && m.wireDiameter <= 2)) &&
+    ((allowMissingPath && m.wires == null) ||
+      (Array.isArray(m.wires) &&
+        m.wires.length > 0 &&
+        m.wires.length <= 8 &&
+        m.wires.every(
+          (wire) => Array.isArray(wire) && wire.length >= 2 && wire.length <= 128 && wire.every(axes),
+        )))
+  )
+}
+
 // Mechanical frames are local to the cooler contact point. The original
 // motors, leads and fasteners travel with their own seat only.
 export function validateFanSites(spec, parts, info) {
@@ -71,6 +95,14 @@ export function validateFanSites(spec, parts, info) {
       corners.add(Math.sign(a) + ',' + Math.sign(b))
     }
     error(corners.size === 4, s.id + ' 孔位重复')
+    if (s.mounts != null)
+      error(
+        s.mount === 'wire' &&
+          Array.isArray(s.mounts) &&
+          s.mounts.length <= 8 &&
+          s.mounts.every((m) => wireKit(m)),
+        s.id + ' 备用钢丝夹',
+      )
     const group = s.fanParts
     error(
       Array.isArray(group) &&
@@ -115,6 +147,7 @@ export function validateFanSites(spec, parts, info) {
       stockThickness: s.stockThickness,
       maxThickness: s.maxThickness ?? undefined,
       mount: s.mount,
+      ...(s.mounts ? { mounts: s.mounts } : {}),
       fanParts: group,
       clipParts: s.clipParts,
       screws: s.screws,
@@ -398,17 +431,54 @@ export function replacement(site, row, choice = {}) {
   if (choice.id === 'off') return { off: true, hide: [...site.fanParts, ...(site.clipParts || [])] }
   if (!row?.product || row.role !== 'fan') return { reason: '没有可安装的风扇模型' }
   const info = fanVariant(row.info, choice.bare)
-  const base = [site, ...(site.mounts || [])].find((m) => m.size === info.diameter)
-  if (!base)
-    return {
-      reason: '尺寸不符，支持 ' + [site, ...(site.mounts || [])].map((m) => m.size).join(' / ') + ' mm',
-    }
-  const target = { ...site, ...base }
-  if (!positive(target.pitch) || !positive(info.pitch)) return { reason: '缺少孔距数据，暂不能定位' }
-  if (Math.abs(target.pitch - info.pitch) > 0.05 || info.pattern !== target.pattern)
-    return { reason: '孔距或孔型不符' }
   const depth = info.thickness
-  if (!positive(depth) || depth > target.maxThickness) return { reason: '超出安装厚度' }
+  // Older underside kits registered a smaller bore group and a named clip
+  // without a wire path. Retain their measured seat and clamp tolerance.
+  const alternatives =
+    site.mount === 'wire'
+      ? list(site.mounts)
+          .slice(0, 8)
+          .filter((m) => wireKit(m, m?.size !== site.size))
+      : []
+  const mounts = [site, ...alternatives]
+  const sized = mounts.filter((m) => m.size === info.diameter)
+  if (!sized.length)
+    return {
+      reason: '尺寸不符，支持 ' + [...new Set(mounts.map((m) => m.size))].join(' / ') + ' mm',
+    }
+  if (!sized.some((m) => positive(m.pitch)) || !positive(info.pitch))
+    return { reason: '缺少孔距数据，暂不能定位' }
+  const bores = sized.filter(
+    (m) => Math.abs(m.pitch - info.pitch) <= 0.05 && info.pattern === (m.pattern ?? site.pattern),
+  )
+  if (!bores.length) return { reason: '孔距或孔型不符' }
+  // Two kits can share a bore pattern. Select by installed depth after
+  // accessory removal, preferring the original clip for an equal match.
+  const base = bores
+    .filter(
+      (m) => depth <= (m.maxThickness ?? (m === site || m.size !== site.size ? Infinity : m.stockThickness)),
+    )
+    .sort((a, b) => Math.abs(depth - a.stockThickness) - Math.abs(depth - b.stockThickness))[0]
+  if (!positive(depth) || !base) return { reason: '超出安装厚度' }
+  // A different clip can move a smaller fan, but cannot change the host's
+  // axes, stock owners, or shaft direction.
+  const target =
+    base === site
+      ? site
+      : {
+          ...site,
+          size: base.size,
+          pitch: base.pitch,
+          stockThickness: base.stockThickness,
+          maxThickness:
+            base.maxThickness ?? (base.size === site.size ? base.stockThickness : site.maxThickness),
+          at: base.at ?? site.at,
+          clip: base.clip,
+          wireDiameter: base.wireDiameter,
+          wires: base.wires,
+          source: base.source || site.source,
+          note: base.note,
+        }
   const flow = choice.reverse ? neg(target.flow) : target.flow
   // A positive Z shaft points towards the air intake unless overridden.
   const inlet = neg(flow)
@@ -450,10 +520,12 @@ export function replacement(site, row, choice = {}) {
     outward,
     zone,
     verified: !!evidence,
-    hide: [...site.fanParts, ...(mount ? site.clipParts : site.screws || [])],
+    hide: [...site.fanParts, ...((mount ? site.clipParts : site.screws) || [])],
     note:
       (mount
-        ? '需要 ' + target.clip + ' 固定夹。'
+        ? target.size === site.size && target.note
+          ? target.note
+          : '需要 ' + target.clip + ' 固定夹。'
         : target.mount === 'wire'
           ? '需核对扣夹张力和边框形状。'
           : '更换后需核对固定螺钉、有效旋入深度与出线。') +

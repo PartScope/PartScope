@@ -11,7 +11,7 @@ const root = resolve('apps/web/dist-public')
 const { registry, revision } = JSON.parse(await readFile(join(root, 'remote.json'), 'utf8'))
 const result = await fetch(registry, { redirect: 'error' })
 assert.equal(result.status, 200)
-const { entries } = await result.json()
+const { entries, locales } = await result.json()
 const start =
   entries.find((e) => e.id === 'g360-atmos-ii-pro-gold') ||
   entries.find((e) => e.adapter === 'workbench') ||
@@ -32,6 +32,7 @@ try {
     args: ['--enable-unsafe-swiftshader'],
   })
   const context = await browser.newContext({
+    locale: 'zh-CN',
     viewport: { width: 1420, height: 920 },
     reducedMotion: 'reduce',
   })
@@ -72,7 +73,7 @@ try {
     const link = await anchor.getAttribute('href')
     assert.ok(link.startsWith('https://'))
     const models = page.getByRole('link', { name: /硬件模型库/ })
-    assert.equal(await models.getAttribute('href'), 'https://partscope-models.madtom.us/')
+    assert.equal(await models.getAttribute('href'), 'https://partscope-models.madtom.us/?lang=zh-CN')
     for (const template of ['request', 'model-fix']) {
       assert.equal(await page.locator('.psCommunity a[href$="template=' + template + '.yml"]').count(), 1)
     }
@@ -80,6 +81,28 @@ try {
     if (revision && !process.env.VITE_PARTSCOPE_SOURCE) assert.ok(link.endsWith('/' + revision))
     await page.keyboard.press('Escape')
     console.log('On-demand geometry', meshes.length, start.id)
+    const textAsset = locales?.en && new URL(locales.en, registry).href
+    if (textAsset)
+      assert.ok(!requests.includes(textAsset), 'Chinese views do not need the English dictionary')
+    const englishLoaded = textAsset ? page.waitForResponse((r) => r.url() === textAsset) : undefined
+    const toggle = page.locator('button.psLang:visible').first()
+    const original = page.url()
+    const model = page.locator('[data-stage=ready][data-product="' + start.id + '"] canvas').first()
+    const canvas = await model.elementHandle()
+    await toggle.click()
+    if (englishLoaded) assert.ok((await englishLoaded).ok())
+    await page.locator('html[lang="en"]').waitFor()
+    await page.getByRole('button', { name: 'Open source & community', exact: true }).click()
+    const library = page.getByRole('link', { name: /Hardware models/ })
+    assert.equal(await library.getAttribute('href'), 'https://partscope-models.madtom.us/?lang=en')
+    await page.getByRole('link', { name: /Report a model issue/ }).waitFor()
+    await page.keyboard.press('Escape')
+    assert.equal(original, page.url())
+    assert.equal(await model.evaluate((element, first) => first === element, canvas), true)
+    assert.equal(requests.filter((p) => p.endsWith('.psbr')).length, meshes.length)
+    await toggle.click()
+    await page.locator('html[lang="zh-CN"]').waitFor()
+    console.log('Language switch retained the product, canvas and meshes')
     if (full) {
       await page.getByRole('button', { name: '微应用', exact: true }).first().click()
       const button = page.getByRole('button', { name: '下载完整图鉴' })

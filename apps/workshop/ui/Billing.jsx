@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React,{useEffect,useState}from'react'
 import {post}from'./api'
 import {Note}from'./common'
@@ -17,5 +18,5 @@ export function Billing({result,probe=false}){
  },[probe])
  const row=result||remote
  if(!row||row.error)return null
- return <Note type={row.billing==='chatgpt'?'ok':'warn'}>{captions[row.billing]||captions.unknown}</Note>
+ return <Note type={row.billing==='chatgpt'?'ok':'warn'}>{$t(captions[row.billing]||captions.unknown)}</Note>
 }

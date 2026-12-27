@@ -183,7 +183,12 @@ function summarize(series) {
   }
 }
 async function run(id) {
-  const page = await browser.newPage({ viewport, deviceScaleFactor, serviceWorkers: 'block' })
+  const page = await browser.newPage({
+    locale: 'zh-CN',
+    viewport,
+    deviceScaleFactor,
+    serviceWorkers: 'block',
+  })
   const quality = process.env.PS_QUALITY === 'compact' ? 'compact' : 'studio'
   if (quality === 'compact')
     await page.addInitScript(

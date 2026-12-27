@@ -1,0 +1,15 @@
+{
+  "name": "@partscope/i18n",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.tsx",
+    "./studio": "./src/studio.ts",
+    "./style.css": "./src/style.css"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

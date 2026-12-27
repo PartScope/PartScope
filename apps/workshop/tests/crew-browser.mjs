@@ -54,7 +54,7 @@ try{
  }
  app=await boot({dir:test.dir,port:0,loadExamples:false,portal:true,crewOptions:{execute:held,dialogue,views:false,backoff:0}})
  browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']})
- const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'})
+ const page=await browser.newPage({ locale: 'zh-CN', viewport:{width:1440,height:960},reducedMotion:'reduce'})
  const shot=async name=>{
   const image=await page.screenshot({path:resolve(dir,name+'.png')})
   if(temporaryUI&&process.argv.includes('--inspect'))console.log('SCREEN '+name+' '+(await page.screenshot({type:'jpeg',quality:74})).toString('base64'))

@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React,{useState,useRef,useEffect} from 'react'
 import {X,Search,HardDrive,MemoryStick,ChevronRight,Check,Plus,Columns2,FlipHorizontal2,Scan,Layers3,ArrowUpRight,Grid2x2,ChevronDown,ChevronLeft} from 'lucide-react'
 import {atMark} from '@partscope/renderer/chip-sites'
@@ -21,17 +22,17 @@ export function ChipDrawing({item,launch,asset,highlight='',onHighlight}){
  const [hover,setHover]=useState(0)
  const [reverse,flip]=useState(!!layout?.marks.find(v=>v[0]===item.controller)?.[1])
  if(!layout)return <div className="diePreview guessed">
-   <img alt="" src={asset(p)}/><small>内部位置未核实</small>
+   <img alt="" src={asset(p)}/><small>{$t("内部位置未核实")}</small>
  </div>
  const [left,top,w,h]=layout.view.split(' ').map(Number)
  const canFlip=layout.marks.some(([n,b])=>n>=0&&!!b!==reverse)
  const shown=layout.marks.filter(([n,b])=>n===-1||!!b===reverse)
  return <div className="diePreview">
   <div className="drawTools">
-   <small>{hover?hover:(reverse?'PCB 背面':'PCB 正面')+(p.module?.approx?' · 推定':'')}</small>
-   {canFlip&&<button type="button" onClick={()=>{setHover(0);onHighlight?.('');flip(!reverse)}} aria-label={reverse?'查看正面布局':'查看背面布局'} title={reverse?'查看正面布局':'查看背面布局'}><FlipHorizontal2/></button>}
+   <small>{$t(hover?hover:(reverse?'PCB 背面':'PCB 正面')+(p.module?.approx?' · 推定':''))}</small>
+   {canFlip&&<button type="button" onClick={()=>{setHover(0);onHighlight?.('');flip(!reverse)}} aria-label={$t(reverse?'查看正面布局':'查看背面布局')} title={$t(reverse?'查看正面布局':'查看背面布局')}><FlipHorizontal2/></button>}
   </div>
-  <svg className="dieBoard" viewBox={layout.view} role="group" aria-label={item.name+(reverse?' 背面':' 正面')+'封装位置'}>
+  <svg className="dieBoard" viewBox={layout.view} role="group" aria-label={$t(item.name+(reverse?' 背面':' 正面')+'封装位置')}>
    <g transform={reverse?'translate('+(left*2+w)+' 0) scale(-1 1)':undefined}>
     <polygon points={layout.bounds}/>
     {shown.map((mark,idx)=>{
@@ -46,7 +47,7 @@ export function ChipDrawing({item,launch,asset,highlight='',onHighlight}){
      return <g key={idx} transform={angle?'rotate('+angle+' '+(x+width/2)+' '+(y+height/2)+')':undefined} className={tone(item,n)+(pos!=null?' hit':'')+(hover===caption?' hovering':'')+(highlight&&highlight!==tone(item,n)?' muted':'')+(item.aux&&n!==8&&n!==9?' faded':'')} {...action}>
       <rect x={x} y={y} width={width} height={height} rx={Math.min(.57,width*.09)}/>
       {n>0&&width>=6&&<path d={'M'+(x+1.237)+' '+(y+1.409)+'h'+Math.min(3.281,width*.285)}/>}
-      {pos!=null&&<title>{caption}</title>}
+      {pos!=null&&<title>{$t(caption)}</title>}
      </g>
     })}
    </g>
@@ -61,38 +62,38 @@ function Sample({item,launch,asset,pinned,toggle,current}){
  const secondary=m?m.gen===4?'SPD':'PMIC':item.aux?'加速介质':d.cell==='3D XPoint'?'介质':'闪存'
  const pmic=m?.gen===4?p.targets.spd:p.targets?.power
  const detail=(name,value,n,kind,title)=>d?.inferred?
-  <div key={name} className={'atlasDatum '+kind} title={title||value}><span>{name}</span> <b>{value}</b></div>:
-  n>=0&&p.parts[n]&&<button key={name} className={'atlasDatum '+kind} onClick={()=>open(n)} title={title||value} data-to={n}>
-  <span>{name}</span><b>{value}</b><ChevronRight/></button>
+  <div key={name} className={'atlasDatum '+kind} title={$t(title||value)}><span>{$t(name)}</span> <b>{$t(value)}</b></div>:
+  n>=0&&p.parts[n]&&<button key={name} className={'atlasDatum '+kind} onClick={()=>open(n)} title={$t(title||value)} data-to={n}>
+  <span>{$t(name)}</span><b>{$t(value)}</b><ChevronRight/></button>
  const variant=p.variant?' · '+p.variant:''
  return <article className={'atlasSample'+(current?' shown':'')} data-sample={item.uid}>
   <header>
-   <button className="atlasProduct" onClick={()=>open(-1)} title={'查看 '+item.name}>
-    <small>{p.cn}　{p.form||p.generation}　·　{p.grade}</small>
-    <b>{p.name}{variant}</b>
+   <button className="atlasProduct" onClick={()=>open(-1)} title={$t('查看 '+item.name)}>
+    <small>{$t(p.cn)}　{$t(p.form||p.generation)}　·　{$t(p.grade)}</small>
+    <b>{$t(p.name)}{$t(variant)}</b>
    </button>
-   <button className="atlasPin" aria-label={(pinned?'移出对比 ':'加入对比 ')+item.name} title={pinned?'移出对比':'加入对比'} aria-pressed={pinned} onClick={()=>toggle(p.id)}>{pinned?<Check/>:<Plus/>}</button>
+   <button className="atlasPin" aria-label={$t((pinned?'移出对比 ':'加入对比 ')+item.name)} title={$t(pinned?'移出对比':'加入对比')} aria-pressed={pinned} onClick={()=>toggle(p.id)}>{pinned?<Check/>:<Plus/>}</button>
   </header>
   <div className="atlasPair">
    <ChipDrawing {...{item,launch,asset}}/>
    <div className="atlasDetails">
-    {detail(primary,item.primary,m?1:item.controller,m?'media':'ctl',item.primaryCode||'')}
-    {m?detail(secondary,m.gen===4?'SPD EEPROM':p.specs[1]?.[1].find(([n])=>n==='电源管理')?.[1]||item.other,pmic,m.gen===4?'spd':'ctl')
-      :detail(secondary,item.medium,item.chip,item.aux?'xpoint':'media',item.other)}
-    {m?.ckd?detail('时钟',m.ckdCode||'CKD · '+p.cell,p.targets.ckd,'clock'):m?detail('组织',p.cell+' · '+p.rank,p.targets.rear>=0?p.targets.rear:1,'media')
-      :!item.aux&&d.cache?detail('缓存',d.cache,d.empty?3:4,'dram'):!item.aux&&d.dramless?d.vacancies?detail('预留',d.vacancies+' 大 · '+d.otherSites+' 小',4,'vacant'):detail('缓存','无独立 DRAM',4,'dram'):null}
-    {item.aux&&detail('链路','PCIe 3.0 ×2',p.targets.buses,'dram')}
+    {$t(detail(primary,item.primary,m?1:item.controller,m?'media':'ctl',item.primaryCode||''))}
+    {$t(m?detail(secondary,m.gen===4?'SPD EEPROM':p.specs[1]?.[1].find(([n])=>n==='电源管理')?.[1]||item.other,pmic,m.gen===4?'spd':'ctl')
+      :detail(secondary,item.medium,item.chip,item.aux?'xpoint':'media',item.other))}
+    {$t(m?.ckd?detail('时钟',m.ckdCode||'CKD · '+p.cell,p.targets.ckd,'clock'):m?detail('组织',p.cell+' · '+p.rank,p.targets.rear>=0?p.targets.rear:1,'media')
+      :!item.aux&&d.cache?detail('缓存',d.cache,d.empty?3:4,'dram'):!item.aux&&d.dramless?d.vacancies?detail('预留',d.vacancies+' 大 · '+d.otherSites+' 小',4,'vacant'):detail('缓存','无独立 DRAM',4,'dram'):null)}
+    {$t(item.aux&&detail('链路','PCIe 3.0 ×2',p.targets.buses,'dram'))}
    </div>
   </div>
   <footer>
    <div className="atlasCodes">
-    <span>{m?item.primaryCode:item.aux?'32 GB':d.flashMark||d.ctrlMark||d.sample}</span>
-    {d?.channels&&!item.aux&&<small>{d.channels} 通道</small>}
-    {item.count>0&&<small>{d?.visiblePackages?'可见 ':''}{item.count} 颗</small>}
+    <span>{$t(m?item.primaryCode:item.aux?'32 GB':d.flashMark||d.ctrlMark||d.sample)}</span>
+    {d?.channels&&!item.aux&&<small>{$t(d.channels)} {$t("通道")}</small>}
+    {item.count>0&&<small>{$t(d?.visiblePackages?'可见 ':'')}{$t(item.count)} {$t("颗")}</small>}
    </div>
-   {d?.inferred?<button className="atlasJump" onClick={()=>open(-1)}><Scan/>查看外观</button>:
-    d?.dies&&!item.aux?<button className="atlasJump" onClick={()=>open(p.stack)}><Layers3/>{d.dies} 片堆叠</button>:
-    <button className="atlasJump" onClick={()=>open(item.chip)}><Scan/>{item.aux?'介质特写':'颗粒特写'}</button>}
+   {d?.inferred?<button className="atlasJump" onClick={()=>open(-1)}><Scan/>{$t("查看外观")}</button>:
+    d?.dies&&!item.aux?<button className="atlasJump" onClick={()=>open(p.stack)}><Layers3/>{$t(d.dies)} {$t("片堆叠")}</button>:
+    <button className="atlasJump" onClick={()=>open(item.chip)}><Scan/>{$t(item.aux?'介质特写':'颗粒特写')}</button>}
   </footer>
  </article>
 }
@@ -116,12 +117,12 @@ function PairGrid({matrix,focus,pick,ram}){
  const slide=dir=>pane.current.scrollBy({left:dir*Math.max(75,pane.current.clientWidth-(ram?124:100)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
  const show=(a,b)=>a&&b?a+' × '+b:a||b||'全部组合'
  return <><div className="crossScroll" ref={pane}>
-  <div className={'crossGrid'+(ram?' ramCross':'')} style={{'--cols':cols.length}} aria-label={ram?'内存颗粒与 PMIC 交叉表':'主控厂商与存储介质来源交叉表'}>
-   <button className="crossOrigin" onClick={()=>pick('','')} aria-pressed={!row&&!col}>全部组合</button>
-   {cols.map(v=><button key={v} className="axisCol" title={v} aria-pressed={col===v} onClick={()=>pick('',col===v&&!row?'':v)}>{words(v)}</button>)}
+  <div className={'crossGrid'+(ram?' ramCross':'')} style={{'--cols':cols.length}} aria-label={$t(ram?'内存颗粒与 PMIC 交叉表':'主控厂商与存储介质来源交叉表')}>
+   <button className="crossOrigin" onClick={()=>pick('','')} aria-pressed={!row&&!col}>{$t("全部组合")}</button>
+   {cols.map(v=><button key={v} className="axisCol" title={$t(v)} aria-pressed={col===v} onClick={()=>pick('',col===v&&!row?'':v)}>{$t(words(v))}</button>)}
    {rows.map(r=><React.Fragment key={r}>
-     <button className="axisRow" aria-pressed={row===r} title={r} onClick={()=>pick(row===r&&!col?'':r,'')}>
-     {ram?<span>{r.split(' · ')[0]}<small>{r.split(' · ').slice(1).join(' · ')}</small></span>:r}</button>
+     <button className="axisRow" aria-pressed={row===r} title={$t(r)} onClick={()=>pick(row===r&&!col?'':r,'')}>
+     {$t(ram?<span>{$t(r.split(' · ')[0])}<small>{$t(r.split(' · ').slice(1).join(' · '))}</small></span>:r)}</button>
      {cols.map(c=>{
       const items=slice(r,c)
       const active=(!row||r===row)&&(!col||c===col)
@@ -130,15 +131,15 @@ function PairGrid({matrix,focus,pick,ram}){
       const est=items.every(x=>x.scope==='外观'),mixed=!est&&items.some(x=>x.scope==='外观')
       const label=show(r,c)+'，'+items.length+' 组'
       return <button key={c} className={'crossCell'+(active?'':' quiet')+(est?' estimated':mixed?' mixed':'')} data-count={items.length} data-pair={r+'|'+c}
-       onClick={()=>pick(lit?'':r,lit?'':c)} title={label} aria-label={label} aria-pressed={lit}>{items.length}</button>
+       onClick={()=>pick(lit?'':r,lit?'':c)} title={$t(label)} aria-label={$t(label)} aria-pressed={lit}>{items.length}</button>
      })}
    </React.Fragment>)}
   </div>
  </div>
  {(edges.l||edges.r)&&<div className="crossPan">
-   <button disabled={!edges.l} aria-label="上一组列" onClick={()=>slide(-1)}><ChevronLeft/></button>
-   <span>横向浏览{ram?'供电记录':'颗粒来源'}</span>
-   <button disabled={!edges.r} aria-label="下一组列" onClick={()=>slide(1)}><ChevronRight/></button>
+   <button disabled={!edges.l} aria-label={$t("上一组列")} onClick={()=>slide(-1)}><ChevronLeft/></button>
+   <span>{$t("横向浏览")}{$t(ram?'供电记录':'颗粒来源')}</span>
+   <button disabled={!edges.r} aria-label={$t("下一组列")} onClick={()=>slide(1)}><ChevronRight/></button>
  </div>}
  </>
 }
@@ -164,43 +165,43 @@ export default function SiliconAtlas({p,select,asset,compare,setModal,changeComp
  const label=focus.filter(Boolean).join(' × ')||'全部组合'
  return <>
  <div className="atlasToolbar">
-  <div className="atlasModes">{[[4,HardDrive,'固态硬盘'],[3,MemoryStick,'内存']].map(([i,Icon,text])=><button key={i} aria-pressed={type===i} onClick={()=>{reset();chooseType(i);setOpen(true)}}><Icon/>{text}</button>)}</div>
-  <div className="atlasSearch"><Search/><input type="search" aria-label="搜索用料" value={term} onChange={e=>reset(scope,e.target.value)} placeholder={ram?'颗粒型号、PMIC、裸片版本':'主控、闪存丝印、产品型号'}/></div>
-  <select value={scope} onChange={e=>reset(e.target.value,term)} aria-label="样品范围">
-   <option value="all">全部样品</option>
-   {!ram&&<option value="direct">有裸板照片</option>}
-   {ram?<><option value="ddr4">DDR4</option><option value="ddr5">DDR5</option><option value="ckd">带 CKD 的 CUDIMM</option></>:<><option value="alternate">同型号换料</option><option value="hybrid">双主控</option></>}
+  <div className="atlasModes">{[[4,HardDrive,'固态硬盘'],[3,MemoryStick,'内存']].map(([i,Icon,text])=><button key={i} aria-pressed={type===i} onClick={()=>{reset();chooseType(i);setOpen(true)}}><Icon/>{$t(text)}</button>)}</div>
+  <div className="atlasSearch"><Search/><input type="search" aria-label={$t("搜索用料")} value={term} onChange={e=>reset(scope,e.target.value)} placeholder={$t(ram?'颗粒型号、PMIC、裸片版本':'主控、闪存丝印、产品型号')}/></div>
+  <select value={scope} onChange={e=>reset(e.target.value,term)} aria-label={$t("样品范围")}>
+   <option value="all">{$t("全部样品")}</option>
+   {!ram&&<option value="direct">{$t("有裸板照片")}</option>}
+   {ram?<><option value="ddr4">DDR4</option><option value="ddr5">DDR5</option><option value="ckd">{$t("带 CKD 的 CUDIMM")}</option></>:<><option value="alternate">{$t("同型号换料")}</option><option value="hybrid">{$t("双主控")}</option></>}
   </select>
  </div>
  {entries.length?<div className="atlasSplit">
   <section className={'atlasChart'+(open?' expanded':'')}>
    <div className="atlasAxes">
-    <h3>{ram?'颗粒与板载供电':'主控与存储介质'}</h3>
-    <small>{matrix.rows.length} {ram?'种裸片与密度':'家主控厂商'}　×　{matrix.cols.length} {ram?'种供电记录':'种颗粒来源'}</small>
-    <button className="atlasCollapse" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Grid2x2/>{open?'收起':'展开'}图表<ChevronDown/></button>
+    <h3>{$t(ram?'颗粒与板载供电':'主控与存储介质')}</h3>
+    <small>{matrix.rows.length} {$t(ram?'种裸片与密度':'家主控厂商')}　×　{matrix.cols.length} {$t(ram?'种供电记录':'种颗粒来源')}</small>
+    <button className="atlasCollapse" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Grid2x2/>{$t(open?'收起':'展开')}{$t("图表")}<ChevronDown/></button>
    </div>
    <PairGrid matrix={matrix} focus={focus} pick={go} ram={ram}/>
    <div className="crossLegend">
-    <small><i/>有记录</small>
-    {entries.some(x=>x.scope==='外观')&&<small><i className="estimated"/>含仅展示外观的样品</small>}
-    <small>·　暂无样品</small>
+    <small><i/>{$t("有记录")}</small>
+    {entries.some(x=>x.scope==='外观')&&<small><i className="estimated"/>{$t("含仅展示外观的样品")}</small>}
+    <small>{$t("·　暂无样品")}</small>
    </div>
-   <p>{ram?'按行查看颗粒来源、版本与单颗密度，按列查看板载供电。DDR4 不使用板载 PMIC。':'行选主控厂商，列选颗粒来源。点击数字查看样品。双主控盘按两组用料收录。'}</p>
+   <p>{$t(ram?'按行查看颗粒来源、版本与单颗密度，按列查看板载供电。DDR4 不使用板载 PMIC。':'行选主控厂商，列选颗粒来源。点击数字查看样品。双主控盘按两组用料收录。')}</p>
   </section>
   <section className="atlasSide">
    <div className="atlasScope" aria-live="polite">
-    <h3>{label}</h3><small>{ids.length} 款 · {ordered.length} 组</small>
-    {focus.some(Boolean)&&<button aria-label="清除组合" onClick={()=>filter(['',''])}><X/></button>}
+    <h3>{$t(label)}</h3><small>{ids.length} {$t("款 ·")} {ordered.length} {$t("组")}</small>
+    {focus.some(Boolean)&&<button aria-label={$t("清除组合")} onClick={()=>filter(['',''])}><X/></button>}
    </div>
    <div className="atlasList" ref={list}>
     {ordered.map(info=><Sample key={info.uid} item={info} pinned={compare.includes(info.product.id)} current={info.product.id===p.id} {...{launch,asset}} toggle={changeCompare}/>)}
    </div>
   </section>
- </div>:<div className="atlasZero"><Scan/><b>没有匹配的样品</b><button onClick={()=>reset()}>清空筛选</button></div>}
+ </div>:<div className="atlasZero"><Scan/><b>{$t("没有匹配的样品")}</b><button onClick={()=>reset()}>{$t("清空筛选")}</button></div>}
  <footer className="atlasFooter">
-  <span role="status">{error||'点击器件或规格打开 3D 特写'}</span>
-  {suggested&&<a className="pairOpen" href={pairPath(suggested.a,suggested.b)}><Layers3/>用料对照</a>}
-  <button className="link" onClick={()=>setModal('compare')}><Columns2/>对比台 {compare.length}/4<ArrowUpRight/></button>
+  <span role="status">{$t(error||'点击器件或规格打开 3D 特写')}</span>
+  {suggested&&<a className="pairOpen" href={pairPath(suggested.a,suggested.b)}><Layers3/>{$t("用料对照")}</a>}
+  <button className="link" onClick={()=>setModal('compare')}><Columns2/>{$t("对比台")} {compare.length}/4<ArrowUpRight/></button>
  </footer>
  </>
 }

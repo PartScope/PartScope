@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React, {useId} from 'react'
 import {highlightRoute,routePath} from './routes.js'
 
@@ -33,22 +34,22 @@ export function PowerCircuit({graph,selected,focus,compact=false}){
  const linked=(a,b)=>links.some(l=>l.from===a&&l.to===b)
  const nodeAt=id=>nodes.find(n=>n.id===id)
  const label=graph.id==='unit'?'电源功能架构图':graph.name+'原理框图'
- return <svg className="powerCircuit" data-layout={graph.id} viewBox={'0 0 '+(graph.width||1124)+' '+(graph.height||448)} role={compact?'img':'group'} aria-label={label}>
+ return <svg className="powerCircuit" data-layout={graph.id} viewBox={'0 0 '+(graph.width||1124)+' '+(graph.height||448)} role={compact?'img':'group'} aria-label={$t(label)}>
  <defs>{Object.entries(tint).map(([key,color])=><marker key={key} id={uid+key} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.3" markerHeight="5.3" orient="auto-start-reverse"><path fill={color} d="M0 0 L10 5 0 10 2 5Z"/></marker>)}</defs>
  {graph.native&&<>
-  {anchorText.map(([x,y,t,k])=><text x={x} y={y} key={t} fontSize="15" fontWeight="540" fill={tint[k]}>{t}</text>)}
+  {anchorText.map(([x,y,t,k])=><text x={x} y={y} key={t} fontSize="15" fontWeight="540" fill={tint[k]}>{$t(t)}</text>)}
   {linked('isolate','sync')&&<><path d="M822 218V233 M829 218V233 M822 262V331 M829 262V331" strokeDasharray="4 5" stroke="#79a4b3" opacity=".76"/>
-  <text x="825" y="253" textAnchor="middle" fontSize="14" fill="#a8bdca">高频传能</text></>}
+  <text x="825" y="253" textAnchor="middle" fontSize="14" fill="#a8bdca">{$t("高频传能")}</text></>}
   {linked('bus','outputs')&&<text x="274" y="180" fontSize="14" fill={tint.secondary}>+12 V</text>}
   {linked('sb','outputs')&&<text x="106" y="354" fontSize="14" fill={tint.aux}>+5 VSB</text>}
-  {linked('control','llc')&&<text x={linked('bus','fan')?935:715} y="357" fontSize="14" fill={tint.signal}>调节信号</text>}
-  {links.some(l=>l.to==='sb')&&<text x="198" y="420" fontSize="14" fill={tint.aux}>待机取电示意</text>}
+  {linked('control','llc')&&<text x={linked('bus','fan')?935:715} y="357" fontSize="14" fill={tint.signal}>{$t("调节信号")}</text>}
+  {links.some(l=>l.to==='sb')&&<text x="198" y="420" fontSize="14" fill={tint.aux}>{$t("待机取电示意")}</text>}
  </>}
  {links.slice().sort((a,b)=>Number(lit.links.has(a))-Number(lit.links.has(b))).map((l,i)=>{
     const d=routePath(graph,l),kind=l.tone|| (l.kind==='control'?'signal':nodeAt(l.to)?.tone||'primary')
     const inferred=graph.id==='unit'&&(l.grade==='inferred'||(!l.grade&&(l.to==='sb'||l.to==='control')))
     return <g key={i} opacity={lit.links.has(l)?1:.19} data-line={l.from+'-'+l.to}>
-      <title>{nodeAt(l.from)?.label} → {nodeAt(l.to)?.label} {l.label}</title>
+      <title>{$t(nodeAt(l.from)?.label)} → {$t(nodeAt(l.to)?.label)} {$t(l.label)}</title>
       <path d={d} fill="none" stroke="#101920" strokeWidth={7}/>
       <path d={d} fill="none" stroke={tint[kind]} strokeWidth={2.3} strokeLinejoin="round" strokeDasharray={l.kind==='control'?'6 5':inferred?'2 4':undefined} markerEnd={'url(#'+uid+kind+')'}/>
     </g>
@@ -59,13 +60,13 @@ export function PowerCircuit({graph,selected,focus,compact=false}){
    const units=Array.from(n.label).reduce((len,c)=>len+(c.charCodeAt(0)<128?.61:1),0)
    const font=Math.max(12,Math.min(graph.phone?19:17,130/Math.max(1,units)))
    return <g transform={'translate('+n.x+' '+n.y+')'} key={n.id} className="stageBlock"
-     style={{'--beam':color}} data-node={n.id} data-lit={lit.ids.has(n.id)} aria-label={n.label}
+     style={{'--beam':color}} data-node={n.id} data-lit={lit.ids.has(n.id)} aria-label={$t(n.label)}
      role={compact?undefined:'button'} aria-pressed={compact?undefined:active} tabIndex={compact?undefined:0}
      onClick={()=>focus(n.id)} onKeyDown={e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();focus(n.id)}}}>
      <rect x="-73" y="-43" width="146" height="86" rx="9"/>
-     <text fontFamily="ui-monospace,Consolas,monospace" x="-61" y="-20" fontSize="13" fill={color}>{String(i+1).padStart(2,'0')}</text>
+     <text fontFamily="ui-monospace,Consolas,monospace" x="-61" y="-20" fontSize="13" fill={color}>{$t(String(i+1).padStart(2,'0'))}</text>
      <path transform="translate(-19 -31)" d={marks[n.icon]||marks.control} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-     <text textAnchor="middle" y="23" fill="#e0ebf2" fontSize={font} textLength={units*font>130?130:undefined} lengthAdjust="spacingAndGlyphs" fontWeight="580">{n.label}</text>
+     <text textAnchor="middle" y="23" fill="#e0ebf2" fontSize={font} textLength={units*font>130?130:undefined} lengthAdjust="spacingAndGlyphs" fontWeight="580">{$t(n.label)}</text>
    </g>
  })}
  </svg>

@@ -63,7 +63,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true})
 const origin='https://workshop.invalid'
 const refused=[],posts=[],errors=[]
 try{
- const ctx=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block',offline:true})
+ const ctx=await browser.newContext({ locale: 'zh-CN', viewport:{width:1440,height:900},serviceWorkers:'block',offline:true})
  await ctx.addInitScript(()=>{window.EventSource=class {constructor(){window.mockStream=this}close(){}}})
  await ctx.route('**/*',async route=>{
   const request=route.request(),u=new URL(request.url()),path=u.pathname

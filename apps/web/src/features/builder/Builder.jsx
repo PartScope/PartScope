@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import {productFinish,finishDescription} from '@partscope/fit/finishes'
 import {exportRotors} from '@partscope/fit/cooling-fans'
 import {reviseCard,exportCards} from '@partscope/fit/expansion'
@@ -67,7 +68,7 @@ function Summary({result}){
    [fit.case?'显卡最小余量':'显卡余量',fit.case&&v.gpu?.size?metricFree(Math.min(...fit.case.metrics.filter(v=>v.key==='gpu').map(v=>v.free))):metricFree(fit.gpuMargin),fit.case?fit.case.metrics.some(v=>v.key==='gpu'&&v.free<0):fit.gpuMargin<0],
    v.cooler?.radiator?['冷排含扇厚度',v.cooler.radiator.stackDepth+' mm',result.unplaced.has('cooler')]:['散热余量',metricFree(fit.airMargin),fit.airMargin<0],
    ['电源粗估 / 额定',(fit.budget||'—')+' / '+(v.psu?.watts||'—')+' W',fit.budget>v.psu?.watts]
-  ].map(([label,value,warn])=><div key={label} className={warn?'over':''}><small>{label}</small><b>{value}</b></div>)}
+  ].map(([label,value,warn])=><div key={label} className={warn?'over':''}><small>{$t(label)}</small><b>{$t(value)}</b></div>)}
  </footer>
 }
 export default function Builder({products,route,revision,notify,trial=false}){
@@ -233,7 +234,7 @@ export default function Builder({products,route,revision,notify,trial=false}){
  const share=async()=>{
   const link=location.href.split('#')[0]+encode(snapshot)
   try{await navigator.clipboard.writeText(link);notify('已复制装机链接，包含选件和安装设置')}
-  catch{window.prompt('复制装机链接',link)}
+  catch{window.prompt($t('复制装机链接'),link)}
  }
  const action=(id)=>{
   if(!id)return
@@ -253,48 +254,48 @@ export default function Builder({products,route,revision,notify,trial=false}){
  }
  return <main className="fitApp" data-pane={mobile} data-expanded={wide} data-lighting={lights}>
   <div className="fitHead">
-   <h1>装机台</h1>
+   <h1>{$t("装机台")}</h1>
    {!trial&&<div className="fitPreset">
-    <SlidersHorizontal/><span>装机方案</span><ChevronDown/>
-    <select aria-label="装机方案" value="" onChange={e=>action(e.target.value)}>
-     <option value="" disabled>切换装机方案</option>
-     {choices.map((p,i)=><option key={i} value={i}>{p.demo?'整机演示 · ':''}{p.name} · {p.label}</option>)}
-     <option value="blank">新建空白清单</option>
+    <SlidersHorizontal/><span>{$t("装机方案")}</span><ChevronDown/>
+    <select aria-label={$t("装机方案")} value="" onChange={e=>action(e.target.value)}>
+     <option value="" disabled>{$t("切换装机方案")}</option>
+     {choices.map((p,i)=><option key={i} value={i}>{$t(p.demo?'整机演示 · ':'')}{$t(p.name)} · {$t(p.label)}</option>)}
+     <option value="blank">{$t("新建空白清单")}</option>
     </select>
    </div>}
-   <div className="fitHistory" aria-label="编辑历史" role="group">
-    <button className="fitHeadBtn" disabled={!past.length} title="撤销上一步 (Ctrl Z)" aria-label="撤销" aria-keyshortcuts="Control+z Meta+z" onClick={undo}><Undo2/></button>
-    <button className="fitHeadBtn" disabled={!future.length} title="重做 (Ctrl Shift Z)" aria-label="重做" aria-keyshortcuts="Control+Shift+z Meta+Shift+z" onClick={redo}><Redo2/></button>
+   <div className="fitHistory" aria-label={$t("编辑历史")} role="group">
+    <button className="fitHeadBtn" disabled={!past.length} title={$t("撤销上一步 (Ctrl Z)")} aria-label={$t("撤销")} aria-keyshortcuts="Control+z Meta+z" onClick={undo}><Undo2/></button>
+    <button className="fitHeadBtn" disabled={!future.length} title={$t("重做 (Ctrl Shift Z)")} aria-label={$t("重做")} aria-keyshortcuts="Control+Shift+z Meta+Shift+z" onClick={redo}><Redo2/></button>
    </div>
-   {trial?<span className="fitSave">预览帧试装 · 不写入本机清单</span>:<><div className="fitSave">{shared?<button onClick={()=>{const before=saved();if(before){record([before]);replay([])}history.replaceState(null,'','#build');shareFlag(false);notify('已保存到此浏览器')}}>保存此方案</button>:<span><Check/>本机自动保存</span>}</div>
-   <button className="fitHeadBtn" onClick={()=>download(result,snapshot,report?.config===config&&!report.waiting?.length&&!report.routing?report:undefined)} title="导出清单"><Download/><span>导出清单</span></button>
-   <button className="fitShare" onClick={share} title="复制装机链接"><Share2/><span>分享</span></button></>}
+   {trial?<span className="fitSave">{$t("预览帧试装 · 不写入本机清单")}</span>:<><div className="fitSave">{shared?<button onClick={()=>{const before=saved();if(before){record([before]);replay([])}history.replaceState(null,'','#build');shareFlag(false);notify('已保存到此浏览器')}}>{$t("保存此方案")}</button>:<span><Check/>{$t("本机自动保存")}</span>}</div>
+   <button className="fitHeadBtn" onClick={()=>download(result,snapshot,report?.config===config&&!report.waiting?.length&&!report.routing?report:undefined)} title={$t("导出清单")}><Download/><span>{$t("导出清单")}</span></button>
+   <button className="fitShare" onClick={share} title={$t("复制装机链接")}><Share2/><span>{$t("分享")}</span></button></>}
   </div>
-  <nav className="fitSub" aria-label="装机视图" onKeyDown={browseButtons}>
-   <button aria-pressed={mobile==='list'} onClick={()=>{setCheck(false);pane('list')}}>清单</button>
-   <button aria-pressed={mobile==='view'&&!lights} onClick={()=>{setCheck(false);pane('view')}}>3D 试装</button>
-   <button aria-pressed={mobile==='pick'&&!check} onClick={()=>choose(active)}>选件</button>
-   <button aria-pressed={mobile==='pick'&&check===true} onClick={audit}>检查 {counts.bad||''}</button>
-   <button aria-label="管线" aria-pressed={check==='routing'} onClick={openRoutes}>管线{!!failures&&<i aria-hidden="true"/>}</button>
-   <button aria-pressed={lights} onClick={openLights}>灯光</button>
+  <nav className="fitSub" aria-label={$t("装机视图")} onKeyDown={browseButtons}>
+   <button aria-pressed={mobile==='list'} onClick={()=>{setCheck(false);pane('list')}}>{$t("清单")}</button>
+   <button aria-pressed={mobile==='view'&&!lights} onClick={()=>{setCheck(false);pane('view')}}>{$t("3D 试装")}</button>
+   <button aria-pressed={mobile==='pick'&&!check} onClick={()=>choose(active)}>{$t("选件")}</button>
+   <button aria-pressed={mobile==='pick'&&check===true} onClick={audit}>{$t("检查")} {$t(counts.bad||'')}</button>
+   <button aria-label={$t("管线")} aria-pressed={check==='routing'} onClick={openRoutes}>{$t("管线")}{!!failures&&<i aria-hidden="true"/>}</button>
+   <button aria-pressed={lights} onClick={openLights}>{$t("灯光")}</button>
   </nav>
-  <aside className="fitList" aria-label="装机清单">
-   <div className="fitListTop"><b>装机清单</b><span>{installedRoles.length} 类 · {installedCount} 件</span></div>
+  <aside className="fitList" aria-label={$t("装机清单")}>
+   <div className="fitListTop"><b>{$t("装机清单")}</b><span>{installedRoles.length} {$t("类 ·")} {$t(installedCount)} {$t("件")}</span></div>
    <div className="fitParts" ref={partsRef} onKeyDown={browseButtons}>
     {[...roles,...collectionRoles].map(k=>{
      const instance=extras[k]?.[0]
      const row=rows[k]||instance?.row||instance?.spec?.row,issue=result.issues.find(i=>i.level==='bad'&&i.keys.includes(k))
      const Icon=icons[k]
-     return <button key={k} title={issue?.label||(k==='fan'&&fanSummary)||(k==='second'&&diskSummary)||row?.name||title[k]} data-component={k} onClick={()=>choose(k)} aria-pressed={k===active&&!check} className={'fitRow '+(row?'filled ':'')+(issue?.level==='bad'?'isProblem':'')}>
+     return <button key={k} title={$t(issue?.label||(k==='fan'&&fanSummary)||(k==='second'&&diskSummary)||row?.name||title[k])} data-component={k} onClick={()=>choose(k)} aria-pressed={k===active&&!check} className={'fitRow '+(row?'filled ':'')+(issue?.level==='bad'?'isProblem':'')}>
       <Photo row={row} Icon={Icon}/>
-      <span className="fitMeta"><small>{k==='fan'&&fanCount===1&&fit.case?.swapFan?'CPU 下置风扇':title[k]}{['cooler','gpu'].includes(k)&&result.v[k]?.changedFans?' · 自定义风扇':''}{extras[k]?.length?' × '+extras[k].length:''}{row&&k==='board'&&fit.extension?.omitted?' · 未装竖卡':''}{row&&k==='memory'?' × '+fit.count:k==='fan'&&fanCount?' × '+fanCount:k==='second'&&diskCount?' × '+diskCount:''}{k==='second'&&diskCount>1?' · '+extensions.filter(u=>u.position).length+' 已分配':fit[k]?.slot?' · '+fit[k].slot.name:''}</small>
-       <strong title={k==='fan'&&multi?fanSummary:k==='second'&&diskSummary||undefined}>{k==='second'&&(diskSummary||(!diskCount&&fit.storage.adapters.length?'转接件 × '+fit.storage.adapters.length:null))||k==='fan'&&fanSummary||row?.name||(instance?'未载入 · '+instance.id:null)||(config[k]?'未安装 · '+config[k]:result.missing.includes(k)?'挑选'+title[k]:'可选配')}</strong>
+      <span className="fitMeta"><small>{$t(k==='fan'&&fanCount===1&&fit.case?.swapFan?'CPU 下置风扇':title[k])}{$t(['cooler','gpu'].includes(k)&&result.v[k]?.changedFans?' · 自定义风扇':'')}{extras[k]?.length?' × '+extras[k].length:''}{$t(row&&k==='board'&&fit.extension?.omitted?' · 未装竖卡':'')}{$t(row&&k==='memory'?' × '+fit.count:k==='fan'&&fanCount?' × '+fanCount:k==='second'&&diskCount?' × '+diskCount:'')}{$t(k==='second'&&diskCount>1?' · '+extensions.filter(u=>u.position).length+' 已分配':fit[k]?.slot?' · '+fit[k].slot.name:'')}</small>
+       <strong title={$t(k==='fan'&&multi?fanSummary:k==='second'&&diskSummary||undefined)}>{$t(k==='second'&&(diskSummary||(!diskCount&&fit.storage.adapters.length?'转接件 × '+fit.storage.adapters.length:null))||k==='fan'&&fanSummary||row?.name||(instance?'未载入 · '+instance.id:null)||(config[k]?'未安装 · '+config[k]:result.missing.includes(k)?'挑选'+title[k]:'可选配'))}</strong>
       </span>{issue?.level==='bad'?<AlertCircle/>:row?<ChevronRight/>:<Plus/>}
      </button>
     })}
    </div>
    <button className={'fitCheckNow '+(counts.bad?'problem':'')} onClick={audit}>
-    {counts.bad?<AlertCircle/>:<ListChecks/>}<span>{counts.bad?counts.bad+' 处冲突':fit.intersections?.length?'模型交线待复核':'装机检查'}<small>{review.join(' · ')||(counts.bad?'查看冲突位置':'查看检查结果')}</small></span><ChevronRight/>
+    {counts.bad?<AlertCircle/>:<ListChecks/>}<span>{$t(counts.bad?counts.bad+' 处冲突':fit.intersections?.length?'模型交线待复核':'装机检查')}<small>{$t(review.join(' · ')||(counts.bad?'查看冲突位置':'查看检查结果'))}</small></span><ChevronRight/>
    </button>
   </aside>
   <section className="fitCenter">

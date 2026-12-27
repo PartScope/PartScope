@@ -1,3 +1,7 @@
+import { $t, setModelText } from '@partscope/i18n'
+import { loadEnglishText } from '@partscope/renderer/remote'
+import { useLocale, LanguageSwitch } from '@partscope/i18n/react'
+import '@partscope/i18n/style.css'
 import { enableRecovery } from './recover.ts'
 import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useEffect, useState, useLayoutEffect } from 'react'
@@ -17,16 +21,29 @@ function Loading({ label = '正在打开 PartScope…' } = {}) {
   return (
     <div className="ps-loading" role="status">
       <img src="./mark.svg" alt="" />
-      {label}
+      {$t(label)}
     </div>
   )
 }
+const noTranslations = new Map<string, string>()
 function PortalRoot() {
+  const locale = useLocale()
   const { data, error, refetch } = useQuery({
     queryKey: catalogKey,
     queryFn: ({ signal }) => loadCatalog(signal),
     structuralSharing: false,
   })
+  const asset = data?.englishText
+  const translations = useQuery({
+    queryKey: ['model-text', asset?.url, asset?.size],
+    enabled: !!asset && locale === 'en',
+    queryFn: ({ signal }) => loadEnglishText(asset!, signal, data!.products),
+    staleTime: Infinity,
+    retry: 1,
+  })
+  useLayoutEffect(() => {
+    setModelText(translations.data ?? noTranslations)
+  }, [translations.data])
   const [ready, setReady] = useState<{ revision: number; empty: boolean }>()
   const status = useQuery({
     queryKey: ['revision'],
@@ -52,16 +69,24 @@ function PortalRoot() {
     error && !data ? (
       <div role="alert" className="ps-loading">
         <img src="./mark.svg" alt="" />
-        <strong>图鉴暂时无法读取</strong>
-        {error.message}
-        <button onClick={() => void refetch()}>重试</button>
+        <strong>{$t('图鉴暂时无法读取')}</strong>
+        <LanguageSwitch />
+        {$t(error.message)}
+        <button onClick={() => void refetch()}>{$t('重试')}</button>
       </div>
     ) : ready === undefined ? (
       <Loading label="正在读取图鉴目录…" />
     ) : null
   const portal = <Portal revision={ready?.revision ?? -1} catalogPending={pending} />
   const manager = Packages ? <Packages /> : null
-  const view = ready?.empty ? manager || <div className="ps-loading">尚未安装公开模型</div> : portal
+  const view = ready?.empty
+    ? manager || (
+        <div className="ps-loading">
+          {$t('尚未安装公开模型')}
+          <LanguageSwitch />
+        </div>
+      )
+    : portal
   return (
     <Suspense fallback={<Loading />}>
       <Routes>

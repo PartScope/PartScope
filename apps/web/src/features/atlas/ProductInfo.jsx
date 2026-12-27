@@ -1,3 +1,4 @@
+import { $t, getLocale } from '@partscope/i18n'
 import './plate-picker.css'
 import {encode} from '@partscope/fit/selection'
 import {withFans} from '@partscope/fit/fan-bank'
@@ -18,9 +19,9 @@ function ReviewScope({p}){
  if(!check)return null
  const {observed=0,verified=0,inferred=0}=check.grades
  return <details className="reviewScope" key={p.id}>
-  <summary><span><Layers3 size={15}/>复核范围</span><strong>{check.parts.toLocaleString('zh-CN')} 个分件</strong><ChevronRight size={15}/></summary>
-  <div><p>{check.highlight}</p><p>{check.limit}</p>
-   <dl>{[['规格核实',verified],['实物可见',observed],['结构推定',inferred]].map(([k,n])=><div key={k}><dt>{k}</dt><dd>{n}</dd></div>)}</dl>
+  <summary><span><Layers3 size={15}/>{$t("复核范围")}</span><strong>{check.parts.toLocaleString(getLocale())} {$t("个分件")}</strong><ChevronRight size={15}/></summary>
+  <div><p>{$t(check.highlight)}</p><p>{$t(check.limit)}</p>
+   <dl>{[['规格核实',verified],['实物可见',observed],['结构推定',inferred]].map(([k,n])=><div key={k}><dt>{$t(k)}</dt><dd>{n}</dd></div>)}</dl>
   </div>
  </details>
 }
@@ -32,31 +33,31 @@ function EvidenceCard({p}){
  const noun=a.dies.every(d=>d.kind==='architecture')?'架构图':'显微图'
  return <section className="evidenceCard">
   {list.map(d=><a className="microEntry" key={d.id} href={'#'+p.id+'/die/'+d.id}>
-   <Microchip size={22}/><span><small>{d.kind==='package'?(d.architecture===false?'封装微距':'封装微距与架构'):d.relationship==='comparison'?'同代参考图':d.kind==='architecture'?'架构分区':'裸片显微图'}</small><strong>{chipName(p,d)}</strong><em>{d.subtitle}</em></span><ChevronRight size={18}/></a>)}
-  {a.dies.length>preview.length&&<button type="button" className="lensListToggle" aria-expanded={showAll} onClick={()=>expand(!showAll)}>{showAll?'收起'+noun:'展开其余 '+(a.dies.length-preview.length)+' 个'+noun+'入口'}<ChevronRight size={15}/></button>}
-  {import.meta.env.MODE==='studio'&&p.assembly&&!p.scene&&!p.scripted&&<a className="proofEntry" href={'#workshop/'+p.id+'/model/proof'}><LocateFixed size={15}/>对照实物点位与装配记录<ChevronRight size={15}/></a>}
-  {gaps.length>0&&<p className="proofWarning">{gaps[0].note}<strong> 偏差 {gaps[0].overlap} mm</strong></p>}
+   <Microchip size={22}/><span><small>{$t(d.kind==='package'?(d.architecture===false?'封装微距':'封装微距与架构'):d.relationship==='comparison'?'同代参考图':d.kind==='architecture'?'架构分区':'裸片显微图')}</small><strong>{$t(chipName(p,d))}</strong><em>{$t(d.subtitle)}</em></span><ChevronRight size={18}/></a>)}
+  {a.dies.length>preview.length&&<button type="button" className="lensListToggle" aria-expanded={showAll} onClick={()=>expand(!showAll)}>{$t(showAll?'收起'+noun:'展开其余 '+(a.dies.length-preview.length)+' 个'+noun+'入口')}<ChevronRight size={15}/></button>}
+  {import.meta.env.MODE==='studio'&&p.assembly&&!p.scene&&!p.scripted&&<a className="proofEntry" href={'#workshop/'+p.id+'/model/proof'}><LocateFixed size={15}/>{$t("对照实物点位与装配记录")}<ChevronRight size={15}/></a>}
+  {gaps.length>0&&<p className="proofWarning">{$t(gaps[0].note)}<strong> {$t("偏差")} {$t(gaps[0].overlap)} mm</strong></p>}
  </section>
 }
 export function ProductInfo({finish,products=[],bayPicker,plate,choosePlate,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def,standalone=false,variants,select,children}){
  const demo=React.useMemo(()=>!standalone && installedDemos(products).find(d=>[d.demo,d.config.chassis,d.config.gpu].includes(p.id)),[standalone,products,p.id])
- return (   <section className="inspector" aria-label="配件详情">
+ return (   <section className="inspector" aria-label={$t("配件详情")}>
     <div className="headInfo">
      <div className="brandRow">
       <Vendor p={p}/>
-      {p.draft&&<strong className="reviewFlag">试装中 · 未验收</strong>}
-      <IconBtn title="复制分享链接" onClick={share}><Share2/></IconBtn>
+      {p.draft&&<strong className="reviewFlag">{$t("试装中 · 未验收")}</strong>}
+      <IconBtn title={$t("复制分享链接")} onClick={share}><Share2/></IconBtn>
      </div>
-     <h1>{p.name.split(" ").map((word,i)=><React.Fragment key={i}><span>{word}</span>{" "}</React.Fragment>)}</h1>
-     <div className="tags">{p.tags.map(t=><span key={t}>{t}</span>)}</div>
+     <h1>{$t(p.name).split(" ").map((word,i)=><React.Fragment key={i}><span>{word}</span>{" "}</React.Fragment>)}</h1>
+     <div className="tags">{p.tags.map(t=><span key={t}>{$t(t)}</span>)}</div>
     </div>
-    <div className="tabs">{['规格参数','部件分区','数据来源'].map((t,i)=><button key={i} aria-pressed={tab===i} onClick={()=>{setTab(i);document.querySelector('.tabbody').scrollTop=0}}>{t}</button>)}</div>
+    <div className="tabs">{['规格参数','部件分区','数据来源'].map((t,i)=><button key={i} aria-pressed={tab===i} onClick={()=>{setTab(i);document.querySelector('.tabbody').scrollTop=0}}>{$t(t)}</button>)}</div>
     <div className="tabbody">
     {tab===0&&<>
      {bayPicker&&<BayPicker picker={bayPicker}/>}
      {p.rig?.info?.brackets&&choosePlate&&<div className="platePicker">
-       <div className="plateTitle"><strong>PCIe 挡片</strong><span>图鉴试装</span></div>
-       <div role="group" aria-label="挡片高度">{['low','full'].map(key=>{
+       <div className="plateTitle"><strong>{$t("PCIe 挡片")}</strong><span>{$t("图鉴试装")}</span></div>
+       <div role="group" aria-label={$t("挡片高度")}>{['low','full'].map(key=>{
          const b=p.rig.info.brackets[key]
          if(!b&&p.rig.info.profile!==key)return null
          return <button key={key} aria-pressed={plate===key} onClick={()=>choosePlate(key)}>
@@ -64,56 +65,56 @@ export function ProductInfo({finish,products=[],bayPicker,plate,choosePlate,p,se
            <path d={key==='low'?'M5 11h12v16h-2v3H7v-3H5z M3 11v-2h16v2':'M5 5h12v22h-2v3H7v-3H5z M3 5V3h16v2 M8 9h6v3H8z'}/>
            <path d="M8 15h6v3H8z M8 21h6v3H8z"/>
           </svg>
-          <span>{key==='low'?'半高':'全高'}<small>{b?.evidenceKind==='design'?'设计方案':b?'替换件':'原配'}</small></span>
+          <span>{$t(key==='low'?'半高':'全高')}<small>{$t(b?.evidenceKind==='design'?'设计方案':b?'替换件':'原配')}</small></span>
          </button>
        })}</div>
-       <p>{p.rig.info.brackets[plate]?.detail||'装机台会按机箱后窗高度选择挡片。'}</p>
+       <p>{$t(p.rig.info.brackets[plate]?.detail||'装机台会按机箱后窗高度选择挡片。')}</p>
      </div>}
      {demo&&<a className="caseEntry caseDemo" href={'#build/demo/'+demo.demo}>
-      <PcCase size={23}/><span><strong>{demo.name} · 整机演示</strong><small>{demo.label}</small></span><ChevronRight size={16}/>
+      <PcCase size={23}/><span><strong>{$t(demo.name)} {$t("· 整机演示")}</strong><small>{$t(demo.label)}</small></span><ChevronRight size={16}/>
      </a>}
      {p.chassis&&!p.draft&&!p.trial&&<a className="caseEntry" href={'#build/case/'+p.id+(finish?'/'+finish:'')}>
-      <PcCase size={23}/><span><strong>试装一套整机</strong><small>{p.chassis.layout==='direct'?'显卡直插':'显卡转接'} · 检查侧板与风扇净空</small></span><ChevronRight size={16}/>
+      <PcCase size={23}/><span><strong>{$t("试装一套整机")}</strong><small>{$t(p.chassis.layout==='direct'?'显卡直插':'显卡转接')} {$t("· 检查侧板与风扇净空")}</small></span><ChevronRight size={16}/>
      </a>}
      {!standalone&&!p.draft&&!p.trial&&p.rig?.info?.fanKits?.filter(kit=>kit.items.every(o=>products.some(x=>x.id===o.id&&!x.draft&&!x.trial))).map(kit=>
        <a className="caseEntry" key={kit.id} href={encode(withFans({chassis:p.id,...(finish&&finish!==p.rig.finishes.default?{finishes:{chassis:finish}}:{})},kit.items))}>
-        <Fan size={23}/><span><strong>{kit.label}</strong><small>在装机台预览随箱 {kit.items.length} 把风扇，可逐位更换</small></span><ChevronRight size={16}/>
+        <Fan size={23}/><span><strong>{$t(kit.label)}</strong><small>{$t("在装机台预览随箱")} {kit.items.length} {$t("把风扇，可逐位更换")}</small></span><ChevronRight size={16}/>
        </a>)}
      <ReviewScope p={p}/>
      {((p.assembly&&!p.scene&&(!p.scripted||p.assembly.dies.length>0))||p.optics)&&<EvidenceCard key={p.id} p={p}/>}
-     {p.scopeNote&&<div className="note"><Info/><p>{p.scopeNote}</p></div>}
+     {p.scopeNote&&<div className="note"><Info/><p>{$t(p.scopeNote)}</p></div>}
      {!p.assembly&&<MaterialInsights {...{p,selected,setSelected,variants,select}}/>}
      {p.specs.map(([title,rows],i)=><section className="specs" key={title}>
-       <h2>{[<Cpu/>,<Network/>,<PanelTop/>][i]}{title}</h2>
+       <h2>{[<Cpu/>,<Network/>,<PanelTop/>][i]}{$t(title)}</h2>
        {rows.map(([field,value,part])=>{
-        const inside=<><span>{field}</span><strong>{value}</strong></>
-        return typeof part==='number'?<button key={field+value} title={'定位'+p.parts[part][0]} className={'row '+(selected===part?'on':'')} onClick={()=>{setSelected(selected===part?-1:part);if(innerWidth<881)document.querySelector('.workspace').scrollTo(0,0)}}>{inside}</button>:<div className="row" key={field+value}>{inside}</div>
+        const inside=<><span>{$t(field)}</span><strong>{$t(value)}</strong></>
+        return typeof part==='number'?<button key={field+value} title={$t('定位'+p.parts[part][0])} className={'row '+(selected===part?'on':'')} onClick={()=>{setSelected(selected===part?-1:part);if(innerWidth<881)document.querySelector('.workspace').scrollTo(0,0)}}>{$t(inside)}</button>:<div className="row" key={field+value}>{$t(inside)}</div>
        })}
      </section>)}
-     <div className="note"><Info/><p>{p.note}</p></div>
+     <div className="note"><Info/><p>{$t(p.note)}</p></div>
     </>}
-    {tab===1&&<section className="partlist"><div className="parthead"><h2><LocateFixed/>定位部件 <small>{p.parts.length}</small></h2>
-     {(def||p.parts.length>10)&&<div className="input"><Search/><input type="search" aria-label="搜索部件或引脚" value={partQuery} placeholder="搜索接口、排针或丝印编号" onChange={e=>setPartQuery(e.target.value)}/></div>}</div>
-     {p.parts.every(t=>!t.join(' ').toLowerCase().includes(partQuery.trim().toLowerCase()))&&<p className="note">没有匹配项，试试 USB 或风扇。</p>}
+    {tab===1&&<section className="partlist"><div className="parthead"><h2><LocateFixed/>{$t("定位部件")} <small>{p.parts.length}</small></h2>
+     {(def||p.parts.length>10)&&<div className="input"><Search/><input type="search" aria-label={$t("搜索部件或引脚")} value={partQuery} placeholder={$t("搜索接口、排针或丝印编号")} onChange={e=>setPartQuery(e.target.value)}/></div>}</div>
+     {p.parts.every(t=>!t.join(' ').toLowerCase().includes(partQuery.trim().toLowerCase()))&&<p className="note">{$t("没有匹配项，试试 USB 或风扇。")}</p>}
      {p.parts.map(([name,title,desc],i)=>[name,title,desc].join(' ').toLowerCase().includes(partQuery.trim().toLowerCase())&&<button key={i} className={i===selected?'on':''} onClick={()=>{setSelected(i===selected?-1:i);if(innerWidth<881)document.querySelector('.workspace').scrollTo(0,0)}}>
-      <span><LocateFixed/>{name}{(def||p.targets)&&title!==name&&!name.includes(title)&&<small className="alias">{title}</small>}<ChevronRight/></span>{selected===i&&<p>{desc}</p>}</button>)}<small>接口方向请对照对应型号的官方手册。几何结构为外观重建。</small></section>}
+      <span><LocateFixed/>{$t(name)}{(def||p.targets)&&title!==name&&!name.includes(title)&&<small className="alias">{$t(title)}</small>}<ChevronRight/></span>{selected===i&&<p>{$t(desc)}</p>}</button>)}<small>{$t("接口方向请对照对应型号的官方手册。几何结构为外观重建。")}</small></section>}
     {tab===2&&<section className="sources">
-      <h2><Database/>规格依据</h2>
-      {p.release?.type==='photo-catalogue'&&<div className="atlas-proof"><strong>照片重建 · r{p.release.revision}</strong><p>独立对照 {p.release.references} 张参照图与 {p.release.screens} 个实机视图，使用 {p.release.models} 种公共模型。</p><p>{p.scopeNote}</p><p>外形和拆解用于结构说明。装配尺寸与公差请以制造商资料为准。</p></div>}
-      <a href={p.url} target="_blank" rel="noopener noreferrer">{p.sourceLabel||p.brand+' 官方规格'}<ExternalLink/></a>
-      {!standalone&&p._bundle?.source&&<a href={p._bundle.source} download={p.id+'-sources.json'}>下载本版本的资料来源</a>}
-      {!standalone&&<a href={brandSources} download="PartScope-品牌标识来源.md">下载品牌标识来源</a>}
-      <a href={standalone?"./THIRD_PARTY.txt":window.PS_ASSETS?.notice||'./NOTICE.txt'} download="PartScope-NOTICE.txt">影棚环境与开源许可</a>
-      {p._bundle?.notice&&<a href={p._bundle.notice} download={p.id+'-NOTICE.txt'}>器件模型与封装署名</a>}
-      {def?.references.map(([s,url])=><a key={s} href={url} target="_blank" rel="noreferrer">{s}<ExternalLink/></a>)}<p>{p.note}</p>
-      <h2><Layers3/>模型与标注</h2>
-      {p.evidence?.map(([label,href,usage])=><React.Fragment key={href}><a href={href} target="_blank" rel="noreferrer">{label}<ExternalLink/></a>{usage&&<p>{usage}</p>}</React.Fragment>)}
-      {def?.evidence?.map(([s,url])=><a key={s} href={url} target="_blank" rel="noreferrer">{s}<ExternalLink/></a>)}
-      {(p.type===0||p.id==='gpu')&&<a href={p.id==='gig'?'https://c1.neweggimages.com/ProductImageCompressAll1280/13-145-514-02.jpg':p.url.replace('/us/','/').replace('spec/','')} target="_blank" rel="noreferrer">产品外观图 · {p.id==='gig'?'Newegg':p.brand}<ExternalLink/></a>}
-      {p.assembly?<><h2>未核实部分</h2>{p.assembly.missing.map(v=><p key={v.name}><strong>{v.name}</strong>　{v.reason}</p>)}</>:<p>{p.type===0?'按产品图分区并映射到三维几何体。':'按标称外形尺寸和公开资料分件建模。芯片位置、装配间隙与内部结构为示意，印字不代表实际批次。'}{def?'板载接口参照手册布局与针位图建模，背板和内部结构依据照片估算。通道路径为逻辑示意。':''}未经实物测绘，不能用作布线或生产依据。</p>}
-      {p.assembly?<p>{p.scripted||!p.assembly.hash?'发布版本':'装配指纹'}　{(p.assembly.hash||p._bundle.version).slice(0,16)}</p>:review?<><h2><Microchip/>AI 辅助提取</h2><p>{review.retrieved.slice(0,10)} 采集。GPT-6.3-Astra 从官方规格中提取了 {review.details.length} 条信息，已核对原文。仅用于参数查询，未进行硬件实测。</p>
-      {review.details.map(d=><details key={d.label}><summary>{d.label}</summary><p>{d.value}</p></details>)}
-      <p>快照指纹　{review.sourceHash.slice(0,16)}</p></>:<p>此样本尚未关联实测记录或 AI 提取结果。</p>}
+      <h2><Database/>{$t("规格依据")}</h2>
+      {p.release?.type==='photo-catalogue'&&<div className="atlas-proof"><strong>{$t("照片重建 · r")}{$t(p.release.revision)}</strong><p>{$t("独立对照")} {$t(p.release.references)} {$t("张参照图与")} {$t(p.release.screens)} {$t("个实机视图，使用")} {$t(p.release.models)} {$t("种公共模型。")}</p><p>{$t(p.scopeNote)}</p><p>{$t("外形和拆解用于结构说明。装配尺寸与公差请以制造商资料为准。")}</p></div>}
+      <a href={p.url} target="_blank" rel="noopener noreferrer">{$t(p.sourceLabel||p.brand+' 官方规格')}<ExternalLink/></a>
+      {!standalone&&p._bundle?.source&&<a href={p._bundle.source} download={p.id+'-sources.json'}>{$t("下载本版本的资料来源")}</a>}
+      {!standalone&&<a href={brandSources} download="PartScope-品牌标识来源.md">{$t("下载品牌标识来源")}</a>}
+      <a href={standalone?"./THIRD_PARTY.txt":window.PS_ASSETS?.notice||'./NOTICE.txt'} download="PartScope-NOTICE.txt">{$t("影棚环境与开源许可")}</a>
+      {p._bundle?.notice&&<a href={p._bundle.notice} download={p.id+'-NOTICE.txt'}>{$t("器件模型与封装署名")}</a>}
+      {def?.references.map(([s,url])=><a key={s} href={url} target="_blank" rel="noreferrer">{$t(s)}<ExternalLink/></a>)}<p>{$t(p.note)}</p>
+      <h2><Layers3/>{$t("模型与标注")}</h2>
+      {p.evidence?.map(([label,href,usage])=><React.Fragment key={href}><a href={href} target="_blank" rel="noreferrer">{$t(label)}<ExternalLink/></a>{usage&&<p>{$t(usage)}</p>}</React.Fragment>)}
+      {def?.evidence?.map(([s,url])=><a key={s} href={url} target="_blank" rel="noreferrer">{$t(s)}<ExternalLink/></a>)}
+      {(p.type===0||p.id==='gpu')&&<a href={p.id==='gig'?'https://c1.neweggimages.com/ProductImageCompressAll1280/13-145-514-02.jpg':p.url.replace('/us/','/').replace('spec/','')} target="_blank" rel="noreferrer">{$t("产品外观图 ·")} {$t(p.id==='gig'?'Newegg':p.brand)}<ExternalLink/></a>}
+      {p.assembly?<><h2>{$t("未核实部分")}</h2>{p.assembly.missing.map(v=><p key={v.name}><strong>{$t(v.name)}</strong>　{$t(v.reason)}</p>)}</>:<p>{$t(p.type===0?'按产品图分区并映射到三维几何体。':'按标称外形尺寸和公开资料分件建模。芯片位置、装配间隙与内部结构为示意，印字不代表实际批次。')}{$t(def?'板载接口参照手册布局与针位图建模，背板和内部结构依据照片估算。通道路径为逻辑示意。':'')}{$t("未经实物测绘，不能用作布线或生产依据。")}</p>}
+      {p.assembly?<p>{$t(p.scripted||!p.assembly.hash?'发布版本':'装配指纹')}　{$t((p.assembly.hash||p._bundle.version).slice(0,16))}</p>:review?<><h2><Microchip/>{$t("AI 辅助提取")}</h2><p>{$t(review.retrieved.slice(0,10))} {$t("采集。GPT-6.3-Astra 从官方规格中提取了")} {review.details.length} {$t("条信息，已核对原文。仅用于参数查询，未进行硬件实测。")}</p>
+      {review.details.map(d=><details key={d.label}><summary>{$t(d.label)}</summary><p>{$t(d.value)}</p></details>)}
+      <p>{$t("快照指纹")}　{$t(review.sourceHash.slice(0,16))}</p></>:<p>{$t("此样本尚未关联实测记录或 AI 提取结果。")}</p>}
     </section>}
     </div>
     {children}

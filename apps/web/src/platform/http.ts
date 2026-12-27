@@ -1,4 +1,4 @@
-import { loadRegistry } from '@partscope/renderer/remote'
+import { loadRegistry, type Registry } from '@partscope/renderer/remote'
 import type { Catalog, Inventory, Command, Manifest } from '@partscope/contract'
 export const catalogKey = ['model-catalog']
 export const inventoryKey = ['model-inventory']
@@ -10,7 +10,7 @@ export async function request<T>(url: string, options: RequestInit = {}): Promis
   }
   return response.json()
 }
-export async function loadCatalog(signal?: AbortSignal) {
+export async function loadCatalog(signal?: AbortSignal): Promise<Registry> {
   const registry = import.meta.env.VITE_PARTSCOPE_CATALOG
   const studio = import.meta.env.MODE === 'studio'
   if (registry && !studio) return loadRegistry(registry, signal)
@@ -26,6 +26,7 @@ export async function loadCatalog(signal?: AbortSignal) {
   const local = new Set(catalog.products.map((p) => p.id))
   return {
     ...catalog,
+    englishText: available.englishText,
     products: [...catalog.products, ...available.products.filter((p) => !local.has(p.id))],
   }
 }

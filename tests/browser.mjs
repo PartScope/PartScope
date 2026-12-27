@@ -23,6 +23,7 @@ const browser = await chromium.launch({
   args: ['--enable-gpu', '--use-angle=d3d11'],
 })
 const ctx = await browser.newContext({
+  locale: 'zh-CN',
   viewport: { width: 1460, height: 960 },
   acceptDownloads: true,
   reducedMotion: 'reduce',

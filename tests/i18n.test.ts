@@ -1,0 +1,64 @@
+import { strict as assert } from 'node:assert'
+import { readFileSync, readdirSync } from 'node:fs'
+import test from 'node:test'
+import { $t, chooseLanguage, chooseLocale, english, getLocale, setModelText } from '@partscope/i18n'
+
+test('explicit locale, saved preference, browser and fallback are applied in order', () => {
+  assert.equal(chooseLocale('en', 'zh-CN', 'zh-TW'), 'en')
+  assert.equal(chooseLocale('invalid', 'en', 'zh-CN'), 'en')
+  assert.equal(chooseLocale(null, null, 'zh-Hans-CN'), 'zh-CN')
+  assert.equal(chooseLocale(null, null, 'de-CH'), 'en')
+  assert.equal(chooseLocale('zh-CN', 'en', 'en-US'), 'zh-CN')
+  assert.equal(chooseLocale('__proto__', 'it', 'zh'), 'zh-CN')
+})
+
+test('only translated display text changes when switching languages', (t) => {
+  const original = getLocale()
+  t.after(() => {
+    setModelText(new Map())
+    chooseLanguage(original)
+  })
+  const raw = { name: '主板', id: 'board-01' }
+  chooseLanguage('en')
+  assert.equal($t(raw), raw)
+  assert.equal($t(0), 0)
+  assert.equal($t(false), false)
+  assert.equal($t('hardware/未知型号'), 'hardware/未知型号')
+  assert.equal($t('PCIe 5.0 ×16 · 120 mm'), 'PCIe 5.0 ×16 · 120 mm')
+  assert.equal($t('硬件图鉴'), 'Hardware atlas')
+  assert.equal($t('卡高 133 mm，限高 151 mm'), 'Card height 133 mm, limit 151 mm')
+  assert.equal($t('安装时取下风扇'), 'Remove Fan for installation')
+  setModelText(
+    new Map([
+      ['硬件图鉴', 'Bad override'],
+      ['显卡插槽', 'Graphics slot'],
+      ['基础标注', 'First label'],
+    ]),
+  )
+  assert.equal($t('硬件图鉴'), 'Hardware atlas')
+  assert.equal($t('显卡插槽'), 'Graphics slot')
+  assert.equal($t('查看基础标注'), 'View First label')
+  setModelText(new Map([['基础标注', 'Updated label']]))
+  assert.equal($t('查看基础标注'), 'View Updated label')
+  chooseLanguage('zh-CN')
+  assert.equal($t('硬件图鉴'), '硬件图鉴')
+  assert.equal(english('基础标注'), 'Updated label')
+  assert.equal(raw.name, '主板')
+})
+
+test('every English UI message accounts for all placeholders', () => {
+  const base = new URL('../packages/i18n/en/', import.meta.url)
+  for (const file of readdirSync(base).filter((f) => f.endsWith('.json'))) {
+    const entries: Record<string, string> = JSON.parse(readFileSync(new URL(file, base), 'utf8'))
+    for (const [source, translated] of Object.entries(entries)) {
+      assert.ok(source.trim() && translated.trim(), file + ' / ' + source)
+      assert.doesNotMatch(translated, /[\u3400-\u9fff\u202a-\u202e\u2066-\u2069]/, file + ' / ' + source)
+      const params = new Set([...translated.matchAll(/\{(\d+)\}/g)].map((m) => Number(m[1])))
+      assert.deepEqual(
+        params,
+        new Set(Array.from({ length: source.split('{}').length - 1 }, (_, i) => i)),
+        file + ' / ' + source,
+      )
+    }
+  }
+})

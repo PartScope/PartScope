@@ -1,3 +1,5 @@
+import { $t } from '@partscope/i18n'
+import {LanguageSwitch, useLocale} from '@partscope/i18n/react'
 import {useBayPicker} from '../features/atlas/BayPicker.jsx'
 import {productFinish} from '@partscope/fit/finishes'
 import {microscope,chipIndex} from '@partscope/renderer/microscopy'
@@ -68,6 +70,7 @@ function fromHash(){
  return [product,selected,resolveSite(product,selected,n)?.n||0]
 }
 export default function App({revision,catalogPending}){
+ const locale=useLocale()
  const [[p,selected,siteIndex],setActive]=useState(fromHash)
  const bayPicker=useBayPicker(p,products)
  const [plates,pickPlate]=useState({})
@@ -183,12 +186,11 @@ export default function App({revision,catalogPending}){
  },[modal,route,p])
  useEffect(()=>{
   setPartQuery('')
-  if(inCatalog)document.title=p.name+' · PartScope'
   document.querySelector('.tabbody')?.scrollTo(0,0)
  },[p,filtered])
  useEffect(()=>{
-  document.title=(inCatalog?p.name:route.area==='build'?'装机台':route.area==='live'?'实时预览':inQueue?'自动建模队列':'建模工坊')+' · PartScope'
- },[route.area,inQueue,p])
+  document.title=$t(inCatalog?p.name:route.area==='build'?'装机台':route.area==='live'?'实时预览':inQueue?'自动建模队列':'建模工坊')+' · PartScope'
+ },[route.area,inQueue,p,locale])
  function select(item,filter=null,part=-1,n=0){
   if(!item){manage();return}
   if(!item.parts[part])part=-1
@@ -235,63 +237,64 @@ export default function App({revision,catalogPending}){
  return <div className={'app'+(studio?' unified':'')} data-area={route.area} data-version={p._bundle?.version} data-product={p.id} data-revision={revision}>
   <header className="header">
    <button className="brand" onClick={()=>resolving?switchTo('catalog'):select(products[0])}><img src={window.PS_ASSETS?.mark||"./mark.svg"} alt=""/>PartScope</button>
-   <nav aria-label="主导航" onKeyDown={browseButtons}>
-    <button aria-current={inCatalog?'page':undefined} className={inCatalog?'active':''} onClick={()=>switchTo('catalog')}><Box/>硬件图鉴</button>
-    <button className={route.area==='build'?'active':''} aria-current={route.area==='build'?'page':undefined} onClick={()=>switchTo('build')}><PcCase/>装机台</button>
-    {studio?<><button aria-current={route.area==='live'?'page':undefined} className={route.area==='live'?'active':''} onClick={()=>switchTo('live')}><PanelsTopLeft/>实时预览</button>
-    <button aria-current={route.area==='workshop'&&!inQueue?'page':undefined} className={route.area==='workshop'&&!inQueue?'active':''} onClick={()=>switchTo('workshop')}><Wrench/>建模工坊</button>
-    <button className={'queueNav'+(inQueue?' active':'')} aria-current={inQueue?'page':undefined} aria-label="自动建模队列" title="自动建模队列" onClick={()=>switchTo('queue')}><ListTodo/><span><span className="queuePrefix">自动</span>建模队列</span></button></>:<>
-    <button onClick={()=>setModal('compare')}><Columns2/>对比台{compare.length>0&&<i>{compare.length}</i>}</button>
-    <button onClick={()=>setModal('favorites')}><Heart/>收藏夹</button>
+   <nav aria-label={$t("主导航")} onKeyDown={browseButtons}>
+    <button aria-current={inCatalog?'page':undefined} className={inCatalog?'active':''} onClick={()=>switchTo('catalog')}><Box/>{$t("硬件图鉴")}</button>
+    <button className={route.area==='build'?'active':''} aria-current={route.area==='build'?'page':undefined} onClick={()=>switchTo('build')}><PcCase/>{$t("装机台")}</button>
+    {studio?<><button aria-current={route.area==='live'?'page':undefined} className={route.area==='live'?'active':''} onClick={()=>switchTo('live')}><PanelsTopLeft/>{$t("实时预览")}</button>
+    <button aria-current={route.area==='workshop'&&!inQueue?'page':undefined} className={route.area==='workshop'&&!inQueue?'active':''} onClick={()=>switchTo('workshop')}><Wrench/>{$t("建模工坊")}</button>
+    <button className={'queueNav'+(inQueue?' active':'')} aria-current={inQueue?'page':undefined} aria-label={$t("自动建模队列")} title={$t("自动建模队列")} onClick={()=>switchTo('queue')}><ListTodo/><span><span className="queuePrefix">{$t("自动")}</span>{$t("建模队列")}</span></button></>:<>
+    <button onClick={()=>setModal('compare')}><Columns2/>{$t("对比台")}{compare.length>0&&<i>{compare.length}</i>}</button>
+    <button onClick={()=>setModal('favorites')}><Heart/>{$t("收藏夹")}</button>
     </>}
    </nav>
    <div className="rightHeader">
-    {studio&&inCatalog&&<><IconBtn title="对比台" className="dock-compare" onClick={()=>setModal('compare')}><Columns2/>{compare.length>0&&<i>{compare.length}</i>}</IconBtn><IconBtn title="收藏夹" onClick={()=>setModal('favorites')}><Heart/></IconBtn></>}
-    {route.area==='workshop'&&!inQueue&&<span className="localName">{byId(route.id)?.name||route.id}</span>}
-    <button className="search" aria-label="搜索硬件" aria-keyshortcuts="Control+k Meta+k /" title="搜索硬件 (Ctrl K)" onClick={()=>setModal('search')}><Search/><span>搜索型号、品牌或规格</span><kbd>Ctrl K</kbd></button>
+    {studio&&inCatalog&&<><IconBtn title={$t("对比台")} className="dock-compare" onClick={()=>setModal('compare')}><Columns2/>{compare.length>0&&<i>{compare.length}</i>}</IconBtn><IconBtn title={$t("收藏夹")} onClick={()=>setModal('favorites')}><Heart/></IconBtn></>}
+    {route.area==='workshop'&&!inQueue&&<span className="localName">{$t(byId(route.id)?.name||route.id)}</span>}
+    <button className="search" aria-label={$t("搜索硬件")} aria-keyshortcuts="Control+k Meta+k /" title={$t("搜索硬件 (Ctrl K)")} onClick={()=>setModal('search')}><Search/><span>{$t("搜索型号、品牌或规格")}</span><kbd>Ctrl K</kbd></button>
     <i className="divider"/>
-    {studio&&<button type="button" aria-label="模型包管理" title="模型包管理" className="packageNav" onClick={manage}><Database/><span>模型包</span></button>}
-    <button className="communityNav" type="button" title="开源与共创" aria-label="开源与共创" onClick={()=>setModal('open')}><CodeXml/><span>开源</span></button>
-    <IconBtn title="微应用"  onClick={()=>setModal('apps')}><LayoutGrid/></IconBtn>
-    <IconBtn title="安装 PartScope" className="download" onClick={install}><MonitorDown/></IconBtn>
-    <IconBtn title="更多功能" className="more" onClick={()=>setModal('more')}><Ellipsis/></IconBtn>
+    {studio&&<button type="button" aria-label={$t("模型包管理")} title={$t("模型包管理")} className="packageNav" onClick={manage}><Database/><span>{$t("模型包")}</span></button>}
+    <LanguageSwitch/>
+    <button className="communityNav" type="button" title={$t("开源与共创")} aria-label={$t("开源与共创")} onClick={()=>setModal('open')}><CodeXml/><span>{$t("开源")}</span></button>
+    <IconBtn title={$t("微应用")}  onClick={()=>setModal('apps')}><LayoutGrid/></IconBtn>
+    <IconBtn title={$t("安装 PartScope")} className="download" onClick={install}><MonitorDown/></IconBtn>
+    <IconBtn title={$t("更多功能")} className="more" onClick={()=>setModal('more')}><Ellipsis/></IconBtn>
    </div>
   </header>
-  {studio&&visited.current.live&&<div className="localPane" hidden={route.area!=='live'}><ViewBoundary><React.Suspense fallback={<div className="paneBusy">正在连接实时模型…</div>}><Live projectRef={liveProject} trial={route.tab==='trial'} active={route.area==='live'} id={route.id}/></React.Suspense></ViewBoundary></div>}
-  {studio&&visited.current.workshop&&<div className="localPane" hidden={route.area!=='workshop'}><ViewBoundary><React.Suspense fallback={<div className="paneBusy">正在打开建模工坊…</div>}><Workshop products={products} revision={revision} active={route.area==='workshop'} queueProject={queueProject}/></React.Suspense></ViewBoundary></div>}
-  {resolving&&(inCatalog||route.area==='build')&&<main className="catalogPending">{catalogPending}</main>}
-  {!resolving&&route.area==='build'&&<div className="builderPane"><ViewBoundary><React.Suspense fallback={<div className="paneBusy">正在打开装机台…</div>}><Builder {...{products,revision,route,notify}}/></React.Suspense></ViewBoundary></div>}
-  {!resolving&&!!products.length&&p.id&&visited.current.catalog&&route.area!=='build'&&<><aside ref={railRef} onKeyDown={browseButtons} className="rail" aria-label="硬件分类" inert={!inCatalog}>
-   {cats.map((c,i)=>products.some(x=>x.type===i)&&<button key={c} aria-pressed={i===p.type} title={p.type===i?'筛选'+c:c} onClick={()=>showCategory(i)}><Category i={i}/>{c}</button>)}
-   <IconBtn title="使用帮助" className="help" onClick={()=>setModal('help')}><CircleHelp/></IconBtn>
+  {studio&&visited.current.live&&<div className="localPane" hidden={route.area!=='live'}><ViewBoundary><React.Suspense fallback={<div className="paneBusy">{$t("正在连接实时模型…")}</div>}><Live projectRef={liveProject} trial={route.tab==='trial'} active={route.area==='live'} id={route.id}/></React.Suspense></ViewBoundary></div>}
+  {studio&&visited.current.workshop&&<div className="localPane" hidden={route.area!=='workshop'}><ViewBoundary><React.Suspense fallback={<div className="paneBusy">{$t("正在打开建模工坊…")}</div>}><Workshop products={products} revision={revision} active={route.area==='workshop'} queueProject={queueProject}/></React.Suspense></ViewBoundary></div>}
+  {resolving&&(inCatalog||route.area==='build')&&<main className="catalogPending">{$t(catalogPending)}</main>}
+  {!resolving&&route.area==='build'&&<div className="builderPane"><ViewBoundary><React.Suspense fallback={<div className="paneBusy">{$t("正在打开装机台…")}</div>}><Builder {...{products,revision,route,notify}}/></React.Suspense></ViewBoundary></div>}
+  {!resolving&&!!products.length&&p.id&&visited.current.catalog&&route.area!=='build'&&<><aside ref={railRef} onKeyDown={browseButtons} className="rail" aria-label={$t("硬件分类")} inert={!inCatalog}>
+   {cats.map((c,i)=>products.some(x=>x.type===i)&&<button key={c} aria-pressed={i===p.type} title={$t(p.type===i?'筛选'+c:c)} onClick={()=>showCategory(i)}><Category i={i}/>{$t(c)}</button>)}
+   <IconBtn title={$t("使用帮助")} className="help" onClick={()=>setModal('help')}><CircleHelp/></IconBtn>
   </aside>
   <main className="workspace" inert={!inCatalog||!!route.die}>
    <ViewBoundary key={p.id+'@'+p._bundle?.version}><Stage plate={plate} bayPicker={bayPicker} pickedFinish={finish?.id} changeFinish={selectFinish} active={inCatalog&&!resolving&&!route.die} {...{p,full,setFull,selected,setSelected,siteIndex}}/></ViewBoundary>
    <ProductInfo finish={finish?.id} plate={plate} choosePlate={choosePlate} bayPicker={bayPicker} products={products} variants={p.family?all.filter(x=>x.family===p.family):[]} {...{select,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def}}>
-    {p.draft?<div className="actions reviewActions"><button className="primary" onClick={()=>location.hash='#live/'+p.id}>返回实时预览</button><button className="filter" onClick={()=>location.hash='#workshop/'+p.id+'/model'}>查看工单</button></div>:<div className="actions">
-     <button className="primary" onClick={()=>chosen?setModal('compare'):toggleCompare(p.id)}>{chosen?<Check/>:<Plus/>}{chosen?'查看对比台':'加入对比'}</button>
-     <button className="toBuild" title="加入装机清单" onClick={()=>{previous.current.catalog=location.hash||'#'+p.id;location.hash='#build/add/'+p.id+(finish?'/'+finish.id:'')}}><PcCase/>装机</button>
-     <IconBtn title={saved?'取消收藏':'收藏此型号'} className={'save '+(saved?'saved':'')} onClick={()=>toggleFav(p.id)}><Heart fill={saved?'currentColor':'none'}/></IconBtn>
+    {p.draft?<div className="actions reviewActions"><button className="primary" onClick={()=>location.hash='#live/'+p.id}>{$t("返回实时预览")}</button><button className="filter" onClick={()=>location.hash='#workshop/'+p.id+'/model'}>{$t("查看工单")}</button></div>:<div className="actions">
+     <button className="primary" onClick={()=>chosen?setModal('compare'):toggleCompare(p.id)}>{chosen?<Check/>:<Plus/>}{$t(chosen?'查看对比台':'加入对比')}</button>
+     <button className="toBuild" title={$t("加入装机清单")} onClick={()=>{previous.current.catalog=location.hash||'#'+p.id;location.hash='#build/add/'+p.id+(finish?'/'+finish.id:'')}}><PcCase/>{$t("装机")}</button>
+     <IconBtn title={$t(saved?'取消收藏':'收藏此型号')} className={'save '+(saved?'saved':'')} onClick={()=>toggleFav(p.id)}><Heart fill={saved?'currentColor':'none'}/></IconBtn>
     </div>}
    </ProductInfo>
-   <section className="shelf" aria-label="切换型号">
+   <section className="shelf" aria-label={$t("切换型号")}>
     <div className="shelfHead">
-     <h2>{cats[p.type]}型号 <small>{list.length}</small></h2>
-     <button className={'filter '+(filtered?'lit':'')} onClick={()=>setModal('filter')}><SlidersHorizontal/>筛选{filtered?'中':''}</button>
-     {(p.drive||p.module)&&<button className="filter atlasOpen" onClick={()=>setModal('atlas')}><Network/>用料图谱</button>}
-     {filtered&&<button className="link clear" onClick={()=>setFiltered(null)}>清除</button>}
-     <button className="link all" onClick={()=>setModal('catalog')}>全部型号<ChevronRight/></button>
-     {overflow&&<div className="shelfNav" aria-label="翻看型号"><IconBtn title="向左浏览" disabled={!prev} onClick={()=>page(-1)}><ChevronLeft/></IconBtn><IconBtn title="向右浏览" disabled={!next} onClick={()=>page(1)}><ChevronRight/></IconBtn></div>}
+     <h2>{$t(cats[p.type])}{locale==='zh-CN'?'型号':''} <small>{list.length}</small></h2>
+     <button className={'filter '+(filtered?'lit':'')} onClick={()=>setModal('filter')}><SlidersHorizontal/>{$t("筛选")}{$t(filtered?'中':'')}</button>
+     {(p.drive||p.module)&&<button className="filter atlasOpen" onClick={()=>setModal('atlas')}><Network/>{$t("用料图谱")}</button>}
+     {filtered&&<button className="link clear" onClick={()=>setFiltered(null)}>{$t("清除")}</button>}
+     <button className="link all" onClick={()=>setModal('catalog')}>{$t("全部型号")}<ChevronRight/></button>
+     {overflow&&<div className="shelfNav" aria-label={$t("翻看型号")}><IconBtn title={$t("向左浏览")} disabled={!prev} onClick={()=>page(-1)}><ChevronLeft/></IconBtn><IconBtn title={$t("向右浏览")} disabled={!next} onClick={()=>page(1)}><ChevronRight/></IconBtn></div>}
     </div>
     <div className="track" ref={track} onKeyDown={browseButtons}>
-     {list.map(x=><button aria-pressed={p===x} title={x.name} key={x.id} className={'product '+(p===x?'chosen':'')} onClick={()=>select(x,filtered)}>
-      <img src={asset(x)} loading="lazy" decoding="async" alt=""/><span><small>{x.brand}{x.variant&&' · '+x.variant}</small><b>{x.name}</b></span>
+     {list.map(x=><button aria-pressed={p===x} title={$t(x.name)} key={x.id} className={'product '+(p===x?'chosen':'')} onClick={()=>select(x,filtered)}>
+      <img src={asset(x)} loading="lazy" decoding="async" alt=""/><span><small>{$t(x.brand)}{$t(x.variant&&' · '+x.variant)}</small><b>{$t(x.name)}</b></span>
      </button>)}
     </div>
    </section>
   </main></>}
-  {inCatalog&&route.die&&microscope(p)&&<ViewBoundary key={p.id+'/die'}><React.Suspense fallback={<div className="paneBusy">正在打开芯片结构…</div>}><DieLens p={p} dieId={route.die} onDie={id=>{history.replaceState(null,'','#'+p.id+'/die/'+id);navigate(currentArea());setActive(fromHash())}} close={()=>{history.replaceState(null,'',catalogPath(p,selected,siteIndex));navigate(currentArea());requestAnimationFrame(()=>(document.querySelector('.quickLens')||document.querySelector('.microEntry'))?.focus({preventScroll:true}))}}/></React.Suspense></ViewBoundary>}
+  {inCatalog&&route.die&&microscope(p)&&<ViewBoundary key={p.id+'/die'}><React.Suspense fallback={<div className="paneBusy">{$t("正在打开芯片结构…")}</div>}><DieLens p={p} dieId={route.die} onDie={id=>{history.replaceState(null,'','#'+p.id+'/die/'+id);navigate(currentArea());setActive(fromHash())}} close={()=>{history.replaceState(null,'',catalogPath(p,selected,siteIndex));navigate(currentArea());requestAnimationFrame(()=>(document.querySelector('.quickLens')||document.querySelector('.microEntry'))?.focus({preventScroll:true}))}}/></React.Suspense></ViewBoundary>}
   {!!modal&&<Dialogs manage={studio?manage:null} key={modal} mate={route.mate} {...{modal,setModal,p,select,toggleFav,favorite,toggleCompare,compare,notify,installApps,apps,install,asset}}/>}
-  {toast&&<div className="notice" role="status">{toast}</div>}
+  {toast&&<div className="notice" role="status">{$t(toast)}</div>}
  </div>
 }

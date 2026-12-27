@@ -8,6 +8,7 @@ const out = process.env.PS_QA || 'storage/checks/studio'
 mkdirSync(out, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--use-angle=d3d11'] })
 const page = await browser.newPage({
+  locale: 'zh-CN',
   viewport: { width: 1710, height: 1050 },
   reducedMotion: 'reduce',
   serviceWorkers: 'block',

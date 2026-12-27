@@ -250,3 +250,4 @@ input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;cursor:poin
 .pageBar .toWorker:hover{background:var(--tint)}
 @media(max-width:1080px){.stepTabs .toolStep,.toWorker span{display:none}.stepTabs .toolShort{display:inline}}
 @media(max-width:620px){.stepTabs .stepTools a{padding:0 6px}.stepTabs .toolShort{font-size:12px}.stepTabs a:has(.toolShort)>span{display:none}}
+.workshopLanguage{position:fixed;bottom:8px;left:10px;z-index:20;background:var(--page,#11151b);border-radius:8px}

@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React from 'react'
 import { ChevronDown, Cpu, Layers3, Minus, Plus } from 'lucide-react'
 import './cpu-layers.css'
@@ -8,17 +9,17 @@ export function SpreadControl({ amount, setAmount, cpu = false }) {
   return (
     <div
       role="group"
-      aria-label={label}
+      aria-label={$t(label)}
       className={'cpuLayers frosted spreadLayers' + (cpu ? '' : ' timedSpread')}
     >
       <Layers3 aria-hidden="true" />
-      <span>分解</span>
-      <button type="button" aria-label="收拢一档" disabled={amount === 0} onClick={() => set(amount - 10)}>
+      <span>{$t("分解")}</span>
+      <button type="button" aria-label={$t("收拢一档")} disabled={amount === 0} onClick={() => set(amount - 10)}>
         <Minus />
       </button>
       <input
-        aria-label={label + '程度'}
-        aria-valuetext={amount + '%'}
+        aria-label={$t(label + '程度')}
+        aria-valuetext={$t(amount + '%')}
         type="range"
         min="0"
         max="100"
@@ -27,10 +28,10 @@ export function SpreadControl({ amount, setAmount, cpu = false }) {
         onChange={(e) => set(e.target.valueAsNumber)}
         style={{ '--spread': amount + '%' }}
       />
-      <button type="button" aria-label="展开一档" disabled={amount === 100} onClick={() => set(amount + 10)}>
+      <button type="button" aria-label={$t("展开一档")} disabled={amount === 100} onClick={() => set(amount + 10)}>
         <Plus />
       </button>
-      <output>{amount}%</output>
+      <output>{$t(amount)}%</output>
     </div>
   )
 }
@@ -45,7 +46,7 @@ export function CpuLayers({ dies, pick, amount, setAmount, exploded }) {
   return (
     <div
       role="group"
-      aria-label="封装芯粒"
+      aria-label={$t("封装芯粒")}
       className={'cpuLayers frosted chipLayers' + (inline ? ' compactDies' : '')}
     >
       <Cpu aria-hidden="true" />
@@ -55,29 +56,29 @@ export function CpuLayers({ dies, pick, amount, setAmount, exploded }) {
             <button
               type="button"
               key={d.id}
-              title={d.label}
-              aria-label={'芯粒特写 · ' + d.label}
+              title={$t(d.label)}
+              aria-label={$t('芯粒特写 · ' + d.label)}
               onClick={() => pick(d.index)}
             >
-              {labels[i]}
+              {$t(labels[i])}
             </button>
           ))}
         </div>
       )}
       <label className="chipPicker">
         <select
-          aria-label="选择芯粒特写"
+          aria-label={$t("选择芯粒特写")}
           value=""
           onChange={(e) => {
             if (e.target.value !== '') pick(Number(e.target.value))
           }}
         >
           <option value="" disabled>
-            芯粒特写 · {dies.length} 枚
+            {$t("芯粒特写 ·")} {dies.length} {$t("枚")}
           </option>
           {dies.map((d) => (
             <option key={d.id} value={d.index}>
-              {d.label}
+              {$t(d.label)}
             </option>
           ))}
         </select>

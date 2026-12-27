@@ -10,6 +10,7 @@ mkdirSync(out, { recursive: true })
 const report = { base, steps: [], errors: [], pass: false }
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--use-angle=d3d11'] })
 const page = await browser.newPage({
+  locale: 'zh-CN',
   viewport: { width: 1830, height: 1094 },
   reducedMotion: 'reduce',
   acceptDownloads: true,

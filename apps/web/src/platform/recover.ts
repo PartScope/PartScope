@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 // Keep the hash (product, part and/or builder view) on one recovery attempt.
 // A stale tab with unsaved workshop edits gets an explicit choice.
 const recoveryKey = 'ps:module-recovery'
@@ -31,9 +32,9 @@ export function enableRecovery() {
     const bar = document.createElement('div')
     bar.id = 'ps-refresh'
     bar.setAttribute('role', 'alert')
-    bar.textContent = editing ? '当前页面需要新资源。请先保存修改。' : '暂时无法加载视图资源。'
+    bar.textContent = $t(editing ? '当前页面需要新资源。请先保存修改。' : '暂时无法加载视图资源。')
     const button = document.createElement('button')
-    button.textContent = '刷新当前页面'
+    button.textContent = $t('刷新当前页面')
     button.onclick = reload
     bar.append(button)
     document.body.append(bar)

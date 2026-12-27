@@ -302,5 +302,63 @@ async function parseRegistry(raw, base, signal) {
     ]
     for (const url of links) if (url && !allowed.has(url)) throw Error('模型含外部依赖')
   }
-  return { api: 1, mode: 'static', revision: index.revision, products }
+  const result = { api: 1, mode: 'static', revision: index.revision, products }
+  // Localized copy is optional and travels separately from measured data.
+  // Never issue a request for an arbitrary address supplied by a registry.
+  const name = index.locales?.en
+  if (
+    typeof name === 'string' &&
+    name.endsWith('.psgz') &&
+    Object.hasOwn(index.sizes, name) &&
+    index.sizes[name] <= 5 * mib &&
+    name !== index.details
+  ) {
+    result.englishText = { url: addressOf(name, base), size: index.sizes[name] }
+  }
+  return result
+}
+
+export async function loadEnglishText(asset, signal, products) {
+  signal?.throwIfAborted()
+  if (
+    !asset?.url?.endsWith('.psgz') ||
+    !objectName.test(asset.url) ||
+    !Number.isInteger(asset.size) ||
+    asset.size <= 0 ||
+    asset.size > 5 * mib
+  )
+    throw Error('Invalid translation reference')
+  const packed = await getObject(asset.url, signal)
+  if (packed.byteLength !== asset.size) throw Error('Translation size mismatch')
+  const bytes = await readLimited(
+    new Response(packed).body.pipeThrough(new DecompressionStream('gzip')),
+    16 * mib,
+  )
+  signal?.throwIfAborted()
+  const entries = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  if (!Array.isArray(entries) || entries.length > 50000) throw Error('Invalid translation list')
+  // Only let this catalog describe its own strings. Never install patterns or markup.
+  const labels = new Set()
+  const visit = (item) => {
+    if (typeof item === 'string') {
+      if (/[\u3400-\u9fff]/.test(item)) labels.add(item)
+    } else if (item && typeof item === 'object') {
+      for (const child of Object.values(item)) visit(child)
+    }
+  }
+  visit(products)
+  const translations = new Map()
+  for (const pair of entries) {
+    if (
+      !Array.isArray(pair) ||
+      pair.length !== 2 ||
+      !pair.every((s) => typeof s === 'string' && s.length <= 4096 && s.trim()) ||
+      !/[\u3400-\u9fff]/.test(pair[0]) ||
+      translations.has(pair[0]) ||
+      /[\u202a-\u202e\u2066-\u2069]/.test(pair[1])
+    )
+      throw Error('Invalid translation entry')
+    if (labels.has(pair[0])) translations.set(pair[0], pair[1])
+  }
+  return translations
 }

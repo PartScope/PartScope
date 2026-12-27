@@ -1,3 +1,6 @@
+import { $t } from '@partscope/i18n'
+import { LanguageSwitch, useLocale } from '@partscope/i18n/react'
+import '@partscope/i18n/studio'
 import { useState, useEffect, useLayoutEffect, useRef, useDeferredValue } from 'react'
 import { useParams } from 'react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -38,11 +41,11 @@ function Cover({ src, title = '' }: { src: string; title?: string }) {
   const [failed, fail] = useState<string>()
   if (!src || failed === src)
     return (
-      <span className="mp-no-cover" role="img" aria-label="暂无封面">
+      <span className="mp-no-cover" role="img" aria-label={$t('暂无封面')}>
         <ImageOff size={20} />
       </span>
     )
-  return <img src={src} alt={title} loading={title ? 'eager' : 'lazy'} onError={() => fail(src)} />
+  return <img src={src} alt={$t(title)} loading={title ? 'eager' : 'lazy'} onError={() => fail(src)} />
 }
 const kinds = { workbench: '工坊 GLB', recipe: '参数化模型', assembly: '装配样品', glb: '分件 GLB' }
 const stateName = { enabled: '已启用', disabled: '已停用', removed: '已卸载' }
@@ -86,15 +89,15 @@ function Contents({ info }: { info: Manifest }) {
     <details className="mp-files">
       <summary>
         <Files size={16} />
-        包内文件 <span>{info.files.length}</span>
+        {$t('包内文件')} <span>{info.files.length}</span>
         <ChevronDown size={15} />
       </summary>
       <div>
         {info.files.map((f) => (
           <div key={f.path} title={f.path}>
-            <span>{registry.get(f.path) || (f.path.startsWith('private/') ? '本机资料' : '资源')}</span>
+            <span>{$t(registry.get(f.path) || (f.path.startsWith('private/') ? '本机资料' : '资源'))}</span>
             <code>{f.path}</code>
-            <small>{size(f.bytes)}</small>
+            <small>{$t(size(f.bytes))}</small>
           </div>
         ))}
       </div>
@@ -137,27 +140,33 @@ function Modal({
         if (!busy) cancel()
       }}
     >
-      <button className="mp-close" disabled={busy} onClick={cancel} aria-label="关闭">
+      <button className="mp-close" disabled={busy} onClick={cancel} aria-label={$t('关闭')}>
         <X size={18} />
       </button>
       <PackageOpen size={28} />
-      <h2 id="mp-title">{file ? '安装模型包' : names[task.action]}</h2>
-      <strong>{file ? task.file.name : task.item.name}</strong>
+      <h2 id="mp-title">{$t(file ? '安装模型包' : names[task.action])}</h2>
+      <strong>{$t(file ? task.file.name : task.item.name)}</strong>
       <p id="mp-description">
-        {file
-          ? size(task.file.size) + '。安装前会检查格式和资源，保留旧版本。选择“仅安装”可保留当前启用版本。'
-          : task.action === 'remove'
-            ? '从图鉴和装机台移除，卸载后可在「已卸载」中恢复。所有版本仍保留在本机，工坊记录不受影响。'
-            : '将当前版本 v' + task.item.version + ' 切换到 v' + task.version + '。图鉴与装机台会同步更新。'}
+        {$t(
+          file
+            ? size(task.file.size) + '。安装前会检查格式和资源，保留旧版本。选择“仅安装”可保留当前启用版本。'
+            : task.action === 'remove'
+              ? '从图鉴和装机台移除，卸载后可在「已卸载」中恢复。所有版本仍保留在本机，工坊记录不受影响。'
+              : '将当前版本 v' +
+                task.item.version +
+                ' 切换到 v' +
+                task.version +
+                '。图鉴与装机台会同步更新。',
+        )}
       </p>
-      {problem && <p role="alert">{reason(problem)}</p>}
+      {problem && <p role="alert">{$t(reason(problem))}</p>}
       <footer>
         <button disabled={busy} onClick={cancel}>
-          取消
+          {$t('取消')}
         </button>
         {file && (
           <button disabled={busy} onClick={() => execute(true)}>
-            仅安装
+            {$t('仅安装')}
           </button>
         )}
         <button
@@ -165,15 +174,17 @@ function Modal({
           className={!file && task.action === 'remove' ? 'danger' : 'primary'}
           onClick={() => execute(false)}
         >
-          {busy ? (
-            <>
-              <LoaderCircle className="mp-spin" size={16} />
-              处理中
-            </>
-          ) : file ? (
-            '安装并启用'
-          ) : (
-            names[task.action]
+          {$t(
+            busy ? (
+              <>
+                <LoaderCircle className="mp-spin" size={16} />
+                {$t('处理中')}
+              </>
+            ) : file ? (
+              '安装并启用'
+            ) : (
+              names[task.action]
+            ),
           )}
         </button>
       </footer>
@@ -203,51 +214,53 @@ function Inspector({
   const active = release.version === item.version
   const cover = details.data ? packageBase(item.id, release.version) + details.data.entries.cover : item.cover
   return (
-    <aside className="mp-detail" aria-label="模型包详情">
+    <aside className="mp-detail" aria-label={$t('模型包详情')}>
       <div className="mp-hero">
-        <span>{byCategory(item.category)}</span>
-        <Cover src={cover} title={item.name} />
+        <span>{$t(byCategory(item.category))}</span>
+        <Cover src={cover} title={$t(item.name)} />
         {on && active && (
           <a href={'#' + item.id}>
-            打开图鉴 <ArrowUpRight size={14} />
+            {$t('打开图鉴')} <ArrowUpRight size={14} />
           </a>
         )}
       </div>
       <div className="mp-info">
         <div className="mp-identity">
-          <small>{details.data?.brand || item.brand}</small>
-          <span data-state={item.state}>{stateName[item.state]}</span>
+          <small>{$t(details.data?.brand || item.brand)}</small>
+          <span data-state={item.state}>{$t(stateName[item.state])}</span>
         </div>
-        <h2>{details.data?.name || item.name}</h2>
+        <h2>{$t(details.data?.name || item.name)}</h2>
         <code>{item.id}</code>
         {!active && (
           <p className="mp-preview-version" role="status">
-            正在查看 v{release.version}，{removed ? '恢复时将启用' : '当前版本仍为'} v{item.version}。
+            {$t('正在查看 v')}
+            {release.version}，{$t(removed ? '恢复时将启用' : '当前版本仍为')} v{item.version}。
           </p>
         )}
         <div className="mp-actions">
           {removed ? (
             <button className="primary" disabled={busy} onClick={() => ask({ item, action: 'restore' })}>
               <RotateCcw size={15} />
-              恢复并启用
+              {$t('恢复并启用')}
             </button>
           ) : (
             <button disabled={busy} onClick={() => ask({ item, action: on ? 'disable' : 'enable' })}>
               <Power size={15} />
-              {on ? '停用' : '启用'}
+              {$t(on ? '停用' : '启用')}
             </button>
           )}
           {!local && (
             <a href={'./api/v1/packages/' + item.id + '/' + release.version + '/download'} download>
               <Download size={15} />
-              导出 v{release.version}
+              {$t('导出 v')}
+              {release.version}
             </a>
           )}
           {!removed && (
             <button
               className="mp-remove"
-              aria-label="卸载"
-              title="卸载"
+              aria-label={$t('卸载')}
+              title={$t('卸载')}
               disabled={busy}
               onClick={() => ask({ item, action: 'remove' })}
             >
@@ -257,7 +270,8 @@ function Inspector({
         </div>
         <div className="mp-label">
           <History size={16} />
-          版本记录<small>{item.releases.length}</small>
+          {$t('版本记录')}
+          <small>{item.releases.length}</small>
         </div>
         <div className="mp-versions">
           {item.releases.map((v) => (
@@ -268,8 +282,8 @@ function Inspector({
               onClick={() => choose(v.version)}
             >
               <b>v{v.version}</b>
-              {item.version === v.version && <em>当前</em>}
-              <span>{size(v.size)}</span>
+              {item.version === v.version && <em>{$t('当前')}</em>}
+              <span>{$t(size(v.size))}</span>
               {v.version === release.version ? <Check size={15} /> : <i />}
             </button>
           ))}
@@ -280,7 +294,8 @@ function Inspector({
             disabled={busy}
             onClick={() => ask({ item, action: 'switch', version: release.version })}
           >
-            切换到 v{release.version}
+            {$t('切换到 v')}
+            {release.version}
           </button>
         )}
         <dl>
@@ -291,8 +306,8 @@ function Inspector({
             ['安装时间', formatDate(release.installed)],
           ].map(([label, value]) => (
             <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dt>{$t(label)}</dt>
+              <dd>{$t(value)}</dd>
             </div>
           ))}
         </dl>
@@ -301,22 +316,24 @@ function Inspector({
         ) : details.error ? (
           <div className="mp-manifest-state" role="alert">
             <span>
-              无法读取 v{release.version} 的文件清单。{reason(details.error.message)}
+              {$t('无法读取 v')}
+              {release.version} {$t('的文件清单。')}
+              {$t(reason(details.error.message))}
             </span>
             <button onClick={() => void details.refetch()} disabled={details.isFetching}>
-              重试
+              {$t('重试')}
             </button>
           </div>
         ) : (
           <p className="mp-manifest-state" role="status">
             <LoaderCircle size={16} className="mp-spin" />
-            正在读取文件清单…
+            {$t('正在读取文件清单…')}
           </p>
         )}
         {(local || details.data?.files.some((f) => f.path.startsWith('private/'))) && (
           <p className="mp-note">
             <Lock size={14} />
-            {local ? '样品含本机资料，未开放公开下载。' : '导出时自动排除本机显微原片和受限素材。'}
+            {$t(local ? '样品含本机资料，未开放公开下载。' : '导出时自动排除本机显微原片和受限素材。')}
           </p>
         )}
       </div>
@@ -325,6 +342,7 @@ function Inspector({
 }
 
 export default function Packages() {
+  const locale = useLocale()
   const { selected } = useParams()
   const client = useQueryClient()
   const { data, error, refetch, isFetching } = useQuery({
@@ -436,8 +454,8 @@ export default function Packages() {
     return () => clearTimeout(timer)
   }, [message])
   useEffect(() => {
-    document.title = '模型包管理 · PartScope'
-  }, [])
+    document.title = $t('模型包管理') + ' · PartScope'
+  }, [locale])
   useEffect(() => {
     if (!selected) show(false)
   }, [selected])
@@ -484,17 +502,18 @@ export default function Packages() {
       }}
     >
       <header>
-        <a href={back} className="mp-back" aria-label="返回 PartScope" title="返回 PartScope">
+        <a href={back} className="mp-back" aria-label={$t('返回 PartScope')} title={$t('返回 PartScope')}>
           <ArrowLeft size={18} />
           <img src="./mark.svg" alt="" />
           <span>PartScope</span>
         </a>
         <i />
-        <h1>模型包管理</h1>
+        <h1>{$t('模型包管理')}</h1>
+        <LanguageSwitch />
         <div>
           <HardDrive size={16} />
-          {data ? size(total) : '—'}
-          <span>本机占用</span>
+          {$t(data ? size(total) : '—')}
+          <span>{$t('本机占用')}</span>
         </div>
         <input
           type="file"
@@ -512,17 +531,17 @@ export default function Packages() {
           onClick={() => fileInput.current?.click()}
         >
           <Upload size={16} />
-          安装模型包
+          {$t('安装模型包')}
         </button>
       </header>
       <main data-empty={!current || !!error}>
-        <section className="mp-table" aria-label="模型包列表">
+        <section className="mp-table" aria-label={$t('模型包列表')}>
           <div className="mp-toolbar">
-            <nav aria-label="安装状态">
+            <nav aria-label={$t('安装状态')}>
               {stats.map((t) => (
                 <button key={t.key} aria-pressed={t.key === state} onClick={() => filter(t.key)}>
-                  {t.label}
-                  <small>{data ? t.count : '—'}</small>
+                  {$t(t.label)}
+                  <small>{$t(data ? t.count : '—')}</small>
                 </button>
               ))}
             </nav>
@@ -532,21 +551,21 @@ export default function Packages() {
                 <input
                   ref={searchBox}
                   value={q}
-                  aria-label="搜索模型包"
-                  placeholder="搜索型号、品牌或编号"
+                  aria-label={$t('搜索模型包')}
+                  placeholder={$t('搜索型号、品牌或编号')}
                   onChange={(e) => search(e.target.value)}
                 />
                 {q && (
-                  <button aria-label="清空搜索" onClick={clearSearch}>
+                  <button aria-label={$t('清空搜索')} onClick={clearSearch}>
                     <X size={16} />
                   </button>
                 )}
               </div>
-              <select aria-label="硬件品类" value={type} onChange={(e) => category(e.target.value)}>
-                <option value="">全部品类</option>
+              <select aria-label={$t('硬件品类')} value={type} onChange={(e) => category(e.target.value)}>
+                <option value="">{$t('全部品类')}</option>
                 {categories.map((t, i) => (
                   <option key={t} value={t}>
-                    {labels[i]}
+                    {$t(labels[i])}
                   </option>
                 ))}
               </select>
@@ -554,21 +573,22 @@ export default function Packages() {
           </div>
           <div className="mp-head">
             <span>
-              硬件型号 <small aria-live="polite">{data && !error && '共 ' + list.length + ' 项'}</small>
+              {$t('硬件型号')}{' '}
+              <small aria-live="polite">{$t(data && !error && '共 ' + list.length + ' 项')}</small>
             </span>
-            <span>品类</span>
-            <span>当前版本</span>
-            <span>大小</span>
-            <span>状态</span>
+            <span>{$t('品类')}</span>
+            <span>{$t('当前版本')}</span>
+            <span>{$t('大小')}</span>
+            <span>{$t('状态')}</span>
           </div>
           <div className="mp-list" ref={listBox} aria-busy={isFetching}>
             {error ? (
               <div className="mp-empty" role="alert">
                 <AlertCircle />
-                <strong>暂时无法读取模型包</strong>
-                <p>{reason(error.message)}</p>
+                <strong>{$t('暂时无法读取模型包')}</strong>
+                <p>{$t(reason(error.message))}</p>
                 <button onClick={() => void refetch()} disabled={isFetching}>
-                  {isFetching ? '正在重试…' : '重试'}
+                  {$t(isFetching ? '正在重试…' : '重试')}
                 </button>
               </div>
             ) : (
@@ -589,20 +609,20 @@ export default function Packages() {
                       <Cover src={item.cover} />
                       <span>
                         <small>
-                          {item.brand}
-                          {item.scope === 'local' && <Lock size={12} aria-label="仅本机" />}
+                          {$t(item.brand)}
+                          {item.scope === 'local' && <Lock size={12} aria-label={$t('仅本机')} />}
                         </small>
-                        <strong>{item.name}</strong>
+                        <strong>{$t(item.name)}</strong>
                         <span className="mp-mobile-version">
-                          v{item.version} <span>{size(rel.size)}</span>
+                          v{item.version} <span>{$t(size(rel.size))}</span>
                         </span>
                       </span>
                     </span>
-                    <span>{byCategory(item.category)}</span>
+                    <span>{$t(byCategory(item.category))}</span>
                     <span>v{item.version}</span>
-                    <span>{size(rel.size)}</span>
+                    <span>{$t(size(rel.size))}</span>
                     <span data-state={item.state}>
-                      {stateName[item.state]}
+                      {$t(stateName[item.state])}
                       <ChevronRight size={16} />
                     </span>
                   </button>
@@ -614,29 +634,33 @@ export default function Packages() {
                 {!data ? (
                   <>
                     <LoaderCircle className="mp-spin" />
-                    正在读取模型包…
+                    {$t('正在读取模型包…')}
                   </>
                 ) : q || type ? (
                   <>
                     <Search />
-                    <strong>没有符合条件的模型包</strong>
-                    <p>试试其他型号、品牌或品类。</p>
-                    <button onClick={reset}>清除筛选</button>
+                    <strong>{$t('没有符合条件的模型包')}</strong>
+                    <p>{$t('试试其他型号、品牌或品类。')}</p>
+                    <button onClick={reset}>{$t('清除筛选')}</button>
                   </>
                 ) : state === 'all' ? (
                   <>
                     <PackageOpen />
-                    <strong>还没有安装模型包</strong>
-                    <p>拖入 .psmodel 或 ZIP 文件，或选择本机文件。</p>
+                    <strong>{$t('还没有安装模型包')}</strong>
+                    <p>{$t('拖入 .psmodel 或 ZIP 文件，或选择本机文件。')}</p>
                     <button onClick={() => fileInput.current?.click()} disabled={op.isPending}>
-                      选择文件
+                      {$t('选择文件')}
                     </button>
                   </>
                 ) : (
                   <>
                     <Box />
-                    <strong>暂无{stateName[state as keyof typeof stateName]}的模型包</strong>
-                    <button onClick={reset}>查看已安装</button>
+                    <strong>
+                      {$t('暂无')}
+                      {$t(stateName[state as keyof typeof stateName])}
+                      {$t('的模型包')}
+                    </strong>
+                    <button onClick={reset}>{$t('查看已安装')}</button>
                   </>
                 )}
               </div>
@@ -647,7 +671,7 @@ export default function Packages() {
           <div className="mp-side" ref={side}>
             <button className="mp-less" onClick={returnToList}>
               <ArrowLeft size={15} />
-              返回列表
+              {$t('返回列表')}
             </button>
             <Inspector
               key={current.id + ':' + current.version + ':' + current.releases.length}
@@ -662,7 +686,7 @@ export default function Packages() {
       {drag && (
         <div className="mp-drop">
           <PackageOpen size={40} />
-          松开以检查模型包
+          {$t('松开以检查模型包')}
         </div>
       )}
       {task && (
@@ -676,7 +700,7 @@ export default function Packages() {
       )}
       {message && !task && (
         <div role="status" className="mp-flash">
-          {message}
+          {$t(message)}
         </div>
       )}
     </div>

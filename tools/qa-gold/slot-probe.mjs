@@ -15,7 +15,7 @@ const code = await build({
 const script = (Array.isArray(code) ? code[0] : code).output.find((o) => o.type === 'chunk').code
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
-  const page = await browser.newPage({ serviceWorkers: 'block' })
+  const page = await browser.newPage({ locale: 'zh-CN', serviceWorkers: 'block' })
   await page.route('**/measure-assembly', (route) =>
     route.fulfill({
       contentType: 'text/html',

@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React, { createContext, useContext, useMemo, useState } from 'react'
 
 // Projects outlive installed packages. Resolve by identity and version, never by
@@ -25,6 +26,6 @@ export function WorkPhoto({ project, fallback = null, alt = '' }) {
   const src = useWorkCover(project)
   const [failed, setFailed] = useState('')
   return src && src !== failed
-    ? <img src={src} alt={alt} loading="lazy" onError={() => setFailed(src)} />
+    ? <img src={src} alt={$t(alt)} loading="lazy" onError={() => setFailed(src)} />
     : fallback
 }

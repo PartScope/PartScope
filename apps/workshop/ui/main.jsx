@@ -1,3 +1,5 @@
+import { $t } from '@partscope/i18n'
+import { LanguageSwitch } from '@partscope/i18n/react'
 import React from 'react'
 import {createRoot} from 'react-dom/client'
 import {Workshop,Failure} from './Workspace'
@@ -17,5 +19,5 @@ import './crew-steps.css'
 import './workbench.css'
 window.PS_ASSETS={...window.PS_ASSETS,studio:"./world/studio.hdr"}
 const root=createRoot(document.getElementById('root'))
-root.render(<div className="fatal"><Spinner>打开本机资料库</Spinner></div>)
-boot().then(base=>root.render(<Failure><Workshop base={base}/></Failure>)).catch(e=>root.render(<section className="fatal" role="alert"><h2>未连接到本机工坊</h2><p>{e.message}</p><Button kind="primary" onClick={()=>location.reload()}>重试</Button></section>))
+root.render(<div className="fatal"><Spinner>{$t("打开本机资料库")}</Spinner></div>)
+boot().then(base=>root.render(<Failure><Workshop base={base}/><div className="workshopLanguage"><LanguageSwitch/></div></Failure>)).catch(e=>root.render(<section className="fatal" role="alert"><h2>{$t("未连接到本机工坊")}</h2><p>{$t(e.message)}</p><Button kind="primary" onClick={()=>location.reload()}>{$t("重试")}</Button></section>))

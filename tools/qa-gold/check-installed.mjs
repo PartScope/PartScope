@@ -25,7 +25,7 @@ try {
   for (const p of catalog.products) {
     if (ids.length && !ids.includes(p.id)) continue
     for (const compact of p.fitUrl && process.env.PS_FULL_ONLY !== '1' ? [false, true] : [false]) {
-      const page = await browser.newPage({ serviceWorkers: 'block' })
+      const page = await browser.newPage({ locale: 'zh-CN', serviceWorkers: 'block' })
       try {
         await page.route('**/model-inspect', (r) =>
           r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>PartScope geometry</title>' }),

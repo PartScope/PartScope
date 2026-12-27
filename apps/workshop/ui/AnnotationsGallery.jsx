@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {ChevronLeft,ChevronRight,Columns2,FileImage,LocateFixed,ArrowLeftRight,X,PanelBottomClose,PanelBottomOpen,Link2} from 'lucide-react'
 import {IconBtn,Button,Spinner} from './common'
@@ -79,38 +80,38 @@ export function PhotoDeck({doc,data,images,photo,other,active,pick,compare}){
   const next=(index+(index<0&&dir<0?1:0)+dir+set.length)%set.length
   pick(set[next]);show(null)
  }
- return <section className={'annDeck'+(collapsed?' shut':'')} aria-label="照片浏览">
+ return <section className={'annDeck'+(collapsed?' shut':'')} aria-label={$t("照片浏览")}>
   <header>
-   <div className="annTags" role="group" aria-label="筛选照片">
+   <div className="annTags" role="group" aria-label={$t("筛选照片")}>
     {options.map(({k,n})=><button type="button" key={k} aria-pressed={k===tag} onClick={()=>apply(k)}>
-     {k==='related'&&<Link2 size={12}/>}{categories[k]} <span>{n}</span>
+     {k==='related'&&<Link2 size={12}/>}{$t(categories[k])} <span>{n}</span>
     </button>)}
    </div>
    <div className="annFilmSteps">
-    {!!status.size&&<select className="annProgress" aria-label="按照片工位进度筛选" title="按照片工位进度筛选" value={phase} onChange={e=>statusFilter(e.target.value)}>
-     <option value="">全部进度 · {images.length}</option>
-     {[...status].map(([k,{name,items}])=><option key={k} value={k}>{name} · {items.length}</option>)}
+    {!!status.size&&<select className="annProgress" aria-label={$t("按照片工位进度筛选")} title={$t("按照片工位进度筛选")} value={phase} onChange={e=>statusFilter(e.target.value)}>
+     <option value="">{$t("全部进度 ·")} {images.length}</option>
+     {[...status].map(([k,{name,items}])=><option key={k} value={k}>{$t(name)} · {items.length}</option>)}
     </select>}
     <IconBtn label="上一张照片" icon={ChevronLeft} disabled={set.length<2} onClick={()=>step(-1)}/>
-    <span aria-live="polite">{counter(index+1)} / {counter(set.length)}</span>
+    <span aria-live="polite">{$t(counter(index+1))} / {$t(counter(set.length))}</span>
     <IconBtn label="下一张照片" icon={ChevronRight} disabled={set.length<2} onClick={()=>step(1)}/>
     <IconBtn label={collapsed?'展开缩略图':'收起缩略图'} icon={collapsed?PanelBottomOpen:PanelBottomClose} onClick={()=>collapse(v=>!v)}/>
    </div>
   </header>
   {!collapsed&&<div className="annFilm">
    {count>1&&<IconBtn label="上一组照片" icon={ChevronLeft} disabled={page===0} onClick={()=>show(page-1)}/>}
-   <div ref={track} className="annTrack" style={{'--per':capacity}} role="group" aria-label="照片缩略图">
+   <div ref={track} className="annTrack" style={{'--per':capacity}} role="group" aria-label={$t("照片缩略图")}>
     {slice.map(s=>{
      const selected=s===photo,comparison=s===other,hit=key&&s.index.has(key)
      const mode=(hit&&s.index.get(key)?.mode)||s.mode
      return <div key={s.id} className="annTile" data-sel={selected?'main':comparison?'compare':undefined}>
-      <button type="button" className="annChoose" title={photoTitle(s,mode)} data-progress={s.photoState}
-       aria-label={'查看照片 '+s.label} data-photo={s.id} aria-pressed={selected}
+      <button type="button" className="annChoose" title={$t(photoTitle(s,mode))} data-progress={s.photoState}
+       aria-label={$t('查看照片 '+s.label)} data-photo={s.id} aria-pressed={selected}
        onClick={()=>{pick(s);show(null)}}>
        <img loading="lazy" decoding="async" alt="" draggable="false" src={imageURL(doc,data,s,true)}/>
-       <span><b>{viewName(s)}</b>{s.index.size?<em>{s.index.size} 点</em>:<em>{progress(s)||'参考'}</em>}</span>
+       <span><b>{$t(viewName(s))}</b>{s.index.size?<em>{$t(s.index.size)} {$t("点")}</em>:<em>{$t(progress(s)||'参考')}</em>}</span>
        {(selected||comparison)&&<small>{selected?'A':'B'}</small>}
-       {hit&&<i title="有当前零件记录"><LocateFixed size={13}/></i>}
+       {hit&&<i title={$t("有当前零件记录")}><LocateFixed size={13}/></i>}
       </button>
       {!selected&&<IconBtn icon={comparison?X:Columns2} label={(comparison?'移除对照 ':'设为对照 ')+s.label}
        className="annPin" onClick={()=>compare(comparison?null:s)}/>}
@@ -147,19 +148,19 @@ export function PhotoStage({doc,data,photo,secondary=false,paired,rows,selection
    rect={{x:0,y:0,w:photo.width,h:photo.height}} pad={paired?26:38} mode="move"
    onTap={(point,scale,e)=>{if(hasImage&&!hidden&&!isRef)pick(nearest(rows,point,scale,e.pointerType==='touch'?18:10),{here:true})}}
    draw={(c,v)=>paintAnnotations(c,v,hasImage&&img,rows,mark,hidden||isRef)}>
-   {pending&&<div className="annOverlay"><Spinner>读取原片</Spinner></div>}
-   {(error||img&&!hasImage)&&<div className="annOverlay"><Button onClick={()=>inspect(photo)}>核对原片与分辨率</Button></div>}
+   {pending&&<div className="annOverlay"><Spinner>{$t("读取原片")}</Spinner></div>}
+   {(error||img&&!hasImage)&&<div className="annOverlay"><Button onClick={()=>inspect(photo)}>{$t("核对原片与分辨率")}</Button></div>}
    {hasImage&&<div className="annRibbon">
-    <button type="button" onClick={()=>inspect(photo)} title={photoTitle(photo,mode)}>
-     {paired?<b>{position}</b>:<FileImage size={14}/>}<span>{photo.label}</span>
-     <small>{basisName(mode)}{isRef&&progress(photo)?' · '+progress(photo):''}</small>
+    <button type="button" onClick={()=>inspect(photo)} title={$t(photoTitle(photo,mode))}>
+     {paired?<b>{$t(position)}</b>:<FileImage size={14}/>}<span>{$t(photo.label)}</span>
+     <small>{$t(basisName(mode))}{$t(isRef&&progress(photo)?' · '+progress(photo):'')}</small>
     </button>
-    {secondary?<IconBtn icon={ArrowLeftRight} label="交换主图与对照图" onClick={swap}/>:other}
+    {$t(secondary?<IconBtn icon={ArrowLeftRight} label="交换主图与对照图" onClick={swap}/>:other)}
    </div>}
-   {hasImage&&!!mark&&!hidden&&<button className="annLocator" onClick={()=>pick(mark,{here:true})} title="定位选中标注"><LocateFixed size={14}/>{mark.id}</button>}
-   {hasImage&&!!selection&&!mark&&!hidden&&secondary&&<span className="annReturn annNoLocation">对照图未定位该件</span>}
-   {hasImage&&!!selection&&!mark&&!hidden&&!secondary&&<button type="button" className="annReturn" onClick={back} title="返回该件标注原图">
-    <LocateFixed size={14}/><span>此图无对应点</span>返回原标注</button>}
+   {hasImage&&!!mark&&!hidden&&<button className="annLocator" onClick={()=>pick(mark,{here:true})} title={$t("定位选中标注")}><LocateFixed size={14}/>{mark.id}</button>}
+   {hasImage&&!!selection&&!mark&&!hidden&&secondary&&<span className="annReturn annNoLocation">{$t("对照图未定位该件")}</span>}
+   {hasImage&&!!selection&&!mark&&!hidden&&!secondary&&<button type="button" className="annReturn" onClick={back} title={$t("返回该件标注原图")}>
+    <LocateFixed size={14}/><span>{$t("此图无对应点")}</span>{$t("返回原标注")}</button>}
   </Plane>
  </div>
 }

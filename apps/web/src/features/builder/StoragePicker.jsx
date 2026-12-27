@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import {selectedFans,withFans} from '@partscope/fit/fan-bank'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRightLeft,Check,ChevronRight,Copy,HardDrive,Layers,Plus,Search,Trash2,TriangleAlert,ArrowUpRight,Server} from 'lucide-react'
@@ -19,8 +20,8 @@ function BayRow({bay,state,open,move}){
  return <button className="bayRow" data-bay={bay.id} data-used={!!bay.taken} data-off={!!bay.disabled} disabled={!!bay.disabled&&!bay.taken}
    onClick={()=>locked?move('drive'):open(u?{unit:u.key}:adapter?{rack:adapter.key}:{seat:bay.id,mode:bay.external?'carrier':'pick'})}>
   <span className="bayRowMain">
-    <span><b>{bay.label}</b>{bay.location&&bay.m2&&<em>{bay.location}</em>}{locked?<em>系统盘</em>:adapter?<em>已转接</em>:u?<em>扩展盘</em>:null}</span>
-    <small>{detail}</small>
+    <span><b>{$t(bay.label)}</b>{bay.location&&bay.m2&&<em>{$t(bay.location)}</em>}{locked?<em>{$t("系统盘")}</em>:adapter?<em>{$t("已转接")}</em>:u?<em>{$t("扩展盘")}</em>:null}</span>
+    <small>{$t(detail)}</small>
   </span>
   {bay.disabled?<TriangleAlert/>:bay.taken?<ChevronRight/>:<Plus/>}
  </button>
@@ -98,149 +99,149 @@ export default function StoragePicker({config,index,result,change,choose,Photo,d
  const opt=seat?.group==='chassis'&&carriers.some(r=>seat.formats.includes(r.input))
  const top=seat?[seat.location,seat.label,display(seat)].filter(Boolean).join(' · '):u?labelOf(u):null
  const split=selected.find(t=>t.m2?.split)
- return <section className="diskDesk" aria-label="扩展盘管理" onKeyDown={e=>{if(e.key==='Escape'&&!home){e.preventDefault();previous()}}}>
+ return <section className="diskDesk" aria-label={$t("扩展盘管理")} onKeyDown={e=>{if(e.key==='Escape'&&!home){e.preventDefault();previous()}}}>
    <header className="diskHead">
-    {!home&&<button onClick={previous} aria-label="返回盘位"><ArrowLeft/></button>}
-    <b tabIndex={-1} ref={title}>{heading}</b>
+    {!home&&<button onClick={previous} aria-label={$t("返回盘位")}><ArrowLeft/></button>}
+    <b tabIndex={-1} ref={title}>{$t(heading)}</b>
     {home&&<>
-     <small>{selected.length} 块</small><button className="diskBatch" disabled={!max||!positions.some(p=>!p.disabled&&!p.taken&&!p.external)} onClick={()=>open({mode:'many'})}>批量添加</button><button className="diskAction" onClick={()=>open({mode:'pick'})} disabled={all.length>=diskLimit}><Plus/>添加硬盘</button></>}
+     <small>{selected.length} {$t("块")}</small><button className="diskBatch" disabled={!max||!positions.some(p=>!p.disabled&&!p.taken&&!p.external)} onClick={()=>open({mode:'many'})}>{$t("批量添加")}</button><button className="diskAction" onClick={()=>open({mode:'pick'})} disabled={all.length>=diskLimit}><Plus/>{$t("添加硬盘")}</button></>}
    </header>
-   {home&&<div className="bayTabs" role="group" aria-label="盘位类型">
-    {sections.map(([k,name])=><button key={k} aria-pressed={section===k} onClick={()=>{open();tab(k)}}>{name}<small aria-hidden="true">{positions.filter(p=>p.group===k&&!p.disabled&&!p.taken).length} 空闲</small></button>)}
+   {home&&<div className="bayTabs" role="group" aria-label={$t("盘位类型")}>
+    {sections.map(([k,name])=><button key={k} aria-pressed={section===k} onClick={()=>{open();tab(k)}}>{$t(name)}<small aria-hidden="true">{positions.filter(p=>p.group===k&&!p.disabled&&!p.taken).length} {$t("空闲")}</small></button>)}
    </div>}
    <div ref={scroll} className="diskBody">
-    <div className="diskToast" role="status">{note}</div>
+    <div className="diskToast" role="status">{$t(note)}</div>
     {home&&<>
-     {deficit.length>0&&<div role="status" className="diskWarn"><TriangleAlert/>{deficit.map(p=>p.label+'不足 · 需要 '+p.used+' 个，只有 '+p.max+' 个').join('，')}</div>}
-     {orphan&&<button className="diskWide diskRemove" onClick={()=>choose('drive')}><TriangleAlert/>系统盘待选位<ChevronRight/></button>}
-     {unallocated.map(a=><button key={a.key} className="diskWide diskRemove" onClick={()=>open({rack:a.key})}><TriangleAlert/><span className="bayRowMain">{a.label} · {a.reason}</span><ChevronRight/></button>)}
+     {deficit.length>0&&<div role="status" className="diskWarn"><TriangleAlert/>{$t(deficit.map(p=>p.label+'不足 · 需要 '+p.used+' 个，只有 '+p.max+' 个').join('，'))}</div>}
+     {orphan&&<button className="diskWide diskRemove" onClick={()=>choose('drive')}><TriangleAlert/>{$t("系统盘待选位")}<ChevronRight/></button>}
+     {unallocated.map(a=><button key={a.key} className="diskWide diskRemove" onClick={()=>open({rack:a.key})}><TriangleAlert/><span className="bayRowMain">{$t(a.label)} · {$t(a.reason)}</span><ChevronRight/></button>)}
      {pending.length>0&&<div className="diskRescue">
-       <button className="diskWarn" onClick={()=>open({unit:pending[0].key})}><TriangleAlert/>{pending.length} 块扩展盘待分配<ChevronRight/></button>
-       {repair.count>0&&<button className="diskLink" onClick={()=>commit(repair.config,'已为 '+repair.count+' 块盘重新选位，原有盘位保留。可用「撤销」恢复。')}>自动安排 {repair.count} 块</button>}
+       <button className="diskWarn" onClick={()=>open({unit:pending[0].key})}><TriangleAlert/>{pending.length} {$t("块扩展盘待分配")}<ChevronRight/></button>
+       {repair.count>0&&<button className="diskLink" onClick={()=>commit(repair.config,'已为 '+repair.count+' 块盘重新选位，原有盘位保留。可用「撤销」恢复。')}>{$t("自动安排")} {$t(repair.count)} {$t("块")}</button>}
      </div>}
-     <div className="bayTitle"><b>{section==='board'?result.rows.board?.name||'主板':section==='chassis'?result.rows.chassis?.name||'机箱':'转接架和扩展卡'}</b><span>{occupied.some(b=>b.alternatives?.length)?'可同时加装 '+available.length+' 块':'空闲 '+available.length+' / '+occupied.length}</span></div>
+     <div className="bayTitle"><b>{$t(section==='board'?result.rows.board?.name||'主板':section==='chassis'?result.rows.chassis?.name||'机箱':'转接架和扩展卡')}</b><span>{$t(occupied.some(b=>b.alternatives?.length)?'可同时加装 '+available.length+' 块':'空闲 '+available.length+' / '+occupied.length)}</span></div>
      <div className="bayGroup">{occupied.filter(b=>!b.rack).map(tile)}</div>
-     {section==='rack'&&index.groups.aic?.length>0&&<button className="diskLink" onClick={()=>choose('aic')}>管理扩展卡<ChevronRight/></button>}
-     {section==='chassis'&&index.groups.bay?.length>0&&<button className="diskLink" onClick={()=>choose('bay')}>管理光驱扩展<ChevronRight/></button>}
+     {section==='rack'&&index.groups.aic?.length>0&&<button className="diskLink" onClick={()=>choose('aic')}>{$t("管理扩展卡")}<ChevronRight/></button>}
+     {section==='chassis'&&index.groups.bay?.length>0&&<button className="diskLink" onClick={()=>choose('bay')}>{$t("管理光驱扩展")}<ChevronRight/></button>}
      {section==='chassis'&&[...new Set(occupied.map(s=>s.blockedBy).filter(Boolean))].map(k=>
-       <button key={k} className="diskLink" onClick={()=>choose(k)}>调整{k==='gpu'?'显卡':'CPU 散热器'}释放盘位<ChevronRight/></button>)}
+       <button key={k} className="diskLink" onClick={()=>choose(k)}>{$t("调整")}{$t(k==='gpu'?'显卡':'CPU 散热器')}{$t("释放盘位")}<ChevronRight/></button>)}
      {section==='rack'&&adapters.map(a=><div key={a.key} className="rackGroup">
       <button data-adapter={a.key} className="bayRow" onClick={()=>open({rack:a.key})}>
-       <Layers/><span className="bayRowMain"><b>{a.label}</b><small>{a.reason||a.parent} · {count(a)} / {rackBays(a).length} 块</small></span><ChevronRight/>
+       <Layers/><span className="bayRowMain"><b>{$t(a.label)}</b><small>{$t(a.reason||a.parent)} · {$t(count(a))} / {rackBays(a).length} {$t("块")}</small></span><ChevronRight/>
       </button>
       <div className="bayGroup">{rackBays(a).map(tile)}</div>
      </div>)}
-     {!occupied.length&&<div className="bayEmpty"><Server/><p>{section==='board'?'当前主板没有已登记的 M.2 位置。':section==='chassis'?'这款机箱尚无已登记的独立盘位。':'安装盘笼、转接架或主板扩展卡后，子位会出现在这里。'}</p>
-      {section!=='rack'&&<button className="diskLink" onClick={()=>choose(section)}>{section==='board'?'选择主板':'选择机箱'}<ChevronRight/></button>}
+     {!occupied.length&&<div className="bayEmpty"><Server/><p>{$t(section==='board'?'当前主板没有已登记的 M.2 位置。':section==='chassis'?'这款机箱尚无已登记的独立盘位。':'安装盘笼、转接架或主板扩展卡后，子位会出现在这里。')}</p>
+      {section!=='rack'&&<button className="diskLink" onClick={()=>choose(section)}>{$t(section==='board'?'选择主板':'选择机箱')}<ChevronRight/></button>}
      </div>}
      {section==='chassis'&&occupied.filter(b=>b.blocked).map(b=>{
         const affected=selectedFans(config,result).filter(f=>b.conflicts.includes(f.slot))
         return <div key={b.id} className="carrier">
-          <b>{b.label} · 需要共用支架</b>
-          <p>{affected.map(v=>result.v.chassis?.mounts?.fans.find(f=>f.id===v.slot)?.label||v.slot).join('、')}</p>
-          <button className="diskLink" onClick={()=>choose('fan')}>去调整风扇位置<ChevronRight/></button>
+          <b>{$t(b.label)} {$t("· 需要共用支架")}</b>
+          <p>{$t(affected.map(v=>result.v.chassis?.mounts?.fans.find(f=>f.id===v.slot)?.label||v.slot).join('、'))}</p>
+          <button className="diskLink" onClick={()=>choose('fan')}>{$t("去调整风扇位置")}<ChevronRight/></button>
           {!!affected.length&&<button className="diskLink diskRemove" onClick={()=>{
             const next=withFans(config,selectedFans(config,result).filter(f=>!b.conflicts.includes(f.slot)))
             commit(next,'已拆下占位风扇，其他风扇保留。可用「撤销」恢复。','chassis')
-          }}>拆下占位的 {affected.length} 把风扇</button>}
+          }}>{$t("拆下占位的")} {affected.length} {$t("把风扇")}</button>}
         </div>
       })}
-      {section==='chassis'&&occupied.length>0&&<p className="diskHint">{result.v.chassis?.storage?.note||'兼容两种尺寸的托架一次装一块盘。转接后母位归转接件占用。'}</p>}
-     {section==='rack'&&<button className="diskWide" disabled={adapters.length>=rackLimit} onClick={()=>open({mode:'newCarrier'})}><Plus/>添加转接架或硬盘笼</button>}
-     {split&&<label className="diskWide"><input type="checkbox" checked={!!config.fullM2} onChange={e=>change({...config,fullM2:e.target.checked})}/>{split.position} 全速 · 影响 USB4</label>}
-     <div className="bayTitle"><b>已选扩展盘</b><span>{selected.filter(d=>d.position).length} 已分配</span></div>
-     {selected.length===0&&<p className="diskHint">点空位挑选硬盘，或用「添加硬盘」自动分配。系统盘会预留原位。</p>}
+      {section==='chassis'&&occupied.length>0&&<p className="diskHint">{$t(result.v.chassis?.storage?.note||'兼容两种尺寸的托架一次装一块盘。转接后母位归转接件占用。')}</p>}
+     {section==='rack'&&<button className="diskWide" disabled={adapters.length>=rackLimit} onClick={()=>open({mode:'newCarrier'})}><Plus/>{$t("添加转接架或硬盘笼")}</button>}
+     {split&&<label className="diskWide"><input type="checkbox" checked={!!config.fullM2} onChange={e=>change({...config,fullM2:e.target.checked})}/>{$t(split.position)} {$t("全速 · 影响 USB4")}</label>}
+     <div className="bayTitle"><b>{$t("已选扩展盘")}</b><span>{selected.filter(d=>d.position).length} {$t("已分配")}</span></div>
+     {selected.length===0&&<p className="diskHint">{$t("点空位挑选硬盘，或用「添加硬盘」自动分配。系统盘会预留原位。")}</p>}
      {selected.map(d=><button key={d.key} className="unitLine" data-disk={d.key} data-off={!d.position} onClick={()=>open({unit:d.key})}>
-      <Photo row={d.row} Icon={HardDrive}/><span className="bayRowMain"><b title={labelOf(d)}>{short(labelOf(d),36)}</b><small>{d.reason||[d.label,d.link].filter(Boolean).join(' · ')||'待选位'}</small></span><ChevronRight/>
+      <Photo row={d.row} Icon={HardDrive}/><span className="bayRowMain"><b title={$t(labelOf(d))}>{$t(short(labelOf(d),36))}</b><small>{$t(d.reason||[d.label,d.link].filter(Boolean).join(' · ')||'待选位')}</small></span><ChevronRight/>
      </button>)}
      {!!budget.length&&<div className="diskBudget">
-      <div className="bayTitle"><b>数据与供电</b><span>清单需要 / 已登记</span></div>
-      {budget.map(q=><div key={q.label} data-level={q.level}><span>{q.label}</span><b>{q.used} / {q.max??'待核'}{q.level==='bad'?' · 不足':''}</b></div>)}
+      <div className="bayTitle"><b>{$t("数据与供电")}</b><span>{$t("清单需要 / 已登记")}</span></div>
+      {budget.map(q=><div key={q.label} data-level={q.level}><span>{$t(q.label)}</span><b>{$t(q.used)} / {$t(q.max??'待核')}{$t(q.level==='bad'?' · 不足':'')}</b></div>)}
      </div>}
     </>}
-    {!home&&top&&<div className="diskLead">{top}</div>}
+    {!home&&top&&<div className="diskLead">{$t(top)}</div>}
     {picking&&<>
-      {seat&&!u&&pending.filter(d=>d.row&&compatible(seat,d.row.info)).map(d=><button className="diskWide" key={d.key} onClick={()=>addDisk(d.choice.id,seat,d.key)}><ArrowRightLeft/><span className="bayRowMain"><b>装入已选的 {short(labelOf(d),30)}</b><small>待分配 · {d.key}，不增加数量</small></span></button>)}
-      {opt&&!u&&<button className="diskWide" disabled={adapters.length>=rackLimit} onClick={()=>open({mode:'carrier',seat:seat.id})}><Layers/>改为转接安装<ChevronRight/></button>}
-      <label className="diskFind"><Search/><input aria-label="搜索扩展盘" placeholder="搜索型号、尺寸或接口" value={query} onChange={e=>type(e.target.value)}/></label>
-      {mode==='many'?<p className="diskHint">选一款硬盘，再勾选要安装的空位。已占用的位置会保留。</p>:!seat&&<p className="diskHint">优先分配可用盘位。无适配位置时会保留为待分配。</p>}
+      {seat&&!u&&pending.filter(d=>d.row&&compatible(seat,d.row.info)).map(d=><button className="diskWide" key={d.key} onClick={()=>addDisk(d.choice.id,seat,d.key)}><ArrowRightLeft/><span className="bayRowMain"><b>{$t("装入已选的")} {$t(short(labelOf(d),30))}</b><small>{$t("待分配 ·")} {$t(d.key)}{$t("，不增加数量")}</small></span></button>)}
+      {opt&&!u&&<button className="diskWide" disabled={adapters.length>=rackLimit} onClick={()=>open({mode:'carrier',seat:seat.id})}><Layers/>{$t("改为转接安装")}<ChevronRight/></button>}
+      <label className="diskFind"><Search/><input aria-label={$t("搜索扩展盘")} placeholder={$t("搜索型号、尺寸或接口")} value={query} onChange={e=>type(e.target.value)}/></label>
+      {mode==='many'?<p className="diskHint">{$t("选一款硬盘，再勾选要安装的空位。已占用的位置会保留。")}</p>:!seat&&<p className="diskHint">{$t("优先分配可用盘位。无适配位置时会保留为待分配。")}</p>}
       {options.sort((a,b)=>Number(!!nextChoice(a))-Number(!!nextChoice(b))||Number(!slotsFor(a).length)-Number(!slotsFor(b).length)).map(row=>{
        const free=concurrentBays(slotsFor(row)).length
        const reason=mode==='many'&&!free?'缺少可用盘位':nextChoice(row)
        return <button key={row.id} data-option={row.id} className="unitLine" disabled={!!reason||!u&&all.length>=diskLimit} onClick={()=>mode==='many'?open({mode:'assign',product:row.id}):addDisk(row.id,seat,u?.key)}>
-        <Photo row={row} Icon={HardDrive}/><span className="bayRowMain"><b>{row.name}</b><small>{row.sub}</small>
-         <em>{reason||(!row.product?'规格 · ':'')+(seat?'选用':free?'可选 '+free+' 位':'待分配')}</em></span>
+        <Photo row={row} Icon={HardDrive}/><span className="bayRowMain"><b>{$t(row.name)}</b><small>{$t(row.sub)}</small>
+         <em>{$t(reason||(!row.product?'规格 · ':'')+(seat?'选用':free?'可选 '+free+' 位':'待分配'))}</em></span>
         {!reason&&<Plus/>}
        </button>})}
-      {!options.length&&<p className="diskHint">未找到匹配的硬盘。</p>}
+      {!options.length&&<p className="diskHint">{$t("未找到匹配的硬盘。")}</p>}
     </>}
     {bulk&&<>
-      <div className="diskLead">{bulk.name}</div>
+      <div className="diskLead">{$t(bulk.name)}</div>
       {sections.map(([group,label])=>{
         const bays=slotsFor(bulk).filter(b=>b.group===group)
         if(!bays.length)return null
         const ids=concurrentBays(bays.filter(b=>!b.alternatives?.some(k=>checked.includes(k)))).map(b=>b.id),full=ids.every(id=>checked.includes(id)),rest=checked.filter(id=>!bays.some(b=>b.id===id))
         return <div className="bayGroup" key={group}>
-          <div className="bayTitle"><b>{label}</b><button className="diskLink" disabled={!full&&rest.length+ids.length>max}
-            onClick={()=>toggle(full?rest:rest.concat(ids))}>{full?'取消全选':'全选 '+ids.length+' 个'}</button></div>
+          <div className="bayTitle"><b>{$t(label)}</b><button className="diskLink" disabled={!full&&rest.length+ids.length>max}
+            onClick={()=>toggle(full?rest:rest.concat(ids))}>{$t(full?'取消全选':'全选 '+ids.length+' 个')}</button></div>
           {bays.map(b=>{
              const on=checked.includes(b.id),alternative=bays.find(o=>o.alternatives?.includes(b.id)&&checked.includes(o.id))
              return <label key={b.id} className="bayCheck" data-used={on}><input type="checkbox" checked={on} disabled={!on&&(!!alternative||checked.length>=max)}
                onChange={()=>toggle(on?checked.filter(n=>n!==b.id):[...checked,b.id])}/>
-               <span className="bayRowMain"><b>{pinNames(b)}</b><small>{alternative?'与'+alternative.label+'共用托架':display(b)}</small></span></label>
+               <span className="bayRowMain"><b>{$t(pinNames(b))}</b><small>{$t(alternative?'与'+alternative.label+'共用托架':display(b))}</small></span></label>
           })}
         </div>
       })}
-      {!slotsFor(bulk).length&&<p className="diskHint">没有适配的空位，请返回重新选择。</p>}
+      {!slotsFor(bulk).length&&<p className="diskHint">{$t("没有适配的空位，请返回重新选择。")}</p>}
     </>}
     {u&&!mode&&<>
-     <p className="diskHint">{u.reason||[u.label,u.link].filter(Boolean).join(' · ')||'待选位'} · {u.row?.sub}</p>
-     {u.install&&<p className="diskHint">{u.install}</p>}
-     <button className="diskWide" disabled={!u.row} onClick={()=>open({...screen,mode:'move'})}><ArrowRightLeft/>移动到其他盘位</button>
-     <button className="diskWide" onClick={()=>open({...screen,seat:current?.id,mode:'pick'})}><HardDrive/>更换此盘</button>
-     {u.row&&<button className="diskWide" disabled={all.length>=diskLimit||!slotsFor(u.row).length} onClick={()=>addDisk(u.choice.id)}><Copy/>再加同款 · 可用 {concurrentBays(slotsFor(u.row)).length} 位</button>}
-     {u.row?.product&&<a className="diskLink" href={'#'+u.row.id}>查看图鉴<ArrowUpRight/></a>}
-     <button className="diskWide diskRemove" onClick={()=>commit(reviseDisk(config,u.key,null),'已移除一块扩展盘') }><Trash2/>移除此盘</button>
+     <p className="diskHint">{$t(u.reason||[u.label,u.link].filter(Boolean).join(' · ')||'待选位')} · {$t(u.row?.sub)}</p>
+     {u.install&&<p className="diskHint">{$t(u.install)}</p>}
+     <button className="diskWide" disabled={!u.row} onClick={()=>open({...screen,mode:'move'})}><ArrowRightLeft/>{$t("移动到其他盘位")}</button>
+     <button className="diskWide" onClick={()=>open({...screen,seat:current?.id,mode:'pick'})}><HardDrive/>{$t("更换此盘")}</button>
+     {u.row&&<button className="diskWide" disabled={all.length>=diskLimit||!slotsFor(u.row).length} onClick={()=>addDisk(u.choice.id)}><Copy/>{$t("再加同款 · 可用")} {concurrentBays(slotsFor(u.row)).length} {$t("位")}</button>}
+     {u.row?.product&&<a className="diskLink" href={'#'+u.row.id}>{$t("查看图鉴")}<ArrowUpRight/></a>}
+     <button className="diskWide diskRemove" onClick={()=>commit(reviseDisk(config,u.key,null),'已移除一块扩展盘') }><Trash2/>{$t("移除此盘")}</button>
     </>}
     {moving&&<>
       {sections.map(([group,label])=><React.Fragment key={group}>
-       <div className="bayTitle"><b>{label}</b></div>
+       <div className="bayTitle"><b>{$t(label)}</b></div>
        {positions.filter(p=>p.group===group).map(b=><button key={b.id} className="bayRow" data-move={b.id} disabled={!!b.taken||!!mismatch(b,u.row?.info,u.key)} onClick={()=>addDisk(u.choice.id,b,u.key)}>
-        <span className="bayRowMain"><b>{[b.location,b.label].filter(Boolean).join(' · ')}</b><small>{b.taken===u.key?'当前盘位':b.by||mismatch(b,u.row?.info,u.key)||display(b)}</small></span>{b.taken===u.key?<Check/>:<ChevronRight/>}
+        <span className="bayRowMain"><b>{$t([b.location,b.label].filter(Boolean).join(' · '))}</b><small>{$t(b.taken===u.key?'当前盘位':b.by||mismatch(b,u.row?.info,u.key)||display(b))}</small></span>{b.taken===u.key?<Check/>:<ChevronRight/>}
        </button>)}
-       {!positions.some(p=>p.group===group)&&<p className="diskHint">暂无可用位置</p>}
+       {!positions.some(p=>p.group===group)&&<p className="diskHint">{$t("暂无可用位置")}</p>}
       </React.Fragment>)}
     </>}
     {rack&&!mode&&<>
-     <div className="diskLead">{rack.label}</div><p className="diskHint">{rack.reason||rack.parent} · {rack.spec?.note}</p>
-     {rack.install&&<p className="diskHint">{rack.install}{!rack.spec?.row&&' 按规格预留，转接件底孔和螺钉尚待核实。'}</p>}
+     <div className="diskLead">{$t(rack.label)}</div><p className="diskHint">{$t(rack.reason||rack.parent)} · {$t(rack.spec?.note)}</p>
+     {rack.install&&<p className="diskHint">{$t(rack.install)}{$t(!rack.spec?.row&&' 按规格预留，转接件底孔和螺钉尚待核实。')}</p>}
      {state.banks.filter(b=>b.key===rack.key).map(b=><p key={b.bank} className="diskHint" data-level={b.shortage?'bad':'check'}>
-       {b.label} · {b.drives.length} 盘{b.lanes?' · PCIe ×'+b.lanes+(b.max!=null?' / ×'+b.max:''):''} · {b.shortage?'背板通道不足':'主机端待核'}
+       {$t(b.label)} · {b.drives.length} {$t("盘")}{$t(b.lanes?' · PCIe ×'+b.lanes+(b.max!=null?' / ×'+b.max:''):'')} · {$t(b.shortage?'背板通道不足':'主机端待核')}
      </p>)}
      <div className="bayGroup">{rackBays(rack).map(tile)}</div>
-     <button className="diskWide" onClick={()=>open({...screen,mode:'newCarrier'})}><ArrowRightLeft/>更换母位</button>
-     <button className="diskWide diskRemove" onClick={()=>commit(reviseRack(pinStorage(config,state),rack.key,null),count(rack)?'已拆架，原有硬盘保留在清单中。':'已拆架，原安装位已释放。','rack')}><Trash2/>拆下转接件{count(rack)>0?'，保留 '+count(rack)+' 块盘':''}</button>
+     <button className="diskWide" onClick={()=>open({...screen,mode:'newCarrier'})}><ArrowRightLeft/>{$t("更换母位")}</button>
+     <button className="diskWide diskRemove" onClick={()=>commit(reviseRack(pinStorage(config,state),rack.key,null),count(rack)?'已拆架，原有硬盘保留在清单中。':'已拆架，原安装位已释放。','rack')}><Trash2/>{$t("拆下转接件")}{$t(count(rack)>0?'，保留 '+count(rack)+' 块盘':'')}</button>
     </>}
     {(adding||convert)&&<>
-     <p className="diskHint">{seat?'装入后占用这个位置，子盘位会列在「扩展安装位」。':'先选转接件，再选要占用的机箱盘位。'}请核对固定孔和插头空间。</p>
+     <p className="diskHint">{$t(seat?'装入后占用这个位置，子盘位会列在「扩展安装位」。':'先选转接件，再选要占用的机箱盘位。')}{$t("请核对固定孔和插头空间。")}</p>
      {carriers.filter(r=>!rack||r.id===rack.id).filter(r=>!seat||seat.formats.includes(r.input)).sort((a,b)=>Number(!groups.some(g=>!g.taken&&!rackReason(g,a,positions,rack?.key)))-Number(!groups.some(g=>!g.taken&&!rackReason(g,b,positions,rack?.key)))).map(r=>{
        const bays=(seat?[seat]:groups).filter(b=>b.formats.includes(r.input))
-       return <div className="carrier" key={r.id}><b>{r.name}</b><a href={r.url} rel="noreferrer" target="_blank">{r.model}<ArrowUpRight/></a>
-         <p>{r.note}</p>
-         {!bays.length&&<small>机箱没有已登记的 {r.input}″ 母位</small>}
+       return <div className="carrier" key={r.id}><b>{$t(r.name)}</b><a href={r.url} rel="noreferrer" target="_blank">{$t(r.model)}<ArrowUpRight/></a>
+         <p>{$t(r.note)}</p>
+         {!bays.length&&<small>{$t("机箱没有已登记的")} {$t(r.input)}{$t("″ 母位")}</small>}
          {bays.map(b=>{
            const reason=b.id===rack?.slot&&!rack.reason?'当前位置':rackReason(b,r,positions,rack?.key)
            return <button key={b.id} className="bayRow" data-carrier={r.id} data-parent={b.id} disabled={!!reason}
-             onClick={()=>addRack(r,b)}><span className="bayRowMain"><b>{b.label}</b><small>{reason||'装入此位 · '+bayLabel(b)}</small></span>{!reason&&<Plus/>}</button>
+             onClick={()=>addRack(r,b)}><span className="bayRowMain"><b>{$t(b.label)}</b><small>{$t(reason||'装入此位 · '+bayLabel(b))}</small></span>{!reason&&<Plus/>}</button>
          })}
        </div>
      })}
-     <button className="diskLink" onClick={()=>choose('chassis')}>查看机箱规格<ChevronRight/></button>
+     <button className="diskLink" onClick={()=>choose('chassis')}>{$t("查看机箱规格")}<ChevronRight/></button>
     </>}
    </div>
    {bulk&&<footer className="diskConfirm">
-     {preview?.fit.storage.budget.filter(d=>d.level==='bad').map(d=><div role="status" key={d.label} className="diskWarn"><TriangleAlert/>{d.label}不足 · 需要 {d.used} 个，只有 {d.max} 个</div>)}
-     <button className="diskWide" disabled={!preview} onClick={()=>commit(batch,'已添加 '+checked.length+' 块 '+bulk.name,positions.find(p=>p.id===checked[0])?.group)}><Check/>确认添加 {checked.length} 块</button>
+     {preview?.fit.storage.budget.filter(d=>d.level==='bad').map(d=><div role="status" key={d.label} className="diskWarn"><TriangleAlert/>{$t(d.label)}{$t("不足 · 需要")} {$t(d.used)} {$t("个，只有")} {$t(d.max)} {$t("个")}</div>)}
+     <button className="diskWide" disabled={!preview} onClick={()=>commit(batch,'已添加 '+checked.length+' 块 '+bulk.name,positions.find(p=>p.id===checked[0])?.group)}><Check/>{$t("确认添加")} {checked.length} {$t("块")}</button>
    </footer>}
  </section>
 }

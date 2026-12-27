@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React from 'react'
 import marks from './brands.json'
 import {brandKey} from './brand-key.js'
@@ -15,12 +16,15 @@ export function Vendor({p}){
  // sample status and co-brand credits through to the catalog header.
  const raw=String(p.cn||'')
  const cn=mark?(raw.includes(' × ')?raw.replace(/\s+联名电源$/,''):mark.cn):raw
- const title=[cn,mark&&p._bundle?.scope==='local'?'本机样品':''].filter(Boolean).join(' · ')
+ const brand=$t(p.brand)
+ const label=$t(cn)
+ const caption=label?.startsWith(brand+' · ')?label.slice(brand.length+3):label
+ const title=[caption!==brand?caption:'',mark&&p._bundle?.scope==='local'?$t('本机样品'):''].filter(Boolean).join(' · ')
  return <>
   {src&&failed!==src
    ?<img className={'vendor '+(mark.tone||'mono')} data-vendor={key} width={mark.w} height="28"
-      src={src} alt={p.brand} title={p.brand} onError={()=>fail(src)}/>
-   :<b className="vendorFallback">{p.brand}</b>}
+      src={src} alt={$t(p.brand)} title={$t(p.brand)} onError={()=>fail(src)}/>
+   :<b className="vendorFallback">{$t(p.brand)}</b>}
   {title&&<span className="vendorName" title={title}>{title}</span>}
  </>
 }

@@ -646,4 +646,17 @@ td .specLink svg{flex:none;width:13px;height:13px;color:#7db6ae}
 .live-actions .live-candidate{display:flex;align-items:center;background:#30261de8;border:1px solid #715134;padding:0 11px;border-radius:7px;font-size:12px;color:#ffd093;min-height:32px;text-decoration:none;white-space:nowrap}
 .live-actions .live-candidate:hover{background:#4c3623}
 @media(max-width:700px){.live-actions .live-candidate{position:absolute;right:0;top:44px;padding:0 6px;min-height:28px}.live-actions:has(.live-candidate){position:relative}}
+/* The English inspector and view controls share one row at narrow widths. */
+:lang(en).inspector .tabs{gap:clamp(10px,1.6vw,22px);justify-content:space-between}
+:lang(en).stage .pin span{max-width:min(245px,48vw);text-overflow:ellipsis;overflow:hidden}
+:lang(en).stage .pin:is(.hot,:focus-visible) span{white-space:normal;overflow-wrap:anywhere;text-align:left}
+@media(max-width:760px){
+ :lang(en).stage .stageTop .seg{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+ :lang(en).stage .stageTop .seg button{flex:none;padding-inline:6px}
+ :lang(en).stage .pin span{font-size:11px;padding:5px 8px}
+}
+@media(max-width:370px){
+ :lang(en).inspector .tabs button{font-size:12px}
+ :lang(en).stage .stageTop .seg button{padding-inline:5px;font-size:11px}
+}
 

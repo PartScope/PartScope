@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import {modelJSON} from '@partscope/renderer/remote'
 import React, {useEffect, useMemo, useState, useSyncExternalStore} from 'react'
 import products,{whenCatalogChanges} from '../../../platform/data.js'
@@ -38,25 +39,25 @@ const columns=[['rectify','整流'],['pfc','功率因数校正'],['llc','主变�
 export function PowerModels({models,current,active,part,onChange}){
  const {options,reload}=models
  return <div className="powerModels">
-   <div className="modelHead"><span>同级对照</span>{columns.map(([id,title])=><span key={id}>{title}</span>)}</div>
+   <div className="modelHead"><span>{$t("同级对照")}</span>{columns.map(([id,title])=><span key={id}>{$t(title)}</span>)}</div>
    {options.map(p=>{
      const nodes=p.power?.nodes||[],selected=active===p.id
      const available=!!nodes.length
      const combined=available&&!nodes.some(n=>n.id==='rectify')&&p.power.links.some(l=>l.from==='filter'&&l.to==='pfc')
      return <div className="modelLine" key={p.id} data-model={p.id} data-active={selected}>
-       <button type="button" aria-pressed={selected} onClick={()=>onChange(p.id,part)} disabled={!available} title={p.brand+' '+p.name}>
-         <span><b>{p.name}</b><small>{p.brand}{current.id===p.id?' · 本机':''}</small></span>
+       <button type="button" aria-pressed={selected} onClick={()=>onChange(p.id,part)} disabled={!available} title={$t(p.brand+' '+p.name)}>
+         <span><b>{$t(p.name)}</b><small>{$t(p.brand)}{$t(current.id===p.id?' · 本机':'')}</small></span>
          <ChevronRight/>
        </button>
        {available?columns.map(([id,title])=>{
          if(combined&&id==='rectify')return null
          const cell=nodes.find(n=>n.id===id)
          return <button type="button" key={id} data-col={id} className={id==='pfc'&&combined?'combined':''}
-           aria-label={p.name+' · '+title+' · '+(cell?.label||'未提供')}
+           aria-label={$t(p.name+' · '+title+' · '+(cell?.label||'未提供'))}
            aria-pressed={selected&&part===id} onClick={()=>onChange(p.id,id)} disabled={!cell}>
-           {cell?.label||'—'}
+           {$t(cell?.label||'—')}
          </button>
-       }):<div className="modelPending" role="status">{p.error?<><span>架构资料未载入</span><button onClick={reload}>重试</button></>:'正在读取架构…'}</div>}
+       }):<div className="modelPending" role="status">{$t(p.error?<><span>{$t("架构资料未载入")}</span><button onClick={reload}>{$t("重试")}</button></>:'正在读取架构…')}</div>}
      </div>
    })}
  </div>

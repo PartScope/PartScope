@@ -23,6 +23,7 @@
     "@gltf-transform/functions": "4.5.1",
     "@napi-rs/canvas": "0.1.100",
     "@partscope/fit": "1.0.0",
+    "@partscope/i18n": "1.0.0",
     "@partscope/publisher": "1.0.0",
     "@partscope/renderer": "1.0.0",
     "@partscope/store": "1.0.0",

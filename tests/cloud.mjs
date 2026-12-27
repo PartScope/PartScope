@@ -100,6 +100,7 @@ try {
       { prefix, registryCache },
       { timeout: 15000, polling: 250 },
     )
+    console.log('First visible covers are cached')
     offline = true
     await context.setOffline(true)
     await page.reload({ waitUntil: 'domcontentloaded' })
@@ -107,16 +108,29 @@ try {
       .locator('[data-stage=ready][data-product="' + start.id + '"] canvas')
       .first()
       .waitFor()
-    await page.waitForFunction(
-      (prefix) => {
-        const covers = Array.from(document.images).filter(
-          (image) => image.src.startsWith(prefix) && image.offsetWidth,
-        )
-        return covers.length > 0 && covers.every((image) => image.complete && image.naturalWidth)
-      },
-      prefix,
-      { timeout: 15000 },
+    // Decode the actual offline images. Waiting for the next animation
+    // frame can stall behind a high-detail software WebGL frame on CI.
+    const offlineCovers = await page.evaluate(async (prefix) => {
+      const images = Array.from(document.images).filter(
+        (image) => image.src.startsWith(prefix) && image.offsetWidth,
+      )
+      return Promise.all(
+        images.map(async (image) => {
+          try {
+            await image.decode()
+          } catch {
+            return { url: image.src, width: 0 }
+          }
+          return { url: image.src, width: image.naturalWidth }
+        }),
+      )
+    }, prefix)
+    console.log(
+      'Offline visible thumbnails',
+      offlineCovers.map((i) => i.width),
     )
+    assert.ok(offlineCovers.length > 0)
+    for (const { url, width } of offlineCovers) assert.ok(width > 0, 'Could not decode ' + url)
     await page.screenshot({ path: join(dir, 'offline.png') })
     if (full) {
       let count = 0

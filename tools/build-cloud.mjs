@@ -11,7 +11,7 @@ import { registryURL } from '../packages/renderer/src/remote.js'
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url))
 const out = join(web, 'dist-public')
 const registry = registryURL(
-  process.env.PARTSCOPE_CATALOG || 'https://partscope-models.pages.dev/catalog.json',
+  process.env.PARTSCOPE_CATALOG || 'https://partscope-models.madtom.us/catalog.json',
 )
 const revision = () => {
   const value = process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA

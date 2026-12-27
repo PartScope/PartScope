@@ -228,6 +228,11 @@ export async function projectProduct({dir,p,model,modelUrl,cover,save,trial=fals
   }
  }
  const scene=sceneFor(p,areas,catalog.exterior,item.chassis)
+ // Keep atlas and assembly references on the same bracket datum.
+ if(p.category==='aic'&&info?.shellOff){
+  const {ids,length,note}=info.shellOff
+  scene.shellOff={ids,length,stockLength:info.length,note}
+ }
  // Use the populated side when a module's internal view faces away from the hero.
  if(insideBackFor(p.views))item.insideBack=true
  Object.assign(item,{assembly,scene,detail:areas,study,power})

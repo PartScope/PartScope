@@ -455,7 +455,7 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
         card: card.key,
         location: card.row.name + ' · ' + (card.socket?.id || '未安装'),
         m2: { ...port, name: id, card: card.key },
-        disabled: !card.place ? '请先安装扩展卡' : undefined,
+        disabled: port.disabled || (!card.place ? '请先安装扩展卡' : undefined),
       })
     }
   }

@@ -1163,5 +1163,9 @@
   "{} · ITX": "{0} · ITX",
   "卡长按{}占用 {} mm 计算": "GPU length allows {1} mm for {0}",
   "未扣风扇的卡长余量 {} mm，限高 {} mm。": "Before fans, GPU length clearance is {0} mm and the height limit is {1} mm.",
-  "卡长余量 {} mm，限高 {} mm。": "GPU length clearance is {0} mm and the height limit is {1} mm."
+  "卡长余量 {} mm，限高 {} mm。": "GPU length clearance is {0} mm and the height limit is {1} mm.",
+  "已拆下扩展卡外壳": "Shell removed",
+  "已拆下外壳和盘架，请装回后再安装硬盘": "Refit the shell and drive carriers before installing drives.",
+  "扩展卡拆壳数据不可用": "Missing measurements for the card without its shell",
+  "按带壳状态核对尺寸和安装位。": "Clearance and slot checks use the complete card."
 }

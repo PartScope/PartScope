@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { requireValid, checkBoardRegistration, PackageError } from '@partscope/contract'
-import type { Category } from '@partscope/contract'
+import type { Category, ShellOff } from '@partscope/contract'
 import type { Product } from './inspect.ts'
 const obj = (v: unknown): v is Product => !!v && typeof v === 'object' && !Array.isArray(v)
 const text = (v: unknown) => typeof v === 'string' && v.trim().length > 0
@@ -149,8 +149,182 @@ export function validateFit(info: Product, category: Category, card: Product) {
       requireValid(obj(v.mounts) && obj(v.mounts.gpu) && positive(v.mounts.gpu.slots), '显卡安装基准无效')
   }
 }
+// Shell data is opt-in. Its two disjoint lists must account for all physical
+// owners, including the parts that remain in the assembly model.
+function checkShell(
+  category: Category,
+  card: Product,
+  info: Product,
+  nodes: ReadonlySet<string>,
+  fitNodes?: ReadonlySet<string>,
+  viewer?: Product,
+) {
+  const sceneOf = (v?: Product) => (obj(v?.scene) ? v.scene.shellOff : undefined)
+  const copies = [sceneOf(viewer), sceneOf(card)]
+  requireValid(
+    card.shellOff === undefined && viewer?.shellOff === undefined,
+    'shellOff · 仅允许登记在装机资料和场景中',
+  )
+  if (info.shellOff === undefined && copies.every((copy) => copy === undefined)) return
+  const path = 'rig.info.shellOff'
+  requireValid(
+    category === 'aic' && info.shellOff !== undefined && info.unavailable !== true,
+    path + ' · 缺少扩展卡拆壳登记',
+  )
+  requireValid(nodes.size && card.modelUrl, path + ' · 需要原始 GLB')
+  requireValid(!card.fitUrl || fitNodes, path + ' · 试装模型缺少场景')
+  // assemblySchema validated the closed shape, units, ranges and uniqueness.
+  const off = info.shellOff as ShellOff
+  for (const copy of copies)
+    if (copy !== undefined)
+      requireValid(
+        isDeepStrictEqual(copy, {
+          ids: off.ids,
+          length: off.length,
+          stockLength: info.length,
+          note: off.note,
+        }),
+        'viewer.scene.shellOff · 拆壳声明与装机资料不一致',
+      )
+  const data = viewer?.data ?? card.data
+  requireValid(obj(data) && typeof card.id === 'string', path + ' · 缺少分件目录')
+  const { components, dimensions } = checkComponents(data, card.id)
+  const removed = new Set(off.ids)
+  const kept = new Map(off.keepouts.map((q, i) => [q.id, { q, i }]))
+  const critical = new Set<string>()
+  const protect = (id: unknown) => {
+    if (typeof id === 'string') critical.add(id.toLowerCase())
+  }
+  const brackets = new Set<string>()
+  for (const key of ['drives', 'power', 'storagePorts', 'headers']) {
+    const list = info[key]
+    if (list == null) continue
+    requireValid(Array.isArray(list) && list.every(obj), 'rig.info.' + key + ' · 端口声明无效')
+    for (const r of list) {
+      protect(r.id)
+      protect(r.owner)
+    }
+  }
+  if (obj(info.edge)) {
+    protect(info.edge.id)
+    protect(info.edge.owner)
+  }
+  if (Array.isArray(info.keepouts))
+    for (const box of info.keepouts)
+      if (obj(box) && ['pcb', 'port', 'bracket'].includes(String(box.kind))) protect(box.id)
+  for (const options of [info.brackets, data.brackets])
+    if (obj(options))
+      for (const r of Object.values(options))
+        if (obj(r)) {
+          if (typeof r.id === 'string') brackets.add(r.id)
+          protect(r.id)
+          if (Array.isArray(r.hide)) r.hide.forEach(protect)
+        }
+
+  const byId = new Map(components.map((c) => [c.id, c]))
+  for (const [i, id] of off.ids.entries()) {
+    const c = byId.get(id)
+    const where = path + '.ids.' + i
+    requireValid(c, where + ' · 未登记分件 ' + id)
+    // Board contacts, terminals and the chip thermal stack stay in place.
+    // A detachable plug belongs to the cable, unlike its board receptacle.
+    const fixed =
+      critical.has(id.toLowerCase()) ||
+      /^(?:pcb|card-edge|bracket|core|contacts?|ext-pwr|fan-port)(?:[-_.]|$)/i.test(id) ||
+      ['pcb', 'contact', 'ic', 'passive', 'bracket', 'port'].includes(String(c.kind)) ||
+      (c.kind === 'socket' && !/(?:^|[-_.])plug(?:[-_.]|$)/i.test(id))
+    requireValid(!fixed, where + ' · 不得拆除关键分件 ' + id)
+  }
+  for (const [i, { id }] of off.keepouts.entries())
+    requireValid(byId.has(id), path + '.keepouts.' + i + '.id · 未登记分件 ' + id)
+  for (const [source, rotors] of [
+    ['rig.info', info.rotors],
+    ['viewer.data', data.rotors],
+  ] as const) {
+    if (rotors == null) continue
+    requireValid(Array.isArray(rotors), source + '.rotors · 旋转组件无效')
+    for (const [i, r] of rotors.entries()) {
+      requireValid(
+        obj(r) && Array.isArray(r.ids) && r.ids.length && r.ids.every((id) => byId.has(id)),
+        source + '.rotors.' + i + '.ids · 旋转组件缺少实体',
+      )
+      const hidden = r.ids.filter((id) => removed.has(id)).length
+      requireValid(!hidden || hidden === r.ids.length, path + '.ids · 旋转组件必须整组保留或拆除')
+    }
+  }
+  if (info.fitHidden !== undefined)
+    requireValid(
+      Array.isArray(info.fitHidden) && info.fitHidden.every((id) => removed.has(id)),
+      'rig.info.fitHidden · 不得隐藏拆壳后登记的保留分件',
+    )
+
+  // Dimensions use drawing coordinates (+Y down). Keepouts use the centred
+  // GLB basis in mm (+Y up). Moving the tail cannot move the bracket datum.
+  const { width, height, depth } = dimensions
+  requireValid(
+    typeof width === 'number' &&
+      typeof height === 'number' &&
+      typeof depth === 'number' &&
+      obj(info.edge) &&
+      direction(info.edge.along) &&
+      typeof info.length === 'number',
+    path + ' · 缺少外形或插槽基准',
+  )
+  const along = info.edge.along
+  const limits = [width, height, depth]
+  const tolerance = 0.001 // mm, accommodates independently rounded drawing and GLB bounds
+  let stockTail = -Infinity,
+    bareTail = -Infinity,
+    nose = Infinity
+  for (const c of components) {
+    const { id, size } = c,
+      entry = kept.get(id)
+    requireValid(nodes.has(id), path + ' · 原始 GLB 缺少实体 ' + id)
+    if (fitNodes) requireValid(fitNodes.has(id), path + ' · 试装模型缺少实体 ' + id)
+    requireValid(removed.has(id) || entry, path + '.keepouts · 保留分件缺少包围盒 ' + id)
+    const center = [c.center[0]! - width / 2, height / 2 - c.center[1]!, c.center[2]!]
+    let projection = 0,
+      radius = 0
+    for (const [j, p] of center.entries()) {
+      const half = size[j]! / 2
+      requireValid(Math.abs(p) + half <= limits[j]! / 2 + tolerance, path + ' · 分件超出外形 ' + id)
+      if (entry) {
+        const { q, i } = entry
+        requireValid(
+          Math.abs(q.min[j]! - (p - half)) <= tolerance && Math.abs(q.max[j]! - (p + half)) <= tolerance,
+          path + '.keepouts.' + i + ' · 包围盒与实体不符 ' + id,
+        )
+      }
+      projection += p * along[j]!
+      radius += half * Math.abs(along[j]!)
+    }
+    stockTail = Math.max(stockTail, projection + radius)
+    nose = Math.min(nose, projection - radius)
+    if (entry) bareTail = Math.max(bareTail, projection + radius)
+  }
+  requireValid(
+    info.length <= stockTail - nose + tolerance &&
+      Math.abs(info.length - stockTail + bareTail - off.length) <= tolerance,
+    path + '.length · 拆壳长度与保留分件卡尾不符',
+  )
+  // Independently measured sweeps may coincide numerically. A reported
+  // obstacle must still exist in the selected geometry.
+  for (const table of ['boardChecks', 'lowProfileChecks'] as const) {
+    const checks = off[table]
+    if (!checks) continue
+    for (const [key, board] of Object.entries(checks))
+      for (const [slot, trial] of Object.entries(board)) {
+        for (const [i, hit] of (trial.interference || []).entries())
+          requireValid(
+            kept.has(hit.key) || brackets.has(hit.key),
+            path + '.' + table + '.' + key + '.' + slot + '.interference.' + i + '.key · 未保留 ' + hit.key,
+          )
+      }
+  }
+}
+
 // Declared moving parts must survive both mesh exports and the public
-// component index. A missing fit file is fine: the full GLB is the fallback.
+// component index. The full GLB remains the fallback if no fit file is declared.
 export async function validateRegistration(
   category: Category,
   card: Product,
@@ -160,6 +334,7 @@ export async function validateRegistration(
   fitNodes?: ReadonlySet<string>,
   viewer?: Product,
 ) {
+  checkShell(category, card, info, nodes, fitNodes, viewer)
   const owners = () => {
     const data = viewer?.data ?? card.data
     const entries = obj(data) && Array.isArray(data.components) ? data.components : undefined

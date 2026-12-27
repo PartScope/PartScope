@@ -130,7 +130,7 @@ async function validateFit(bytes){
 // Exporters must retain the owner IDs that the installed view can hide.
 export function removableOwners(info){
  const owners=new Set([
-  ...(info?.extension?.members||[]),...(info?.coolerClips||[]),
+  ...(info?.extension?.members||[]),...(info?.coolerClips||[]),...(info?.shellOff?.ids||[]),
   ...(info?.expansionSlots||[]).flatMap(s=>s.coverParts||[])
  ])
  // Different faces may use the same slot number. Keep the physical IDs.
@@ -195,7 +195,7 @@ export async function buildFitAsset(bytes,kind,profile,removable=[],data){
     primitives++
    }
   })
-  const mounted=kind==='chassis'?removableOwners(profile):[...(profile?.fixedParts||[]),...(profile?.fanParts||[]),...(profile?.clipParts||[]),...(profile?.fitHidden||[]),...(profile?.trays||[]).flatMap(tray=>tray.hide||[]),...(profile?.radiator?.parts||[]),...(profile?.rotors||[]).flatMap(q=>q.ids)]
+  const mounted=kind==='chassis'?removableOwners(profile):[...(profile?.fixedParts||[]),...(profile?.fanParts||[]),...(profile?.clipParts||[]),...(profile?.fitHidden||[]),...(profile?.shellOff?.ids||[]),...(profile?.trays||[]).flatMap(tray=>tray.hide||[]),...(profile?.radiator?.parts||[]),...(profile?.rotors||[]).flatMap(q=>q.ids)]
   for(const key of mounted)if(!ids.has(key))throw Error('Missing removable part '+key)
   for(const key of rotating)if(!ids.has(key))throw Error('Missing rotating part '+key)
   if(kind==='chassis'&&(profile?.profiles||profile?.layout==='bkb')){

@@ -8,6 +8,7 @@ export function cardList(c) {
   if (!Array.isArray(c?.cards)) return result
   for (const item of c.cards.slice(0, 16)) {
     const [key, id, slot] = Array.isArray(item) ? item : [item?.key, item?.id, item?.slot]
+    const bare = Array.isArray(item) ? item[3] === 1 : item?.bare === true
     if (
       typeof id !== 'string' ||
       !/^[a-z0-9_-]{1,96}$/i.test(id) ||
@@ -16,7 +17,7 @@ export function cardList(c) {
       continue
     let n = 1
     while (result.some((c) => c.key === 'c' + n)) n++
-    result.push({ key: key || 'c' + n, id, ...(token(slot) ? { slot } : {}) })
+    result.push({ key: key || 'c' + n, id, ...(token(slot) ? { slot } : {}), ...(bare ? { bare } : {}) })
   }
   return result
 }
@@ -42,11 +43,107 @@ export function reviseCard(c, key, item) {
   return next
 }
 export function packCards(c) {
-  if (c.cards) c.cards = c.cards.map((i) => (i.slot ? [i.key, i.id, i.slot] : [i.key, i.id]))
+  if (c.cards)
+    c.cards = c.cards.map((i) =>
+      i.bare === true ? [i.key, i.id, i.slot ?? null, 1] : i.slot ? [i.key, i.id, i.slot] : [i.key, i.id],
+    )
   return c
 }
 const isVec = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite)
 const count = (n, max) => Number.isInteger(n) && n > 0 && n <= max
+const millimetres = (n) => (Number.isFinite(n) ? +n.toFixed(2) : n)
+
+// A shell change is local to one card instance. Keep the source mesh, edge
+// datum and bracket reference fixed. Old insertion trials and keepouts are
+// specific to the assembled housing and cannot describe the exposed board.
+export function cardInfo(info, bare) {
+  const off = info?.shellOff
+  if (
+    bare !== true ||
+    !off ||
+    info.unavailable === true ||
+    !Number.isFinite(info.length) ||
+    !Array.isArray(off.ids) ||
+    !off.ids.length ||
+    !off.ids.every(token) ||
+    !Number.isFinite(off.length) ||
+    off.length <= 0 ||
+    off.length > info.length ||
+    typeof off.note !== 'string' ||
+    !off.note.trim() ||
+    !Array.isArray(off.keepouts) ||
+    !off.keepouts.length
+  )
+    return info
+  const disabled = off.disabledDrives === undefined ? [] : off.disabledDrives
+  if (
+    !Array.isArray(disabled) ||
+    disabled.length !== new Set(disabled).size ||
+    disabled.some((id) => !token(id) || !Array.isArray(info.drives) || !info.drives.some((d) => d?.id === id))
+  )
+    return info
+  const hidden = new Set(off.ids.map((id) => id.toLowerCase()))
+  const removed = (id) => typeof id === 'string' && hidden.has(id.toLowerCase())
+  if (
+    hidden.size !== off.ids.length ||
+    ['pcb', 'card-edge', 'bracket', 'fan-port'].some(removed) ||
+    removed(info.edge?.id) ||
+    removed(info.edge?.owner) ||
+    [info.power, info.storagePorts, info.drives, info.headers].some(
+      (ports) => ports && (!Array.isArray(ports) || ports.some((p) => removed(p?.id) || removed(p?.owner))),
+    ) ||
+    Object.values(info.brackets || {}).some(
+      (b) => removed(b?.id) || (Array.isArray(b?.hide) && b.hide.some(removed)),
+    ) ||
+    (info.rotors &&
+      (!Array.isArray(info.rotors) ||
+        info.rotors.some((r) => !Array.isArray(r?.ids) || (r.ids.some(removed) && !r.ids.every(removed))))) ||
+    !off.keepouts.every(
+      (p) =>
+        token(p?.id) && !removed(p.id) && isVec(p.min) && isVec(p.max) && p.min.every((v, i) => v < p.max[i]),
+    ) ||
+    new Set(off.keepouts.map((p) => p.id.toLowerCase())).size !== off.keepouts.length
+  )
+    return info
+  return {
+    ...info,
+    length: off.length,
+    fitHidden: [...new Set([...(info.fitHidden || []), ...off.ids])],
+    keepouts: off.keepouts,
+    boardChecks: off.boardChecks,
+    lowProfileChecks: off.lowProfileChecks,
+    hostNote: off.note,
+    rotors: info.rotors?.filter((r) => !r.ids.some(removed)),
+    drives: info.drives?.map((d) =>
+      disabled.includes(d.id) ? { ...d, disabled: '已拆下外壳和盘架，请装回后再安装硬盘' } : d,
+    ),
+  }
+}
+
+export function cardSummary(info) {
+  return [
+    info.mechanical && 'PCIe ×' + info.mechanical + ' 机械',
+    slotCount(info) + ' 挡',
+    info.length && '长 ' + millimetres(info.length) + ' mm',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+// Older packages identify the replacement profile by its map key alone.
+function bracketFor(info, wanted) {
+  const b = info?.brackets?.[wanted]
+  if (
+    wanted &&
+    info.profile !== wanted &&
+    token(b?.id) &&
+    (b.profile == null || b.profile === wanted) &&
+    Array.isArray(b.hide) &&
+    b.hide.length &&
+    b.hide.every(token)
+  )
+    return b
+}
 // A board can expose fewer electrical lanes than its socket accepts.
 // Place a short card by the common PCIe datum, never by its visual centre.
 export function sockets(board) {
@@ -116,34 +213,50 @@ export function slotCovers(slots, plan) {
   if (plan.gpu?.length && primary) used.add(primary.id)
   return [...new Set(slots.filter((s) => used.has(s.id)).flatMap((s) => s.coverParts || []))]
 }
+// A folded lip can clear the bottom edge of a short board but strike a
+// taller PCB. Use the plate that will actually be installed, even on a
+// bench. Legacy packages carry just one undifferentiated trial table.
+export function cardTrial(s, info, state) {
+  const wanted = state.bracketProfile
+  const plate = bracketFor(info, wanted) ? wanted : info?.profile
+  const checks =
+    plate === 'low' && info?.lowProfileChecks !== undefined ? info.lowProfileChecks : info?.boardChecks
+  return checks?.[state.boardKey]?.[s.id]
+}
 const travelAt = (s, info, state) =>
-  insertionDepth(s.seat?.engagement, s.seat?.at?.[2], info?.boardChecks?.[state.boardKey]?.[s.id])
+  insertionDepth(s.seat?.engagement, s.seat?.at?.[2], cardTrial(s, info, state))
 function obstruction(s, info, state) {
-  const names = info?.boardChecks?.[state.boardKey]?.[s.id]?.obstacles
+  const names = cardTrial(s, info, state)?.obstacles
   return names?.length ? '，与 ' + names.slice(0, 3).join('、') + ' 干涉' : ''
 }
-export function cardConflict(s, info, layout, key) {
+function blockerAt(s, info, layout, key) {
   if (!info) return '缺少扩展卡规格'
   if (!s) return '需要已登记的主板插槽'
   if (s.disabled) return s.disabled
   if (s.mechanical < info.mechanical && !s.open) return '插槽仅容纳 ×' + s.mechanical + ' 金手指'
   const n = slotCount(info)
   if (s.position + n - 1 > layout.capacity) return '超出机箱挡片位'
-  if (layout.lowProfile && info.profile === 'full' && !info.brackets?.low) return '机箱仅支持半高挡板'
+  if (layout.lowProfile && info.profile !== 'low' && !bracketFor(info, 'low')) return '机箱仅支持半高挡板'
   const length = info.length ?? info.size?.[0]
   if (length > layout.maxLength)
-    return '扩展卡长 ' + length + ' mm，当前扩展区限长 ' + layout.maxLength + ' mm'
+    return '扩展卡长 ' + millimetres(length) + ' mm，当前扩展区限长 ' + millimetres(layout.maxLength) + ' mm'
   for (let i = s.position; i < s.position + n; i++) {
     const conflict = layout.occupied.find((e) => e.side === s.side && e.position === i && e.key !== key)
-    if (conflict) return '第 ' + i + ' 挡已由' + conflict.name + '占用'
+    if (conflict) return conflict
   }
   if (travelAt(s, info, layout)?.blocked) return '有效插入行程内无空位' + obstruction(s, info, layout)
+}
+function conflictText(blocker) {
+  return blocker?.key ? '第 ' + blocker.position + ' 挡已由' + blocker.name + '占用' : blocker
+}
+export function cardConflict(s, info, layout, key) {
+  return conflictText(blockerAt(s, info, layout, key))
 }
 function unavailableSlot(slots, info, state) {
   // Rear PEG and front expansion windows can share number 1. Explain the
   // front bank's actual limit when it is the only place an add-in card can go.
   const front = slots.filter((s) => !s.disabled)
-  const reasons = new Set((front.length ? front : slots).map((s) => cardConflict(s, info, state)))
+  const reasons = new Set((front.length ? front : slots).map((s) => blockerAt(s, info, state)))
   if (reasons.size === 1) return [...reasons][0]
   return '没有可用的 PCIe 插槽或挡片位'
 }
@@ -158,13 +271,15 @@ export function expansionLayout({ index, config, v, rows, add }) {
     for (const slot of slots) if (!slot.side) slot.disabled = '此布局没有正面扩展卡挡片位'
   if (v.chassis && !riser && rearBoard !== !!rear)
     for (const slot of slots) slot.disabled = '主板与机箱布局不匹配'
+  const lowProfile = rear ? rear.frontLowProfile : mount?.lowProfile
   const state = {
     boardKey: rows.board?.id + '@' + rows.board?.product?._bundle?.version,
     slots,
     cards: [],
     occupied: [],
     capacity: rear ? rear.frontSlots : mount?.slots,
-    lowProfile: rear ? rear.frontLowProfile : mount?.lowProfile,
+    lowProfile,
+    bracketProfile: mount ? (lowProfile ? 'low' : 'full') : undefined,
     maxLength: rear ? rear.frontMaxLength : v.chassis?.maxGpu,
   }
   const claim = (key, name, pos, n) => {
@@ -186,8 +301,10 @@ export function expansionLayout({ index, config, v, rows, add }) {
   const choices = cardList(config)
   for (const item of choices.slice().sort((a, b) => Number(!!b.slot) - Number(!!a.slot))) {
     const found = index.lookup.get(item.id),
-      row = found?.role === 'aic' ? found : null,
-      info = row?.info
+      source = found?.role === 'aic' ? found : null,
+      info = cardInfo(source?.info, item.bare),
+      bare = info !== source?.info,
+      row = bare ? { ...source, info, sub: cardSummary(info) } : source
     const slot = item.slot
       ? slots.find((s) => s.id === item.slot)
       : slots
@@ -199,17 +316,19 @@ export function expansionLayout({ index, config, v, rows, add }) {
               a.mechanical - b.mechanical,
           )[0]
     const c = { ...item, row }
+    if (!bare) delete c.bare
     state.cards.push(c)
-    const issue = (level, title, detail) =>
+    const issue = (level, title, detail, gpuConflict = false) =>
       add(
         level,
-        ['aic', 'board', 'chassis', ...(v.gpu ? ['gpu'] : [])],
+        ['aic', 'board', 'chassis', ...(gpuConflict ? ['gpu'] : [])],
         title,
         detail,
         row?.url || rows.board?.url,
         'aic',
       )
-    const reason =
+    if (item.bare && row && !bare) issue('check', '扩展卡拆壳数据不可用', '按带壳状态核对尺寸和安装位。')
+    const blocker =
       item.slot === 'pending'
         ? '尚未选择 PCIe 插槽'
         : !row
@@ -222,13 +341,17 @@ export function expansionLayout({ index, config, v, rows, add }) {
                 ? rear && !rear.frontSlots
                   ? '此布局没有正面扩展卡挡片位'
                   : unavailableSlot(slots, info, state)
-                : cardConflict(slot, info, state)
-    if (reason) {
+                : blockerAt(slot, info, state)
+    if (blocker) {
+      const reason = conflictText(blocker)
       c.reason = reason
+      // Only a shared opening can implicate a GPU. A rear card and an
+      // independent low-profile card may both use window number one.
       issue(
         !row || !slots.length ? 'check' : 'bad',
         (row?.name || item.id) + ' · 待安装',
         reason + '。请核对插槽规格、显卡厚度和机箱挡片。',
+        blocker.key === 'gpu',
       )
       continue
     }
@@ -246,8 +369,8 @@ export function expansionLayout({ index, config, v, rows, add }) {
     )
       issue('check', slot.id + ' · 仅占位', '缺少安装基准，保留插槽和挡片，不显示悬空的卡。')
     else c.place = true
-    const wanted = mount && (state.lowProfile ? 'low' : 'full')
-    c.bracket = (wanted && info.brackets?.[wanted]) || null
+    const wanted = state.bracketProfile
+    c.bracket = bracketFor(info, wanted) || null
     if (c.bracket)
       issue(
         c.bracket.evidenceKind === 'design' ? 'check' : 'note',
@@ -349,7 +472,7 @@ export function reconcileExpansion(fit, used, add) {
       : '主板通道数待核对'
     issue(
       special || !s.lanes ? 'check' : restricted ? 'warn' : 'note',
-      row.name + ' · ' + s.id,
+      row.name + ' · ' + s.id + (c.bare ? ' · 已拆下扩展卡外壳' : ''),
       c.link + '。' + (restricted ? '通道数少于卡端需求。' : '') + notice,
     )
   }
@@ -362,6 +485,7 @@ export function exportCards(fit) {
     brand: c.row?.brand,
     version: c.row?.product?._bundle?.version,
     instance: c.key,
+    ...(c.bare ? { bare: true } : {}),
     quantity: 1,
     slot: c.socket?.id,
     requested: c.slot,

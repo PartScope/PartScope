@@ -1,3 +1,4 @@
+import { shellView } from './shell-view.js'
 import { canIsolate, isolatedPackage } from '../studio/preview-host.js'
 import { assemblyProfile } from './assembly-profile.js'
 import { partGroups, hiddenOwners, hiddenLabels, pickedPart } from '../part-visibility.js'
@@ -291,6 +292,9 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
   const def = p.scene || (p.assembly ? assemblyProfile(p) : profileFor(p)),
     host = root.querySelector('.packageHost')
   const parts = new Map(p.data.components.map((q) => [q.id, q]))
+  const hasShell = root.hasAttribute('data-shell-off')
+  let shellOff = !!state.shellHidden,
+    orbit
   const groups = partGroups(def, p.data.components)
   let hiddenKey = '',
     omitted = new Set(),
@@ -332,7 +336,9 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
       .filter((m) => m.i >= 0)
   let labels = markers()
   const match = (hit) =>
-    chassis?.pose.hidden.has(hit?.id) ? -1 : pickedPart(groups, def.pick, hidden, hit?.id)
+    chassis?.pose.hidden.has(hit?.id) || state.shellHidden?.has(hit?.id)
+      ? -1
+      : pickedPart(groups, def.pick, hidden, hit?.id)
   let shape = '',
     fx = '',
     layoutKey = '',
@@ -369,11 +375,16 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
       fallback: threadFallback,
     })
   } else stage = mountStage(host, source, p.data, status, { pick: selected, hover, casePose })
+  // A shared link may start with the shell off. Queue the same mask before
+  // the first GLB frame, including while an offscreen canvas is loading.
+  const readPlan = () => shellView(placement(root, chassis?.def || def, state, parts), state.shellHidden)
+  if (state.shellHidden) stage.arrange({ ...readPlan(), plate: state.plate, instant: true })
   const canvas = host.querySelector('canvas')
   canvas.tabIndex = 0
   canvas.setAttribute('role', 'img')
   canvas.setAttribute('aria-label', p.name + ' 交互模型。方向键旋转，加减缩放，Home 复位。')
   function overlay(project, w, h, direction, world) {
+    if (hasShell) orbit = direction.toArray(orbit)
     if (state.tracking) projectLanes(root, null, state.plan, project)
     if (state.groupMode) footprintLayer(root, def, parts, state, project, omitted)
     if (def.parts[state.selected]?.kind === 'mounts') {
@@ -433,6 +444,8 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
         !omitted.has(owner || part) &&
         !hidden.has(i) &&
         !state.insertHidden?.includes(owner || part) &&
+        !state.shellHidden?.has(owner || part) &&
+        !state.shellHidden?.has(part) &&
         !state.bare &&
         pt[0] > 12 &&
         pt[1] > 22 &&
@@ -546,7 +559,7 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
           ? [desk.offsetWidth + 28, 0, 10, 0]
           : [10, 0, desk.offsetWidth + 28, 0]
       : null
-    const tool = chassis && root.querySelector('.stageTop')
+    const tool = (chassis || hasShell) && root.querySelector('.stageTop')
     const dock = chassis && root.querySelector('.coolingDock')
     const topInset = tool ? tool.offsetTop + tool.offsetHeight + 6 : 0
     const lowInset = dock ? root.clientHeight - dock.offsetTop + 6 : 0
@@ -565,11 +578,18 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
       root.querySelector('.tip:not(.hovered),.groupGuide')?.offsetHeight,
     ].join('|')
     const viewChanged = shape !== next
-    if (viewChanged || layoutKey !== k || force) {
-      const plan = placement(root, chassis?.def || def, state, parts)
+    const shellChanged = shellOff !== !!state.shellHidden
+    if (viewChanged || layoutKey !== k || force || shellChanged) {
+      const plan = readPlan()
+      // A card can grow past the old crop when the shell is put back. Refit
+      // its new bounds along the user's viewing direction, also in a worker.
+      if (shellChanged && !viewChanged && !force && orbit) plan.direction = orbit.slice()
+      shellOff = !!state.shellHidden
+      if (hasShell && root.clientWidth < 550 && state.selected < 0)
+        plan.padding[2] = Math.max(plan.padding[2], (root.querySelector('.cam')?.offsetWidth || 0) + 12)
+      if (tool) plan.padding[1] = Math.max(plan.padding[1], Math.min(root.clientHeight * 0.38, topInset))
       if (chassis) {
         if (profileChanged) plan.casePose = chassis.pose
-        plan.padding[1] = Math.max(plan.padding[1], Math.min(root.clientHeight * 0.38, topInset))
         plan.padding[3] = Math.max(plan.padding[3], Math.min(root.clientHeight * 0.32, lowInset))
       }
       if (inset) plan.padding = inset.map((n, i) => Math.max(n, plan.padding?.[i] || 0))
@@ -583,8 +603,8 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
         ...plan,
         plate: state.plate,
         ...(state.selector ? { offset: state.selector } : {}),
-        instant: instant || !viewChanged || force || profileChanged,
-        stay: keep && (!profileChanged || (state.selected < 0 && !state.explode)),
+        instant: instant || !viewChanged || force || profileChanged || shellChanged,
+        stay: keep && !shellChanged && (!profileChanged || (state.selected < 0 && !state.explode)),
       })
     }
     const settings = {

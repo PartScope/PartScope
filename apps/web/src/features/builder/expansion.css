@@ -14,3 +14,16 @@
 .xDevices .xCaution{color:var(--disk-hot)}
 .xDevices .diskHint:empty{display:none}
 .xDevices .bayRowMain>em{font-size:11px;color:var(--disk-muted);font-style:normal}
+.xDevices .xShell{margin:12px 0;padding-bottom:2px}
+.xShellHead,.xShellModes button span{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.xShellHead{font-size:13px;margin-bottom:7px;flex-wrap:wrap}
+.xShellHead small,.xShellModes small{color:var(--disk-muted);font-variant-numeric:tabular-nums;font-size:12px}
+.xShellModes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.xDevices .xShellModes button{min-width:0;grid-template-columns:minmax(0,1fr);border-radius:7px;border:1px solid var(--disk-border);background:#131b23;display:grid;gap:5px;align-content:start;color:inherit;padding:10px;text-align:start;font:inherit;font-size:13px}
+.xShellModes button svg{flex:none}
+.xShellModes button:is(:hover,:focus-visible){border-color:var(--accent)}
+.xShellModes button[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 65%,transparent);background:color-mix(in srgb,var(--accent) 10%,#111b21);color:var(--accent)}
+.xDevices .bayRowMain .xBareBadge{color:var(--accent);font-variant-numeric:tabular-nums}
+.xDevices .xShellModes button span{line-height:1.35;align-self:stretch}
+.xDevices .xCardBays{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--disk-border);color:var(--disk-muted);font-size:12px}
+.xDevices .xCardBays svg{flex:none;width:15px;height:15px}

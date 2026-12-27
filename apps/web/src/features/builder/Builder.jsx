@@ -143,7 +143,7 @@ export default function Builder({products,route,revision,notify,trial=false}){
    const finish=option?.id!==row.product?.rig?.finishes?.default?option?.id:undefined
    const k=row.role==='drive'&&config.drive?'second':row.role
    if(k==='aic'){
-     change(reviseCard(config,null,{id:tab}));choose(k)
+     change(reviseCard(config,null,{id:tab,...(route.bare?{bare:true}:{})}));choose(k)
    }else if(k==='bay'){
      const state=result.fit.storage,r=state.catalog.find(s=>s.id===tab)
      const open=state.positions.find(s=>s.group==='chassis'&&!rackReason(s,r,state.positions))
@@ -297,7 +297,7 @@ export default function Builder({products,route,revision,notify,trial=false}){
      const Icon=icons[k]
      return <button key={k} title={$t(issue?.label||(k==='fan'&&fanSummary)||(k==='second'&&diskSummary)||row?.name||title[k])} data-component={k} onClick={()=>choose(k)} aria-pressed={k===active&&!check} className={'fitRow '+(row?'filled ':'')+(issue?.level==='bad'?'isProblem':'')}>
       <Photo row={row} Icon={Icon}/>
-      <span className="fitMeta"><small>{$t(k==='fan'&&fanCount===1&&fit.case?.swapFan?'CPU 下置风扇':title[k])}{$t(['cooler','gpu'].includes(k)&&result.v[k]?.changedFans?' · 自定义风扇':'')}{extras[k]?.length?' × '+extras[k].length:''}{$t(row&&k==='board'&&fit.extension?.omitted?' · 未装竖卡':'')}{$t(row&&k==='memory'?' × '+fit.count:k==='fan'&&fanCount?' × '+fanCount:k==='second'&&diskCount?' × '+diskCount:'')}{$t(k==='second'&&diskCount>1?' · '+extensions.filter(u=>u.position).length+' 已分配':fit[k]?.slot?' · '+fit[k].slot.name:'')}</small>
+      <span className="fitMeta"><small>{$t(k==='fan'&&fanCount===1&&fit.case?.swapFan?'CPU 下置风扇':title[k])}{$t(['cooler','gpu'].includes(k)&&result.v[k]?.changedFans?' · 自定义风扇':'')}{extras[k]?.length?' × '+extras[k].length:''}{k==='aic'&&extras.aic.length===1&&instance?.bare&&<> · {$t('已拆壳')}</>}{$t(row&&k==='board'&&fit.extension?.omitted?' · 未装竖卡':'')}{$t(row&&k==='memory'?' × '+fit.count:k==='fan'&&fanCount?' × '+fanCount:k==='second'&&diskCount?' × '+diskCount:'')}{$t(k==='second'&&diskCount>1?' · '+extensions.filter(u=>u.position).length+' 已分配':fit[k]?.slot?' · '+fit[k].slot.name:'')}</small>
        <strong title={$t(k==='fan'&&multi?fanSummary:k==='second'&&diskSummary||undefined)}>{$t(k==='second'&&(diskSummary||(!diskCount&&fit.storage.adapters.length?'转接件 × '+fit.storage.adapters.length:null))||k==='fan'&&fanSummary||row?.name||(instance?'未载入 · '+instance.id:null)||(config[k]?'未安装 · '+config[k]:result.missing.includes(k)?'挑选'+title[k]:'可选配'))}</strong>
       </span>{issue?.level==='bad'?<AlertCircle/>:row?<ChevronRight/>:<Plus/>}
      </button>

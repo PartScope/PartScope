@@ -1,0 +1,426 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+const fit = (name: string) => import('@partscope/fit/' + name)
+const { cardInfo, cardList, cardSummary, cardConflict, reviseCard, exportCards, packCards } =
+  await fit('expansion')
+const { evaluate, sanitize, encode, decode } = await fit('selection')
+const { exportDrives } = await fit('storage')
+const { plan } = await fit('placement')
+const { routingSpace, powerLines } = await fit('routing')
+const along = [1, 0, 0],
+  up = [0, 1, 0]
+const solid = (id: string) => ({ id, label: id, min: [-20, -20, -2], max: [20, 20, 1] })
+const stock = { key: 'c1', id: 'aic', slot: 'AUX' }
+const bare = { ...stock, bare: true }
+const obstacle = { 'board@1': { AUX: { windows: [], obstacles: ['case-wall'] } } }
+
+function fixture(rear = true) {
+  const peg = { id: 'PEG', position: 1, primary: true, mechanical: 16, lanes: 16 }
+  const aux = { id: 'AUX', position: rear ? 1 : 2, mechanical: 4, lanes: 4, gen: 4 }
+  const board = {
+    w: 170,
+    h: 170,
+    shape: 'Mini-ITX',
+    peg: 'PEG',
+    gen: 5,
+    ...(rear ? { pegMount: { kind: 'rear-direct', along, up: [0, -1, 0] } } : {}),
+    expansionSlots: [peg, aux],
+    rules: {
+      frame: {
+        seats: {
+          PEG: { at: [87, 10, -12] },
+          AUX: { at: [62.05, 162.4, 3.4], axis: along, engagement: { range: [3, 5] } },
+        },
+      },
+    },
+  }
+  const front = {
+    at: [97, 100, -6],
+    along,
+    up: [0, -1, 0],
+    frontSlots: 2,
+    frontCovers: [['front1'], ['front2']],
+    frontLowProfile: true,
+    frontMaxLength: 205,
+  }
+  const chassis = {
+    layout: rear ? 'bkb' : 'direct',
+    size: [300, 260, 220],
+    center: [120, 0, 0],
+    formats: ['Mini-ITX'],
+    maxGpu: 260,
+    gpuH: 133,
+    gpuD: 54,
+    maxAir: 100,
+    power: ['SFX'],
+    maxPsu: 140,
+    fanSizes: [60],
+    groups: { sideBracket: [] },
+    mounts: {
+      board: { at: [10, 110, 6], holes: [[10, 110, 4.4]] },
+      gpu: {
+        at: [8, 100, -3],
+        slots: 2,
+        covers: [['rear1'], ['rear2']],
+        ...(rear ? { rearDirect: front } : {}),
+      },
+      fans: [],
+      psu: { at: [20, 50, -25], into: along, across: [0, 0, 1] },
+    },
+  }
+  const shaft = (id: string) => ({ ids: [id], axis: up, center: [0, 0, 0] })
+  const shellOff = {
+    ids: ['housing', 'blower', 'impeller', 'carrier-1', 'carrier-2', 'carrier-3', 'carrier-4'],
+    length: 175.93843,
+    keepouts: [solid('pcb'), solid('ext-pwr')],
+    note: 'Check passive cooling and USB power',
+    disabledDrives: ['m2-1', 'm2-2', 'm2-3', 'm2-4'],
+  }
+  const aic = {
+    mechanical: 4,
+    lanes: 4,
+    slots: 1,
+    profile: 'low',
+    length: 238.02,
+    edge: { at: [-24.743, -33.87438, -5.58582], atBySlot: { 4: [-49.743, -33.87438, -5.58582] }, along, up },
+    brackets: {
+      full: { id: 'bracket-full', profile: 'full', label: 'Full-height', detail: 'Swap', hide: ['bracket'] },
+    },
+    keepouts: [solid('pcb'), solid('housing'), solid('blower')],
+    fitHidden: ['shipping-clip'],
+    rotors: [shaft('impeller'), shaft('other')],
+    hostNote: 'stock housing',
+    power: [
+      {
+        id: 'ext-pwr',
+        type: 'pcie6',
+        pins: 6,
+        requiredFor: ['usb'],
+        source: 'https://example.test/manual',
+        at: [-80.56116, 17.375, 0.18335],
+        out: up,
+        up: [0, 0, 1],
+      },
+    ],
+    drives: [1, 2, 3, 4].map((i) => ({
+      id: 'm2-' + i,
+      label: 'M.2 ' + i,
+      formats: [2280],
+      width: 4,
+      gen: 4,
+      at: [40, 10 * i, -4],
+      along,
+      normal: [0, 0, 1],
+    })),
+    shellOff,
+  }
+  const gpu = { size: [172, 123, 42], slots: 2, gen: 4, lanes: 16, edge: { tip: [-10, -60, -5] } }
+  const specs = { board, chassis, aic, gpu, drive: { form: 'M.2', format: 2280, gen: 4 } }
+  const assets = {
+    board: {
+      data: {
+        dimensions: { width: 170, height: 170 },
+        components: [
+          { id: 'PCB', center: [85, 85, -0.8], size: [170, 170, 1.6] },
+          { id: 'PEG', center: [100, 28, 6], size: [105, 8, 12] },
+        ],
+      },
+      profile: { targets: { peg: 'PEG' } },
+    },
+    gpu: {},
+    chassis: {},
+    'aic@c1': { data: { id: 'aic', hash: 'assembly', components: [{ id: 'ext-pwr' }] } },
+    'aic@c2': {},
+    drive: {},
+    'disk@d1': {},
+  }
+  const run = (extra: Record<string, unknown> = {}) => {
+    const rows = Object.entries(specs).map(([role, info]) => ({
+      role,
+      id: role,
+      name: role,
+      info,
+      product: { _bundle: { version: '1' }, assembly: { hash: 'assembly' } },
+    }))
+    const index = {
+      lookup: new Map(rows.map((r) => [r.id, r])),
+      groups: Object.fromEntries(rows.map((r) => [r.role, [r]])),
+    }
+    index.groups.second = rows.filter((r) => r.role === 'drive')
+    const config = {
+      board: 'board',
+      chassis: 'chassis',
+      ...(rear ? { gpu: 'gpu' } : {}),
+      cards: [bare],
+      ...extra,
+    }
+    const result = evaluate(index, config)
+    const layout = plan(result, assets, config)
+    return {
+      ...result,
+      ...layout,
+      card: result.fit.expansion.cards[0],
+      place: layout.plan.aic?.[0],
+      exported: exportCards(result.fit),
+      disks: exportDrives(result),
+      space: routingSpace(result, layout, assets),
+      leads: powerLines(result, layout, assets, config).filter(
+        (line: { owner: string }) => line.owner === 'aic',
+      ),
+    }
+  }
+  return { aic, front, run }
+}
+
+test('card shell options survive object, packed, pending and share forms independently', () => {
+  const choices = [
+    stock,
+    { key: 'c2', id: 'aic', bare: true },
+    { key: 'c3', id: 'aic', slot: 'pending', bare: true },
+  ]
+  const data = sanitize({ cards: choices })
+  assert.deepEqual(packCards({ ...data }).cards, [
+    ['c1', 'aic', 'AUX'],
+    ['c2', 'aic', null, 1],
+    ['c3', 'aic', 'pending', 1],
+  ])
+  assert.deepEqual(decode(encode(data).split('#build/list/')[1]), data)
+  assert.deepEqual(
+    cardList({
+      cards: [
+        ['c1', 'aic', 'AUX'],
+        ['c2', 'aic'],
+      ],
+    }),
+    [stock, { id: 'aic', key: 'c2' }],
+  )
+  for (const value of [false, 0, 2, '1', 'true', {}, null]) {
+    assert.deepEqual(cardList({ cards: [{ ...stock, bare: value }] }), [stock])
+    assert.deepEqual(cardList({ cards: [['c1', 'aic', 'AUX', value]] }), [stock])
+  }
+  const shared = reviseCard(data, 'c1', bare)
+  assert.deepEqual(shared.cards[0], bare)
+  assert.deepEqual(reviseCard(shared, 'c1', stock), data)
+})
+
+test('a low-profile card uses its real x4 edge and only the selected housing solid set', () => {
+  const t = fixture()
+  const initial = structuredClone(t.aic)
+  const failed = t.run({ cards: [stock] })
+  assert.match(failed.card.reason, /238.02.*205/)
+  assert.equal(failed.place, undefined)
+  assert.ok(!failed.unplaced.has('gpu'))
+  assert.ok(
+    !failed.issues.some(
+      (i: { level: string; keys: string[] }) => i.level === 'bad' && i.keys.includes('gpu'),
+    ),
+  )
+  const s = t.run()
+  assert.ok(s.card.place)
+  assert.ok(s.card.bare)
+  assert.ok(s.place.bare)
+  assert.equal(s.card.socket.id, 'AUX')
+  assert.equal(s.place.bracket, null)
+  assert.deepEqual(s.place.datum.toArray(), t.aic.edge.atBySlot[4])
+  assert.deepEqual(
+    s.place.center.toArray().map((n: number) => +n.toFixed(4)),
+    [72.05, -52.4, 9.4],
+  )
+  assert.ok(s.plan.gpu?.length)
+  assert.equal(s.fit.pegWidth, 16)
+  assert.deepEqual(s.expansionParts, ['front1', 'rear1', 'rear2'])
+  assert.deepEqual(s.place.hide, ['shipping-clip', ...t.aic.shellOff.ids, 'bracket-full'])
+  assert.ok(!s.place.hide.includes('bracket'))
+  assert.deepEqual(s.place.info.rotors, [t.aic.rotors[1]])
+  assert.deepEqual(s.place.info.power, t.aic.power)
+  assert.deepEqual(
+    s.space.obstacles
+      .filter((o: { owner?: string }) => o.owner?.startsWith('aic/'))
+      .map((o: { owner: string }) => o.owner),
+    ['aic/c1/pcb', 'aic/c1/ext-pwr'],
+  )
+  assert.equal(s.exported[0].bare, true)
+  assert.equal(s.exported[0].note, t.aic.shellOff.note)
+  assert.equal(s.card.row.sub, cardSummary(s.place.info))
+  assert.match(s.card.row.sub, /175\.94 mm/)
+  assert.equal(s.place.info.length, 175.93843)
+  t.front.frontMaxLength = 175.93842
+  assert.equal(t.run().place, undefined)
+  t.front.frontMaxLength = 175.93843
+  assert.ok(t.run().place)
+  t.front.frontMaxLength = 175
+  assert.match(t.run().card.reason, /175\.94 mm.*175 mm/)
+  t.front.frontMaxLength = 205
+  assert.deepEqual(t.aic, initial)
+  assert.equal(t.run({ cards: [stock] }).place, undefined)
+})
+
+test('USB still requires a six-pin lead and the card remains visible to power checks without its fan', () => {
+  const t = fixture()
+  assert.deepEqual(t.run({ cards: [stock] }).leads, [])
+  const s = t.run()
+  assert.equal(s.leads.length, 1)
+  assert.equal(s.leads[0].port, 'ext-pwr')
+  assert.equal(s.leads[0].slot, 'c1')
+  assert.match(s.leads[0].unavailable, /电源/)
+  assert.ok(s.leads[0].unassessed)
+  assert.ok(
+    s.issues.some(
+      (q: { level: string; text: string }) => q.level === 'check' && q.text.includes(t.aic.shellOff.note),
+    ),
+  )
+})
+
+test('removing a shroud preserves drives with independent mounting hardware', () => {
+  const { aic } = fixture(false)
+  const shell = (disabledDrives?: string[]) => ({ ...aic, shellOff: { ...aic.shellOff, disabledDrives } })
+  assert.deepEqual(cardInfo(shell(), true).drives, aic.drives)
+  const off = cardInfo(shell(['m2-2']), true)
+  assert.ok(off.drives[1].disabled)
+  assert.deepEqual(off.drives[0], aic.drives[0])
+  for (const ids of [['invalid'], ['m2-1', 'm2-1']]) {
+    const invalid = shell(ids)
+    assert.equal(cardInfo(invalid, true), invalid)
+  }
+})
+
+test('removing the four carriers preserves pinned disks and restores them only after reassembly', () => {
+  const t = fixture(false)
+  const config = {
+    cards: [stock],
+    drive: 'drive',
+    driveSlot: 'card/c1/1',
+    disks: [{ key: 'd1', id: 'drive', slot: 'card/c1/4' }],
+  }
+  const withShell = t.run(config)
+  assert.deepEqual(
+    withShell.disks.map((d: { installed: boolean }) => d.installed),
+    [true, true],
+  )
+  const off = reviseCard(config, 'c1', bare)
+  assert.equal(off.driveSlot, config.driveSlot)
+  assert.deepEqual(off.disks, config.disks)
+  const s = t.run(off)
+  assert.deepEqual(
+    s.disks.map((d: { installed: boolean }) => d.installed),
+    [false, false],
+  )
+  assert.equal(
+    s.fit.storage.positions.filter((p: { card?: string; disabled?: string }) => p.card === 'c1' && p.disabled)
+      .length,
+    4,
+  )
+  assert.ok(s.unplaced.has('drive') && s.unplaced.has('second'))
+  assert.equal(s.plan.drive, undefined)
+  assert.equal(s.plan.second, undefined)
+  assert.equal(s.place.bracket.id, 'bracket-full')
+  assert.ok(s.place.hide.includes('bracket'))
+  assert.ok(!s.place.hide.includes('bracket-full'))
+  assert.deepEqual(
+    t.run(reviseCard(off, 'c1', stock)).disks.map((d: { installed: boolean }) => d.installed),
+    [true, true],
+  )
+})
+
+test('removal is per card, and a front conflict implicates a GPU only on a shared bank', () => {
+  const t = fixture(false)
+  const cards = [bare, { key: 'c2', id: 'aic', slot: 'PEG' }]
+  const both = t.run({ cards })
+  assert.equal(both.plan.aic.length, 2)
+  assert.ok(both.plan.aic[0].hide.includes('blower'))
+  assert.ok(!both.plan.aic[1].hide.includes('blower'))
+  assert.equal(both.plan.aic[1].info, t.aic)
+  assert.deepEqual(
+    both.exported.map((c: { bare?: boolean }) => !!c.bare),
+    [true, false],
+  )
+  const conflict = t.run({ cards: [bare], gpu: 'gpu' })
+  assert.match(conflict.card.reason, /显卡/)
+  assert.ok(conflict.issues.some((i: { keys: string[] }) => i.keys.includes('aic') && i.keys.includes('gpu')))
+})
+
+test('stock insertion evidence never transfers to the shell-free state, nor vice versa', () => {
+  const t = fixture()
+  t.front.frontMaxLength = 250
+  Object.assign(t.aic, { boardChecks: obstacle })
+  assert.match(t.run({ cards: [stock] }).card.reason, /case-wall/)
+  assert.ok(t.run().card.place)
+  Object.assign(t.aic.shellOff, { boardChecks: obstacle })
+  assert.match(t.run().card.reason, /case-wall/)
+  t.front.frontSlots = 0
+  t.front.frontCovers = []
+  assert.match(t.run().card.reason, /没有正面/)
+})
+
+test('a return lip can block a low bracket independently of the full plate and housing', () => {
+  const clear = { 'board@1': { AUX: { windows: [[3.6, 4.8]], obstacles: [] } } }
+  for (const low of [true, false]) {
+    const t = fixture(low)
+    t.front.frontMaxLength = 250
+    Object.assign(t.aic, { boardChecks: obstacle, lowProfileChecks: clear })
+    Object.assign(t.aic.shellOff, { boardChecks: clear, lowProfileChecks: obstacle })
+    const equipped = t.run({ cards: [stock] })
+    const stripped = t.run()
+    const pass = low ? equipped : stripped
+    const fail = low ? stripped : equipped
+    assert.match(fail.card.reason, /case-wall/)
+    assert.equal(pass.card.insertion.depth, 3.65)
+    assert.equal(pass.card.bracket?.id, low ? undefined : 'bracket-full')
+    Object.assign(t.aic.shellOff, { lowProfileChecks: {} })
+    if (low) assert.equal(t.run().card.insertion, undefined)
+  }
+})
+
+test('missing or corrupt declarations cannot reduce card length or substitute a phantom low plate', () => {
+  const t = fixture()
+  assert.equal(cardInfo(t.aic, false), t.aic)
+  for (const change of [
+    { unavailable: true },
+    { length: undefined },
+    { edge: { owner: 'housing' } },
+    { headers: [{ id: 'blower' }] },
+    { storagePorts: [{ owner: 'carrier-1' }] },
+    { rotors: [{ ids: ['impeller', 'kept'] }] },
+  ]) {
+    const source = { ...t.aic, ...change }
+    assert.equal(cardInfo(source, true), source)
+  }
+  for (const shellOff of [
+    undefined,
+    null,
+    {},
+    ...[
+      { length: 0 },
+      { length: 239 },
+      { length: NaN },
+      { ids: [] },
+      { ids: ['pcb'] },
+      { ids: ['bracket'] },
+      { ids: ['ext-pwr'] },
+      { ids: ['m2-2'] },
+      { ids: ['fan-port'] },
+      { ids: ['A', 'a'] },
+      { keepouts: [] },
+      { keepouts: [solid('pcb'), solid('PCB')] },
+      { keepouts: [solid('housing')] },
+      { keepouts: [{ ...solid('pcb'), min: [0, NaN, 1] }] },
+      { note: '' },
+    ].map((change) => ({ ...t.aic.shellOff, ...change })),
+  ]) {
+    const source = { ...t.aic, shellOff }
+    assert.equal(cardInfo(source, true), source)
+  }
+  const genuine = t.aic.shellOff
+  Object.assign(t.aic, { shellOff: undefined })
+  const invalid = t.run()
+  assert.match(invalid.card.reason, /238.02.*205/)
+  assert.equal(invalid.exported[0].bare, undefined)
+  assert.equal(invalid.place, undefined)
+  Object.assign(t.aic, { shellOff: genuine })
+  const state = t.run().fit.expansion
+  for (const low of [undefined, {}, { id: 'fake', profile: 'full', hide: ['bracket'] }]) {
+    const info = { ...cardInfo(t.aic, true), profile: undefined, brackets: { low } }
+    assert.match(cardConflict(state.slots[1], info, state, 'c1'), /半高/)
+  }
+})

@@ -97,6 +97,7 @@ export function mountExpansion({ plan, fit, assets, b, pos, standby, registered,
         slot: card.key,
         location: id,
         assetKey: 'aic@' + card.key,
+        ...(card.bare ? { bare: true } : {}),
         hide: [...(card.row.info.fitHidden || [])],
         first: card.first,
         span: card.span,
@@ -104,6 +105,7 @@ export function mountExpansion({ plan, fit, assets, b, pos, standby, registered,
       p.bracket = card.bracket || null
       p.info = card.row.info
       for (const candidate of Object.values(p.info.brackets || {})) {
+        if (!candidate?.id) continue
         if (p.bracket === candidate) p.hide.push(...candidate.hide)
         else p.hide.push(candidate.id)
       }

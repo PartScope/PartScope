@@ -1,0 +1,103 @@
+.ps-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 100%;
+  color: #afc1cc;
+  font-size: 14px;
+  background: #111419;
+}
+.ps-loading img {
+  width: 42px;
+}
+.ps-loading button {
+  border: 1px solid #506067;
+  padding: 8px 24px;
+  border-radius: 7px;
+  background: #1c2931;
+}
+.rightHeader .packageNav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #b5c3d2;
+  gap: 7px;
+  padding: 6px;
+  font-size: 13px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  height: 34px;
+  white-space: nowrap;
+}
+.rightHeader .packageNav svg {
+  width: 18px;
+  height: 18px;
+}
+.rightHeader .packageNav:hover,
+.rightHeader .packageNav:focus-visible {
+  color: #68dfce;
+  background: rgba(80, 231, 215, 0.09);
+  border-color: rgba(80, 231, 215, 0.23);
+}
+@media (max-width: 1619px) {
+  .rightHeader .packageNav span {
+    display: none;
+  }
+}
+@media (max-width: 920px) {
+  .rightHeader .packageNav {
+    display: none;
+  }
+}
+.offlineModels progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  accent-color: #4fe1cd;
+}
+.offlineModels button.filter {
+  width: auto;
+  padding: 8px 14px;
+  color: #6be7d5;
+  font-size: 13px;
+}
+.offlineModels button.filter svg {
+  width: 15px;
+  height: 15px;
+}
+#ps-refresh {
+  position: fixed;
+  z-index: 5000;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92vw;
+  color: #f3f8fb;
+  background: #17212b;
+  border: 1px solid #405260;
+  border-radius: 12px;
+  padding: 14px 18px;
+  box-shadow: 0 8px 40px #0006;
+  font-size: 14px;
+}
+#ps-refresh button {
+  background: #5fe2ce;
+  color: #102025;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 600;
+  margin-left: 12px;
+}
+.catalogPending {
+  grid-area: 2 / 1 / 3 / -1;
+  flex: 1;
+  min-height: 0;
+}
+.catalogPending > .ps-loading {
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(ellipse at center, #1c252e, #111419 82%);
+}

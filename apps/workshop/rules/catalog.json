@@ -1,0 +1,144 @@
+[
+  {
+    "id": "rog",
+    "name": "ROG STRIX X870E-E GAMING WIFI",
+    "brand": "ASUS",
+    "url": "https://rog.asus.com/motherboards/rog-strix/rog-strix-x870e-e-gaming-wifi/spec/",
+    "category": "board",
+    "images": [
+      {
+        "view": "front",
+        "url": "https://dlcdnwebimgs.asus.com/gain/C2A10896-76C0-4772-9A3A-69D7B0C00441"
+      },
+      {
+        "view": "back",
+        "url": "https://dlcdnwebimgs.asus.com/gain/DB4DCBFC-5D48-46CC-9522-692495F55E60"
+      },
+      {
+        "view": "side",
+        "url": "https://dlcdnwebimgs.asus.com/gain/30331E3F-C475-423B-8C26-0042EAE74A2E"
+      }
+    ]
+  },
+  {
+    "id": "gig",
+    "name": "X870E AORUS MASTER",
+    "brand": "GIGABYTE",
+    "url": "https://www.gigabyte.com/Motherboard/X870E-AORUS-MASTER/sp",
+    "category": "board",
+    "images": [
+      {
+        "view": "front",
+        "url": "https://c1.neweggimages.com/ProductImageCompressAll1280/13-145-514-02.jpg"
+      }
+    ]
+  },
+  {
+    "id": "strix",
+    "name": "ROG STRIX B850-A GAMING WIFI",
+    "brand": "ASUS",
+    "url": "https://rog.asus.com/motherboards/rog-strix/rog-strix-b850-a-gaming-wifi/spec/",
+    "category": "board",
+    "images": [
+      {
+        "view": "front",
+        "url": "https://dlcdnwebimgs.asus.com/gain/8435EF24-6EF3-44AA-97B9-E6858ACD495C"
+      },
+      {
+        "view": "back",
+        "url": "https://dlcdnwebimgs.asus.com/gain/005946E6-ED66-416E-B3F9-8D674BD22C74"
+      },
+      {
+        "view": "side",
+        "url": "https://dlcdnwebimgs.asus.com/gain/731DD904-07FA-4161-AF62-8F577E3C8DD3"
+      }
+    ]
+  },
+  {
+    "id": "hero",
+    "name": "ROG CROSSHAIR X870E HERO",
+    "brand": "ASUS",
+    "url": "https://rog.asus.com/motherboards/rog-crosshair/rog-crosshair-x870e-hero/spec/",
+    "category": "board",
+    "images": [
+      {
+        "view": "front",
+        "url": "https://dlcdnwebimgs.asus.com/gain/CB19300C-299E-4EEC-B3F1-8F3BEF6ECD48"
+      },
+      {
+        "view": "back",
+        "url": "https://dlcdnwebimgs.asus.com/gain/B3029EA5-90F3-4F4D-929E-0816209429D8"
+      },
+      {
+        "view": "side",
+        "url": "https://dlcdnwebimgs.asus.com/gain/CDFFCD5B-3C80-4A98-A780-1D0C58E226E6"
+      }
+    ]
+  },
+  {
+    "id": "apex",
+    "name": "ROG MAXIMUS Z890 APEX",
+    "brand": "ASUS",
+    "url": "https://rog.asus.com/motherboards/rog-maximus/rog-maximus-z890-apex/spec/",
+    "category": "board",
+    "images": [
+      {
+        "view": "front",
+        "url": "https://dlcdnwebimgs.asus.com/gain/111FA360-FBDC-4B61-BC00-6D55E1CBF8B3"
+      },
+      {
+        "view": "side",
+        "url": "https://dlcdnwebimgs.asus.com/gain/D6A9D44E-34E1-4705-8F7A-08155783613D"
+      }
+    ]
+  },
+  {
+    "id": "cpu",
+    "name": "Ryzen 7 9800X3D",
+    "brand": "AMD",
+    "url": "https://shop-us-en.amd.com/amd-ryzen-7-9800x3d-processor/",
+    "category": "cpu",
+    "images": []
+  },
+  {
+    "id": "gpu",
+    "name": "ROG ASTRAL RTX 5080 OC",
+    "brand": "ASUS",
+    "url": "https://rog.asus.com/us/graphics-cards/graphics-cards/rog-astral/rog-astral-rtx5080-o16g-gaming/spec/",
+    "category": "gpu",
+    "images": [
+      {
+        "view": "front",
+        "url": "https://dlcdnwebimgs.asus.com/gain/CFA35B0D-35A7-4C34-97E8-F313B4AE5977"
+      },
+      {
+        "view": "back",
+        "url": "https://dlcdnwebimgs.asus.com/gain/757A6637-8829-48F4-AEC4-43B103A3F73B"
+      }
+    ]
+  },
+  {
+    "id": "ram",
+    "name": "FURY Beast DDR5-6000",
+    "brand": "Kingston",
+    "url": "https://www.kingston.com/datasheets/KF560C30BBEK2-32.pdf",
+    "category": "ram",
+    "images": []
+  },
+  {
+    "id": "ssd",
+    "name": "990 PRO 2TB",
+    "brand": "Samsung",
+    "url": "https://download.semiconductor.samsung.com/resources/data-sheet/Samsung_NVMe_SSD_990_PRO_Datasheet_Rev.1.0_10129514049640.pdf",
+    "category": "ssd",
+    "images": []
+  },
+  {
+    "id": "fan",
+    "name": "NF-A12x25 PWM",
+    "brand": "Noctua",
+    "url": "https://www.noctua.at/en/products/nf-a12x25-pwm/specifications",
+    "category": "fan",
+    "images": []
+  }
+]

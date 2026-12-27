@@ -1,0 +1,69 @@
+.diskDesk{display:flex;flex:1 1 0%;min-height:0;flex-direction:column;--disk-muted:#a5b5c6;--disk-hot:#ffbd84;--disk-border:#303c48;--disk-fill:#1a222b;font-size:13px;line-height:1.5}
+.diskDesk :is(button,a){transition:color .15s,background-color .15s}
+.diskDesk :is(button,a):focus-visible,.diskDesk label:focus-within{outline:2px solid var(--accent);outline-offset:-2px}
+.diskDesk :disabled{opacity:1;cursor:not-allowed;color:var(--disk-muted)}
+.diskDesk :is(button,a,header,label,.bayTitle,.diskWarn){display:flex;align-items:center;gap:8px}
+.diskDesk svg{width:16px;height:16px;flex:none;color:inherit}
+.diskDesk small,.diskHint,.diskDesk em,.carrier p{font-size:12px;color:var(--disk-muted);font-style:normal;line-height:1.5}
+.diskHead{padding:10px 16px 6px;min-height:58px;flex:none}
+.diskHead>b{font-size:16px;outline:none}
+.diskHead>button{width:40px;height:42px;justify-content:center}
+.diskHead button.diskAction{width:auto;padding:6px 10px;background:#163b39;color:var(--accent);font-weight:600}
+.bayTabs{margin:4px 14px 10px;background:#10151c;border:1px solid var(--line);padding:3px;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;border-radius:10px;flex:none}
+.diskDesk .bayTabs button{padding:0;justify-content:center;min-height:38px;font-size:12px;font-weight:540;white-space:nowrap}
+.diskDesk .bayTabs button[aria-pressed=true]{background:#1b3b3c;color:var(--accent)}
+.diskBody{overscroll-behavior:contain;scrollbar-gutter:stable;overflow-y:auto;overflow-x:hidden;min-height:0;flex:1;padding:0 10px 30px 16px}
+.bayTitle{justify-content:space-between;margin:14px 0 8px;line-height:1.55}
+.bayTitle>b{word-break:break-word}
+.bayTitle>span{flex:none;font-size:12px;color:var(--disk-muted)}
+.bayGroup{display:grid;gap:5px}
+.diskDesk .bayRow,.diskDesk .unitLine,.diskDesk .diskWide{background-color:var(--disk-fill);width:100%;min-height:51px;padding:10px 12px;justify-content:flex-start;text-align:left;gap:12px;font-weight:440;white-space:normal}
+.diskDesk .bayRow[data-used=true]{border-left:2px solid #4d8688;background:#192a30}
+.diskDesk .unitLine,.diskDesk .diskWide{margin:6px 0}
+.diskDesk .unitLine .fitThumb,.diskDesk .unitLine .refPiece{width:48px;height:48px;object-fit:contain;flex:none}
+.diskDesk .unitLine .refPiece small{font-size:11px}
+.diskDesk .diskWide{min-height:44px;font-size:13px}
+.diskDesk .diskWide svg,.diskDesk .bayRow>svg:last-child,.diskDesk .unitLine>svg,.bayRowMain em,.diskDesk .diskLink,.diskDesk .carrier a,.diskToast{color:var(--accent)}
+.bayRowMain{flex:1;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.bayRowMain b{color:#e2eaf3;font-weight:580}
+.bayRowMain em{margin-left:9px}
+.bayRowMain>em{margin:0}
+.diskDesk :disabled :is(svg,b,em),.diskDesk button:disabled>svg:last-child{color:#93a6ba}
+.diskDesk :is(.diskRemove,.diskRemove svg),.diskDesk [data-level=bad],.diskDesk [data-off=true] small,.diskWarn,.diskDesk [data-off=true]>svg:last-child{color:var(--disk-hot)}
+.diskDesk button:not(:disabled):hover{background-color:#23333f}
+.diskDesk button:not(:disabled):active{background:#204949}
+.diskToast:not(:empty),.diskWarn{padding:8px 0;font-size:12px}
+.diskLead{padding:5px 0 12px;overflow-wrap:anywhere}
+.diskDesk .diskFind{border:1px solid var(--disk-border);padding:8px 11px;border-radius:8px;margin:6px 0 12px;min-height:42px;color:var(--disk-muted)}
+.diskDesk input[type=text],.diskDesk .diskFind input{background:transparent;border:none;outline:none;min-width:0;width:100%;color:#e2eef8}
+.diskDesk .diskFind input::placeholder{color:var(--disk-muted)}
+.diskDesk .diskLink,.diskDesk .carrier a{min-height:40px;text-decoration:none;font-size:12px;justify-content:flex-start}
+.bayEmpty,.carrier,.rackGroup{padding:10px 12px;border:1px solid var(--disk-border);border-radius:8px;margin-bottom:9px}
+.bayEmpty p,.carrier p,.diskHint{color:var(--disk-muted);margin:5px 0 10px}
+.rackGroup{padding:4px 7px 7px}
+.rackGroup>button.bayRow{background:transparent;padding-inline:6px}
+.carrier .bayRow{margin:5px 0}
+.diskBudget{border-top:1px solid var(--line);margin-top:14px}
+.diskBudget>div{display:flex;justify-content:space-between;padding-block:3px}
+@media(pointer:coarse){.diskDesk .bayTabs button,.diskHead>button,.diskDesk .diskLink{min-height:44px}.diskBody{padding-bottom:calc(24px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.diskDesk :is(button,a){transition:none}}
+.fitApp .diskDesk button:disabled{opacity:1;background:#161e26;color:var(--disk-muted)}
+.diskDesk button:disabled .fitThumb{opacity:.62}
+.diskDesk .diskLead{color:#ccdae5}
+.bayGroup:empty{display:none}
+.diskHead>button.diskBatch{width:auto;margin-left:auto;color:var(--accent);padding:0 4px;font-size:12px}
+.diskHead :is(button,b,small){white-space:nowrap}
+.diskHead{font-size:13px}
+.diskConfirm{flex:none;border-top:1px solid var(--disk-border);padding:5px 15px 9px}
+.diskConfirm button.diskWide{background:#194441;color:var(--accent);justify-content:center}
+.diskDesk .bayCheck{padding:10px 12px;background-color:var(--disk-fill);border:1px solid var(--disk-border);border-radius:8px;cursor:pointer}
+.diskDesk .bayCheck[data-used=true]{background:#163b39;border-color:var(--accent)}
+.diskDesk .bayCheck input{accent-color:var(--accent);width:17px;height:17px;flex:none}
+.diskDesk .bayCheck:focus-within{outline:2px solid var(--accent)}
+@media(max-width:360px){.diskDesk .diskHead{gap:5px;padding-inline:10px}.diskHead button.diskAction{padding-inline:6px}}
+.diskDesk .bayTabs button{flex-direction:column;gap:1px;min-height:51px;line-height:1.32}
+.diskDesk .bayTabs button small{font-size:11px;font-weight:400}
+.diskDesk .bayTabs button[aria-pressed=true] small{color:#93cec7}
+.diskRescue{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px;margin:6px 0;border:1px solid #513e2e;border-radius:8px;padding:2px 7px;background:#2a2420}
+.diskDesk .diskRescue button{font-size:12px;gap:4px;min-height:38px}
+.diskDesk .diskRescue .diskWarn{color:var(--disk-hot)}

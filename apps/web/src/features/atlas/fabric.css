@@ -1,0 +1,434 @@
+.stage{container-type:size}
+.stage .laneDrawing{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tracking canvas{filter:brightness(.69) saturate(.74) drop-shadow(1px 12px 16px #05091390)}
+.laneBundle{fill:none;stroke-linejoin:round;stroke-linecap:round;stroke:currentColor;filter:drop-shadow(0 0 3px #051319)}
+.laneBundle.dim{opacity:.18}
+.traceBase{stroke:#061216;stroke-width:var(--outline)}
+.trace{stroke-width:var(--track)}
+.laneBundle circle{fill:#101c25;stroke-width:1.15}
+.routeTag rect{stroke:currentColor;stroke-width:1;fill:#10191ff5}
+.routeTag text{fill:currentColor;font:650 12px Inter,sans-serif}
+.routeTag .routeLeader{fill:none;stroke:currentColor;stroke-width:1;stroke-dasharray:2.5 2.5}
+.stage .tracePanel{grid-template-columns:minmax(0,1fr);overflow-x:hidden}
+.tracePanel>*{min-width:0}
+.tracePanel .tracePicker{display:flex;gap:5px;min-width:0}
+.tracePanel .tracePicker button{flex:none}
+.tracePanel select{max-width:100%;width:100%}
+.tracePanel .rcInfo{overflow-wrap:anywhere}
+.tracePanel .rcTop .rcClose{flex:none}
+.tracePanel .tracePicker select{min-width:0;flex:1}
+.tracePanel .tracePicker button{border:1px solid #394655;background:#18232e;border-radius:6px;width:26px;height:28px}
+.tracePanel .tracePicker button:hover{background:#24413f;color:var(--t)}
+.routeChain{list-style:none;display:grid;gap:7px;padding:0;margin:2px 0 0 2px}
+.routeChain li{position:relative;color:#dfeaf4;padding-left:17px;font:500 12px/1.4 Inter,sans-serif}
+.routeChain li>div{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.routeChain li b{font-weight:600}
+.routeChain li span{color:var(--wire);font-size:11px;white-space:nowrap}
+.routeChain li::before{content:'';position:absolute;left:0;bottom:4px;width:7px;height:7px;border:1.5px solid var(--wire);background:#10171e;border-radius:50%}
+.routeChain li+li::after{content:'';position:absolute;left:3px;top:-11px;bottom:12px;width:1px;background:var(--wire);opacity:.76}
+.routeChain .traceHop{display:block;color:#c3d1e0;margin-bottom:5px;white-space:normal}
+.tracePanel .routeSources{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.tracePanel .routeSources a{display:inline-flex;gap:3px;align-items:center;color:#94d8d3;font-size:11px}
+.tracePanel .routeSources svg{width:12px;height:12px}
+.tracePanel .routeSources a:hover{color:white;text-decoration:underline}
+.tracePanel .rcLimits{display:grid;gap:2px}
+.tracePanel .rcLimits:empty{display:none}
+.tracePanel .rcLimits small{color:#dfc08c}
+@container (width >= 865px) and (height >= 480px){
+ .stage .routeControl.tracePanel{width:261px;gap:10px;scrollbar-width:thin}
+ .tracePanel .rcFoot{position:sticky;bottom:-15px;z-index:3;background:#10171e;padding-block:10px 12px;margin-bottom:-12px}
+}
+
+.routeTag[role=button] :is(rect,text){pointer-events:all;cursor:pointer}
+.routeTag[role=button]:is(:hover,:focus-visible) rect{stroke-width:2;fill:#23333c}
+.routeTag[role=button]:focus-visible{outline:none}
+@container (width < 365px){
+ .stage .stageTop .seg.frosted button,.stage .stageTop .seg.frosted .rearToggle{font-size:10.8px;padding-inline:3px}
+ .stage .stageTop:has(.tools){left:5px;right:5px;gap:1px}
+ .stage .stageTop .tools .icon:is(button){width:23px}
+ .stage .stageTop .tools:has(.icon){gap:1px}
+}
+
+.netHub .hubBank{display:grid;gap:5px;max-width:92%;margin-top:5%;color:var(--t);border-top:1px solid #4d716d;padding:9% 3% 0;line-height:1.5}
+.netHub:has(.hubBank) .countBar{gap:min(1px,.07cqw)}
+@container (height < 720px) and (width >= 865px){
+ .stage .connectorPanel{gap:6px;padding:10px 12px}
+ .connectorPanel .rcInfo{font-size:11px;line-height:1.45}
+ .connectorPanel .rcFoot{bottom:-10px}
+ .connectorPanel .controlField select{height:25px}
+ .connectorPanel .slimPorts button{min-height:32px;padding:2px 1px}
+}
+@container (width < 865px) or (height < 480px){
+ .tracePanel .tracePicker{width:100%;max-width:317px}
+ .routeChain{display:flex;gap:4px 7px;flex-wrap:wrap}
+ .routeChain li{font-size:10.5px;padding-left:10px}
+ .routeChain li::before{bottom:4px;width:5px;height:5px}
+ .routeChain li+li::after{display:none}
+ .routeChain li span{font-size:10px}
+ .routeChain .traceHop{display:inline;margin-right:5px}
+ .routeChain li>div{display:inline-flex}
+ .tracePanel .routeSources{gap:8px}
+}
+.tracking .foot .drive{fill:#4acfb22b;stroke-width:1}
+.tracking .foot .socket{fill:#ffd67538;filter:none;stroke-width:1.3}
+.tracking .footprints:has(.foot[data-foot="0"]) .foot .socket{fill:#fbe19112;stroke:#eae7b89e}
+.stage .routeControl{position:absolute;left:var(--gap);top:50%;transform:translateY(-50%);width:230px;max-height:calc(100% - 145px);overflow:auto;background:#10171ef5;padding:15px;border:1px solid #3a4751;display:grid;gap:11px;font-size:12px;border-radius:12px;box-shadow:0 8px 24px #060c145c}
+.rcTop,.rcFoot,.rcLegend,.rcOptions,.driveSwitch,.fabHead,.fabTabs,.fabBottom,.fabTitle,.extraPorts,.node,.fabStatus,.usage span{display:flex;align-items:center}
+.rcTop,.rcFoot,.fabHead,.fabBottom,.fabTitle,.fabStatus,.usage span{justify-content:space-between}
+.rcTop{gap:6px}
+.rcTop strong{font-size:14px}
+.rcTop span,.routeControl small,.rcInfo,.fabNote{color:#a3b4c4}
+.routeControl small{line-height:1.6}
+.rcInfo{font-size:12px;line-height:1.7;color:#d7e2ea}
+.routeControl svg{width:15px;height:15px}
+.rcClose,.fabClose{width:24px;height:23px;margin-left:auto}
+.allDisks{color:var(--t)}
+.rcFoot{border-top:1px solid #303d47;padding-top:9px}
+.rcFoot button,.fabMacro,.fabBottom button,.fabStatus button{gap:5px;height:28px;font-size:12px}
+.mapBtn,.fabStatus button,.fabTitle button{color:var(--t)}
+.rcOptions,.driveSwitch{gap:5px}
+.rcOptions button,.driveSwitch button,.fabric select,.routeControl select,.extraPorts button,.clearSim{background:#1b2732;border:1px solid #3a4955;border-radius:6px;color:#d7e7f1;font-size:12px;height:30px}
+.fabric select,.routeControl select{cursor:pointer;padding:0 7px}
+.rcOptions button,.driveSwitch button,.extraPorts button{flex:1;gap:6px}
+.rcOptions button[aria-pressed=true],.rcOptions button:hover,.driveSwitch button[aria-checked=true],.extraPorts button:hover{border-color:#3a9888;color:#8df4df;background:#1b3939}
+.routeControl .sizes{margin:0;gap:3px}
+.routeControl .sizes button{font-size:10.5px;height:27px}
+.rcLegend{gap:7px;flex-wrap:wrap}
+.rcLegend span{display:flex;align-items:center;gap:7px;font-weight:550;font-size:12px;line-height:1.4}
+.rcLegend i{width:15px;height:2px;border-radius:2px;background:currentColor}
+.switchDot{width:25px;height:14px;position:relative;border-radius:12px;background:#5d6974;transition:background .18s}
+.switchDot:before{content:"";display:block;position:absolute;width:10px;height:10px;top:2px;left:2px;border-radius:50%;background:#e8f0f6;transition:transform .18s}
+[aria-checked=true] .switchDot{background:#61e2cd}
+[aria-checked=true] .switchDot:before{transform:translateX(11px);background:#0f3836}
+@container (width < 865px) or (height < 480px){
+ .stage .routeControl{left:9px;bottom:8px;top:auto;width:min(570px,calc(100% - 65px));padding:8px 10px;transform:none;display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;overflow:visible;max-height:none;font-size:11px}
+ .routeControl small{display:none}
+ .tracePanel .rcLimits small{display:block;font-size:10.5px;line-height:1.48}
+ .tracePanel .tracePicker select{margin-right:0}
+ .tracePanel :is(.tracePicker,.routeChain,.rcTop){flex-basis:100%}
+ .routeControl .rcInfo{font-size:11px;line-height:1.4}
+ .routeControl .rcInfo:before{content:"示意 · ";color:var(--t)}
+ .rcLegend{gap:4px 10px}
+ .rcTop+.rcLegend,.rcTop+.driveSwitch,.rcTop+.sizes{margin-right:23px}
+ .rcLegend i{width:8px}
+ .rcLegend span{font-size:10.5px;gap:4px}
+ .rcTop{flex:1;white-space:nowrap}
+ .rcTop strong{font-size:12px}
+ .rcClose{position:absolute;right:3px;top:6px}
+ .rcTop span{display:none}
+ .routeControl select{height:23px;font-size:10.5px;margin-right:20px}
+ .routeControl .sizes{flex:1 1 175px}
+ .routeControl .sizes button,.driveSwitch button,.rcOptions button{height:23px;font-size:10px}
+ .driveSwitch{flex:1 1 162px}
+ .rcOptions{flex:1 1 132px}
+ .rcFoot{border:0;padding:0;gap:10px;margin-left:auto}
+ .rcFoot button{height:20px;font-size:11px;gap:4px}
+ .tracking .axisButton{display:none}
+ .tracking .cam{bottom:10px;right:8px}
+}
+.fabSelects,.usbChoice{display:flex;align-items:center;gap:6px}
+.usbChoice button{font-size:11px;flex:1;height:27px;border:1px solid #3a4955;border-radius:5px}
+.usbChoice button:first-child{color:#a3dbf3;border:none;flex:0 0 26px}
+.usbChoice button[aria-pressed=true]{background:#234443;border-color:#52c4b3;color:#8af3e2}
+.laneBundle[data-speed="DP"] .trace{stroke-dasharray:5 4}
+.laneBundle[data-speed="USB4"] .trace{stroke-width:calc(var(--track) * 1.2)}
+@media(max-width:880px){
+ .workspace .stage.tracking:not(.immersive),.workspace .stage:has(.fabric):not(.immersive){height:clamp(525px,73dvh,690px)}
+}
+
+
+.fabric{position:absolute;inset:0;z-index:4;background:#111820f7;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;backdrop-filter:blur(8px);--pad:clamp(13px,2.8cqw,38px);font-size:12px}
+.fabric svg:not(.networkWires){width:16px;height:16px}
+.netTop,.netLegend,.netZoom,.netFooter,.netActions,.netEnd,.netChoose,.netHub,.countBar,.netLegend span,.trunkLabel{display:flex;align-items:center}
+.netTop,.netFooter{background:#18212b;padding:0 var(--pad);gap:12px}
+.netTop{border-bottom:1px solid #30404f;min-height:clamp(46px,8.5cqh,66px)}
+.netTop h2{margin-right:10px;white-space:nowrap}
+.netTop h2 svg,.netLegend button,.netReadout strong,.netActions button:first-child{color:var(--t)}
+.netTop button,.netLegend button{height:29px;min-width:23px}
+.netTop select{font-size:12px}
+.netZoom{margin-left:auto;gap:2px;background:#10171e;border:1px solid #334250;border-radius:6px}
+.netZoom button{width:30px}
+.netLegend{height:clamp(33px,6cqh,48px);padding:0 var(--pad);color:#bccada;gap:16px;font-size:11px}
+.netLegend a{color:#96abbf}
+.netLegend a:hover{color:var(--t)}
+.netLegend .estimate{margin-right:auto}
+.netLegend span:before{content:"";width:18px;border-top:2px solid #77d7c4;margin-right:6px}
+.netLegend .estimate:before{border-top:2px dashed #ebbb74}
+.networkRefs{position:relative;z-index:8;color:#b4d7df}
+.networkRefs summary{cursor:pointer;white-space:nowrap;padding:4px}
+.networkRefs div{position:absolute;right:0;top:100%;width:min(390px,90cqw);display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;border:1px solid #475563;border-radius:8px;background:#151e29;padding:10px;box-shadow:0 12px 25px #050b1299;max-height:54cqh;overflow:auto}
+.netLegend .networkRefs a{display:block;padding:5px 7px;border-radius:4px;line-height:1.25}
+.netLegend .networkRefs a:hover{background:#1f323d}
+.netContent.tandem{min-height:calc(var(--netCoords)*.738px);min-width:610px}
+.tandem .netHub:not(.h0) b{font-size:clamp(10px,1.40cqw,23px)}
+.tandem .netHub:not(.h0) span,.tandem .netHub:not(.h0) small{max-width:97%;line-height:1.45;font-size:clamp(9px,1cqw,16px)}
+.netContent.tandem .netChoose{font-size:clamp(11px,min(1.36cqw,2.56cqh),19px)}
+.tandem .trunkLabel{font-size:clamp(9px,1.24cqw,17px)}
+.tandem .trunkLabel.across{transform:translateX(-50%);white-space:nowrap;font-size:clamp(8px,1.06cqw,17px)}
+.tandem .netHub.h0{gap:clamp(2px,.6cqh,7px)}
+.tandem .netHub.h0 b{font-size:clamp(14px,min(2.22cqw,3.7cqh),28px)}
+.netContent.tandem .netEnd{border-radius:5px}
+.tandem .netEnd.idle{background:#111820;border-color:#34414d}
+.tandem .netEnd.idle .netChoose{color:#90a4b8}
+.tandem .netEnd.idle.picked{border-color:#9cabb6}
+.netContent.tandem .netHub.active{outline:1px solid #e7ae6444;outline-offset:2px}
+@container (width < 675px){
+ .netContent.tandem{min-width:332px;min-height:calc(var(--netCoords)*1.045px)}
+ .netContent.tandem .netEnd .netChoose{flex-direction:column;align-items:flex-start;justify-content:center;font-size:9.4px;padding:0 3px;gap:1px;line-height:1.10}
+ .netContent.tandem .netHub:not(.h0) b{writing-mode:vertical-rl;font-size:11px}
+ .netContent.tandem .netHub:not(.h0) span,.netContent.tandem .netHub:not(.h0) small{display:none}
+ .tandem .trunkLabel.across{writing-mode:vertical-rl;transform:translate(-50%,-68%);height:auto!important}
+ .netContent.tandem .netHub.h0 span,.netContent.tandem .netHub.h0 small{font-size:8.5px}
+ .netContent.tandem .netHub.h0 b{font-size:11px}
+ .tandem .countBar{gap:.7px}
+}
+.netArea{overflow:auto;overscroll-behavior:contain;display:flex;background:radial-gradient(circle,#465f702b 1px,transparent 1px) center/14px 14px;cursor:grab;margin:0 var(--pad);padding-bottom:3px;user-select:none;container-type:size}
+.netContent{margin:auto;position:relative;flex:none;min-height:405px;min-width:640px;container-type:size}
+.networkWires{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.55;position:absolute;inset:0;pointer-events:none}
+.networkWires g{opacity:.63;stroke:currentColor}
+.networkWires .netOn{opacity:1;filter:drop-shadow(0 0 3px currentColor)}
+.networkWires .netInferred path{stroke-dasharray:5 3}
+.networkWires .netOff{stroke-dasharray:1 5;opacity:.45}
+.networkWires .netOn:not(.netOff) path{stroke-width:2}
+.networkWires .netOn.netInferred path{stroke-dasharray:6 3;animation:pulseWire 2.5s linear infinite}
+.networkWires [data-path=peg] path{stroke-width:1.1!important}
+@keyframes pulseWire{to{stroke-dashoffset:-36}}
+@media(prefers-reduced-motion:reduce){.networkWires .netOn.netInferred path{animation:none}}
+.netHub,.netEnd{position:absolute;background:#1b2530;border:1px solid #3b495a}
+.netHub{border-radius:9px;width:22.7%;left:38.65%;background:linear-gradient(135deg,#203345,#172532);flex-direction:column;gap:clamp(2px,1.15cqh,12px);color:#e6f0f5;font-size:clamp(10px,1.38cqw,19px)}
+.netHub b{font:650 clamp(13px,2.25cqw,34px) Space,Inter}
+.netHub.active{border-color:#efa856;background:linear-gradient(145deg,#37312b,#252321)}
+.netHub.active b{color:#ffc580}
+.netHub.h0.active{border-color:#58d7c0;background:linear-gradient(150deg,#1d403e,#192a2c)}
+.netHub.h0 b{color:#73efd7}
+.netHub small{font-size:.91em;color:#b4c2d2}
+.countBar{margin:3px 0;height:10%;width:77%;gap:2px}
+.countBar i{flex:1;height:100%;border-radius:2px}
+.trunkLabel{position:absolute;left:49%;height:8%;color:#ffc074;font:550 clamp(10px,1.25cqw,19px) Inter}
+.trunkLabel.one{top:35.1%}
+.trunkLabel.two{top:64.3%}
+.netEnd{border-radius:6px;width:32.5%;height:5.73%;color:#e5eef5;overflow:hidden;transition:background .16s,border-color .2s}
+.netEnd.left{left:0;border-right:3px solid var(--wire)}
+.netEnd.right{right:0;border-left:3px solid var(--wire)}
+.netEnd.idle{color:#9cadbe;background:#151e28}
+.netEnd.picked,.netEnd:hover{border-color:var(--wire);background:color-mix(in srgb,var(--wire) 15%,#111c25)}
+.netChoose{justify-content:space-between;gap:3px;height:100%;flex:1;padding:0 clamp(7px,1cqw,16px);font-size:clamp(10px,1.36cqw,20px);min-width:0;white-space:nowrap}
+.netChoose span{font-size:.95em;color:var(--wire)}
+.netChoose b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.netEnd.idle .netChoose span{color:#a5b4c2}
+.netFlip{border-left:1px solid #3d4b58;height:100%;padding:0 9px}
+.netFlip:hover{background:#ffffff12}
+.netFooter{justify-content:space-between;border-top:1px solid #33414e;min-height:clamp(68px,11.8cqh,90px);margin-top:8px;padding-block:8px}
+.netReadout{line-height:1.65}
+.netReadout p{color:#c1cbd5;margin-top:2px}
+.netActions{gap:14px;flex-shrink:0}
+.netActions button:last-child{background:#66e1ca;border-radius:6px;padding:9px 12px;color:#0e3335;font-weight:650}
+.netActions button:hover{filter:brightness(1.17)}
+@container (width < 730px){
+ .netTop{gap:6px;flex-wrap:wrap;padding-block:7px}
+ .netTop h2{font-size:12px;margin-right:auto}
+ .netTop select{height:25px;font-size:11px}
+ .netZoom{margin-left:0}
+ .netLegend{flex-wrap:wrap;gap:3px 11px;height:auto;min-height:35px;padding-block:4px}
+ .netLegend a{font-size:10px}
+ .netFooter{flex-wrap:wrap;gap:6px}
+ .netActions{justify-content:space-between;width:100%}
+ .netReadout,.netActions button{font-size:11px}
+ .netReadout{line-height:1.35}
+ .netReadout p{margin-top:3px}
+ .netActions button:last-child{padding:6px 10px}
+ .netFlip{padding:0 5px}
+}
+@container (width < 530px){
+ .netTop h2 svg,.fabMacro svg,.netLegend a{display:none}
+ .netTop .netZoom{margin-right:auto}
+ .netTop{gap:2px 10px}
+ .netArea{margin:0 6px}
+ .netContent{min-width:326px;min-height:405px}
+ .networkWires g{stroke-width:2.5}
+ .netChoose{flex-direction:column;align-items:flex-start;padding:0 3px;gap:0;justify-content:center;font-size:9.7px;line-height:1.05}
+ .netChoose span{font-size:8.5px}
+ .netEnd{width:33%;border-radius:4px}
+ .netHub{font-size:9px;gap:6px}
+ .netHub b{font-size:11px}
+ .netHub small,.netHub span{font-size:8.5px;line-height:1.4}
+ .netFlip{padding:0 3px}
+ .netFlip .switchDot{width:20px;height:12px}
+ .netFlip .switchDot:before{width:8px;height:8px}
+ .netFlip[aria-checked=true] .switchDot:before{transform:translateX(8px)}
+ .netReadout p{font-size:10.5px}
+ .countBar{width:87%;gap:1px}
+ .trunkLabel{font-size:9px}
+}
+
+.laneBundle:is([data-speed="net"],[data-speed="aux"]) .trace{stroke-dasharray:6 4;stroke-width:2.25}
+.laneBundle:is([data-speed="net"],[data-speed="aux"]) .traceBase{stroke-dasharray:6 4}
+@container (width < 695px){
+ .rcTop+.rcOptions{margin-right:21px}
+ .usbChoice{flex:1 1 151px}
+ .usbChoice button{height:24px}
+ .routeControl .rcTop{padding-right:10px}
+}
+
+
+.netBody{display:flex;flex-direction:column;min-height:0}
+.netBody .netArea{min-height:0;flex:1}
+.netContent{isolation:isolate}
+.netAllocation{padding:0 var(--pad) 9px;display:flex;gap:clamp(6px,1.85cqw,26px);align-items:center}
+.controlField{display:flex;align-items:center;gap:8px;min-width:0;color:#b2c2cf;font-size:11px;white-space:nowrap;flex:1}
+.controlField select{height:28px;min-width:0;flex:1;font-size:11px}
+.controlField.smallField{justify-content:space-between;gap:4px}
+.controlField.smallField select{padding:0 3px;height:28px;font-size:11px;max-width:112px;margin-right:0}
+.netFanout{color:#a4c8d0;font-style:normal}
+.netEnd.idle .netFanout{color:inherit}
+.netEnd{min-height:20px}
+.netEnd .netFlip:disabled{opacity:.42}
+.netEnd .netFlip:disabled [aria-checked=true]{opacity:.4}
+.subBranches{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:5px}
+.subBranches button{font-size:11px;line-height:1.42;color:#b8ccdc;background:#1d2a38;border-radius:5px;padding:3px 7px;border:1px solid #3e5367}
+.subBranches button[aria-pressed=true],.subBranches button:hover{color:var(--t);border-color:var(--t)}
+.netLegend button{white-space:nowrap}
+.netContent .netHub{font-size:clamp(10px,min(1.34cqw,2.47cqh),17px);gap:clamp(2px,1cqh,10px)}
+.netHub b{font-size:clamp(12px,min(2.18cqw,3.8cqh),32px);line-height:1.12}
+.netReadout{min-width:0}
+.netContent .netChoose{font-size:clamp(10px,min(1.39cqw,2.23cqh),19px)}
+.netContent .netHub span{line-height:1.15}
+@container (width < 740px) {
+ .netAllocation{gap:8px}
+ .netAllocation .controlField{align-items:stretch;flex-direction:column;gap:3px;min-width:0;overflow:hidden}
+ .netAllocation select{flex:unset;font-size:10.5px;height:24px;padding-inline:4px}
+ .netAllocation span{font-size:10px;text-overflow:ellipsis;overflow:hidden}
+ .netContent .netChoose b{max-width:100%}
+ .netContent .netHub{font-size:9px;gap:4px}
+ .netHub b{font-size:10px}
+ .netContent .netChoose{font-size:10px}
+ .netChoose span{font-size:9px}
+}
+@container (width < 865px) or (height < 480px) {
+ .routeControl .controlField{flex:1 1 136px;justify-content:flex-start;gap:5px}
+ .controlField.smallField select{height:23px;font-size:10.5px}
+ .stage .routeControl{max-height:43%;overflow:auto;overscroll-behavior:contain}
+}
+@container (height < 600px) {
+ .netReadout p{font-size:10.5px;line-height:1.35}
+ .netAllocation{padding-bottom:6px}
+ .netFooter{margin-top:2px;padding-block:5px}
+ .netTop{min-height:38px}
+}
+
+
+.netContent{min-height:calc(var(--netCoords)*.61px)}
+.networkWires [data-path].netOn:not(.netOff) path{stroke-width:1.5}
+@container (width < 530px){
+ .netContent{min-height:calc(var(--netCoords)*.729px)}
+ .netTop .netZoom,.netTop>.fabMacro{display:none}
+ .netTop select{max-width:45%}
+ .netTop h2{margin-right:auto}
+ .netTop{min-height:36px;padding-block:3px;gap:5px}
+ .netLegend{min-height:27px;padding:0 var(--pad)}
+ .netAllocation{padding-bottom:5px}
+ .netAllocation label{gap:2px}
+ .netAllocation label span{font-size:9px}
+ .netContent .netHub small,.netContent .netHub span{font-size:8.3px;line-height:1.23}
+ .netContent .netChoose{font-size:9.5px}
+ .netContent .netChoose span{font-size:8.4px}
+ .netFooter{margin-top:3px;padding-block:6px}
+ .netActions button:last-child{padding:5px 9px}
+}
+@media(max-width:880px){.workspace .stage:has(.fabric):not(.immersive){height:clamp(586px,calc(100dvh - 146px),800px)}}
+
+.viaMux polygon,.viaMux path{stroke:currentColor;stroke-width:1;fill:none;filter:drop-shadow(0 1px 1px #000)}
+.viaMux polygon{stroke-width:1.6;fill:currentColor;fill-opacity:.13;stroke-linejoin:round}
+.viaMux:is(.logic,.back) polygon{stroke-dasharray:4 2}
+.viaMux.logic rect{stroke-dasharray:3 2}
+.viaMux.back .gateLabel,.viaMux.logic .gateLabel{color:#f0c987}
+.gateLabel[data-interactive=true]{pointer-events:all;cursor:zoom-in}
+.gateLabel[data-interactive=true]:hover rect{fill:#314347}
+.gateLabel rect,.netMux rect{stroke:currentColor;stroke-width:1;fill:#101a22}
+.gateLabel text,.netMux text{font-weight:650;font-size:10.7px;fill:currentColor;letter-spacing:.02em;stroke:none}
+.netMux text{font-size:9.5px;letter-spacing:0}
+.tracking .laneBundle .hopPad{stroke-width:1.4;fill:currentColor;stroke:#121b21}
+.routeSweep{stroke:#f2fff9;stroke-width:var(--track);stroke-dasharray:7 100;stroke-dashoffset:7;opacity:0}
+@keyframes routePulse{0%{stroke-dashoffset:7;opacity:0}8%,88%{opacity:.9}100%{stroke-dashoffset:-100;opacity:0}}
+@media(prefers-reduced-motion:no-preference){.laneBundle:not(.dim) .routeSweep{animation:routePulse 1.65s ease-in-out 2}}
+.laneBundle .fadeLane{opacity:.18}
+.passThrough{display:grid;grid-template-columns:1fr;gap:4px}
+.passThrough button,.passThrough a{display:grid;grid-template-columns:auto 1fr;text-align:left;padding:6px 7px;gap:3px 6px;align-items:center;background:#1d2b37;border-radius:5px;color:#9de9db;font-weight:600;font-size:11px;line-height:1.4;border:1px solid #354551}
+.passThrough a{color:#f2cd98}
+.passThrough button:hover,.passThrough button[aria-pressed=true]{background:#263f49;border-color:#58848b}
+.passThrough .backToTrace{transform:rotate(180deg)}
+.passThrough button small{grid-column:1/-1;font-size:10.5px;font-weight:450;line-height:1.4;text-wrap:pretty}
+.netActions .netMuxLook{color:#9de9db}
+@container (width < 865px) or (height < 480px){
+ .passThrough{display:flex;flex-wrap:wrap;gap:4px}
+ .passThrough button,.passThrough a{font-size:10.5px;padding:3px 5px;gap:4px}
+ .passThrough svg{width:12px;height:12px}
+ .passThrough button small{display:none}
+ .stage .routeControl{max-height:44%;overflow:auto}
+ .netActions:has(.netMuxLook){flex-wrap:wrap}
+}
+@container (width < 615px){.netActions .netMuxLook{display:none}}
+
+
+.panelDyes{display:flex;justify-content:space-between;margin:2px 0 7px;gap:4px}
+.panelDyes button{display:flex;justify-content:center;align-items:center;flex:1;height:27px;border:1px solid transparent;border-radius:8px}
+.panelDyes button i{width:78%;height:9px;border-radius:6px;background:linear-gradient(109deg,#9dfcef,#4264ff,#e739cd)}
+.panelDyes button[aria-pressed=true]{background:#ffffff0d;border-color:#8698a3}
+.panelDyes button:hover{border-color:currentColor}
+.panelDyes button[data-recipe=gold] i{background:linear-gradient(100deg,#ddfe39,#fcb743,#fa5b22)}
+.panelDyes button[data-recipe=ice] i{background:linear-gradient(100deg,#9dfaff,#36aeff,#6493ff)}
+.panelDyes button[data-recipe=red] i{background:linear-gradient(100deg,#ff6655,#de2042)}
+.panelDyes button[data-recipe=white] i{background:linear-gradient(100deg,#fff1db,#dbedfe)}
+.usbChoice button:first-child{flex-basis:33px;white-space:nowrap}
+.usbChoice button:disabled{opacity:.4}
+.options:has(.panelDyes){max-height:calc(100dvh - 140px);overflow:auto}
+.rcAllocation{margin:9px 0 6px;padding:9px 11px;background:rgba(90,182,191,.065);border:1px solid #30424d;border-radius:8px}
+.rcAllocation a{display:flex;align-items:center;gap:6px;min-height:27px;color:#9be1dc;font-size:12px;text-decoration:none}
+.rcAllocation a span{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums;color:#c4d5df}
+.rcAllocation svg{width:14px;height:14px;flex:none}
+.rcAllocation a:hover{color:white;text-decoration:underline}
+.rcAllocation small{display:block;line-height:1.55;font-size:11px;color:#adbdcc;margin:4px 0 0}
+
+/* Connector groups remain reachable while tracing a single socket. */
+.stage .connectorPanel{width:260px;gap:9px;font-variant-numeric:tabular-nums}
+.slimPicker{min-width:0;display:grid;gap:5px}
+.slimPicker button,.netLegend .netSlim{color:#dfeaf2;background:#17232c;border:1px solid #344652;border-radius:6px;padding:5px 7px;line-height:1.25}
+.slimPicker button:hover,.slimPicker button[aria-pressed=true],.netLegend .netSlim:hover,.netLegend .netSlim[aria-pressed=true]{background:#19373a;border-color:#419e94;color:var(--t)}
+.slimPicker button:focus-visible,.netLegend .netSlim:focus-visible{outline:2px solid var(--t);outline-offset:1px}
+.slimAll,.netLegend .netSlim{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.slimAll b{flex:none;font-size:12px}
+.slimAll span,.netSlim b{font-size:11px;font-weight:500;color:var(--t);text-align:right}
+.slimPorts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.slimPorts button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 2px;min-height:34px}
+.slimPorts b{font-weight:600;font-size:11px}
+.slimPorts span{font-size:11px;color:var(--wire);font-weight:550}
+.slimPicker .expansionBack{background:none;color:#a5c4d0;gap:6px;font-size:11px;padding:3px 4px;border-color:transparent}
+.slimPicker .expansionBack svg{width:12px}
+.connectorPanel .rcInfo{line-height:1.55}
+.connectorPanel .rcFoot{position:sticky;bottom:-15px;margin-bottom:-3px;padding:8px 0;background:#10171efa}
+.netLegend .netSlim{padding:4px 10px;gap:12px;font-weight:600}
+@container (width < 865px) or (height < 480px){
+ .stage .connectorPanel{width:min(570px,calc(100% - 61px));gap:5px 8px}
+ .slimPicker{width:100%;gap:3px}
+ .slimPorts{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .slimPorts b,.slimPorts span{font-size:10px}
+ .slimPicker .expansionBack{padding-block:2px}
+ .slimAll{padding-block:3px!important}
+ .slimAll span{font-size:10px}
+ .connectorPanel .rcFoot{bottom:-8px;padding:4px 0;flex:1 1 125px;margin-bottom:0}
+ .connectorPanel .controlField select{margin-right:0}
+}
+@container (width < 470px){
+ .slimPorts{gap:3px}
+ .slimPorts b{font-size:9px}
+ .slimPorts span{font-size:9px;white-space:nowrap}
+ .netLegend .netSlim{font-size:10px;padding:3px 5px;height:23px}
+ .netLegend .netSlim b{display:none}
+ .netLegend:has(.netSlim){gap:7px}
+}
+@container (width < 365px){
+ .slimPorts{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .slimPorts button{flex-direction:row;gap:3px;min-height:24px}
+ .netLegend:has(.netSlim) .known{display:none}
+}
+

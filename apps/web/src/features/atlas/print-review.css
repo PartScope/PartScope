@@ -1,0 +1,55 @@
+.tip .proof-open{align-items:center;gap:5px}
+.tip a.microInline+.proof-open{margin-left:17px}
+.proof-open svg,.proof-links svg{width:14px;height:14px;flex:none}
+.proof-sheet{margin:auto;padding:0;border:1px solid #435161;overflow:auto;overscroll-behavior:contain;color:#f1f6fb;background:#161d26;width:min(740px,calc(100vw - 32px));max-width:95vw;max-height:94dvh;border-radius:16px;box-shadow:0 24px 100px #0006}
+.proof-sheet::backdrop{background:#080d16ad;backdrop-filter:blur(7px)}
+body:has(.proof-sheet[open]){overflow:hidden}
+.proof-sheet section{padding:20px 24px 22px}
+.proof-sheet header,.proof-sheet nav,.proof-sheet button,.proof-links,.proof-links a,.proof-compare{display:flex;align-items:center}
+.proof-sheet header{gap:12px}
+.proof-sheet header>div{margin-right:auto}
+.proof-sheet header small{color:#67dfd0;letter-spacing:.07em;font-size:12px}
+.proof-sheet h2{font-size:18px;font-weight:600;line-height:1.34;margin:3px 0 0}
+.proof-sheet nav{font-variant-numeric:tabular-nums;gap:8px;font-size:12px;color:#bdc9d5;white-space:nowrap}
+.proof-sheet button{font-size:13px;justify-content:center;gap:7px;color:#cfdae6;padding:6px;background:#222e3b;border:1px solid transparent;border-radius:7px;min-width:32px;min-height:32px}
+.proof-sheet button:hover,.proof-sheet button:focus-visible{border-color:#7bc6c4}
+.proof-sheet button[aria-pressed=true]{color:#62e4d4;background:#1e3737}
+.proof-sheet button svg{width:17px;height:17px}
+.proof-compare{justify-content:space-between;gap:6px;margin:18px 0 9px}
+.proof-compare button b{color:#a0b2c3;font-size:11px;line-height:1.2;font-weight:500;font-variant-numeric:tabular-nums}
+.proof-canvas{container-type:size;isolation:isolate;background:#0b1018;position:relative;overflow:hidden;width:100%;height:clamp(180px,47dvh,505px);border-radius:9px;border:1px solid #2a3542}
+.proof-photo{position:absolute;inset:0;pointer-events:none;user-select:none}
+.proof-photo.before{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+.proof-photo :is(img,canvas){position:absolute;left:50%;top:50%;max-width:min(100cqw,100cqh * var(--ratio));max-height:min(100cqh,100cqw / var(--ratio));background:#18202b;object-fit:fill}
+.proof-photo :is(img,canvas)[data-swap]{max-width:min(100cqh,100cqw / var(--ratio));max-height:min(100cqw,100cqh * var(--ratio))}
+.proof-canvas[data-zoom=true] :is(img,canvas){left:calc(100% - var(--ox,50%));top:calc(100% - var(--oy,50%))}
+.proof-canvas input{position:absolute;inset:0;height:100%;width:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:none}
+.proof-canvas input::-webkit-slider-thumb{width:2px;appearance:none}
+.proof-cut{position:absolute;top:0;bottom:0;left:var(--cut);color:#80efe3;background:#71e4d6;width:2px;box-shadow:0 0 8px #0007;pointer-events:none}
+.proof-cut svg{position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);border-radius:8px;width:31px;height:32px;padding:6px;background:#132630;border:1px solid}
+.proof-canvas:focus-within{outline:2px solid #85e1d5;outline-offset:2px}
+.proof-sheet footer{font-size:13px;line-height:1.68;padding:14px 0 0}
+.proof-sheet strong{font-size:13px;color:#e6edf6;font-weight:600}
+.proof-sheet p{color:#bdcbd8;margin:3px 0 0}
+.proof-links{gap:6px 16px;flex-wrap:wrap;font-size:12px;margin-top:10px}
+.proof-links a{gap:3px;min-height:24px;text-decoration:none;color:#6cddce}
+.proof-links a:hover{text-decoration:underline}
+@media(max-width:610px){
+ .proof-sheet section{padding:14px}
+ .proof-sheet h2{font-size:15px}
+ .proof-sheet header{gap:6px}
+ .proof-sheet nav{gap:4px}
+ .proof-compare button{gap:3px;flex-wrap:wrap;font-size:12px}
+ .proof-compare button[aria-label]{flex-shrink:0}
+ .proof-sheet footer{line-height:1.5}
+ .proof-canvas{height:clamp(158px,39dvh,88vw)}
+}
+.proof-photo canvas[hidden]{display:none}
+.proof-light,.proof-light>div,.proof-light label{display:flex;align-items:center;gap:7px}
+.proof-light{justify-content:space-between;margin-top:12px;flex-wrap:wrap}
+.proof-light button{height:30px;min-height:30px;font-size:12px;padding:4px 10px}
+.proof-light label{font-size:12px;color:#b5c3d2;flex:1;max-width:300px;min-width:145px}
+.proof-light input{accent-color:#62e4d4;flex:1;min-width:62px;cursor:pointer;height:22px}
+.proof-light output{font-variant-numeric:tabular-nums;text-align:right;min-width:31px}
+.proof-sheet:has(.proof-light) .proof-canvas{height:clamp(174px,43dvh,490px)}
+@media(max-width:539px){.proof-light label{max-width:none;flex-basis:100%}.proof-light>div{width:100%}.proof-light button{flex:1}.proof-sheet:has(.proof-light) .proof-canvas{height:clamp(155px,33dvh,78vw)}}

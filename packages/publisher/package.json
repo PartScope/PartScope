@@ -1,0 +1,13 @@
+{
+  "name": "@partscope/publisher",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@partscope/store": "1.0.0",
+    "@partscope/contract": "1.0.0"
+  }
+}

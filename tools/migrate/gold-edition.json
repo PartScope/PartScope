@@ -1,0 +1,3218 @@
+{
+  "models": [
+    {
+      "id": "9550-pro",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 16,
+        "parts": 71,
+        "at": "2026-12-25T01:12:06.876Z"
+      }
+    },
+    {
+      "id": "p5801x",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 25,
+        "parts": 236,
+        "at": "2026-12-25T01:32:08.117Z"
+      }
+    },
+    {
+      "id": "p5800x",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 37,
+        "parts": 637,
+        "at": "2026-12-25T01:32:13.330Z"
+      }
+    },
+    {
+      "id": "optane-905p",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 18,
+        "parts": 41,
+        "at": "2026-12-25T01:32:04.064Z"
+      }
+    },
+    {
+      "id": "masterfan-a140",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 51,
+        "at": "2026-12-26T20:51:34.573Z"
+      }
+    },
+    {
+      "id": "masterfan-a120-gold",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 45,
+        "at": "2026-12-26T19:19:05.448Z"
+      }
+    },
+    {
+      "id": "sw4-pro",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "p12-max-dbb",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "p12-max",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "t30",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "fan",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "xeon-698x",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 30,
+        "at": "2026-12-25T08:37:21.813Z"
+      }
+    },
+    {
+      "id": "core-ultra-5-225f",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 22,
+        "at": "2026-12-25T11:42:15.570Z"
+      }
+    },
+    {
+      "id": "cpu",
+      "scope": "public",
+      "category": "cpu",
+      "version": "2.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 19,
+        "at": "2026-12-25T08:25:32.506Z"
+      }
+    },
+    {
+      "id": "epyc-9996",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 30,
+        "at": "2026-12-25T08:36:46.434Z"
+      }
+    },
+    {
+      "id": "kvr56u46bs8-16",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 26,
+        "at": "2026-12-25T12:23:54.947Z"
+      }
+    },
+    {
+      "id": "origin-code-vortex-ddr5-48",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 119,
+        "at": "2026-12-26T21:14:10.756Z"
+      }
+    },
+    {
+      "id": "rog-ddr5-rgb-6000-48gb-24gbx2-20-a513a2c71bed46",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 54,
+        "at": "2026-12-26T06:26:53.805Z"
+      }
+    },
+    {
+      "id": "royal-gold",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.2",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 103,
+        "scope": "授权参照合装",
+        "at": "2026-12-24T15:31:06.820Z"
+      }
+    },
+    {
+      "id": "mighty40-f220",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 49,
+        "at": "2026-12-26T16:13:41.290Z"
+      }
+    },
+    {
+      "id": "mighty40-v180",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 49,
+        "at": "2026-12-26T16:39:44.254Z"
+      }
+    },
+    {
+      "id": "sl-inf",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.2",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "corsair-sf1000",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 107,
+        "at": "2026-12-25T10:42:58.163Z"
+      }
+    },
+    {
+      "id": "greatwall-k10",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 138,
+        "at": "2026-12-25T10:44:24.176Z"
+      }
+    },
+    {
+      "id": "prime-tx-1600-noctua-edition",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 3,
+        "parts": 81,
+        "at": "2026-12-25T01:01:53.728Z"
+      }
+    },
+    {
+      "id": "fsp-hydro-ti-pro-1000w",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 111,
+        "at": "2026-12-25T10:51:25.998Z"
+      }
+    },
+    {
+      "id": "6550-ion",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 18,
+        "parts": 136,
+        "at": "2026-12-25T01:01:56.905Z"
+      }
+    },
+    {
+      "id": "chenbro-sk62801-tri",
+      "scope": "public",
+      "category": "bay",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 60,
+        "at": "2026-12-26T20:56:49.966Z"
+      }
+    },
+    {
+      "id": "icydock-mb218e5p-b",
+      "scope": "public",
+      "category": "bay",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 62,
+        "at": "2026-12-26T21:05:46.512Z"
+      }
+    },
+    {
+      "id": "kioxia-cm9-r-e3s",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 79,
+        "at": "2026-12-26T19:18:26.110Z"
+      }
+    },
+    {
+      "id": "solidigm-d7-ps1010-e1s",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 71,
+        "at": "2026-12-26T19:14:43.198Z"
+      }
+    },
+    {
+      "id": "tachyon-ice",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.4",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 165,
+        "scope": "已检入装配",
+        "at": "2026-12-24T14:57:57.307Z"
+      }
+    },
+    {
+      "id": "edition-20",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.4",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 367,
+        "scope": "已检入装配",
+        "at": "2026-12-24T15:45:11.635Z"
+      }
+    },
+    {
+      "id": "x14sra-t-e5b73e31f72c41",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.5",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 38,
+        "parts": 627,
+        "at": "2026-12-25T00:59:58.636Z"
+      }
+    },
+    {
+      "id": "romed4id-2t",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 6,
+        "parts": 178,
+        "at": "2026-12-25T02:28:11.216Z"
+      }
+    },
+    {
+      "id": "b850m-aorus-stealth-ice",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 132,
+        "at": "2026-12-26T21:19:38.089Z"
+      }
+    },
+    {
+      "id": "z890m-force-duo-x-wifi7",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 129,
+        "at": "2026-12-26T20:35:20.934Z"
+      }
+    },
+    {
+      "id": "nf-a12-pwm",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.3",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:14.333Z"
+      }
+    },
+    {
+      "id": "p12-max-sample",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.3",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:13.603Z"
+      }
+    },
+    {
+      "id": "sl-inf-r120b",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.3",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 6,
+        "at": "2026-12-24T05:36:18.120Z"
+      }
+    },
+    {
+      "id": "sw4-pro-bl099",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.3",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:26.677Z"
+      }
+    },
+    {
+      "id": "unify-x",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.6",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "assembly-revision",
+        "version": "1.0.2",
+        "base": "1.0.1",
+        "sourceRevision": "d24bd3a7b115",
+        "sourceWorkflow": {
+          "kind": "signed",
+          "version": "1.0.1",
+          "rev": 183,
+          "at": "2026-12-23T16:16:07.533Z"
+        }
+      }
+    },
+    {
+      "id": "z890-xtreme",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.5",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "signed",
+        "version": "1.0.0",
+        "rev": 136,
+        "at": "2026-12-23T20:31:18.538Z"
+      }
+    },
+    {
+      "id": "mpg-z890i-edge-ti-wifi",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.6",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 126,
+        "at": "2026-12-26T21:20:25.402Z"
+      }
+    },
+    {
+      "id": "rog-crosshair-x670e-gene",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.5",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 155,
+        "at": "2026-12-26T21:05:05.048Z"
+      }
+    },
+    {
+      "id": "meg-x870e-godlike-max-1091a12401c045",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.5",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 46,
+        "parts": 209,
+        "at": "2026-12-25T02:28:27.614Z"
+      }
+    },
+    {
+      "id": "b650-prom21-aib",
+      "scope": "local",
+      "category": "aic",
+      "version": "1.0.5",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 139,
+        "at": "2026-12-26T22:02:53.807Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.9",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 41,
+        "at": "2026-12-26T21:29:12.483Z"
+      }
+    },
+    {
+      "id": "nh-c14s",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.8",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 39,
+        "at": "2026-12-26T21:30:31.103Z"
+      }
+    },
+    {
+      "id": "v8-ace-3dhp",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.5",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 72,
+        "at": "2026-12-26T21:32:57.813Z"
+      }
+    },
+    {
+      "id": "nf-a14x25-g2-pwm",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 46,
+        "at": "2026-12-27T03:56:24.539Z"
+      }
+    },
+    {
+      "id": "nf-a12x25-g2-pwm",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 46,
+        "at": "2026-12-27T03:56:30.542Z"
+      }
+    },
+    {
+      "id": "geforce-rtx-5070-fe",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 91,
+        "at": "2026-12-25T12:11:44.050Z"
+      }
+    },
+    {
+      "id": "gpu",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.3",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "noctua4080",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.4",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 138,
+        "scope": "建模预览帧",
+        "at": "2026-12-24T15:16:03.065Z"
+      }
+    },
+    {
+      "id": "pro6000",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.4",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 188,
+        "scope": "建模预览帧",
+        "at": "2026-12-24T15:13:36.574Z"
+      }
+    },
+    {
+      "id": "waterforce",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.2",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "ryzen-9-9950x3d2-dual-edition",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 3,
+        "parts": 20,
+        "at": "2026-12-25T01:00:07.745Z"
+      }
+    },
+    {
+      "id": "g360-atmos-ii-pro-gold",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.6",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 70,
+        "at": "2026-12-26T21:32:46.044Z"
+      }
+    },
+    {
+      "id": "phanteks-evolv-x2-matrix",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 106,
+        "at": "2026-12-27T04:02:29.137Z"
+      }
+    },
+    {
+      "id": "antec-flux-pro-noctua-edition",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 117,
+        "at": "2026-12-27T04:48:41.827Z"
+      }
+    },
+    {
+      "id": "masterframe-400-mesh-gold",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.8",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 120,
+        "at": "2026-12-26T21:32:31.526Z"
+      }
+    },
+    {
+      "id": "silverstone-flp02",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.5",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 141,
+        "at": "2026-12-26T22:05:31.347Z"
+      }
+    },
+    {
+      "id": "lian-li-a4-h2o-x5",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 71,
+        "at": "2026-12-26T21:31:40.266Z"
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "9550-pro",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 16,
+        "parts": 71,
+        "at": "2026-12-25T01:12:06.876Z"
+      }
+    },
+    {
+      "id": "p5801x",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 25,
+        "parts": 236,
+        "at": "2026-12-25T01:32:08.117Z"
+      }
+    },
+    {
+      "id": "p5800x",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 37,
+        "parts": 637,
+        "at": "2026-12-25T01:32:13.330Z"
+      }
+    },
+    {
+      "id": "p5800x",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 37,
+        "parts": 637,
+        "at": "2026-12-25T01:32:13.330Z"
+      }
+    },
+    {
+      "id": "optane-905p",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 18,
+        "parts": 41,
+        "at": "2026-12-25T01:32:04.064Z"
+      }
+    },
+    {
+      "id": "optane-905p",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 18,
+        "parts": 41,
+        "at": "2026-12-25T01:32:04.064Z"
+      }
+    },
+    {
+      "id": "masterfan-a140",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 51,
+        "at": "2026-12-26T20:51:34.573Z"
+      }
+    },
+    {
+      "id": "masterfan-a120-gold",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 45,
+        "at": "2026-12-26T19:19:05.448Z"
+      }
+    },
+    {
+      "id": "masterfan-a120-gold",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 45,
+        "at": "2026-12-26T15:39:41.378Z"
+      }
+    },
+    {
+      "id": "sw4-pro",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "p12-max-dbb",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "p12-max",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "t30",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "fan",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "xeon-698x",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 30,
+        "at": "2026-12-25T08:37:21.813Z"
+      }
+    },
+    {
+      "id": "xeon-698x",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 30,
+        "at": "2026-12-25T08:37:21.813Z"
+      }
+    },
+    {
+      "id": "core-ultra-5-225f",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 22,
+        "at": "2026-12-25T11:42:15.570Z"
+      }
+    },
+    {
+      "id": "core-ultra-5-225f",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 22,
+        "at": "2026-12-25T11:42:15.570Z"
+      }
+    },
+    {
+      "id": "cpu",
+      "scope": "public",
+      "category": "cpu",
+      "version": "2.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 19,
+        "at": "2026-12-25T08:25:32.506Z"
+      }
+    },
+    {
+      "id": "cpu",
+      "scope": "public",
+      "category": "cpu",
+      "version": "2.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 19,
+        "at": "2026-12-25T08:25:32.506Z"
+      }
+    },
+    {
+      "id": "cpu",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.0",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "epyc-9996",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 30,
+        "at": "2026-12-25T08:36:46.434Z"
+      }
+    },
+    {
+      "id": "epyc-9996",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 30,
+        "at": "2026-12-25T08:36:46.434Z"
+      }
+    },
+    {
+      "id": "kvr56u46bs8-16",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 26,
+        "at": "2026-12-25T12:23:54.947Z"
+      }
+    },
+    {
+      "id": "kvr56u46bs8-16",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 26,
+        "at": "2026-12-25T12:23:54.947Z"
+      }
+    },
+    {
+      "id": "kvr56u46bs8-16",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 26,
+        "at": "2026-12-25T12:06:05.036Z"
+      }
+    },
+    {
+      "id": "origin-code-vortex-ddr5-48",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 119,
+        "at": "2026-12-26T21:14:10.756Z"
+      }
+    },
+    {
+      "id": "origin-code-vortex-ddr5-48",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 119,
+        "at": "2026-12-26T21:14:10.756Z"
+      }
+    },
+    {
+      "id": "rog-ddr5-rgb-6000-48gb-24gbx2-20-a513a2c71bed46",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 54,
+        "at": "2026-12-26T06:26:53.805Z"
+      }
+    },
+    {
+      "id": "rog-ddr5-rgb-6000-48gb-24gbx2-20-a513a2c71bed46",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 54,
+        "at": "2026-12-26T06:26:53.805Z"
+      }
+    },
+    {
+      "id": "rog-ddr5-rgb-6000-48gb-24gbx2-20-a513a2c71bed46",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 54,
+        "at": "2026-12-26T06:24:19.061Z"
+      }
+    },
+    {
+      "id": "rog-ddr5-rgb-6000-48gb-24gbx2-20-a513a2c71bed46",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 33,
+        "parts": 54,
+        "at": "2026-12-25T01:39:32.411Z"
+      }
+    },
+    {
+      "id": "royal-gold",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.1",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 103,
+        "scope": "授权参照合装",
+        "at": "2026-12-24T15:31:06.820Z"
+      }
+    },
+    {
+      "id": "royal-gold",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.0",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 103,
+        "scope": "授权参照合装",
+        "at": "2026-12-24T15:31:06.820Z"
+      }
+    },
+    {
+      "id": "mighty40-f220",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 49,
+        "at": "2026-12-26T16:13:41.290Z"
+      }
+    },
+    {
+      "id": "mighty40-f220",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 49,
+        "at": "2026-12-26T16:13:41.290Z"
+      }
+    },
+    {
+      "id": "mighty40-v180",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 49,
+        "at": "2026-12-26T16:39:44.254Z"
+      }
+    },
+    {
+      "id": "mighty40-v180",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 49,
+        "at": "2026-12-26T16:39:44.254Z"
+      }
+    },
+    {
+      "id": "sl-inf",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "sl-inf",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "corsair-sf1000",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 107,
+        "at": "2026-12-25T10:42:58.163Z"
+      }
+    },
+    {
+      "id": "corsair-sf1000",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 107,
+        "at": "2026-12-25T10:42:58.163Z"
+      }
+    },
+    {
+      "id": "greatwall-k10",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 138,
+        "at": "2026-12-25T10:44:24.176Z"
+      }
+    },
+    {
+      "id": "greatwall-k10",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 138,
+        "at": "2026-12-25T10:44:24.176Z"
+      }
+    },
+    {
+      "id": "prime-tx-1600-noctua-edition",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 3,
+        "parts": 81,
+        "at": "2026-12-25T01:01:53.728Z"
+      }
+    },
+    {
+      "id": "fsp-hydro-ti-pro-1000w",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 111,
+        "at": "2026-12-25T10:51:25.998Z"
+      }
+    },
+    {
+      "id": "fsp-hydro-ti-pro-1000w",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 111,
+        "at": "2026-12-25T10:51:25.998Z"
+      }
+    },
+    {
+      "id": "fsp-hydro-ti-pro-1000w",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 111,
+        "at": "2026-12-25T10:51:25.998Z"
+      }
+    },
+    {
+      "id": "6550-ion",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 18,
+        "parts": 136,
+        "at": "2026-12-25T01:01:56.905Z"
+      }
+    },
+    {
+      "id": "6550-ion",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 18,
+        "parts": 136,
+        "at": "2026-12-25T01:01:56.905Z"
+      }
+    },
+    {
+      "id": "chenbro-sk62801-tri",
+      "scope": "public",
+      "category": "bay",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 60,
+        "at": "2026-12-26T20:56:49.966Z"
+      }
+    },
+    {
+      "id": "icydock-mb218e5p-b",
+      "scope": "public",
+      "category": "bay",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 62,
+        "at": "2026-12-26T21:05:46.512Z"
+      }
+    },
+    {
+      "id": "icydock-mb218e5p-b",
+      "scope": "public",
+      "category": "bay",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 62,
+        "at": "2026-12-26T21:05:46.512Z"
+      }
+    },
+    {
+      "id": "icydock-mb218e5p-b",
+      "scope": "public",
+      "category": "bay",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 62,
+        "at": "2026-12-26T20:56:42.625Z"
+      }
+    },
+    {
+      "id": "kioxia-cm9-r-e3s",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 79,
+        "at": "2026-12-26T19:18:26.110Z"
+      }
+    },
+    {
+      "id": "kioxia-cm9-r-e3s",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 79,
+        "at": "2026-12-26T19:18:26.110Z"
+      }
+    },
+    {
+      "id": "solidigm-d7-ps1010-e1s",
+      "scope": "public",
+      "category": "ssd",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 71,
+        "at": "2026-12-26T19:14:43.198Z"
+      }
+    },
+    {
+      "id": "tachyon-ice",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.3",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 165,
+        "scope": "已检入装配",
+        "at": "2026-12-24T14:57:57.307Z"
+      }
+    },
+    {
+      "id": "tachyon-ice",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.2",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 165,
+        "scope": "已检入装配",
+        "at": "2026-12-24T14:57:57.307Z"
+      }
+    },
+    {
+      "id": "tachyon-ice",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 165,
+        "scope": "已检入装配",
+        "at": "2026-12-24T14:57:57.307Z"
+      }
+    },
+    {
+      "id": "tachyon-ice",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.0",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 165,
+        "scope": "已检入装配",
+        "at": "2026-12-24T14:57:57.307Z"
+      }
+    },
+    {
+      "id": "edition-20",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.3",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 367,
+        "scope": "已检入装配",
+        "at": "2026-12-24T15:45:11.635Z"
+      }
+    },
+    {
+      "id": "edition-20",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.2",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 367,
+        "scope": "已检入装配",
+        "at": "2026-12-24T15:45:11.635Z"
+      }
+    },
+    {
+      "id": "edition-20",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 367,
+        "scope": "已检入装配",
+        "at": "2026-12-24T15:45:11.635Z"
+      }
+    },
+    {
+      "id": "edition-20",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.0",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 367,
+        "scope": "已检入装配",
+        "at": "2026-12-24T15:45:11.635Z"
+      }
+    },
+    {
+      "id": "x14sra-t-e5b73e31f72c41",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 38,
+        "parts": 627,
+        "at": "2026-12-25T00:59:58.636Z"
+      }
+    },
+    {
+      "id": "x14sra-t-e5b73e31f72c41",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 38,
+        "parts": 627,
+        "at": "2026-12-25T00:59:58.636Z"
+      }
+    },
+    {
+      "id": "x14sra-t-e5b73e31f72c41",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 38,
+        "parts": 627,
+        "at": "2026-12-25T00:59:58.636Z"
+      }
+    },
+    {
+      "id": "x14sra-t-e5b73e31f72c41",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 38,
+        "parts": 627,
+        "at": "2026-12-25T00:59:58.636Z"
+      }
+    },
+    {
+      "id": "x14sra-t-e5b73e31f72c41",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 38,
+        "parts": 627,
+        "at": "2026-12-25T00:59:58.636Z"
+      }
+    },
+    {
+      "id": "romed4id-2t",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 6,
+        "parts": 178,
+        "at": "2026-12-25T02:28:11.216Z"
+      }
+    },
+    {
+      "id": "romed4id-2t",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 6,
+        "parts": 178,
+        "at": "2026-12-25T02:28:11.216Z"
+      }
+    },
+    {
+      "id": "romed4id-2t",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 6,
+        "parts": 178,
+        "at": "2026-12-25T02:28:11.216Z"
+      }
+    },
+    {
+      "id": "romed4id-2t",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 6,
+        "parts": 178,
+        "at": "2026-12-25T02:28:11.216Z"
+      }
+    },
+    {
+      "id": "b850m-aorus-stealth-ice",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 132,
+        "at": "2026-12-26T21:19:38.089Z"
+      }
+    },
+    {
+      "id": "b850m-aorus-stealth-ice",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 132,
+        "at": "2026-12-26T21:19:38.089Z"
+      }
+    },
+    {
+      "id": "b850m-aorus-stealth-ice",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 132,
+        "at": "2026-12-26T21:19:38.089Z"
+      }
+    },
+    {
+      "id": "b850m-aorus-stealth-ice",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 132,
+        "at": "2026-12-26T21:15:20.048Z"
+      }
+    },
+    {
+      "id": "z890m-force-duo-x-wifi7",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 129,
+        "at": "2026-12-26T20:35:20.934Z"
+      }
+    },
+    {
+      "id": "z890m-force-duo-x-wifi7",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 129,
+        "at": "2026-12-26T20:35:20.934Z"
+      }
+    },
+    {
+      "id": "z890m-force-duo-x-wifi7",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 129,
+        "at": "2026-12-26T20:35:20.934Z"
+      }
+    },
+    {
+      "id": "nf-a12-pwm",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.2",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:14.333Z"
+      }
+    },
+    {
+      "id": "nf-a12-pwm",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:14.333Z"
+      }
+    },
+    {
+      "id": "nf-a12-pwm",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:14.333Z"
+      }
+    },
+    {
+      "id": "p12-max-sample",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.2",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:13.603Z"
+      }
+    },
+    {
+      "id": "p12-max-sample",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:13.603Z"
+      }
+    },
+    {
+      "id": "p12-max-sample",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:13.603Z"
+      }
+    },
+    {
+      "id": "sl-inf-r120b",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.2",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 6,
+        "at": "2026-12-24T05:36:18.120Z"
+      }
+    },
+    {
+      "id": "sl-inf-r120b",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 6,
+        "at": "2026-12-24T05:36:18.120Z"
+      }
+    },
+    {
+      "id": "sl-inf-r120b",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 6,
+        "at": "2026-12-24T05:36:18.120Z"
+      }
+    },
+    {
+      "id": "sw4-pro-bl099",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.2",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:26.677Z"
+      }
+    },
+    {
+      "id": "sw4-pro-bl099",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:26.677Z"
+      }
+    },
+    {
+      "id": "sw4-pro-bl099",
+      "scope": "local",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "assembly",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:26.677Z"
+      }
+    },
+    {
+      "id": "unify-x",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.5",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "assembly-revision",
+        "version": "1.0.2",
+        "base": "1.0.1",
+        "sourceRevision": "d24bd3a7b115",
+        "sourceWorkflow": {
+          "kind": "signed",
+          "version": "1.0.1",
+          "rev": 183,
+          "at": "2026-12-23T16:16:07.533Z"
+        }
+      }
+    },
+    {
+      "id": "unify-x",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.4",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "assembly-revision",
+        "version": "1.0.2",
+        "base": "1.0.1",
+        "sourceRevision": "d24bd3a7b115",
+        "sourceWorkflow": {
+          "kind": "signed",
+          "version": "1.0.1",
+          "rev": 183,
+          "at": "2026-12-23T16:16:07.533Z"
+        }
+      }
+    },
+    {
+      "id": "unify-x",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.3",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "assembly-revision",
+        "version": "1.0.2",
+        "base": "1.0.1",
+        "sourceRevision": "d24bd3a7b115",
+        "sourceWorkflow": {
+          "kind": "signed",
+          "version": "1.0.1",
+          "rev": 183,
+          "at": "2026-12-23T16:16:07.533Z"
+        }
+      }
+    },
+    {
+      "id": "unify-x",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.2",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "assembly-revision",
+        "version": "1.0.2",
+        "base": "1.0.1",
+        "sourceRevision": "d24bd3a7b115",
+        "sourceWorkflow": {
+          "kind": "signed",
+          "version": "1.0.1",
+          "rev": 183,
+          "at": "2026-12-23T16:16:07.533Z"
+        }
+      }
+    },
+    {
+      "id": "unify-x",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "signed",
+        "version": "1.0.1",
+        "rev": 183,
+        "at": "2026-12-23T16:16:07.533Z"
+      }
+    },
+    {
+      "id": "unify-x",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.0",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "signed",
+        "version": "1.0.1",
+        "rev": 183,
+        "at": "2026-12-23T16:16:07.533Z"
+      }
+    },
+    {
+      "id": "z890-xtreme",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.4",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "signed",
+        "version": "1.0.0",
+        "rev": 136,
+        "at": "2026-12-23T20:31:18.538Z"
+      }
+    },
+    {
+      "id": "z890-xtreme",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.3",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "signed",
+        "version": "1.0.0",
+        "rev": 136,
+        "at": "2026-12-23T20:31:18.538Z"
+      }
+    },
+    {
+      "id": "z890-xtreme",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.2",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "signed",
+        "version": "1.0.0",
+        "rev": 136,
+        "at": "2026-12-23T20:31:18.538Z"
+      }
+    },
+    {
+      "id": "z890-xtreme",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "signed",
+        "version": "1.0.0",
+        "rev": 136,
+        "at": "2026-12-23T20:31:18.538Z"
+      }
+    },
+    {
+      "id": "z890-xtreme",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.0",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "signed",
+        "version": "1.0.0",
+        "rev": 136,
+        "at": "2026-12-23T20:31:18.538Z"
+      }
+    },
+    {
+      "id": "mpg-z890i-edge-ti-wifi",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.5",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 126,
+        "at": "2026-12-26T21:20:25.402Z"
+      }
+    },
+    {
+      "id": "mpg-z890i-edge-ti-wifi",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 126,
+        "at": "2026-12-26T21:20:25.402Z"
+      }
+    },
+    {
+      "id": "mpg-z890i-edge-ti-wifi",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 126,
+        "at": "2026-12-26T21:20:25.402Z"
+      }
+    },
+    {
+      "id": "mpg-z890i-edge-ti-wifi",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 126,
+        "at": "2026-12-26T21:20:25.402Z"
+      }
+    },
+    {
+      "id": "mpg-z890i-edge-ti-wifi",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 126,
+        "at": "2026-12-25T12:16:30.610Z"
+      }
+    },
+    {
+      "id": "mpg-z890i-edge-ti-wifi",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 9,
+        "parts": 126,
+        "at": "2026-12-25T02:31:36.059Z"
+      }
+    },
+    {
+      "id": "rog-crosshair-x670e-gene",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 155,
+        "at": "2026-12-26T21:05:05.048Z"
+      }
+    },
+    {
+      "id": "rog-crosshair-x670e-gene",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 155,
+        "at": "2026-12-26T21:05:05.048Z"
+      }
+    },
+    {
+      "id": "rog-crosshair-x670e-gene",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 155,
+        "at": "2026-12-26T21:05:05.048Z"
+      }
+    },
+    {
+      "id": "rog-crosshair-x670e-gene",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 155,
+        "at": "2026-12-26T21:05:05.048Z"
+      }
+    },
+    {
+      "id": "rog-crosshair-x670e-gene",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 155,
+        "at": "2026-12-26T20:32:34.385Z"
+      }
+    },
+    {
+      "id": "meg-x870e-godlike-max-1091a12401c045",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 46,
+        "parts": 209,
+        "at": "2026-12-25T02:28:27.614Z"
+      }
+    },
+    {
+      "id": "meg-x870e-godlike-max-1091a12401c045",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 46,
+        "parts": 209,
+        "at": "2026-12-25T02:28:27.614Z"
+      }
+    },
+    {
+      "id": "meg-x870e-godlike-max-1091a12401c045",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 46,
+        "parts": 209,
+        "at": "2026-12-25T02:28:27.614Z"
+      }
+    },
+    {
+      "id": "meg-x870e-godlike-max-1091a12401c045",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 46,
+        "parts": 209,
+        "at": "2026-12-25T02:28:27.614Z"
+      }
+    },
+    {
+      "id": "meg-x870e-godlike-max-1091a12401c045",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 46,
+        "parts": 209,
+        "at": "2026-12-25T02:28:27.614Z"
+      }
+    },
+    {
+      "id": "b650-prom21-aib",
+      "scope": "local",
+      "category": "aic",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 139,
+        "at": "2026-12-26T22:02:53.807Z"
+      }
+    },
+    {
+      "id": "b650-prom21-aib",
+      "scope": "local",
+      "category": "aic",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 139,
+        "at": "2026-12-26T22:02:53.807Z"
+      }
+    },
+    {
+      "id": "b650-prom21-aib",
+      "scope": "local",
+      "category": "aic",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 139,
+        "at": "2026-12-26T22:02:53.807Z"
+      }
+    },
+    {
+      "id": "b650-prom21-aib",
+      "scope": "local",
+      "category": "aic",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 139,
+        "at": "2026-12-26T22:02:53.807Z"
+      }
+    },
+    {
+      "id": "b650-prom21-aib",
+      "scope": "local",
+      "category": "aic",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 139,
+        "at": "2026-12-26T21:27:38.405Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.8",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 41,
+        "at": "2026-12-26T21:29:12.483Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.7",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 41,
+        "at": "2026-12-26T21:29:12.483Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.6",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 41,
+        "at": "2026-12-26T21:29:12.483Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.5",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 41,
+        "at": "2026-12-26T21:29:12.483Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 41,
+        "at": "2026-12-26T21:29:12.483Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 41,
+        "at": "2026-12-25T13:20:09.775Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 41,
+        "at": "2026-12-25T12:31:52.821Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 41,
+        "at": "2026-12-25T11:51:39.085Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 3,
+        "parts": 41,
+        "at": "2026-12-25T05:03:18.228Z"
+      }
+    },
+    {
+      "id": "nh-c14s",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.7",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 39,
+        "at": "2026-12-26T21:30:31.103Z"
+      }
+    },
+    {
+      "id": "nh-c14s",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.6",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 39,
+        "at": "2026-12-26T21:30:31.103Z"
+      }
+    },
+    {
+      "id": "nh-c14s",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.5",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 39,
+        "at": "2026-12-26T21:30:31.103Z"
+      }
+    },
+    {
+      "id": "nh-c14s",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 39,
+        "at": "2026-12-26T21:30:31.103Z"
+      }
+    },
+    {
+      "id": "nh-c14s",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 39,
+        "at": "2026-12-26T21:30:31.103Z"
+      }
+    },
+    {
+      "id": "nh-c14s",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 39,
+        "at": "2026-12-25T13:21:43.209Z"
+      }
+    },
+    {
+      "id": "nh-c14s",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 39,
+        "at": "2026-12-25T12:35:28.167Z"
+      }
+    },
+    {
+      "id": "nh-c14s",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 39,
+        "at": "2026-12-25T12:19:39.427Z"
+      }
+    },
+    {
+      "id": "v8-ace-3dhp",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 72,
+        "at": "2026-12-26T21:32:57.813Z"
+      }
+    },
+    {
+      "id": "v8-ace-3dhp",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 72,
+        "at": "2026-12-26T21:32:57.813Z"
+      }
+    },
+    {
+      "id": "v8-ace-3dhp",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 72,
+        "at": "2026-12-26T21:32:57.813Z"
+      }
+    },
+    {
+      "id": "v8-ace-3dhp",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 72,
+        "at": "2026-12-26T21:06:17.175Z"
+      }
+    },
+    {
+      "id": "v8-ace-3dhp",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 72,
+        "at": "2026-12-26T20:37:12.777Z"
+      }
+    },
+    {
+      "id": "nf-a12x25-g2-pwm",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 43,
+        "at": "2026-12-26T16:14:28.369Z"
+      }
+    },
+    {
+      "id": "nf-a12x25-g2-pwm",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 43,
+        "at": "2026-12-26T16:14:28.369Z"
+      }
+    },
+    {
+      "id": "geforce-rtx-5070-fe",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 91,
+        "at": "2026-12-25T12:11:44.050Z"
+      }
+    },
+    {
+      "id": "geforce-rtx-5070-fe",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 91,
+        "at": "2026-12-25T12:11:44.050Z"
+      }
+    },
+    {
+      "id": "geforce-rtx-5070-fe",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 91,
+        "at": "2026-12-25T12:11:44.050Z"
+      }
+    },
+    {
+      "id": "geforce-rtx-5070-fe",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 91,
+        "at": "2026-12-25T12:11:44.050Z"
+      }
+    },
+    {
+      "id": "gpu",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.2",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "gpu",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.1",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "gpu",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.0",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "noctua4080",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.3",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 138,
+        "scope": "建模预览帧",
+        "at": "2026-12-24T15:16:03.065Z"
+      }
+    },
+    {
+      "id": "noctua4080",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.2",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 138,
+        "scope": "建模预览帧",
+        "at": "2026-12-24T15:16:03.065Z"
+      }
+    },
+    {
+      "id": "noctua4080",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.1",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 138,
+        "scope": "建模预览帧",
+        "at": "2026-12-24T15:16:03.065Z"
+      }
+    },
+    {
+      "id": "noctua4080",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.0",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 138,
+        "scope": "建模预览帧",
+        "at": "2026-12-24T15:16:03.065Z"
+      }
+    },
+    {
+      "id": "pro6000",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.3",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 188,
+        "scope": "建模预览帧",
+        "at": "2026-12-24T15:13:36.574Z"
+      }
+    },
+    {
+      "id": "pro6000",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.2",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 188,
+        "scope": "建模预览帧",
+        "at": "2026-12-24T15:13:36.574Z"
+      }
+    },
+    {
+      "id": "pro6000",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.1",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 188,
+        "scope": "建模预览帧",
+        "at": "2026-12-24T15:13:36.574Z"
+      }
+    },
+    {
+      "id": "pro6000",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.0",
+      "adapter": "glb",
+      "workflow": {
+        "kind": "crew",
+        "rev": 188,
+        "scope": "建模预览帧",
+        "at": "2026-12-24T15:13:36.574Z"
+      }
+    },
+    {
+      "id": "waterforce",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.1",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "waterforce",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.0",
+      "adapter": "recipe",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "ryzen-9-9950x3d2-dual-edition",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 3,
+        "parts": 20,
+        "at": "2026-12-25T01:00:07.745Z"
+      }
+    },
+    {
+      "id": "ryzen-9-9950x3d2-dual-edition",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 3,
+        "parts": 20,
+        "at": "2026-12-25T01:00:07.745Z"
+      }
+    },
+    {
+      "id": "ryzen-9-9950x3d2-dual-edition",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 3,
+        "parts": 20,
+        "at": "2026-12-25T01:00:07.745Z"
+      }
+    },
+    {
+      "id": "g360-atmos-ii-pro-gold",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.5",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 70,
+        "at": "2026-12-26T21:32:46.044Z"
+      }
+    },
+    {
+      "id": "g360-atmos-ii-pro-gold",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 70,
+        "at": "2026-12-26T21:32:46.044Z"
+      }
+    },
+    {
+      "id": "g360-atmos-ii-pro-gold",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 70,
+        "at": "2026-12-26T21:32:46.044Z"
+      }
+    },
+    {
+      "id": "g360-atmos-ii-pro-gold",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 70,
+        "at": "2026-12-26T21:32:46.044Z"
+      }
+    },
+    {
+      "id": "g360-atmos-ii-pro-gold",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 70,
+        "at": "2026-12-26T18:07:40.380Z"
+      }
+    },
+    {
+      "id": "g360-atmos-ii-pro-gold",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 70,
+        "at": "2026-12-26T16:46:29.076Z"
+      }
+    },
+    {
+      "id": "phanteks-evolv-x2-matrix",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 106,
+        "at": "2026-12-27T04:02:29.137Z"
+      }
+    },
+    {
+      "id": "phanteks-evolv-x2-matrix",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 106,
+        "at": "2026-12-27T04:02:29.137Z"
+      }
+    },
+    {
+      "id": "phanteks-evolv-x2-matrix",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 106,
+        "at": "2026-12-27T04:02:29.137Z"
+      }
+    },
+    {
+      "id": "antec-flux-pro-noctua-edition",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 117,
+        "at": "2026-12-27T04:48:41.827Z"
+      }
+    },
+    {
+      "id": "antec-flux-pro-noctua-edition",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 117,
+        "at": "2026-12-27T04:48:41.827Z"
+      }
+    },
+    {
+      "id": "masterframe-400-mesh-gold",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.7",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 120,
+        "at": "2026-12-26T21:32:31.526Z"
+      }
+    },
+    {
+      "id": "masterframe-400-mesh-gold",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.6",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 120,
+        "at": "2026-12-26T21:32:31.526Z"
+      }
+    },
+    {
+      "id": "masterframe-400-mesh-gold",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.5",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 120,
+        "at": "2026-12-26T21:32:31.526Z"
+      }
+    },
+    {
+      "id": "masterframe-400-mesh-gold",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 120,
+        "at": "2026-12-26T21:32:31.526Z"
+      }
+    },
+    {
+      "id": "masterframe-400-mesh-gold",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 120,
+        "at": "2026-12-26T21:32:31.526Z"
+      }
+    },
+    {
+      "id": "masterframe-400-mesh-gold",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 120,
+        "at": "2026-12-26T21:32:31.526Z"
+      }
+    },
+    {
+      "id": "masterframe-400-mesh-gold",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 120,
+        "at": "2026-12-26T18:07:31.012Z"
+      }
+    },
+    {
+      "id": "masterframe-400-mesh-gold",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 112,
+        "at": "2026-12-26T16:43:17.999Z"
+      }
+    },
+    {
+      "id": "silverstone-flp02",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.4",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 141,
+        "at": "2026-12-26T22:05:31.347Z"
+      }
+    },
+    {
+      "id": "silverstone-flp02",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 141,
+        "at": "2026-12-26T22:05:31.347Z"
+      }
+    },
+    {
+      "id": "silverstone-flp02",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 141,
+        "at": "2026-12-26T22:05:31.347Z"
+      }
+    },
+    {
+      "id": "silverstone-flp02",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 141,
+        "at": "2026-12-26T22:05:31.347Z"
+      }
+    },
+    {
+      "id": "silverstone-flp02",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 141,
+        "at": "2026-12-26T21:31:54.300Z"
+      }
+    },
+    {
+      "id": "lian-li-a4-h2o-x5",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 71,
+        "at": "2026-12-26T21:31:40.266Z"
+      }
+    },
+    {
+      "id": "lian-li-a4-h2o-x5",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 71,
+        "at": "2026-12-26T21:31:40.266Z"
+      }
+    },
+    {
+      "id": "lian-li-a4-h2o-x5",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 71,
+        "at": "2026-12-26T21:31:40.266Z"
+      }
+    },
+    {
+      "id": "lian-li-a4-h2o-x5",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 71,
+        "at": "2026-12-26T21:31:40.266Z"
+      }
+    }
+  ],
+  "plans": 13
+}

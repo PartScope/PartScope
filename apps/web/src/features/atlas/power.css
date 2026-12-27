@@ -1,0 +1,35 @@
+.stage .powerPanel{position:absolute;left:var(--gap);top:50%;transform:translateY(-50%);width:280px;max-height:calc(100% - 147px);padding:15px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;display:grid;grid-template-columns:minmax(0,1fr);gap:11px;background:#10171ef5;color:#dbe6ef;border:1px solid #3a4751;border-radius:12px;font:12px/1.5 Inter,sans-serif;z-index:2}
+.powerPanel svg{width:15px;height:15px;flex:none}
+.powerPanel small,.powerFlow b{display:block;font-size:11px;color:#a3b3c1;font-weight:400;line-height:1.65}
+.powerTitle,.powerJump,.powerModes,.powerFlow,.powerFind,.powerFind summary{display:flex;align-items:center;gap:6px}
+.powerTitle b{font-size:14px;flex:1}
+.powerTitle>svg,.powerFind summary,.powerSteps [aria-current]{color:var(--t)}
+.powerTitle button,.powerJump button{width:27px;height:27px}
+.powerJump button,.powerJump select,.powerModes button{display:flex;align-items:center;background:#1c2833;border:1px solid #384a57;min-height:29px;border-radius:6px;color:inherit;cursor:pointer}
+.powerJump select{min-width:0;flex:1;padding:3px 7px}
+.powerModes button{flex:1}
+.powerModes button[aria-pressed=true],.powerJump button:hover{color:#78e3ce;background:#193939;border-color:#398076}
+.powerArea p{line-height:1.72;margin:5px 0 0;color:#c9d5e1}
+.powerArea strong{font-size:13px;color:white}
+.powerSteps{list-style:none;background:#17242e;border-radius:6px;padding:9px;margin:0;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.powerSteps li{display:flex;align-items:center;gap:5px}
+.powerSteps .powerCaption{width:100%;font-size:11px;color:#f8c67e}
+.powerSteps svg{width:12px;height:12px;transform:rotate(-90deg);color:#70889c}
+.powerSteps button,.powerLink{font-size:11px;text-align:left}
+.powerFlow{align-items:stretch}
+.powerFlow>div{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
+.powerFlow .powerLink{gap:5px;border-radius:5px;background:#21303a;padding:6px;justify-content:space-between}
+.powerLink svg{width:12px;color:#68d8c3}
+.powerLink:hover,.powerSteps button:hover,.powerFind button:hover{color:#8cf7dc}
+.powerFind{border-top:1px solid #2c3b45;padding-top:10px;justify-content:space-between;flex-wrap:wrap}
+.powerFind details[open]{width:100%}
+.powerFind button{padding:6px 5px;justify-content:space-between;width:100%}
+.powerFind summary{cursor:pointer}
+@container (width < 865px) or (height < 480px){
+ .stage .powerPanel{left:9px;top:auto;bottom:9px;transform:none;width:min(530px,calc(100% - 64px));max-height:44%;gap:6px;padding:10px}
+ .powerArea p,.powerSteps button{font-size:11px}
+}
+.stage .architectureWait,.powerFallback{position:absolute;z-index:24;top:12%;left:50%;transform:translateX(-50%);font-size:13px;border-radius:8px;padding:10px 16px;background:#192d35;color:var(--t)}
+.powerPanel .powerAtlasButton{display:flex;align-items:center;gap:6px;width:100%;font-size:12px;border:1px solid #32615a;background:#193835;color:var(--t);padding:7px 0;border-radius:7px;justify-content:center}
+@media(max-width:1290px){.stageTop .quickLens.psuDiagram span{display:inline}.stageTop .quickLens.psuDiagram{font-size:12px;gap:4px}}
+@media(max-width:650px){.stageTop:has(.psuDiagram) .tools{flex-wrap:wrap}.stageTop:has(.psuDiagram){flex-wrap:wrap}}

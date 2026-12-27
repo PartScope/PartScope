@@ -1,0 +1,259 @@
+// Lower-cost derivative for whole-PC views only. Always read the reviewed
+// assembly, never the other way around. Keep mounting references, sockets
+// and removable lids separate when batching the static, closed assembly.
+import {NodeIO,Logger,PropertyType} from '@gltf-transform/core'
+import {ALL_EXTENSIONS,KHRMeshQuantization} from '@gltf-transform/extensions'
+import {join,dedup,prune,weld,reorder,quantize} from '@gltf-transform/functions'
+import {gzipSync} from 'node:zlib'
+import {MeshoptEncoder,MeshoptSimplifier,MeshoptDecoder} from 'meshoptimizer'
+import sharp from 'sharp'
+import {Box3,Matrix4,Vector3} from 'three'
+import validator from 'gltf-validator'
+import {socketCovers} from '@partscope/fit/cpu-seat'
+import {reference,x16Size} from '@partscope/fit/pcie'
+
+import {reduceFitPrimitive,keepFrame,assertFitSurface} from './fit-surface.mjs'
+export const version='fit-8'
+
+// join() changes the destination coordinate frame. In glTF-Transform 4.x
+// its tangent multiply can read the just-written x component when computing
+// y. Transport a private copy in world space through the join. Re-express
+// it in the surviving node's frame before welding or quantizing anything.
+const WORLD_TANGENT='_PARTSCOPE_WORLD_TANGENT'
+function transport(doc,src,matrix){
+ const determinant=matrix.determinant()
+ if(!Number.isFinite(determinant)||!determinant)throw Error('Invalid tangent coordinate frame')
+ const hand=Math.sign(determinant),dir=new Vector3(),v=[]
+ const dst=doc.createAccessor().setBuffer(src.getBuffer()).setType('VEC4')
+  .setArray(new Float32Array(src.getCount()*4))
+ for(let i=0;i<src.getCount();i++){
+  src.getElement(i,v)
+  dir.fromArray(v).transformDirection(matrix)
+  if(!(dir.lengthSq()>.9999)||Math.abs(v[3])!==1)throw Error('Invalid tangent at vertex '+i)
+  dir.toArray(v)
+  v[3]*=hand
+  dst.setElement(i,v)
+ }
+ return dst
+}
+function stageTangents(doc,mesh,matrix){
+ const prims=mesh.listPrimitives()
+ if(!prims.some(p=>p.getAttribute('TANGENT')))return mesh
+ const copy=mesh.clone(),world=new Matrix4().fromArray(matrix)
+ for(const p of prims){
+  const t=p.getAttribute('TANGENT')
+  if(!t)continue
+  if(p.getAttribute(WORLD_TANGENT))throw Error('Reserved tangent attribute in source')
+  copy.removePrimitive(p).addPrimitive(p.clone().setAttribute('TANGENT',null)
+   .setAttribute(WORLD_TANGENT,transport(doc,t,world)))
+ }
+ return copy
+}
+function restoreTangents(doc,scene){
+ scene.traverse(node=>{
+  for(const p of node.getMesh()?.listPrimitives()||[]){
+   const t=p.getAttribute(WORLD_TANGENT)
+   if(t)p.setAttribute(WORLD_TANGENT,null)
+    .setAttribute('TANGENT',transport(doc,t,new Matrix4().fromArray(node.getWorldMatrix()).invert()))
+  }
+ })
+}
+// GPU packages may mix the bracket, its markings and all the I/O sockets
+// in a single mesh. Select mechanical primitives before join() can combine
+// them with unrelated objects. The x16 tongue itself defines the local
+// insertion plane, including on cards with a separate PCIe daughterboard.
+function cardInterfaces(scene,profile,data){
+ const components=new Map((data?.components||[]).map(o=>[o.id,o]))
+ const edgeIds=new Set([profile?.edge?.id,'x16','X16','pcie-adapter-edge','card-edge','edge','EDGE'].filter(Boolean))
+ const rows=[],exact=new Map(),tongue=new Box3()
+ const mark=({node,prim,id})=>{
+  if(!exact.has(node))exact.set(node,{id,primitives:new Set()})
+  exact.get(node).primitives.add(prim)
+ }
+ scene.traverse(node=>{
+  const mesh=node.getMesh()
+  if(!mesh)return
+  let owner=node
+  while(owner&&!owner.getExtras()?.partscopeId&&!components.has(owner.getName())&&!edgeIds.has(owner.getName()))owner=owner.getParentNode()
+  const id=owner?.getExtras()?.partscopeId||owner?.getName()||node.getName()
+  const kind=components.get(id)?.kind
+  const edge=edgeIds.has(id)||kind==='contact'&&components.get(id)?.size?.every((s,i)=>Math.abs(s-x16Size[i])<.15)
+  const board=kind==='base'||kind==='pcb'||/^(?:base|pcb|pcie-adapter|substrate)$/i.test(id)
+  const rear=/^(?:guard|mount|socket|connector)$/.test(kind)||/bracket|shield|^ports$|^display-card$/i.test(id)
+  if(!edge&&!board&&!rear)return
+  const matrix=new Matrix4().fromArray(node.getWorldMatrix())
+  for(const prim of mesh.listPrimitives()){
+   const p=prim.getAttribute('POSITION')
+   const box=new Box3(new Vector3(...p.getMinNormalized([])),new Vector3(...p.getMaxNormalized([]))).applyMatrix4(matrix)
+   box.min.multiplyScalar(1000);box.max.multiplyScalar(1000)
+   const row={node,id,prim,box,board,rear}
+   if(edge){tongue.union(box);mark(row)}
+   else rows.push(row)
+  }
+ })
+ const size=tongue.getSize(new Vector3())
+ if(tongue.isEmpty()||size.toArray().some((s,i)=>Math.abs(s-x16Size[i])>.2))return exact
+ const edge=tongue.getCenter(new Vector3())
+ const face=edge.x-reference.keyToTipX-reference.keyToFace
+ const meetsTongue=row=>{
+  // Large banks of copper vias can have nearly the same bounds as the
+  // substrate. A physical edge cut has vertices at the tongue shoulders.
+  const positions=row.prim.getAttribute('POSITION'),m=new Matrix4().fromArray(row.node.getWorldMatrix())
+  const v=new Vector3(),p=[]
+  for(let i=0;i<positions.getCount();i++){
+   positions.getElement(i,p)
+   v.fromArray(p).applyMatrix4(m).multiplyScalar(1000)
+   if(Math.abs(v.y-tongue.max.y)<.5&&
+     (Math.abs(v.x-tongue.min.x)<.5||Math.abs(v.x-tongue.max.x)<.5))return true
+  }
+  return false
+ }
+ for(const row of rows){
+  const {min,max}=row.box,span=row.box.getSize(new Vector3())
+  // A physical substrate continues the connector across its top seam.
+  // Exclude silkscreen planes and copper patches remote from the slot.
+  if(row.board&&span.z>=.85&&span.z<=size.z+.12&&Math.abs((min.z+max.z)/2-edge.z)<.2&&
+    min.y<=tongue.max.y+.3&&max.y>=tongue.max.y&&min.x<=tongue.min.x+.3&&max.x>=tongue.max.x-.3&&meetsTongue(row))mark(row)
+  if(!row.rear)continue
+  // CEM bearing sheet, folded returns, lower guide tabs and port mouths.
+  // Keep the rear lips, not the field of pins and components behind them.
+  const sheet=min.x<face+1&&max.x>face-12&&max.x<face+4&&span.x>.1&&span.x<16&&span.z>7
+  const mouth=Math.abs(min.x-face)<1.25&&span.x>1.5&&span.x<18&&span.y>4&&span.y<110&&span.z>2.5
+  if(sheet||mouth)mark(row)
+ }
+ return exact
+}
+async function validateFit(bytes){
+ const {issues}=await validator.validateBytes(new Uint8Array(bytes.buffer,bytes.byteOffset,bytes.length),{maxIssues:0})
+ if(issues.numErrors)throw Error('Invalid fit geometry: '+JSON.stringify(issues.messages.filter(m=>m.severity===0).slice(0,3)))
+}
+// Exporters must retain the owner IDs that the installed view can hide.
+export function removableOwners(info){
+ return [...new Set([
+  ...(info?.mounts?.board?.posts||[]).map(p=>p.id),
+  ...(info?.extension?.members||[]),...(info?.coolerClips||[]),
+  ...(info?.expansionSlots||[]).flatMap(s=>s.coverParts||[])
+ ])]
+}
+
+export async function buildFitAsset(bytes,kind,profile,removable=[],data){
+ await Promise.all([MeshoptEncoder.ready,MeshoptSimplifier.ready,MeshoptDecoder.ready])
+ const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder})
+ io.setLogger(new Logger(Logger.Verbosity.ERROR))
+ const doc=await io.readBinary(bytes),root=doc.getRoot(),scene=root.listScenes()[0]
+ if(!scene||root.listAnimations().length||root.listSkins().length)throw Error('Expected a static component assembly')
+ const accurate=new Set(kind==='board'?['PCB','pcb',profile?.pcbId].filter(Boolean):[])
+ // An attached PCB can carry drilled vias as small as those on its host.
+ // Preserve each declared substrate owner before joining static surfaces.
+ if(kind==='board')for(const c of data?.components||[])
+  if(c.id&&c.material==='pcb'&&(c.kind==='base'||c.kind==='pcb'))accurate.add(c.id)
+ const separate=new Set([...accurate,...removable,...(data?.spin||[]),...(data?.rotors||[]).flatMap(r=>r.ids),...socketCovers(data,profile),'x16','X16','pcie-adapter-edge','edge','EDGE','contacts','interface',...(profile?.drives||[]).flatMap(d=>[d.cover,...(d.coverParts||[])]).filter(Boolean)])
+ // A complete DIMM kit has several edge datums. Retain their owners,
+ // including the fasteners whose separation follows the selected sockets.
+ const memoryOwners=kind==='ram'&&Array.isArray(profile?.modules)?
+  [...profile.modules,profile.bridge,...(profile.bridge?.fasteners||[])].flatMap(q=>q?.ids||[]):[]
+ for(const id of memoryOwners)separate.add(id)
+ // Meshes in a perforated case are shared across hole rows. Flattening
+ // destroys sharing, and decimation can close the holes or move their lips.
+ // Keep the reviewed instances and named removable subassemblies verbatim.
+ if(['chassis','cooler','fan','bay','aic'].includes(kind)){
+  const ids=new Set()
+  let triangles=0,primitives=0
+  scene.traverse(node=>{
+   ids.add(node.getExtras()?.partscopeId||node.getName())
+   for(const p of node.getMesh()?.listPrimitives()||[]){
+    triangles+=(p.getIndices()?.getCount()||p.getAttribute('POSITION').getCount())/3
+    primitives++
+   }
+  })
+  const mounted=kind==='chassis'?[...Object.values(profile?.groups||{}).flat(),...(profile?.mounts?.board?.posts||[]).map(p=>p.id)]:[...(profile?.fixedParts||[]),...(profile?.fanParts||[]),...(profile?.clipParts||[]),...(profile?.fitHidden||[]),...(profile?.trays||[]).flatMap(tray=>tray.hide||[]),...(profile?.radiator?.parts||[]),...(profile?.rotors||[]).flatMap(q=>q.ids)]
+  for(const key of mounted)if(!ids.has(key))throw Error('Missing removable part '+key)
+  await validateFit(bytes)
+  assertFitSurface(doc)
+  const asset=gzipSync(bytes,{level:5})
+  return {asset,stats:{bytes:asset.length,triangles:Math.round(triangles),primitives}}
+ }
+ const groups=new Map(),batch=[]
+ const interfaces=kind==='gpu'?cardInterfaces(scene,profile,data):null
+ scene.traverse(node=>{
+  const mesh=node.getMesh()
+  if(!mesh)return
+  let parent=node
+  while(parent&&!separate.has(parent.getExtras()?.partscopeId||parent.getName()))parent=parent.getParentNode()
+  const key=parent?.getExtras()?.partscopeId||parent?.getName()||'static',matrix=node.getWorldMatrix()
+  const keep=interfaces?.get(node)
+  if(!keep){batch.push([mesh,key,matrix]);return}
+  // Never split an animated, hidden or removable owner across draw groups.
+  const id=parent?key:keep.id
+  accurate.add(id)
+  if(parent||keep.primitives.size===mesh.listPrimitives().length){batch.push([mesh,id,matrix]);return}
+  const precise=mesh.clone(),rest=mesh.clone()
+  // Mesh.clone() shares primitive objects. Per-mesh quantization rewrites
+  // them in place, so repeated sockets must own their own primitives.
+  for(const p of mesh.listPrimitives()){
+   precise.removePrimitive(p);rest.removePrimitive(p)
+   const dst=keep.primitives.has(p)?precise:rest
+   dst.addPrimitive(p.clone())
+  }
+  batch.push([precise,id,matrix],[rest,key,matrix])
+ })
+ for(const [source,key,matrix]of batch){
+  if(!groups.has(key)){
+   const group=doc.createNode(key).setExtras({partscopeId:key})
+   groups.set(key,group);scene.addChild(group)
+  }
+  groups.get(key).addChild(doc.createNode().setMesh(stageTangents(doc,source,matrix)).setMatrix(matrix))
+ }
+ for(const child of [...scene.listChildren()])if(![...groups.values()].includes(child))scene.removeChild(child)
+ for(const ext of root.listExtensionsUsed())if(['KHR_materials_variants'].includes(ext.extensionName))ext.dispose()
+ // Whole-machine images are viewed at a fraction of the package inspector's
+ // resolution. Normal and roughness textures stay in their original encoding.
+ await doc.transform(prune())
+ for(const t of root.listTextures()){
+  if(!t.getImage()||!['image/jpeg','image/png','image/webp'].includes(t.getMimeType()))continue
+  const im=sharp(t.getImage())
+  const m=await im.metadata()
+  const side=kind==='board'?1536:768
+  if(Math.max(m.width,m.height)<=side)continue
+  t.setImage(await im.resize(side,side,{fit:'inside',withoutEnlargement:true}).toBuffer())
+ }
+ const local=new Set(root.listMeshes().filter(keepFrame))
+ await doc.transform(dedup({propertyTypes:[PropertyType.MATERIAL,PropertyType.TEXTURE]}),
+  join({filter:node=>!local.has(node.getMesh())}))
+ restoreTangents(doc,scene)
+ await doc.transform(weld())
+ const reduction={preserved:0,retry:0,local:local.size}
+ {
+  // A normalized error on a 244 mm substrate can close a 3.2 mm hole.
+  // Protect every face of the substrate (including its drilled walls).
+  // Splitting out that owner before join also keeps the child pads separate.
+  const exact=new Set()
+  for(const id of accurate)groups.get(id)?.traverse(n=>{
+   if(n.getMesh())exact.add(n.getMesh())
+  })
+  for(const mesh of root.listMeshes())if(!exact.has(mesh))
+   for(const prim of mesh.listPrimitives())
+    reduceFitPrimitive(prim,.16,reduction)
+ }
+ // Standard KHR_mesh_quantization + gzip works with script-src 'self'.
+ // No WebAssembly bytecode or evaluator needs to run in the browser.
+ await doc.transform(prune(),reorder({encoder:MeshoptEncoder,target:'size'}),quantize({pattern:/^(?!POSITION$)/,quantizeNormal:13,quantizeTexcoord:15}))
+ // Position bounds span the entire board. Even 16-bit positions can snap
+ // two points on a spring together. Preserve float32 coordinates. This
+ // extension is also required for normalized integer normals and tangents.
+ if(root.listMeshes().some(m=>m.listPrimitives().some(p=>
+   ['NORMAL','TANGENT'].some(k=>p.getAttribute(k)?.getNormalized()))))
+   doc.createExtension(KHRMeshQuantization).setRequired(true)
+ const asset=await io.writeBinary(doc)
+ await validateFit(asset)
+ const check=await io.readBinary(asset)
+ assertFitSurface(check)
+ const set=new Set(check.getRoot().listNodes().map(n=>n.getExtras()?.partscopeId))
+ for(const key of groups.keys())if(key!=='static'&&!set.has(key))throw Error('Missing mounting reference '+key)
+ for(const key of memoryOwners)if(!set.has(key))throw Error('Missing DIMM kit owner '+key)
+ const faces=check.getRoot().listMeshes().flatMap(m=>m.listPrimitives())
+ if(!faces.length||faces.some(p=>!p.getAttribute('POSITION')?.getCount()))throw Error('Fit mesh is empty')
+ const triangles=Math.round(faces.reduce((total,p)=>total+(p.getIndices()?.getCount()||p.getAttribute('POSITION').getCount()),0)/3)
+ const packed=gzipSync(asset,{level:4})
+ return {asset:packed,stats:{bytes:packed.length,primitives:faces.length,triangles,reduction}}
+}

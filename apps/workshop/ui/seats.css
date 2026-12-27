@@ -1,0 +1,27 @@
+.crew .seatEntry{display:inline-flex;align-items:center;gap:7px;min-height:32px;font-size:13px;color:var(--cw-teal);font-weight:650}
+.crew .seatEntry svg{width:15px;height:15px}
+.crew .seatEntry:hover{text-decoration:underline;text-underline-offset:3px}
+.crew .seatEntry.miniPins{display:none}
+.crew .seatDialog{position:fixed;inset:0;margin:auto;padding:0;border:0;border-radius:15px;background:var(--panel);width:min(592px,94vw);box-sizing:border-box;max-height:90dvh;box-shadow:0 18px 90px #14272b30;color:var(--bright);overflow:auto;text-align:left}
+.crew .seatDialog::backdrop{background:#10272f72}
+.seatDialog section{padding:20px 23px}
+.seatDialog header,.seatRow,.seatRow p,.seatRow button{display:flex;align-items:center}
+.seatDialog header{justify-content:space-between;margin:0 0 14px}
+.seatDialog header button{width:34px;height:34px;display:grid;place-items:center}
+.seatDialog h2{font-size:18px;font-weight:650}
+.seatDialog p,.seatDialog .seatRow>span{color:var(--muted);font-size:12px;line-height:1.5;margin:2px 0 0}
+.seatDialog .seatInfo{font-size:12px;line-height:1.6;background:var(--item);color:var(--t);border-radius:6px;padding:10px 12px}
+.seatDialog [role=alert]{color:var(--amber)}
+.seatDialog .seatRow{gap:13px;padding:11px 0 8px;border-bottom:1px solid var(--line)}
+.seatDialog .seatRow:last-child{border:0}
+.seatRow>b{font:600 13px ui-monospace,monospace;color:var(--t)}
+.seatRow>div{flex:1;min-width:0}
+.seatRow select{width:100%;text-overflow:ellipsis;font:inherit;font-weight:600;font-size:13px;background:var(--item);color:var(--bright);padding:4px 7px;min-height:32px;border:1px solid var(--edge);border-radius:5px}
+.seatRow>span,.seatRow>button{justify-content:center;gap:4px;color:var(--t);font-size:12px;min-height:31px;border-radius:6px;width:68px}
+.seatRow button svg{width:13px;height:13px}
+.seatRow .seatPinned{background:var(--item)}
+.seatRow .applySeat{background:var(--t);color:var(--onTeal)}
+.seatRow p{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.seatRow p i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#bd8750;margin:0 6px 1px 3px}
+.seatRow [data-running=true]{background:#149580}
+@media(max-width:900px){.crew .seatEntry.miniPins{display:inline-flex;margin-left:auto;gap:4px}.seatDialog section{padding:14px 12px}.seatDialog .seatRow{gap:5px}}

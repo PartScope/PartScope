@@ -1,0 +1,173 @@
+{
+  "zones": [
+    {
+      "id": "sfx-loop",
+      "label": "SFX 模组面下方回弯",
+      "owner": "psu-bracket",
+      "role": "slack",
+      "at": [
+        77,
+        -45,
+        -29
+      ],
+      "size": [
+        64,
+        22,
+        39
+      ]
+    },
+    {
+      "id": "dimm-return",
+      "label": "主板与电源之间回升",
+      "owner": "tray-mesh",
+      "role": "channel",
+      "at": [
+        24,
+        53,
+        -22
+      ],
+      "size": [
+        16,
+        32,
+        22
+      ]
+    },
+    {
+      "id": "eps-top",
+      "label": "主板顶部的 CPU 供电端附近",
+      "owner": "tray-mesh",
+      "role": "channel",
+      "at": [
+        -33,
+        91,
+        -19
+      ],
+      "size": [
+        30,
+        17,
+        18
+      ]
+    },
+    {
+      "id": "ac-lower",
+      "label": "交流下置入口内侧",
+      "owner": "ac-inlet",
+      "role": "channel",
+      "at": [
+        -115,
+        -46,
+        38
+      ],
+      "size": [
+        34,
+        17,
+        20
+      ]
+    },
+    {
+      "id": "ac-beam",
+      "label": "显卡与冷排之间的下纵梁内侧",
+      "owner": "side-strut",
+      "role": "channel",
+      "at": [
+        -43,
+        -46,
+        27
+      ],
+      "size": [
+        62,
+        17,
+        21
+      ]
+    },
+    {
+      "id": "gpu-nose",
+      "label": "短显卡前端折返区",
+      "owner": "front-lower",
+      "role": "channel",
+      "at": [
+        116,
+        -71,
+        41
+      ],
+      "size": [
+        41,
+        34,
+        36
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "id": "atx-below",
+      "label": "电源下缘回弯，沿内存侧上返",
+      "family": "atx",
+      "via": [
+        "sfx-loop",
+        "dimm-return"
+      ],
+      "evidence": [
+        "wait-dc",
+        "meng-psu-loop",
+        "itxlab-dimm-loom",
+        "meng-atx-pair"
+      ],
+      "steps": [
+        "先接主板端，两支分别校验。",
+        "留出内存和竖卡间隙，再检查侧网。"
+      ]
+    },
+    {
+      "id": "eps-edge",
+      "label": "尝试主板上缘",
+      "family": "eps",
+      "via": [
+        "eps-top"
+      ],
+      "evidence": [
+        "meng-eps-edge"
+      ],
+      "steps": [
+        "只看到板端附近的束线，推测为 CPU 供电，先接板端再试侧架。"
+      ]
+    },
+    {
+      "id": "ac-stock",
+      "label": "默认后架沿下梁向前",
+      "family": "ac",
+      "via": [
+        "ac-lower",
+        "ac-beam"
+      ],
+      "when": {
+        "rearMount": [
+          "default"
+        ]
+      },
+      "evidence": [
+        "meng-ac-entry",
+        "meng-ac-run"
+      ],
+      "steps": [
+        "只在默认后架位置试下梁，核对入口和显卡边缘。",
+        "电源端走向被遮挡，按实际插头重算。"
+      ]
+    },
+    {
+      "id": "gpu-end",
+      "label": "显卡下沿向前折返",
+      "family": "gpu",
+      "via": [
+        "gpu-nose"
+      ],
+      "evidence": [
+        "wait-gpu-return",
+        "itxlab-gpu-return"
+      ],
+      "steps": [
+        "先检查显卡硬插头能否合盖，再尝试前下方区域。",
+        "不把两段实拍推定为完整供电路线。"
+      ]
+    }
+  ]
+}

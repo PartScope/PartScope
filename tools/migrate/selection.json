@@ -1,0 +1,413 @@
+{
+  "schema": "partscope/import@1",
+  "models": [
+    {
+      "id": "unify-x",
+      "category": "board",
+      "adapter": "glb",
+      "scope": "public",
+      "workflow": {
+        "kind": "signed",
+        "version": "1.0.1",
+        "rev": 183,
+        "at": "2026-12-23T16:16:07.533Z"
+      }
+    },
+    {
+      "id": "z890-xtreme",
+      "category": "board",
+      "adapter": "glb",
+      "scope": "public",
+      "workflow": {
+        "kind": "signed",
+        "version": "1.0.0",
+        "rev": 136,
+        "at": "2026-12-23T20:31:18.538Z"
+      }
+    },
+    {
+      "id": "tachyon-ice",
+      "category": "board",
+      "adapter": "glb",
+      "scope": "public",
+      "workflow": {
+        "kind": "crew",
+        "rev": 165,
+        "scope": "已检入装配",
+        "at": "2026-12-24T14:57:57.307Z"
+      }
+    },
+    {
+      "id": "edition-20",
+      "category": "board",
+      "adapter": "glb",
+      "scope": "public",
+      "workflow": {
+        "kind": "crew",
+        "rev": 367,
+        "scope": "已检入装配",
+        "at": "2026-12-24T15:45:11.635Z"
+      }
+    },
+    {
+      "id": "x14sra-t-e5b73e31f72c41",
+      "category": "board",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 38,
+        "parts": 627,
+        "at": "2026-12-25T00:59:58.636Z"
+      }
+    },
+    {
+      "id": "romed4id-2t",
+      "category": "board",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 6,
+        "parts": 178,
+        "at": "2026-12-25T02:28:11.216Z"
+      }
+    },
+    {
+      "id": "meg-x870e-godlike-max-1091a12401c045",
+      "category": "board",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 46,
+        "parts": 209,
+        "at": "2026-12-25T02:28:27.614Z"
+      }
+    },
+    {
+      "id": "mpg-z890i-edge-ti-wifi",
+      "category": "board",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 9,
+        "parts": 126,
+        "at": "2026-12-25T02:31:36.059Z"
+      }
+    },
+    {
+      "id": "cpu",
+      "category": "cpu",
+      "adapter": "recipe",
+      "scope": "public",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "ryzen-9-9950x3d2-dual-edition",
+      "category": "cpu",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 3,
+        "parts": 20,
+        "at": "2026-12-25T01:00:07.745Z"
+      }
+    },
+    {
+      "id": "gpu",
+      "category": "gpu",
+      "adapter": "recipe",
+      "scope": "public",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "waterforce",
+      "category": "gpu",
+      "adapter": "recipe",
+      "scope": "public",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "pro6000",
+      "category": "gpu",
+      "adapter": "glb",
+      "scope": "public",
+      "workflow": {
+        "kind": "crew",
+        "rev": 188,
+        "scope": "建模预览帧",
+        "at": "2026-12-24T15:13:36.574Z"
+      }
+    },
+    {
+      "id": "noctua4080",
+      "category": "gpu",
+      "adapter": "glb",
+      "scope": "public",
+      "workflow": {
+        "kind": "crew",
+        "rev": 138,
+        "scope": "建模预览帧",
+        "at": "2026-12-24T15:16:03.065Z"
+      }
+    },
+    {
+      "id": "royal-gold",
+      "category": "ram",
+      "adapter": "glb",
+      "scope": "public",
+      "workflow": {
+        "kind": "crew",
+        "rev": 103,
+        "scope": "授权参照合装",
+        "at": "2026-12-24T15:31:06.820Z"
+      }
+    },
+    {
+      "id": "rog-ddr5-rgb-6000-48gb-24gbx2-20-a513a2c71bed46",
+      "category": "ram",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 33,
+        "parts": 54,
+        "at": "2026-12-25T01:39:32.411Z"
+      }
+    },
+    {
+      "id": "s990-2tb-bare",
+      "category": "ssd",
+      "adapter": "assembly",
+      "scope": "public",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 6,
+        "at": "2026-12-24T05:36:20.697Z"
+      }
+    },
+    {
+      "id": "rocket-2230",
+      "category": "ssd",
+      "adapter": "assembly",
+      "scope": "public",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 7,
+        "at": "2026-12-24T05:35:59.163Z"
+      }
+    },
+    {
+      "id": "p5800x",
+      "category": "ssd",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 37,
+        "parts": 637,
+        "at": "2026-12-25T01:32:13.330Z"
+      }
+    },
+    {
+      "id": "p5801x",
+      "category": "ssd",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 25,
+        "parts": 236,
+        "at": "2026-12-25T01:32:08.117Z"
+      }
+    },
+    {
+      "id": "optane-905p",
+      "category": "ssd",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 18,
+        "parts": 41,
+        "at": "2026-12-25T01:32:04.064Z"
+      }
+    },
+    {
+      "id": "9550-pro",
+      "category": "ssd",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 16,
+        "parts": 71,
+        "at": "2026-12-25T01:12:06.876Z"
+      }
+    },
+    {
+      "id": "6550-ion",
+      "category": "ssd",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 18,
+        "parts": 136,
+        "at": "2026-12-25T01:01:56.905Z"
+      }
+    },
+    {
+      "id": "sw4-pro-bl099",
+      "category": "fan",
+      "adapter": "assembly",
+      "scope": "local",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:26.677Z"
+      }
+    },
+    {
+      "id": "sl-inf-r120b",
+      "category": "fan",
+      "adapter": "assembly",
+      "scope": "local",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 6,
+        "at": "2026-12-24T05:36:18.120Z"
+      }
+    },
+    {
+      "id": "p12-max-sample",
+      "category": "fan",
+      "adapter": "assembly",
+      "scope": "local",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:13.603Z"
+      }
+    },
+    {
+      "id": "nf-a12-pwm",
+      "category": "fan",
+      "adapter": "assembly",
+      "scope": "local",
+      "workflow": {
+        "kind": "factory",
+        "state": "checked",
+        "rev": 5,
+        "at": "2026-12-24T05:36:14.333Z"
+      }
+    },
+    {
+      "id": "fan",
+      "category": "fan",
+      "adapter": "recipe",
+      "scope": "public",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "t30",
+      "category": "fan",
+      "adapter": "recipe",
+      "scope": "public",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "p12-max",
+      "category": "fan",
+      "adapter": "recipe",
+      "scope": "public",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "p12-max-dbb",
+      "category": "fan",
+      "adapter": "recipe",
+      "scope": "public",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "sw4-pro",
+      "category": "fan",
+      "adapter": "recipe",
+      "scope": "public",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "sl-inf",
+      "category": "fan",
+      "adapter": "recipe",
+      "scope": "public",
+      "workflow": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "id": "prime-tx-1600-noctua-edition",
+      "category": "psu",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 3,
+        "parts": 81,
+        "at": "2026-12-25T01:01:53.728Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "category": "chassis",
+      "adapter": "workbench",
+      "scope": "public",
+      "workflow": {
+        "kind": "station",
+        "frame": 3,
+        "parts": 41,
+        "at": "2026-12-25T05:03:18.228Z"
+      }
+    }
+  ],
+  "examples": [
+    {
+      "chassis": "formd-t1-reference",
+      "board": "mpg-z890i-edge-ti-wifi",
+      "cpu": "225t",
+      "memory": "rog-ddr5-rgb-6000-48gb-24gbx2-20-a513a2c71bed46",
+      "drive": "s990-2tb-bare",
+      "cooler": "l9i",
+      "gpu": "5070fe",
+      "psu": "sf750",
+      "fan": "fan",
+      "fanSlot": "side-120-b",
+      "omitCard": true
+    }
+  ]
+}

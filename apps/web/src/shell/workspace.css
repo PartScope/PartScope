@@ -1,0 +1,165 @@
+/* Shared interface for the catalogue, studio tools and assembly bench. */
+:root {
+  --surface-canvas: #10151c;
+  --surface-raised: #1a212a;
+  --ink-secondary: #a9b6c5;
+  --ink-caution: #ffca89;
+  --ink-error: #ff9b91;
+  --stroke-active: #437875;
+  --button-size: 36px;
+  --control-size: 32px;
+  --control-radius: 8px;
+  --section-heading: 600 16px/1.4 Inter, "Microsoft YaHei UI", sans-serif;
+  --floating: #111923ed;
+  --floating-line: #354352;
+}
+:where(.app,.dialog) button { touch-action: manipulation }
+.app :where(button,a,input,select,[tabindex]):focus-visible {
+  outline: 2px solid var(--t);
+  outline-offset: -2px;
+}
+.app :where(.icon,.filter,.primary,.toBuild,.header .search,.header .packageNav){
+  border-radius: var(--control-radius)
+}
+.header .rightHeader .icon:hover,.header .rightHeader .search:hover,.header .packageNav:hover {
+  background-color: var(--hover);
+}
+.header nav button[aria-current=page] { font-weight: 600 }
+.header nav .active:after { box-shadow: none }
+.app .header .brand{flex-shrink:0}
+.app .header nav button,.rail button {white-space:nowrap}
+.rail {overscroll-behavior: contain;scroll-padding: 6px}
+.rail>button:not(.help) {border-radius:var(--control-radius)}
+.rail>button[aria-pressed=true]:not(.help) {
+  background:var(--wash);box-shadow:inset 0 0 0 1px #295150
+}
+.track {scroll-padding-inline: var(--gap)}
+.track .product {border-radius: var(--control-radius)}
+.track .product small {font-weight:550}
+.track .product:hover {background-color: var(--hover)}
+.track .product.chosen {background: var(--wash);border-color:var(--t)}
+:is(.stage,.rig) .packageLoading {background-color:transparent}
+.stage .packageLoading img {opacity:.68;max-height:64%;filter:drop-shadow(0 12px 14px #0003)}
+.stage .packageLoading>span:not(.stageError) {
+  display:inline-flex;gap:9px;align-items:center;bottom:19%;left:50%;transform:translateX(-50%);
+  padding:8px 12px;white-space:nowrap;font-size:12px;font-weight:500;letter-spacing:0;
+  background:var(--floating);border:1px solid var(--floating-line);color:var(--muted)
+}
+.stage .packageLoading>span:not(.stageError)::before {
+  content:"";display:block;flex:none;width:12px;height:12px;border:2px solid #315256;
+  border-top-color:var(--t);border-radius:50%;animation:catalog-progress .8s linear infinite
+}
+@keyframes catalog-progress { to {transform:rotate(1turn)} }
+.stage .stageTop>.seg,.stage .cam>div {
+  border-radius:10px;background:var(--floating);border:1px solid var(--floating-line)
+}
+.stage .stageTop .seg button {border-radius:6px}
+.stage .seg>button[aria-pressed=true] {
+  color:var(--t);background:var(--wash);box-shadow:inset 0 0 0 1px #315858
+}
+.dialog .categoryChoices {gap:6px}
+.categoryChoices button {gap:6px;min-height:var(--control-size);padding:5px 10px;white-space:nowrap}
+.categoryChoices button small {
+  color:var(--gray);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums
+}
+.categoryChoices button[aria-pressed=true] small {color:var(--t)}
+.resultSummary {display:flex;align-items:center;gap:14px}
+.resultSummary small {margin-left:auto;color:var(--gray);font-size:12px}
+.resultSummary button {font-size:12px}
+.dialog .results {overscroll-behavior:contain;scroll-padding-block:8px;scrollbar-gutter:stable}
+.results .result {padding:5px 6px;border-radius:6px;border-top-color:var(--thin)}
+.result:is(:hover,:focus-within) {background:var(--item)}
+.result button:first-child {border-radius:6px}
+.result b {overflow-wrap:anywhere}
+.result small {line-height:1.5;overflow-wrap:anywhere}
+.result img {width:70px}
+.dialog .input:focus-within {border-color:var(--t);box-shadow:0 0 0 2px var(--wash)}
+.dialog .input input:focus-visible {outline:none}
+.dialog .inner {overscroll-behavior:contain}
+@media (min-width:881px){
+  /* Expose every category on a typical laptop. On a shorter window the
+     rail scrolls independently without reducing the targets below 44 px. */
+  .app .rail {padding:8px 0;gap:3px;min-height:0}
+  .app .rail>button:not(.help) {
+    height:clamp(44px,calc((100dvh - var(--head) - 92px)/11),70px);
+    width:min(74px,calc(var(--rail) - 10px));font-size:12px;gap:4px
+  }
+  .app .rail>button:not(.help)>svg {width:clamp(18px,2.7vh,24px);height:clamp(18px,2.7vh,24px)}
+  .rail .help {flex:none}
+  .header nav {flex-shrink:0}
+  .dialog:not(.dlg-compare) .input {min-height:42px}
+}
+@media(min-width:1181px) and (max-width:1630px){
+  .unified .header nav{margin-left:clamp(24px,2.6vw,42px);gap:clamp(16px,1.7vw,27px)}
+  .app.unified .header .rightHeader{gap:4px;min-width:0}
+}
+@media(max-width:880px){
+  .app.unified>.header nav {height:44px;white-space:nowrap}
+  .app .rail {
+    height:66px;padding:4px 10px;justify-content:flex-start;gap:4px;flex-direction:row;
+    overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;touch-action:pan-x pan-y;
+    scrollbar-width:thin;scrollbar-color:#43515e transparent
+  }
+  .app .rail>button:not(.help) {
+    flex:1 0 auto;white-space:nowrap;min-width:58px;width:auto;min-height:50px;
+    font-size:12px;padding:0 9px;scroll-snap-align:start
+  }
+  .app .rail>button:not(.help)>svg{width:20px;height:20px}
+  .categoryChoices,.dialog .filterGrid .pills {
+    flex-wrap:nowrap;overflow-x:auto;flex-shrink:0;scroll-padding-inline:4px;
+    white-space:nowrap;overscroll-behavior:contain;padding-bottom:4px
+  }
+  .categoryChoices button,.filterGrid .pills button {min-height:38px;flex:none}
+  .dialog .resultSummary small{display:none}
+  .resultSummary button {margin-left:auto}
+  .result img {width:48px;height:46px}
+  .results .result {padding:6px 0}
+  .dialog .result .icon {height:44px;min-width:38px}
+  .dialog .result b {font-size:14px}
+  .dialog .result small {font-size:12px}
+  .workspace .shelf .product {scroll-snap-align:start}
+  .workspace .shelfHead {min-height:44px;gap:7px}
+  .workspace .shelfHead button {min-height:34px}
+}
+@container (max-width: 650px) {
+  .stage .stageTop>.seg.frosted {
+    min-width:0;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;
+    scrollbar-width:none;max-width:100%;gap:2px
+  }
+  .stage .stageTop>.seg.frosted button {flex:none;min-height:34px;font-size:12px;padding-inline:8px}
+  .stage .stageTop .tools .icon {width:34px;min-height:36px}
+}
+@container (max-width: 480px){
+  .stage .stageTop {flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:5px}
+  .stage .stageTop .tools {margin-left:auto;min-height:36px}
+  .stage .stageTop>.seg.frosted {width:100%;justify-content:safe center}
+  .stage .stageTop>.seg.frosted button {flex:1 0 auto;min-width:44px;min-height:36px}
+  .stage .stageTop .tools .icon {width:40px}
+  .stage .stageTop .tools .labelSwitch:not(.options button) {
+     min-height:36px;font-size:12px;gap:6px;padding-inline:6px
+  }
+  .stage .stageTop .tools button.rgb-entry {min-height:34px;min-width:36px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .stage .packageLoading>span:not(.stageError)::before {animation:none}
+  .app button,.dialog button {transition:none}
+}
+/* Short landscape screens still need room to inspect a complete object. */
+@media(min-width:540px) and (max-width:880px) and (max-height:520px) {
+  .app.unified>.header {flex-wrap:nowrap;height:44px;padding:0 8px;gap:6px}
+  .app.unified>.header nav {order:0;height:100%;width:auto;margin:0;gap:0;flex:1;min-width:0}
+  .app.unified>.header nav button {flex:auto;white-space:nowrap;padding-inline:3px;font-size:12px;gap:4px}
+  .app.unified>.header .brand {font-size:18px;gap:4px}
+  .app.unified>.header .brand img {width:24px}
+  .app.unified>.header .rightHeader {gap:1px}
+  .app.unified>.header .rightHeader :is(.icon,.search) {width:34px}
+  .app .rail {height:48px;padding:3px 8px;gap:2px}
+  .app .rail>button:not(.help) {min-height:40px;height:40px;gap:4px}
+  .app .rail>button:not(.help)>svg {width:16px;height:16px}
+  .app .workspace .stage:not(.immersive):not(:fullscreen) {height:calc(100dvh - 92px);min-height:222px}
+  .stage .stageTop {top:8px;left:8px;right:8px;gap:6px}
+}
+@media(min-width:540px) and (max-width:730px) and (max-height:520px) {
+  .app.unified>.header nav button>svg {display:none}
+  .app.unified>.header .brand {font-size:0;gap:0;letter-spacing:0}
+}

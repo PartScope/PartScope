@@ -1,0 +1,13 @@
+.singleBoard.app{--rail:0px;--shelf:0px;grid-template-columns:1fr}
+.singleBoard .workspace{grid-column:1/-1;grid-template-rows:minmax(0,1fr)}
+.singleBoard .header{gap:17px;padding:0 23px}
+.singleBoard .boardLink{font:700 21px Space,Inter,sans-serif;letter-spacing:-.7px;flex-shrink:0}
+.boardLink svg{width:24px;height:24px;color:var(--t)}
+.singleBoard .header span{font-size:13px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.singleBoard .header small{color:var(--gray);margin-right:auto}
+.singleBoard .header button:last-child{color:var(--t);font-size:13px;flex-shrink:0}
+.singleBoard .header button[hidden]{display:none}
+.singleBoard .actions .icon{display:grid;place-items:center;height:100%}
+.boot{margin:20vh auto;max-width:440px;line-height:2}
+@media(max-width:880px){.singleBoard .header{padding:0 13px;gap:10px}.singleBoard .stage{height:clamp(400px,60dvh,720px)}}
+@media(max-width:545px){.singleBoard .header span{display:none}.singleBoard .boardLink{font-size:18px}}

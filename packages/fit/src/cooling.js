@@ -1,0 +1,138 @@
+// Catalog, preview and builder share the same optional, data-only assemblies.
+// A module occupies a seat. Its interchangeable parts stay at their designed
+// coordinates, and only one option is visible at a time.
+const vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)
+const axis = (v) => vector(v) && Math.abs(Math.hypot(...v) - 1) < 0.0001
+const finiteSize = (v) => vector(v) && v.every((k) => k > 0 && k < 2000)
+const id = (v) => typeof v === 'string' && /^[a-z0-9._:-]{1,96}$/i.test(v)
+const ids = (v) => Array.isArray(v) && v.length > 0 && v.length <= 512 && v.every(id)
+export function moduleOptions(m) {
+  if (
+    !Array.isArray(m?.options) ||
+    !m.options.length ||
+    m.options.length > 32 ||
+    !m.options.every((o) => id(o?.id) && typeof o.label === 'string' && ids(o.ids)) ||
+    !m.options.some((o) => o.id === m.default)
+  )
+    return []
+  return m.options
+}
+export function insertAt(m, choice, focus) {
+  const list = moduleOptions(m)
+  const current =
+    list.find((o) => o.ids.includes(focus)) ||
+    list.find((o) => o.id === choice) ||
+    list.find((o) => o.id === m?.default)
+  return { current, hidden: list.filter((o) => o !== current).flatMap((o) => o.ids) }
+}
+export function shafts(info, parts) {
+  if (!Array.isArray(info?.rotors)) return []
+  const seen = new Set()
+  return info.rotors
+    .slice(0, 24)
+    .filter((o) => {
+      if (
+        !ids(o?.ids) ||
+        !vector(o.center) ||
+        !axis(o.axis) ||
+        o.ids.some((key) => seen.has(key) || (parts && !parts.has(key)))
+      )
+        return false
+      for (const key of o.ids) seen.add(key)
+      return true
+    })
+    .map(({ ids, center, axis, rpm, sign, module }) => ({
+      ids,
+      center,
+      axis,
+      ...(rpm > 0 && Number.isFinite(rpm) && rpm < 50000 ? { rpm } : {}),
+      ...(sign === 1 || sign === -1 ? { sign } : {}),
+      ...(id(module) ? { module } : {}),
+    }))
+}
+export function validLoop(r) {
+  return !!(
+    finiteSize(r?.size) &&
+    r.span > 0 &&
+    Number.isFinite(r.span) &&
+    vector(r.center) &&
+    vector(r.at) &&
+    axis(r.into) &&
+    axis(r.along) &&
+    Math.abs(r.into.reduce((t, x, i) => t + x * r.along[i], 0)) < 0.0001 &&
+    r.stackDepth >= r.size[2] &&
+    r.stackDepth < 500 &&
+    ids(r.parts) &&
+    Array.isArray(r.hoses) &&
+    r.hoses.length === 2 &&
+    r.hoses.every(
+      (h) =>
+        id(h?.id) &&
+        vector(h.from) &&
+        vector(h.to) &&
+        axis(h.fromAxis) &&
+        axis(h.toAxis) &&
+        Number.isFinite(h.length) &&
+        h.length > 0 &&
+        h.length < 3000 &&
+        Number.isFinite(h.radius) &&
+        h.radius > 0 &&
+        h.radius < 30,
+    )
+  )
+}
+export function radiatorChoices(chassis, loop) {
+  const rows = chassis?.mounts?.radiators
+  if (!Array.isArray(rows) || !validLoop(loop)) return []
+  return rows.filter(
+    (o) =>
+      o?.size === loop.span &&
+      axis(o.into) &&
+      axis(o.along) &&
+      vector(o.at) &&
+      Math.abs(o.into.reduce((n, x, i) => n + x * o.along[i], 0)) < 0.0001 &&
+      Array.isArray(o.fanIds),
+  )
+}
+export function fanGroup(seat) {
+  return seat?.group || seat?.owner
+}
+export function compatibleSeat(seat, f, psu) {
+  return (
+    (!seat?.pitch || !f.pitch || Math.abs(seat.pitch - f.pitch) <= 0.05) &&
+    ((!seat?.pattern && !f.pattern) || seat?.pattern === f.pattern) &&
+    !(seat?.maxThickness < f.thickness) &&
+    !(seat?.requirePsu?.length && psu?.factor && !seat.requirePsu.includes(psu.factor))
+  )
+}
+// The grille occupies only the intake side; removing it must not move the
+// frame's mounting face. Symmetric corner pads are a different accessory.
+export function fanAccessory(f) {
+  const guard = f?.guard
+  return guard && ids(guard.ids) && guard.depth > 0 && guard.depth < f.thickness
+    ? { ids: guard.ids, label: '防护网', front: guard.depth }
+    : f?.nominal && f.nominal < f.thickness
+      ? { ids: Array.isArray(f.padIds) ? f.padIds : ['pads-top', 'pads-bottom'], label: '防振垫', front: 0 }
+      : null
+}
+export const fanExhaust = (seat, config) => (seat.flow === 'exhaust') !== (config?.reverseFan === true)
+
+// A cooler can include several mutually exclusive socket kits. Only the
+// selected kit owns mounting rails, nuts and a backing plate during fit.
+export function selectMountKit(info, socket) {
+  const kits = (Array.isArray(info?.mountKits) ? info.mountKits : [info?.mountKit]).filter(
+    (k) => k && Array.isArray(k.sockets) && k.sockets.every(id) && ids(k.ids),
+  )
+  if (!kits.length) return { info }
+  const current = socket ? kits.find((k) => k.sockets.includes(socket)) : kits[0]
+  const others = kits.filter((k) => k !== current)
+  const hidden = new Set([...(info.fitHidden || []), ...others.flatMap((k) => k.ids)])
+  const inactive = new Set(others.flatMap((k) => (ids(k.zones) ? k.zones : [])))
+  for (const part of current?.ids || []) hidden.delete(part)
+  for (const zone of current?.zones || []) inactive.delete(zone)
+  return {
+    current,
+    missing: !!socket && !current,
+    info: { ...info, fitHidden: [...hidden], zones: info.zones?.filter((z) => !inactive.has(z.id)) },
+  }
+}

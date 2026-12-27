@@ -1,0 +1,306 @@
+{
+  "unify-x": {
+    "geometry": "a704d5943f19d9db225c5408732613c70c67817577d5aa72219398823e95dc61",
+    "url": "https://www.msi.com/Motherboard/MEG-X870E-UNIFY-X-MAX/Specification",
+    "slots": [
+      {
+        "id": "PCI_E1",
+        "position": 2,
+        "mechanical": 16,
+        "primary": true,
+        "lanes": 16,
+        "gen": 5,
+        "detail": "按实测板孔与 PCIe CEM 4.0 草案图 86、87 对齐，防呆键距板左边 57.10 mm。第 2 个后窗，金手指插合基准高 4.05 mm，内槽底留 1.037 mm。槽位和机构按工程装配推定，未取得原厂机械图。",
+        "seat": {
+          "at": [87.1, 182.58, 4.05],
+          "axis": [1, 0, 0]
+        }
+      },
+      {
+        "id": "PCI_E2",
+        "position": 5,
+        "mechanical": 16,
+        "primary": false,
+        "lanes": 8,
+        "gen": 5,
+        "sharesPrimary": 8,
+        "detail": "按实测板孔与 PCIe CEM 4.0 草案图 86、87 对齐，防呆键距板左边 57.10 mm。第 5 个后窗，金手指插合基准高 4.05 mm，内槽底留 1.037 mm。槽位和机构按工程装配推定，未取得原厂机械图。",
+        "seat": {
+          "at": [87.1, 243.54, 4.05],
+          "axis": [1, 0, 0]
+        }
+      },
+      {
+        "id": "PCI_E3",
+        "position": 6,
+        "mechanical": 4,
+        "primary": false,
+        "lanes": 4,
+        "gen": 4,
+        "disabledByM2": "M2_5",
+        "detail": "按实测板孔与 PCIe CEM 4.0 草案图 86、87 对齐，防呆键距板左边 57.10 mm。第 6 个后窗，金手指插合基准高 4.05 mm，内槽底留 1.037 mm。槽位和机构按工程装配推定，未取得原厂机械图。",
+        "seat": {
+          "at": [62.1, 263.86, 4.05],
+          "axis": [1, 0, 0]
+        }
+      },
+      {
+        "id": "PCI_E4",
+        "position": 7,
+        "mechanical": 4,
+        "primary": false,
+        "lanes": 4,
+        "gen": 3,
+        "detail": "按实测板孔与 PCIe CEM 4.0 草案图 86、87 对齐，防呆键距板左边 57.10 mm。第 7 个后窗，金手指插合基准高 4.05 mm，内槽底留 1.037 mm。槽位和机构按工程装配推定，未取得原厂机械图。",
+        "seat": {
+          "at": [62.1, 284.18, 4.05],
+          "axis": [1, 0, 0]
+        }
+      }
+    ]
+  },
+  "z890-xtreme": {
+    "geometry": "fd4c0e3b21b7dbe32b667b89d21529fdeace190f2118370f12b794055dc076e3",
+    "url": "https://www.gigabyte.com/Motherboard/Z890-AORUS-XTREME-AI-TOP/sp",
+    "slots": [
+      {
+        "id": "PCIEX16",
+        "position": 2,
+        "mechanical": 16,
+        "seat": {
+          "at": [85.6975, 183.32, 4.05],
+          "axis": [1, 0, 0]
+        },
+        "detail": "原 GLB 内槽长 88.045 mm，防呆键距板左边 55.6975 mm。按键向卡尾偏 30 mm 对齐 ×16 触点中点，槽底高 3.03 mm，端面余量 1.02 mm。后窗第 2 位，机械尺寸不代表实际通道或可锁紧。",
+        "primary": true,
+        "lanes": 16,
+        "gen": 5,
+        "uses": ["gpu", "nvme"]
+      },
+      {
+        "id": "PCIEX8",
+        "position": 6,
+        "mechanical": 16,
+        "seat": {
+          "at": [85.6975, 264.6, 4.05],
+          "axis": [1, 0, 0]
+        },
+        "detail": "原 GLB 内槽长 88.045 mm，防呆键距板左边 55.6975 mm。按键向卡尾偏 30 mm 对齐 ×16 触点中点，槽底高 3.03 mm，端面余量 1.02 mm。后窗第 6 位，机械尺寸不代表实际通道或可锁紧。",
+        "primary": false,
+        "lanes": 8,
+        "gen": 5,
+        "sharesPrimary": 8,
+        "uses": ["gpu", "nvme"]
+      },
+      {
+        "id": "PCIEX4",
+        "position": 7,
+        "mechanical": 16,
+        "seat": {
+          "at": [85.6975, 284.92, 4.05],
+          "axis": [1, 0, 0]
+        },
+        "detail": "原 GLB 内槽长 88.045 mm，防呆键距板左边 55.6975 mm。按键向卡尾偏 30 mm 对齐 ×16 触点中点，槽底高 3.03 mm，端面余量 1.02 mm。后窗第 7 位，机械尺寸不代表实际通道或可锁紧。",
+        "primary": false,
+        "lanes": 4,
+        "gen": 4
+      }
+    ]
+  },
+  "tachyon-ice": {
+    "geometry": "f11f3e8bdfac60bd669dfa49506e735de35ac69cb21b94a095788ae17c714943",
+    "url": "https://www.gigabyte.com/Motherboard/Z890-AORUS-TACHYON-DUO-X-ICE/sp",
+    "slots": [
+      {
+        "id": "PCIEX16",
+        "position": 2,
+        "mechanical": 16,
+        "seat": {
+          "at": [86.22, 183.28, 4.134],
+          "axis": [1, 0, 0]
+        },
+        "detail": "原 GLB 内槽长 84.86 mm，防呆键距板左边 56.22 mm。按键向卡尾偏 30 mm 对齐 ×16 触点中点，槽底高 4.124 mm，端面余量 0.01 mm。后窗第 2 位，机械尺寸不代表实际通道或可锁紧。",
+        "primary": true,
+        "lanes": 16,
+        "gen": 5,
+        "uses": ["gpu", "nvme"]
+      },
+      {
+        "id": "PCIEX8",
+        "position": 6,
+        "mechanical": 16,
+        "seat": {
+          "at": [86.22, 264.56, 4.134],
+          "axis": [1, 0, 0]
+        },
+        "detail": "原 GLB 内槽长 84.86 mm，防呆键距板左边 56.22 mm。按键向卡尾偏 30 mm 对齐 ×16 触点中点，槽底高 4.124 mm，端面余量 0.01 mm。后窗第 6 位，机械尺寸不代表实际通道或可锁紧。",
+        "primary": false,
+        "lanes": 8,
+        "gen": 5,
+        "sharesPrimary": 8,
+        "uses": ["gpu", "nvme"]
+      }
+    ]
+  },
+  "edition-20": {
+    "geometry": "eaa2d8b387ec22575301c08851b20e500e9bdf149c5e133f8b6457287e906fab",
+    "url": "https://rog.asus.com/motherboards/rog-crosshair/rog-crosshair-x870e-edition-20/spec/",
+    "slots": [
+      {
+        "id": "PCIE1",
+        "position": 3,
+        "mechanical": 16,
+        "seat": {
+          "at": [86.22, 203.64, 4.113],
+          "axis": [1, 0, 0]
+        },
+        "detail": "原 GLB 内槽长 84.86 mm，防呆键距板左边 56.22 mm。按键向卡尾偏 30 mm 对齐 ×16 触点中点，槽底高 4.103 mm，端面余量 0.01 mm。后窗第 3 位，机械尺寸不代表实际通道或可锁紧。",
+        "primary": true,
+        "lanes": 16,
+        "gen": 5
+      },
+      {
+        "id": "PCIE2",
+        "position": 7,
+        "mechanical": 16,
+        "seat": {
+          "at": [86.22, 284.92, 4.113],
+          "axis": [1, 0, 0]
+        },
+        "detail": "原 GLB 内槽长 84.86 mm，防呆键距板左边 56.22 mm。按键向卡尾偏 30 mm 对齐 ×16 触点中点，槽底高 4.103 mm，端面余量 0.01 mm。后窗第 7 位，机械尺寸不代表实际通道或可锁紧。",
+        "primary": false,
+        "lanes": 8,
+        "gen": 5,
+        "sharesPrimary": 8,
+        "alternate": "主槽保留 ×16 时，此槽降为 PCIe 3.0 ×4。实际分配取决于 CPU 和 BIOS。"
+      }
+    ]
+  },
+  "x14sra-t-e5b73e31f72c41": {
+    "geometry": "8de400ea3a5d4c2d1e655dde3fc436fec8ea5da334380501a5a9391c2c09478f",
+    "url": "https://www.supermicro.com/en/products/motherboard/x14sra-t",
+    "slots": [
+      {
+        "id": "slot6",
+        "position": 2,
+        "mechanical": 16,
+        "seat": {
+          "at": [86.5954, 182.4374, 4.167],
+          "axis": [1, 0, 0]
+        },
+        "detail": "已旋至装机方向。原 GLB 按弹片阵列中点定轴，防呆键距板左边 56.5954 mm，向卡尾偏 30 mm。槽底高 4.157 mm，金手指端面余量 0.01 mm。后窗第 2 位，未据机械长度推断电气通道或可锁紧性。",
+        "primary": true,
+        "lanes": 16,
+        "gen": 5
+      },
+      {
+        "id": "slot4",
+        "position": 4,
+        "mechanical": 8,
+        "seat": {
+          "at": [69.2212, 223.2335, 4.167],
+          "axis": [1, 0, 0]
+        },
+        "detail": "已旋至装机方向。原 GLB 按弹片阵列中点定轴，防呆键距板左边 55.7212 mm，向卡尾偏 13.5 mm。开放式 ×8，触点中点较壳体中点向挡片偏 1.41 mm。槽底高 4.157 mm，金手指端面余量 0.01 mm。后窗第 4 位，未据机械长度推断电气通道或可锁紧性。",
+        "primary": false,
+        "lanes": 8,
+        "gen": 5,
+        "open": true
+      },
+      {
+        "id": "slot3",
+        "position": 5,
+        "mechanical": 16,
+        "seat": {
+          "at": [86.6028, 243.5796, 4.167],
+          "axis": [1, 0, 0]
+        },
+        "detail": "已旋至装机方向。原 GLB 按弹片阵列中点定轴，防呆键距板左边 56.6028 mm，向卡尾偏 30 mm。槽底高 4.157 mm，金手指端面余量 0.01 mm。后窗第 5 位，未据机械长度推断电气通道或可锁紧性。",
+        "primary": false,
+        "lanes": 16,
+        "gen": 5
+      },
+      {
+        "id": "slot1",
+        "position": 7,
+        "mechanical": 8,
+        "seat": {
+          "at": [69.2299, 284.3713, 4.167],
+          "axis": [1, 0, 0]
+        },
+        "detail": "已旋至装机方向。原 GLB 按弹片阵列中点定轴，防呆键距板左边 55.7299 mm，向卡尾偏 13.5 mm。开放式 ×8，触点中点较壳体中点向挡片偏 1.41 mm。槽底高 4.157 mm，金手指端面余量 0.01 mm。后窗第 7 位，未据机械长度推断电气通道或可锁紧性。",
+        "primary": false,
+        "lanes": 8,
+        "gen": 5,
+        "open": true
+      }
+    ]
+  },
+  "romed4id-2t": {
+    "geometry": "c752b653114f92f8cef9bcb10dbc1aab99c454a87e8e3b74560613efcfe681ec",
+    "url": "https://www.asrockrack.com/general/productdetail.asp?Model=ROMED4ID-2T",
+    "slots": [
+      {
+        "id": "pcie7",
+        "position": 1,
+        "mechanical": 16,
+        "seat": {
+          "at": [86.92, 162.69, 4.167],
+          "axis": [1, 0, 0]
+        },
+        "detail": "原 GLB 按弹片阵列中点定轴，防呆键距板左边 56.92 mm，向卡尾偏 30 mm。槽底高 4.157 mm，金手指端面余量 0.01 mm。后窗第 1 位，未据机械长度推断电气通道或可锁紧性。",
+        "primary": true,
+        "lanes": 16,
+        "gen": 4
+      }
+    ]
+  },
+  "meg-x870e-godlike-max-1091a12401c045": {
+    "geometry": "b5e69551a6c3869f608aa33d40c4f4cf1fe8251e38d23bf419cb156a3dcdc57f",
+    "url": "https://www.msi.com/Motherboard/MEG-X870E-GODLIKE-MAX/Specification",
+    "slots": [
+      {
+        "id": "PCI_E1",
+        "position": 2,
+        "mechanical": 16,
+        "seat": {
+          "at": [87.96, 183.271, 4.05],
+          "axis": [1, 0, 0]
+        },
+        "detail": "原 GLB 按弹片阵列中点定轴，防呆键距板左边 57.96001 mm，向卡尾偏 30 mm。槽底高 3.777 mm，金手指端面余量 0.273 mm。后窗第 2 位，未据机械长度推断电气通道或可锁紧性。",
+        "primary": true,
+        "lanes": 16,
+        "gen": 5
+      },
+      {
+        "id": "PCI_E2",
+        "position": 6,
+        "mechanical": 16,
+        "seat": {
+          "at": [86.84, 264.5509, 4.05],
+          "axis": [1, 0, 0]
+        },
+        "detail": "原 GLB 按弹片阵列中点定轴，防呆键距板左边 56.84001 mm，向卡尾偏 30 mm。槽底高 3.777 mm，金手指端面余量 0.273 mm。后窗第 6 位，未据机械长度推断电气通道或可锁紧性。",
+        "primary": false,
+        "lanes": 8,
+        "gen": 5,
+        "sharesPrimary": 8
+      },
+      {
+        "id": "PCI_E3",
+        "position": 7,
+        "mechanical": 4,
+        "seat": {
+          "at": [62.2655, 284.8709, 4.05],
+          "axis": [1, 0, 0]
+        },
+        "detail": "原 GLB 按弹片阵列中点定轴，防呆键距板左边 57.25551 mm，向卡尾偏 5.01 mm。槽底高 2.718 mm，金手指端面余量 1.332 mm。后窗第 7 位，未据机械长度推断电气通道或可锁紧性。",
+        "primary": false,
+        "lanes": 4,
+        "gen": 4,
+        "limitedByM2": "M2_4",
+        "sharedLanes": 2
+      }
+    ]
+  }
+}

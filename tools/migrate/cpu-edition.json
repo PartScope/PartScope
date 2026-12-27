@@ -1,0 +1,53 @@
+{
+  "models": [
+    {
+      "id": "cpu",
+      "scope": "public",
+      "category": "cpu",
+      "version": "2.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 19,
+        "at": "2026-12-25T08:25:32.506Z"
+      }
+    },
+    {
+      "id": "epyc-9996",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 30,
+        "at": "2026-12-25T08:36:46.434Z"
+      }
+    },
+    {
+      "id": "xeon-698x",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 30,
+        "at": "2026-12-25T08:37:21.813Z"
+      }
+    },
+    {
+      "id": "x14sra-t-e5b73e31f72c41",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "frame": 38,
+        "parts": 627,
+        "at": "2026-12-25T00:59:58.636Z"
+      }
+    }
+  ]
+}

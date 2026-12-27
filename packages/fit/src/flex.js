@@ -1,0 +1,1416 @@
+import { compactRoutes } from './compact-routes.js'
+import { crossedSections } from './threading.js'
+import { packSplitPower } from './split-power.js'
+import { alignBank } from './align-bank.js'
+import { strapRoutes } from './strap-routes.js'
+import { dressRoutes, returnAtEdge } from './rear-branches.js'
+import { settleHoses } from './hose-gravity.js'
+import { refineEnds } from './cable-relief.js'
+import { fanApproaches } from './fan-leads.js'
+import { longestConductor } from './conductors.js'
+import { trayRoutes, refinePowerRoutes, rearTravel } from './tray-routes.js'
+// Dimensions are in mm. Departure axes point out of BOTH fittings. A bend
+// limit is a rotation per 10 mm of centreline, never per tessellation step.
+import { Curve, Vector3 as V } from 'three'
+
+import { advice, guidesFor, passesThrough } from './route-patterns.js'
+const epsilon = 1e-6
+const radians = Math.PI / 180
+const point = (p) => new V(...p)
+const valid = (a) =>
+  Array.isArray(a) && a.length === 3 && a.every((x) => Number.isFinite(x) && Math.abs(x) < 1e5)
+const clamp = (n, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
+const gap = 0.6
+const round = (x) => (Number.isFinite(x) ? +x.toFixed(3) : null)
+
+export function bendLimits(line) {
+  const maxAngle = line.maxBendDegPer10
+  const given = Number.isFinite(maxAngle) && maxAngle > 0 && maxAngle <= 180
+  const fromRadius = Number.isFinite(line.minBendRadius) && line.minBendRadius > 0 ? line.minBendRadius : 0
+  const limit = given ? 10 / (maxAngle * radians) : fromRadius || line.radius * 6
+  const r = Math.max(limit, line.radius * 1.05)
+  return {
+    radius: r,
+    angle: 10 / (r * radians),
+    estimated: (!given && !fromRadius) || line.bendGrade !== 'verified',
+  }
+}
+
+// Analytic lines and circular fillets parametrised by arc length. The same
+// curve drives collision checks and the final TubeGeometry at every LOD.
+export class FlexPath extends Curve {
+  constructor(segments, transform) {
+    super()
+    this.pieces = segments
+    this.transform = transform
+    this.length = segments.at(-1).end
+  }
+  local(matrix) {
+    return new FlexPath(this.pieces, matrix)
+  }
+  getLength() {
+    return this.length
+  }
+  getUtoTmapping(u, distance) {
+    return distance == null ? u : clamp(distance / this.length)
+  }
+  sample(t, out, tangent) {
+    const s = clamp(t) * this.length
+    const e = this.pieces.find((p) => s <= p.end) || this.pieces.at(-1)
+    const d = s - e.start
+    if (e.radius) {
+      const a = d / e.radius
+      if (tangent) out.copy(e.dir).multiplyScalar(Math.cos(a)).addScaledVector(e.side, Math.sin(a))
+      else
+        out
+          .copy(e.at)
+          .addScaledVector(e.dir, e.radius * Math.sin(a))
+          .addScaledVector(e.side, e.radius * (1 - Math.cos(a)))
+    } else if (tangent) out.copy(e.dir)
+    else out.copy(e.at).addScaledVector(e.dir, d)
+    if (this.transform) {
+      if (tangent) out.transformDirection(this.transform)
+      else out.applyMatrix4(this.transform)
+    }
+    return out
+  }
+  getPoint(t, out = new V()) {
+    return this.sample(t, out, false)
+  }
+  getTangent(t, out = new V()) {
+    return this.sample(t, out, true)
+  }
+}
+
+function parse(h) {
+  if (
+    !h ||
+    ![h.from, h.to, h.fromAxis, h.toAxis].every(valid) ||
+    !Number.isFinite(h.length) ||
+    !Number.isFinite(h.radius) ||
+    !(h.length > 0 && h.length <= 10000 && h.radius > 0 && h.radius < 100)
+  )
+    return null
+  const a = point(h.from),
+    b = point(h.to),
+    ta = point(h.fromAxis).normalize(),
+    tb = point(h.toAxis).normalize()
+  if (!ta.lengthSq() || !tb.lengthSq()) return null
+  const lead = (x) => (Number.isFinite(x) && x > 0 ? x : 0)
+  const start = lead(h.fromStraight),
+    end = lead(h.toStraight)
+  const av = a.clone().addScaledVector(ta, start),
+    bv = b.clone().addScaledVector(tb, end)
+  const limits = bendLimits(h)
+  return {
+    a,
+    b,
+    ta,
+    tb,
+    start,
+    end,
+    av,
+    bv,
+    h,
+    limits,
+    minR: limits.radius,
+    distance: a.distanceTo(b),
+    free: h.length - start - end,
+    allowSlack: h.lengthMode === 'maximum',
+  }
+}
+
+// For each turn of angle theta, replacing a vertex by a fillet removes
+// R (2 tan(theta/2) - theta) from the polygon. Thus a proposed skeleton
+// has an exact length solution, or can be rejected before meshing.
+function skeleton(points, spec, solve = true) {
+  const { minR, free, start, end, allowSlack } = spec
+  const dirs = [],
+    lens = [],
+    turn = [0],
+    trim = [0]
+  let length = 0,
+    loss = 0,
+    upper = Infinity
+  for (let i = 0; i < points.length - 1; i++) {
+    const dir = new V().subVectors(points[i + 1], points[i])
+    const len = dir.length()
+    if (len < epsilon) return null
+    dirs.push(dir.multiplyScalar(1 / len))
+    lens.push(len)
+    length += len
+    if (i) {
+      const dot = clamp(dirs[i - 1].dot(dir), -1, 1)
+      if (dot < -0.999999) return null
+      const angle = Math.acos(dot),
+        cut = Math.tan(angle / 2)
+      turn.push(angle)
+      trim.push(cut)
+      loss += 2 * cut - angle
+      upper = Math.min(upper, lens[i - 1] / (trim[i - 1] + cut))
+    }
+  }
+  trim.push(0)
+  upper = Math.min(upper, lens.at(-1) / trim.at(-2))
+  const excess = length - free - minR * loss
+  if (!solve) return excess
+  if (upper + epsilon < minR) return null
+  let radius = minR
+  if (loss < 1e-10) {
+    if (length > free + epsilon || (!allowSlack && length < free - epsilon)) return null
+  } else {
+    radius = (length - free) / loss
+    if (allowSlack) radius = Math.max(radius, Math.min(upper, minR * 1.4))
+    if (radius + epsilon < minR || radius > upper + epsilon) return null
+    radius = clamp(radius, minR, upper)
+  }
+  const pieces = []
+  let travel = 0
+  const append = (at, dir, len, side) => {
+    if (len < epsilon) return
+    pieces.push({ at, dir, side, radius: side ? radius : 0, start: travel, end: travel + len })
+    travel += len
+  }
+  for (let i = 0; i < lens.length; i++) {
+    const dir = dirs[i],
+      p = points[i]
+    const at = i ? p.clone().addScaledVector(dir, trim[i] * radius) : spec.a
+    if (i && turn[i] > 1e-8) {
+      const prev = dirs[i - 1]
+      const side = dir.clone().addScaledVector(prev, -prev.dot(dir)).normalize()
+      append(p.clone().addScaledVector(prev, -trim[i] * radius), prev, turn[i] * radius, side)
+    }
+    append(
+      at,
+      dir,
+      lens[i] - (trim[i] + trim[i + 1]) * radius + (i === 0 ? start : 0) + (i === lens.length - 1 ? end : 0),
+    )
+  }
+  if (!pieces.length || travel > spec.h.length + 0.001 || (!allowSlack && travel < spec.h.length - 0.001))
+    return null
+  return {
+    path: new FlexPath(pieces),
+    control: points,
+    radius: loss > 1e-10 ? radius : Infinity,
+    turn: turn.reduce((a, b) => a + b, 0),
+  }
+}
+
+// A curve is covered by capsules. The sagitta is included in each bound,
+// so narrow obstructions cannot disappear between two sample points.
+function capsules(c, r) {
+  const pieces = []
+  for (const arc of c.path.pieces) {
+    const step = arc.radius ? Math.min(12, Math.sqrt(0.32 * arc.radius)) : 25
+    const count = Math.max(1, Math.ceil((arc.end - arc.start) / step))
+    const d = (arc.end - arc.start) / count
+    const pad = arc.radius ? arc.radius * (1 - Math.cos((0.5 * d) / arc.radius)) : 0
+    let a = arc.at
+    for (let i = 1; i <= count; i++) {
+      const s = arc.start + i * d,
+        b = c.path.getPoint(s / c.path.length)
+      // A straight sleeve ends at the fitting plane. Do not inflate the
+      // connector backwards with a fictitious hemispherical cap.
+      const tail = !arc.radius && (s - d < epsilon || s > c.path.length - epsilon)
+      pieces.push({ a, b, u: b.clone().sub(a), s: s - d, t: s, r: r + pad, flat: tail ? arc.dir : null })
+      a = b
+    }
+  }
+  return pieces
+}
+function axisGap(a, b, min, max) {
+  return Math.max(Math.min(a, b) - max, min - Math.max(a, b))
+}
+// Slab intersection with a radius-inflated box, including the long straight
+// runs. The indicated clearance is a lower bound in the box's local axes.
+function boxGap({ a, b, u, r, flat }, box) {
+  const { min, max } = box
+  const x = axisGap(a.x, b.x, min[0], max[0]),
+    y = axisGap(a.y, b.y, min[1], max[1]),
+    z = axisGap(a.z, b.z, min[2], max[2])
+  const quick = Math.max(x, y, z) - r
+  if (quick >= 0) return quick
+  if (flat) {
+    // A straight strain relief is a finite cylinder. Its radial support
+    // along each box axis is r*sin(theta), including at angled sockets.
+    const radial = (d) => r * Math.sqrt(Math.max(0, 1 - d * d))
+    const cap = Math.max(x - radial(flat.x), y - radial(flat.y), z - radial(flat.z))
+    if (cap >= 0) return cap
+    const near = Math.min(a.dot(flat), b.dot(flat)),
+      far = Math.max(a.dot(flat), b.dot(flat))
+    let low = 0,
+      high = 0
+    for (let i = 0; i < 3; i++) {
+      const d = flat.getComponent(i)
+      low += d * (d > 0 ? min[i] : max[i])
+      high += d * (d > 0 ? max[i] : min[i])
+    }
+    // A support plane is a separating axis even on a non-axial seat.
+    const sep = Math.max(near - high, low - far)
+    if (sep >= -0.02) return sep
+  }
+  // Find the minimum of max_i +/-p_i(s) - edge_i on [0,1]. Its minimum
+  // lies at an endpoint or at a crossing of two of the six linear pieces.
+  const p = [min[0] - a.x, a.x - max[0], min[1] - a.y, a.y - max[1], min[2] - a.z, a.z - max[2]]
+  const v = [-u.x, u.x, -u.y, u.y, -u.z, u.z]
+  const evalAt = (t) =>
+    Math.max(
+      p[0] + v[0] * t,
+      p[1] + v[1] * t,
+      p[2] + v[2] * t,
+      p[3] + v[3] * t,
+      p[4] + v[4] * t,
+      p[5] + v[5] * t,
+    )
+  let nearest = Math.min(evalAt(0), evalAt(1))
+  for (let i = 0; i < 5; i++)
+    for (let j = i + 1; j < 6; j++) {
+      const t = (p[i] - p[j]) / (v[j] - v[i])
+      if (t > 0 && t < 1) nearest = Math.min(nearest, evalAt(t))
+    }
+  return nearest - r
+}
+function spacing(p, q, margin) {
+  const limit = p.r + q.r + margin
+  const lower = Math.max(
+    axisGap(p.a.x, p.b.x, Math.min(q.a.x, q.b.x), Math.max(q.a.x, q.b.x)),
+    axisGap(p.a.y, p.b.y, Math.min(q.a.y, q.b.y), Math.max(q.a.y, q.b.y)),
+    axisGap(p.a.z, p.b.z, Math.min(q.a.z, q.b.z), Math.max(q.a.z, q.b.z)),
+  )
+  if (lower >= limit) return lower - p.r - q.r
+  const u = p.u,
+    v = q.u,
+    w = p.a.clone().sub(q.a)
+  const a = u.lengthSq(),
+    b = u.dot(v),
+    c = v.lengthSq(),
+    d = w.dot(u),
+    e = w.dot(v)
+  const denom = a * c - b * b
+  let s = denom > 1e-10 ? clamp((b * e - c * d) / denom) : 0
+  const t = clamp((s * b + e) / c)
+  s = clamp((t * b - d) / a)
+  return w.addScaledVector(u, s).addScaledVector(v, -t).length() - p.r - q.r
+}
+function between(p, q, skipAdjacent = false) {
+  let min = Infinity
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i]
+    for (let j = skipAdjacent ? i + 1 : 0; j < q.length; j++) {
+      const b = q[j]
+      if (skipAdjacent && b.s - a.t < Math.PI * a.r) continue
+      const dist = spacing(a, b, Math.min(min, 10))
+      if (dist < gap) return dist
+      min = Math.min(min, dist)
+    }
+  }
+  return min
+}
+
+// Free cable ends mate within a straight section. Check each half's
+// individual reach, not just their sum. Circumscribe the plug pair by a
+// capsule, then also reserve that capsule in the global inter-line search.
+function inlineFitting(path, segments, spec, scene) {
+  const { size, before, after, label } = spec.h.joint
+  if (
+    !valid(size) ||
+    size.some((v) => v <= 0) ||
+    [before, after].some((x) => x != null && (!Number.isFinite(x) || x <= 0))
+  )
+    return null
+  const [width, height, depth] = size
+  const r = Math.hypot(width, height) * 0.5
+  const margin = depth * 0.5 + 2
+  const len = path.length
+  const target = before && after ? (len * before) / (before + after) : len / 2
+  let best
+  for (const piece of path.pieces) {
+    if (piece.radius) continue
+    const low = Math.max(piece.start + margin, after ? len - after : 0, spec.start + margin)
+    const high = Math.min(piece.end - margin, before ?? len, len - spec.end - margin)
+    if (high < low) continue
+    const samples = new Set([
+      clamp(target, low, high),
+      low,
+      high,
+      (low + high) / 2,
+      (2 * low + high) / 3,
+      (low + 2 * high) / 3,
+    ])
+    for (const station of samples) {
+      const center = path.getPoint(station / len),
+        axis = piece.dir
+      const a = center.clone().addScaledVector(axis, -depth / 2),
+        b = center.clone().addScaledVector(axis, depth / 2)
+      const joint = {
+        a,
+        b,
+        u: b.clone().sub(a),
+        s: station - depth / 2,
+        t: station + depth / 2,
+        r,
+        flat: axis,
+      }
+      let clearance = Infinity,
+        wall = Infinity
+      const bounds = scene.bounds
+      if (bounds) {
+        for (let k = 0; k < 3; k++)
+          wall = Math.min(
+            wall,
+            Math.min(a.getComponent(k), b.getComponent(k)) - bounds.min[k] - r,
+            bounds.max[k] - Math.max(a.getComponent(k), b.getComponent(k)) - r,
+          )
+        if (wall < 0) continue
+      }
+      for (const obstacle of scene.obstacles) {
+        clearance = Math.min(clearance, boxGap(joint, obstacle))
+        if (clearance < 0) break
+      }
+      if (clearance < 0) continue
+      // Only the adjacent strain relief and cable are allowed through.
+      const away = segments.filter(
+        (q) => q.t < joint.s - r - spec.h.radius - gap || q.s > joint.t + r + spec.h.radius + gap,
+      )
+      if (between([joint], away) < gap) continue
+      const cost = Math.abs(station - target) / Math.max(20, len) + 1 / (1 + Math.min(80, clearance, wall))
+      if (!best || cost < best.cost) {
+        const up = Math.abs(axis.z) < 0.9 ? new V(0, 0, 1) : new V(0, 1, 0)
+        up.addScaledVector(axis, -up.dot(axis)).normalize()
+        best = {
+          cost,
+          segment: joint,
+          wall,
+          clearance,
+          pose: {
+            label,
+            at: a.toArray(),
+            axis: axis.toArray(),
+            up: up.toArray(),
+            depth,
+            size: [width, height],
+            start: round(station),
+            end: round(len - station),
+            before,
+            after,
+          },
+        }
+      }
+    }
+  }
+  return best
+}
+// The installed obstacles stay fixed for all candidates in a solve.
+// Sort a copy into a stackless hierarchy. A skipped branch cannot affect
+// intersection or the current minimum clearance; leaves keep their exact
+// boxes, owners and mating faces. No sampling of the obstacles is involved.
+const obstacleTrees = new WeakMap()
+function obstacleTree(boxes) {
+  let tree = obstacleTrees.get(boxes)
+  if (tree && tree.count === boxes.length) return tree.nodes
+  const nodes = []
+  function fill(group) {
+    if (group.length <= 5) {
+      for (const box of group) nodes.push({ min: box.min, max: box.max, box, after: nodes.length + 1 })
+      return
+    }
+    const min = [Infinity, Infinity, Infinity],
+      max = [-Infinity, -Infinity, -Infinity]
+    for (const a of group)
+      for (let i = 0; i < 3; i++) {
+        min[i] = Math.min(min[i], a.min[i])
+        max[i] = Math.max(max[i], a.max[i])
+      }
+    const node = { min, max, box: null, after: 0 }
+    nodes.push(node)
+    let k = 0
+    for (let i = 1; i < 3; i++) if (max[i] - min[i] > max[k] - min[k]) k = i
+    group.sort((a, b) => a.max[k] + a.min[k] - (b.max[k] + b.min[k]))
+    const m = group.length >> 1
+    fill(group.slice(0, m))
+    fill(group.slice(m))
+    node.after = nodes.length
+  }
+  fill([...boxes])
+  obstacleTrees.set(boxes, { count: boxes.length, nodes })
+  return nodes
+}
+function inspect(c, spec, scene, blocked) {
+  const tree = obstacleTree(scene.obstacles)
+  const segments = capsules(c, spec.h.radius)
+  let clearance = Infinity,
+    wall = Infinity
+  const bounds = scene.bounds
+  for (const part of segments) {
+    if (bounds) {
+      const { a, b, r } = part
+      wall = Math.min(
+        wall,
+        Math.min(a.x, b.x) - r - bounds.min[0],
+        bounds.max[0] - Math.max(a.x, b.x) - r,
+        Math.min(a.y, b.y) - r - bounds.min[1],
+        bounds.max[1] - Math.max(a.y, b.y) - r,
+        Math.min(a.z, b.z) - r - bounds.min[2],
+        bounds.max[2] - Math.max(a.z, b.z) - r,
+      )
+      if (wall < -epsilon) return blocked('机箱内壁')
+    }
+    const x0 = Math.min(part.a.x, part.b.x),
+      x1 = Math.max(part.a.x, part.b.x),
+      y0 = Math.min(part.a.y, part.b.y),
+      y1 = Math.max(part.a.y, part.b.y),
+      z0 = Math.min(part.a.z, part.b.z),
+      z1 = Math.max(part.a.z, part.b.z)
+    for (let i = 0; i < tree.length;) {
+      const { min, max, box, after } = tree[i++]
+      const pad = part.r + Math.max(0, clearance)
+      if (
+        x1 < min[0] - pad ||
+        x0 > max[0] + pad ||
+        y1 < min[1] - pad ||
+        y0 > max[1] + pad ||
+        z1 < min[2] - pad ||
+        z0 > max[2] + pad
+      ) {
+        i = after
+        continue
+      }
+      if (!box) continue
+      // A fitted sleeve can meet its own mating face within export
+      // precision. Keep the ferrule solid for all turns and other lines.
+      const dist = boxGap(part, box)
+      if (
+        part.flat &&
+        box.port &&
+        dist >= -0.02 &&
+        ((part.s === 0 && box.port === spec.h.fromOwner) ||
+          (part === segments.at(-1) && box.port === spec.h.toOwner))
+      )
+        continue
+      if (dist < -0.0001) return blocked(box.label || '邻件')
+      clearance = Math.min(clearance, dist)
+    }
+  }
+  if (between(segments, segments, true) < gap) return blocked('自身回折')
+  const split = spec.h.joint
+  if (split && (!split.optional || c.path.length > split.before)) {
+    const fitted = inlineFitting(c.path, segments, spec, scene)
+    if (!fitted) return blocked((split.label || '对接头') + '缺少可达的直段或净空')
+    clearance = Math.min(clearance, fitted.clearance)
+    wall = Math.min(wall, fitted.wall)
+    segments.push(fitted.segment)
+    c.joint = fitted.pose
+  }
+  const score =
+    (spec.allowSlack ? Math.max(0, c.path.length - spec.distance) / Math.max(10, spec.distance * 0.12) : 0) +
+    (c.turn + 1) * (1 + spec.minR / c.radius) +
+    0.8 / (1 + Math.min(clearance, wall))
+  return { ...c, spec, segments, score, clearance, wall }
+}
+
+// Low discrepancy directions in a chord-local frame. No fixed world axes,
+// products, connector names or order-specific bends enter the search.
+function halton(n, base) {
+  let step = 1 / base,
+    x = 0
+  while (n > 0) {
+    x += (n % base) * step
+    step /= base
+    n = Math.floor(n / base)
+  }
+  return x
+}
+// Seed a second, bounded search with the case corridors. Never reserve
+// candidate slots at the expense of the free search or waive a physical test.
+function tryGuides(spec, inspectCandidate, budget) {
+  const { av, bv, ta, tb, minR, free } = spec
+  const options = spec.guides.filter((g) => !g.inactive)
+  if (!options.length) return []
+  const found = []
+  const tested = options.slice(0, 8)
+  const tries = Math.floor((budget > 1000 ? 820 : 230) / tested.length)
+  for (const guide of tested) {
+    const base = found.length
+    for (let i = 0; i < tries && found.length - base < (budget > 1000 ? 8 : 4); i++) {
+      const via = guide.via.map((area, k) => {
+        const coord = area.half.map((width, j) =>
+          i ? (width - spec.h.radius) * 0.91 * (2 * halton(i + 37 * k, [5, 7, 11][j]) - 1) : 0,
+        )
+        return new V(...coord).applyMatrix4(area.toWorld)
+      })
+      const arm = (n, d) =>
+        minR * 0.65 + halton(i + 1, n) * Math.min(free * 0.38, Math.max(d * 0.6, minR * 2))
+      const left = av.clone().addScaledVector(ta, arm(2, av.distanceTo(via[0])))
+      const right = bv.clone().addScaledVector(tb, arm(3, bv.distanceTo(via.at(-1))))
+      const points = [av, left, ...via, right, bv]
+      if (!spec.allowSlack && i % 5 === 0) {
+        let lo = 0,
+          hi = free * 0.7
+        for (let k = 0; k < 11; k++) {
+          const n = (lo + hi) * 0.5
+          right.copy(bv).addScaledVector(tb, n)
+          if (skeleton(points, spec, false) > 0) hi = n
+          else lo = n
+        }
+      }
+      const c = inspectCandidate(skeleton(points, spec))
+      if (c?.guide) found.push(c)
+    }
+  }
+  return found
+}
+// A pair of closed-loop hoses needs a lane on either side of the direct
+// chord. Vary the departure length and the lateral sag, solving for the
+// return length at the requested curvature. Fillets and all final clearance
+// checks are the same as for the unconstrained search.
+function spreadHoses(spec, side, collect, deep) {
+  const { av, bv, ta, tb, minR, free, h } = spec
+  const n = deep ? 25 : 13
+  const left = new V(),
+    right = new V(),
+    mid = new V()
+  const controls = [av, left, mid, right, bv]
+  const step = (length, amount) => {
+    right.copy(bv).addScaledVector(tb, length)
+    mid.copy(left).lerp(right, 0.23).addScaledVector(side, amount)
+  }
+  const room = Math.sqrt(Math.max(0, free ** 2 - av.distanceToSquared(bv)))
+  for (const edge of deep ? [2.25, -2.25, 4, -4] : [2.25, -2.25]) {
+    const amount = Math.sign(edge) * Math.min(room * 0.14, Math.abs(edge) * h.radius)
+    for (let i = 0; i < n; i++) {
+      const reach = minR * 0.3 + ((i + 0.5) / n) * Math.min(free * 0.6, minR * 3)
+      left.copy(av).addScaledVector(ta, reach)
+      const aim = { ...spec, minR: minR * (1 + 0.085 * (i % 2)) }
+      let lo = 0,
+        hi = free * 0.7
+      for (let k = 0; k < 15; k++) {
+        const t = (lo + hi) * 0.5
+        step(t, amount)
+        if (skeleton(controls, aim, false) > 0) hi = t
+        else lo = t
+      }
+      step(hi, amount)
+      collect(skeleton(controls, spec))
+    }
+  }
+}
+// If an outlet points at a wall and the far port is on the inboard
+// side, the tangent must become parallel to that wall. Even the tightest
+// permitted circular turn advances R(1-cos(theta)) before that can happen.
+function wallDeficit(s, bounds) {
+  if (!bounds || !s.allowSlack) return
+  let result
+  for (const [origin, dir, target] of [
+    [s.av, s.ta, s.bv],
+    [s.bv, s.tb, s.av],
+  ]) {
+    for (let k = 0; k < 3; k++) {
+      const d = dir.getComponent(k),
+        sign = Math.sign(d)
+      if (Math.abs(d) < 1e-7 || (target.getComponent(k) - origin.getComponent(k)) * sign > 0) continue
+      const room = sign * ((d > 0 ? bounds.max : bounds.min)[k] - origin.getComponent(k))
+      const need = s.minR * (1 - Math.sqrt(Math.max(0, 1 - d * d))) + s.h.radius
+      const short = need - room
+      if (short > 0.0001 && (!result || result.short < short))
+        result = { short, side: k === 2 ? '侧板' : '机箱内壁' }
+    }
+  }
+  if (result)
+    return (
+      '接头朝向' +
+      result.side +
+      '，直出段和转弯净空还差约 ' +
+      Math.max(1, Math.round(result.short * 10)) / 10 +
+      ' mm'
+    )
+}
+function findPaths(spec, scene, budget) {
+  const { av, bv, ta, tb, minR, free, allowSlack } = spec
+  const chord = bv.clone().sub(av),
+    dist = chord.length()
+  if (dist > free + epsilon) return { choices: [], reason: '长度不足' }
+  const choices = []
+  const wall = wallDeficit(spec, scene.bounds)
+  if (wall) return { choices, terminal: true, reason: wall }
+  const hits = new Map()
+  // Discard volumes outside the ellipsoid reachable with this length.
+  const delta =
+    Math.max(
+      spec.h.radius,
+      valid(spec.h.joint?.size) ? Math.hypot(...spec.h.joint.size.slice(0, 2)) / 2 : 0,
+    ) + 0.05
+  const obstacles = scene.obstacles.filter(({ min, max }) => {
+    const distance = (p) =>
+      Math.hypot(
+        Math.max(0, min[0] - p.x - delta, p.x - max[0] - delta),
+        Math.max(0, min[1] - p.y - delta, p.y - max[1] - delta),
+        Math.max(0, min[2] - p.z - delta, p.z - max[2] - delta),
+      )
+    return distance(spec.a) + distance(spec.b) <= spec.h.length + epsilon
+  })
+  scene = { ...scene, obstacles }
+  for (const [a, b] of [
+    [spec.a, av],
+    [spec.b, bv],
+  ]) {
+    const port = { a, b, u: b.clone().sub(a), r: spec.h.radius, flat: a === spec.a ? ta : tb }
+    const bounds = scene.bounds
+    if (
+      bounds &&
+      [a, b].some((p) =>
+        p
+          .toArray()
+          .some((x, i) => x - port.r < bounds.min[i] - epsilon || x + port.r > bounds.max[i] + epsilon),
+      )
+    )
+      return { choices, terminal: true, reason: '接头朝向超出机箱内壁' }
+    for (const box of obstacles)
+      if (boxGap(port, box) < (a === spec.a && box.port && box.port === spec.h.fromOwner ? -0.02 : -0.0001))
+        return { choices, terminal: true, reason: '接头出口遇到' + (box.label || '邻件') }
+  }
+  const blocked = (label) => {
+    hits.set(label, (hits.get(label) || 0) + 1)
+    return null
+  }
+  const guidedHits = new Map()
+  const evaluate = (curve, isGuide = false) => {
+    if (!curve) return null
+    const c = inspect(
+      curve,
+      spec,
+      scene,
+      isGuide
+        ? (label) => {
+            guidedHits.set(label, (guidedHits.get(label) || 0) + 1)
+            return null
+          }
+        : blocked,
+    )
+    if (c) c.guide = spec.guides.find((g) => !g.inactive && passesThrough(c.segments, g.via))
+    return c
+  }
+  const collect = (curve) => {
+    const c = evaluate(curve)
+    if (c) choices.push(c)
+  }
+  choices.push(...compactRoutes(spec, scene, (points) => evaluate(skeleton(points, spec), true)))
+  const finish = () => {
+    const freeChoices = [...choices].sort((a, b) => a.score - b.score)
+    choices.push(
+      ...trayRoutes(spec, scene, (points) => evaluate(skeleton(points, spec), true), budget > 1000),
+    )
+    choices.push(...tryGuides(spec, (curve) => evaluate(curve, true), budget))
+    choices.sort((a, b) => Number(!!b.guide) - Number(!!a.guide) || a.score - b.score)
+    const label = [...guidedHits].sort((a, b) => b[1] - a[1])[0]?.[0]
+    spec.guideReason = choices.some((c) => c.guide)
+      ? '与其他管线共同排布后改道'
+      : label
+        ? '建议方向受阻 · ' + label
+        : '建议区域内未找到满足长度和弯曲的路线'
+    return { choices, freeChoices }
+  }
+  const axis = dist > epsilon ? chord.clone().normalize() : ta.clone()
+  if (dist > epsilon && axis.dot(ta) > 0.99999999 && axis.dot(tb) < -0.99999999) {
+    collect(skeleton([av, bv], spec))
+    if (choices.length && (!allowSlack || budget <= 1000)) return finish()
+  }
+  const side = axis.clone().cross(ta)
+  if (side.lengthSq() < 1e-6) side.crossVectors(axis, tb)
+  if (side.lengthSq() < 1e-6)
+    side.crossVectors(axis, Math.abs(axis.z) > 0.8 ? new V(0, 1, 0) : new V(0, 0, 1))
+  side.normalize()
+  const up = side.clone().cross(axis).normalize()
+  const band = Math.sqrt(Math.max(0, free * free - dist * dist)) * 0.5
+  const goal = budget > 1000 ? 26 : 10
+  // Between coaxial ports, a clover of three tangent arcs gives an
+  // exact symmetric offset, even when both straight tails are prescribed.
+  // D=4R sin(a); L=4Ra. A single bow has no need for a made-up waypoint.
+  if (dist > epsilon && axis.dot(ta) > 1 - 1e-12 && axis.dot(tb) < -1 + 1e-12 && free - dist > epsilon) {
+    let lo = 0,
+      hi = Math.asin(Math.min(0.999999, dist / (4 * minR)))
+    for (let k = 0; k < 28; k++) {
+      const a = (lo + hi) / 2
+      if (dist * a > free * Math.sin(a)) hi = a
+      else lo = a
+    }
+    if (lo > epsilon && (allowSlack || Math.abs((dist * lo) / Math.sin(lo) - free) < 0.0005)) {
+      for (let step = 1; step <= (allowSlack ? 9 : 1) && choices.length < goal; step++) {
+        const a = allowSlack ? (lo * step) / 9 : lo
+        const arm = (dist * Math.tan(a / 2)) / (4 * Math.sin(a))
+        const height = (dist * 0.5 - arm) * Math.tan(a)
+        for (let i = 0; i < 12; i++) {
+          const phi = (i * Math.PI) / 6
+          const mid = av
+            .clone()
+            .lerp(bv, 0.5)
+            .addScaledVector(up, height * Math.cos(phi))
+            .addScaledVector(side, height * Math.sin(phi))
+          collect(
+            skeleton(
+              [av, av.clone().addScaledVector(ta, arm), mid, bv.clone().addScaledVector(tb, arm), bv],
+              spec,
+            ),
+          )
+        }
+      }
+    }
+  }
+  for (let i = 1; i <= budget && choices.length < goal; i++) {
+    const u = halton(i, 2),
+      v = halton(i, 3),
+      w = halton(i, 5)
+    const left = av.clone().addScaledVector(ta, minR * 0.38 + u * free * 0.54)
+    const right = bv.clone().addScaledVector(tb, minR * 0.38 + v * free * 0.54)
+    if (allowSlack && i % 5 === 1) {
+      const reach = Math.min(free * 0.5, Math.max(minR * 2.6, dist * 0.4))
+      left.copy(av).addScaledVector(ta, minR * 0.5 + u * reach)
+      right.copy(bv).addScaledVector(tb, minR * 0.5 + v * reach)
+    }
+    const basic = [av, left, right, bv]
+    if (i < 128 || i % 4 === 0) collect(skeleton(basic, spec))
+    if (choices.length >= goal) break
+    if (i <= 48 && !allowSlack) {
+      // Solve for a departure length when the admissible radius interval
+      // is too narrow to hit by sampling both handles independently.
+      let lo = 0,
+        hi = free * 0.8
+      for (let k = 0; k < 11; k++) {
+        const n = (lo + hi) * 0.5
+        right.copy(bv).addScaledVector(tb, n)
+        const residual = skeleton(basic, spec, false)
+        if (residual > 0) hi = n
+        else lo = n
+      }
+      right.copy(bv).addScaledVector(tb, hi)
+      collect(skeleton(basic, spec))
+    }
+    if (i <= 36 && choices.length && !allowSlack) continue
+    const alpha = 2 * Math.PI * w
+    const offset = side.clone().multiplyScalar(Math.cos(alpha)).addScaledVector(up, Math.sin(alpha))
+    const mid = av.clone().lerp(bv, 0.15 + 0.7 * halton(i, 7))
+    const gain =
+      (allowSlack && i % 5 === 1 ? Math.min(band, Math.max(dist * 0.65, minR * 2)) : band) *
+      (0.1 + halton(i, 11) * 0.95)
+    if (i % 3 === 0) {
+      const first = mid.clone().addScaledVector(offset, gain).addScaledVector(chord, -0.15)
+      const second = mid.clone().addScaledVector(offset, gain).addScaledVector(chord, 0.15)
+      collect(skeleton([av, left, first, second, right, bv], spec))
+    } else {
+      mid.addScaledVector(offset, gain)
+      collect(skeleton([av, left, mid, right, bv], spec))
+    }
+  }
+  if (!allowSlack && spec.h.bundle) spreadHoses(spec, side, collect, budget > 1000)
+  if (allowSlack && spec.h.family === 'pwm' && (!choices.length || budget > 1000))
+    fanApproaches(spec, (points) => collect(skeleton(points, spec)), budget > 1000)
+  const result = finish()
+  const label = [...hits].sort((a, b) => b[1] - a[1])[0]?.[0]
+  return { ...result, reason: label ? '未避开' + label : '未满足弯曲限制或端口方向' }
+}
+
+// Broad phase for repeated cable-to-cable comparisons. Consecutive
+// capsules form a short run; the bounds include each capsule's own
+// chord error and radius, including any inline plug. Keep exact spacing
+// for every run which can be within the required clearance.
+const spanBoxes = new WeakMap()
+function runBoxes(segs) {
+  let groups = spanBoxes.get(segs)
+  if (groups) return groups
+  groups = []
+  for (let i = 0; i < segs.length; i += 6) {
+    let x0 = Infinity,
+      y0 = Infinity,
+      z0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity,
+      z1 = -Infinity
+    const end = Math.min(i + 6, segs.length)
+    for (let j = i; j < end; j++) {
+      const { a, b, r } = segs[j]
+      x0 = Math.min(x0, Math.min(a.x, b.x) - r)
+      x1 = Math.max(x1, Math.max(a.x, b.x) + r)
+      y0 = Math.min(y0, Math.min(a.y, b.y) - r)
+      y1 = Math.max(y1, Math.max(a.y, b.y) + r)
+      z0 = Math.min(z0, Math.min(a.z, b.z) - r)
+      z1 = Math.max(z1, Math.max(a.z, b.z) + r)
+    }
+    groups.push({ i, end, x0, x1, y0, y1, z0, z1 })
+  }
+  spanBoxes.set(segs, groups)
+  return groups
+}
+function clearanceTest(a, b, margin = gap) {
+  const p = runBoxes(a),
+    q = runBoxes(b)
+  for (const u of p)
+    for (const v of q) {
+      if (
+        u.x0 > v.x1 + margin ||
+        v.x0 > u.x1 + margin ||
+        u.y0 > v.y1 + margin ||
+        v.y0 > u.y1 + margin ||
+        u.z0 > v.z1 + margin ||
+        v.z0 > u.z1 + margin
+      )
+        continue
+      for (let i = u.i; i < u.end; i++)
+        for (let j = v.i; j < v.end; j++) if (spacing(a[i], b[j], margin) < margin) return false
+    }
+  return true
+}
+
+// Try to seat all lines before spending time on partial layouts. Choosing
+// the most constrained lead first avoids the Cartesian product of paired
+// harness tails. A branch can be returned only when every pair is complete.
+function completeBundle(choices, requests, clear) {
+  const count = new Map()
+  const all = choices.map(({ choices: paths }, i) => {
+    const key = requests[i]?.h.bundle
+    if (typeof key === 'string') count.set(key, (count.get(key) || 0) + 1)
+    return { i, paths }
+  })
+  if (all.some((r) => !r.paths.length) || [...count.values()].some((c) => c !== 2)) return
+  // Enforce arc consistency on the densest power tails before
+  // branching. A path unsupported by a single other lead cannot be
+  // part of a full bundle. Shrinking the sets also exposes forced exits.
+  let tests = 400000
+  for (let pass = 0; pass < 3 && tests > 0; pass++) {
+    let removed = 0
+    all.sort((a, b) => a.paths.length - b.paths.length)
+    for (const x of all) {
+      for (const y of all) {
+        if (x === y || tests <= 0) continue
+        const ok = y.paths.filter((b) => x.paths.some((a) => --tests < 0 || clear(a, b)))
+        if (!ok.length) return
+        removed += y.paths.length - ok.length
+        y.paths = ok
+      }
+    }
+    if (!removed) break
+  }
+  const taken = new Map()
+  let remaining = 400
+  function visit(rows) {
+    if (!rows.length) return true
+    const [row, ...rest] = rows.sort((a, b) => a.paths.length - b.paths.length || a.i - b.i)
+    for (const candidate of row.paths) {
+      if (--remaining < 0) return false
+      const next = []
+      for (const { i, paths } of rest) {
+        const subset = paths.filter((c) => clear(candidate, c))
+        if (!subset.length) break
+        next.push({ i, paths: subset })
+      }
+      if (next.length !== rest.length) continue
+      taken.set(row.i, candidate)
+      if (visit(next)) return true
+      taken.delete(row.i)
+    }
+    return false
+  }
+  if (visit(all)) return taken
+}
+// A line with no feasible exit (or the other half of an unseatable
+// pair) must not force a Cartesian search among all *other* cables.
+function viableRows(choices, requests) {
+  const groups = new Map()
+  for (let i = 0; i < choices.length; i++) {
+    const key = requests[i]?.h.bundle ?? i
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(i)
+  }
+  const rows = []
+  for (const [key, ids] of groups) {
+    if ((typeof key === 'string' && ids.length !== 2) || ids.some((i) => !choices[i].choices.length)) continue
+    rows.push(...ids)
+  }
+  return rows.sort((a, b) => a - b)
+}
+
+// Reserve high-ranking routes and representatives of different lanes.
+// This bound applies only to the partial-layout fallback, after the
+// whole-set search has tried the original unabridged candidates.
+function diversePaths(all, limit = 64) {
+  if (all.length <= limit) return all
+  const keep = new Set(all.slice(0, Math.floor(limit / 3)))
+  const seen = new Set()
+  for (const c of all) {
+    const step = Math.max(3, c.spec.h.radius * 1.6)
+    const key = [c.guide?.id, !!c.backRun, c.spec.h.exitIndex, c.path.pieces.length]
+    for (const t of [0.25, 0.63, 0.84])
+      for (const v of c.path.getPoint(t).toArray()) key.push(Math.round(v / step))
+    const name = key.join('/')
+    if (!seen.has(name)) {
+      keep.add(c)
+      seen.add(name)
+    }
+    if (keep.size >= limit * 0.82) break
+  }
+  for (let j = 0; keep.size < limit && j < limit; j++) keep.add(all[Math.floor((all.length * j) / limit)])
+  return all.filter((c) => keep.has(c))
+}
+function pack(choices, requests) {
+  const viable = viableRows(choices, requests)
+  if (!viable.length) return new Map()
+  if (viable.length !== choices.length) {
+    const active = pack(
+      viable.map((i) => choices[i]),
+      viable.map((i) => requests[i]),
+    )
+    return new Map([...active].map(([i, c]) => [viable[i], c]))
+  }
+  // Prefer a complete set behind the tray. Keep front exits for cases
+  // where a rear assignment cannot be made for the whole assembly.
+  if (
+    choices.some(
+      ({ choices: c }, i) =>
+        requests[i]?.h.family === 'atx' && c.some((v) => v.backRun) && c.some((v) => !v.backRun),
+    )
+  ) {
+    const rear = choices.map(({ choices: c }, i) => ({
+      choices: requests[i]?.h.family === 'atx' && c.some((v) => v.backRun) ? c.filter((v) => v.backRun) : c,
+    }))
+    const full = packSet(rear, requests)
+    if (full.size === choices.length) return full
+  }
+  return packSet(choices, requests)
+}
+function packSet(choices, requests) {
+  // Couple both runs of a sealed loop, or both PSU tails of a 24-pin
+  // harness, before competing for space. A half-connected assembly is
+  // never eligible, even when the mate failed local clearance checks.
+  const memo = new Map()
+  function clear(a, b) {
+    let known = memo.get(a)
+    if (known?.has(b)) return known.get(b)
+    if (memo.get(b)?.has(a)) return memo.get(b).get(a)
+    if (!known) memo.set(a, (known = new Map()))
+    const ok = clearanceTest(a.segments, b.segments)
+    known.set(b, ok)
+    return ok
+  }
+  // Keep the small-set scoring order on everyday builds.
+  if (choices.some((c) => c.choices.length > 80)) {
+    const complete = completeBundle(choices, requests, clear)
+    if (complete) return complete
+    choices = choices.map(({ choices: list }) => ({ choices: diversePaths(list) }))
+  }
+  const rows = [],
+    groups = new Map(),
+    m = choices.length + 1
+  for (const [i, s] of requests.entries()) {
+    const group = s?.h.bundle ?? i
+    if (!groups.has(group)) groups.set(group, [])
+    groups.get(group).push(i)
+  }
+  const hand = (i, a, j, b, sep) => {
+    const picks = b
+      ? [
+          [i, a],
+          [j, b],
+        ]
+      : [[i, a]]
+    return {
+      picks,
+      penalty:
+        picks.reduce((sum, [, c]) => sum + c.score - (c.guide ? 35 : 0) - (c.backRun ? 120 : 0), 0) +
+        4 / (1 + sep),
+    }
+  }
+  for (const [key, indices] of groups) {
+    const [i, j] = indices
+    if (!choices[i].choices.length || (typeof key === 'string' && indices.length !== 2)) continue
+    const paths = []
+    for (const a of choices[i].choices) {
+      if (j === undefined) paths.push(hand(i, a, null, null, Infinity))
+      else
+        for (const b of choices[j].choices) {
+          if (!clear(a, b)) continue
+          const sep = between(a.segments, b.segments)
+          if (sep >= gap) paths.push(hand(i, a, j, b, sep))
+        }
+    }
+    if (!paths.length) continue
+    paths.sort((a, b) => a.penalty - b.penalty)
+    const weight = indices.reduce((n, id) => n + 1 + (requests[id].allowSlack ? 0 : m), 0)
+    rows.push({ i, paths, weight })
+  }
+  const sort = (a, b) => b.weight - a.weight || a.paths.length - b.paths.length || a.i - b.i
+  const compatible = (p, q) => p.picks.every(([, a]) => q.picks.every(([, b]) => clear(a, b)))
+  const best = new Map(),
+    selected = new Map()
+  const total = rows.reduce((n, r) => n + r.weight, 0)
+  let score = 0,
+    budget = 1700
+  function visit(remaining, value) {
+    if (--budget < 0 || score === total) return
+    if (value > score) {
+      score = value
+      best.clear()
+      for (const [i, c] of selected) best.set(i, c)
+    }
+    const bound = remaining.reduce((n, r) => n + r.weight, value)
+    if (!remaining.length || bound <= score) return
+    const [row, ...rest] = remaining.sort(sort)
+    for (const choice of row.paths) {
+      if (budget <= 0 || bound <= score) break
+      const available = []
+      for (const r of rest) {
+        const paths = r.paths.filter((q) => compatible(choice, q))
+        if (paths.length) available.push({ ...r, paths })
+      }
+      for (const [i, c] of choice.picks) selected.set(i, c)
+      visit(available, value + row.weight)
+      for (const [i] of choice.picks) selected.delete(i)
+    }
+    visit(rest, value)
+  }
+  visit(rows, 0)
+  return best
+}
+// Improve length only after a complete geometric assignment. Move tangent
+// intersections in the three installed axes; the end controls slide along
+// the prescribed connector axes. A trial must clear the same solids and
+// every other accepted lead, and preserve the back-of-tray run.
+function trimLead(current, scene, locked) {
+  const s = current.spec,
+    h = s.h
+  if (!current.control || !s.allowSlack || !['eps', 'pcie', 'gpu', 'atx'].includes(h.family) || !h.budget)
+    return current
+  let pts = current.control,
+    n = pts.length
+  let cap = longestConductor(current.path, h)
+  if (!Number.isFinite(cap)) return current
+  const target = h.length - 1.2
+  const backMin = current.backRun ? current.backRun * 0.86 : 0
+  const indices = [...pts.keys()].slice(1, n - 1)
+  const proposal = (p, shorten = 0) => {
+    const candidate = skeleton(p, shorten ? { ...s, free: s.free - shorten } : s)
+    if (!candidate || candidate.path.length > current.path.length + 0.01) return
+    const q = inspect(candidate, s, scene, () => null)
+    if (!q || locked.some((other) => !clearanceTest(q.segments, other.segments))) return
+    if (scene.tray && current.backRun) {
+      q.backRun = rearTravel(q.segments, scene.tray.plane)
+      if (q.backRun < backMin) return
+    }
+    const d = longestConductor(q.path, h)
+    if (!(d < cap - 0.00001)) return
+    q.guide = s.guides.find((g) => !g.inactive && passesThrough(q.segments, g.via))
+    current = q
+    cap = d
+    pts = p
+  }
+  for (const step of [5.6, 2.8, 1.4, 0.7, 0.35, 0.175]) {
+    if (cap <= target) break
+    for (let cycle = 0; cycle < 4; cycle++) {
+      const mark = cap
+      for (const j of cycle % 2 === 0 ? indices : [...indices].reverse()) {
+        const dirs =
+          j === 1 ? [s.ta] : j === n - 2 ? [s.tb] : [new V(0, 1, 0), new V(0, 0, 1), new V(1, 0, 0)]
+        for (const dir of dirs)
+          for (const sign of [-1, 1]) {
+            const p = [...pts]
+            p[j] = p[j].clone().addScaledVector(dir, step * sign)
+            if (
+              (j === 1 && p[j].clone().sub(s.av).dot(s.ta) < 0.001) ||
+              (j === n - 2 && p[j].clone().sub(s.bv).dot(s.tb) < 0.001)
+            )
+              continue
+            proposal(p)
+          }
+      }
+      if (mark - cap < step * 0.01) break
+    }
+  }
+  current.longest = cap
+  return current
+}
+
+function report(spec, c, reason, selected) {
+  const { h, limits } = spec
+  const base = {
+    name: h.id,
+    family: h.family,
+    advice: advice(spec, c, reason),
+    kind: h.kind || 'hose',
+    lengthLimit: h.length,
+    distance: round(spec.distance),
+    maxBendDegPer10: round(limits.angle),
+    minBendRadius: round(limits.radius),
+    estimated: limits.estimated,
+  }
+  if (!c) return { ok: false, ...base, reason }
+  let sep = Infinity
+  for (const other of selected.values())
+    if (other !== c) sep = Math.min(sep, between(c.segments, other.segments))
+  return {
+    ...base,
+    ok: true,
+    length: round(c.path.length),
+    ...(c.gravity ? { gravity: c.gravity } : {}),
+    ...(c.backRun ? { backRun: round(c.backRun) } : {}),
+    ...(c.joint ? { joint: c.joint } : {}),
+    ...(c.longest ? { longest: round(c.longest), cores: h.cores } : {}),
+    slack: round(h.length - Math.max(c.path.length, c.longest || 0)),
+    side: round(c.wall),
+    clearance: round(c.clearance),
+    separation: round(sep),
+    bendDegPer10: round(10 / (c.radius * radians)),
+    tightestRadius: round(c.radius),
+  }
+}
+
+// Optional cable exits are connector-local poses supplied by the part.
+// Score them alongside all other routes, with the entire fitting reserved.
+function fitModules(lines, scene) {
+  const blocked = new Map(),
+    modules = []
+  for (const [i, line] of lines.entries()) {
+    const b = line?.module
+    if (!b || !valid(b.min) || !valid(b.max)) continue
+    const label = '滑轨供电模块'
+    const hit = (q) => q.min.every((v, k) => Math.min(b.max[k], q.max[k]) - Math.max(b.min[k], v) > 0.001)
+    const bounds = scene.bounds
+    if (bounds && b.min.some((v, k) => v < bounds.min[k] - epsilon || b.max[k] > bounds.max[k] + epsilon)) {
+      blocked.set(i, label + '超出机箱内壁')
+      continue
+    }
+    const obstacle = scene.obstacles.find(hit)
+    if (obstacle) {
+      blocked.set(i, label + '遇到' + (obstacle.label || '邻件'))
+      continue
+    }
+    for (const other of modules)
+      if (hit(other)) {
+        blocked.set(i, label + '与邻组重叠')
+        blocked.set(other.index, label + '与邻组重叠')
+      }
+    modules.push({ ...b, label, index: i, port: 'cable-adapter:' + i })
+  }
+  for (const b of modules) if (!blocked.has(b.index)) scene.obstacles.push(b)
+  return blocked
+}
+
+function exitPaths(spec, scene, budget, reason) {
+  if (reason) return { choices: [], terminal: true, reason }
+  if (!spec) return { choices: [], reason: '端点或尺寸缺失' }
+  if (!spec.exits?.length) return findPaths(spec, scene, budget)
+  const solutions = [spec, ...spec.exits].map((s) => findPaths(s, scene, budget))
+  const choices = solutions
+    .flatMap((s) => s.choices)
+    .sort((a, b) => Number(!!b.guide) - Number(!!a.guide) || a.score - b.score)
+  const freeChoices = solutions.flatMap((s) => s.freeChoices || []).sort((a, b) => a.score - b.score)
+  const failure =
+    solutions.find((s) => !s.terminal && s.reason !== '长度不足') ||
+    solutions.find((s) => !s.terminal) ||
+    solutions[0]
+  return { choices, freeChoices, terminal: solutions.every((s) => s.terminal), reason: failure.reason }
+}
+
+export function solveFlexible(lines, world = {}) {
+  const bounds = world.bounds
+  const scene = {
+    tray: world.tray,
+    gravity: world.gravity,
+    bounds: valid(bounds?.min) && valid(bounds?.max) ? bounds : null,
+    obstacles: (world.obstacles || []).filter((box) => valid(box?.min) && valid(box.max)),
+  }
+  const blocked = fitModules(lines, scene)
+  const requests = lines.map((line, i) => {
+    const make = (h) => {
+      const s = parse(h)
+      if (s) s.guides = guidesFor(world.patterns, h)
+      return s
+    }
+    if (!line?.module || !Array.isArray(line.outlets) || !line.outlets.length) return make(line)
+    const [primary, ...exits] = line.outlets
+      .slice(0, 4)
+      .map((o, j) =>
+        make({
+          ...line,
+          fromOwner: 'cable-adapter:' + i,
+          from: o?.from,
+          fromAxis: o?.fromAxis,
+          exitIndex: j,
+        }),
+      )
+      .filter(Boolean)
+    if (primary) primary.exits = exits
+    return primary
+  })
+  const candidates = requests.map((s, i) => exitPaths(s, scene, 480, blocked.get(i)))
+  let selected = pack(candidates, requests)
+  if (selected.size < lines.length) {
+    for (const [i, s] of requests.entries()) {
+      if (
+        !s ||
+        candidates[i].reason === '长度不足' ||
+        candidates[i].terminal ||
+        (selected.has(i) && !candidates.some((a, j) => a.choices.length && !selected.has(j)))
+      )
+        continue
+      candidates[i] = exitPaths(s, scene, 4000, blocked.get(i))
+    }
+    selected = pack(candidates, requests)
+  }
+  // The larger choice set can exhaust a bounded joint search sooner.
+  // Fall back to the unguided set if that connects more lines.
+  if (selected.size < requests.filter(Boolean).length && requests.some((r) => r?.guides.length)) {
+    const baseline = pack(
+      candidates.map((c) => ({ choices: c.freeChoices || c.choices })),
+      requests,
+    )
+    const quality = (m) =>
+      m.size + [...m.values()].filter((c) => !c.spec.allowSlack).length * (lines.length + 1)
+    if (quality(baseline) > quality(selected)) selected = baseline
+  }
+  const check = (s, points) => {
+    const curve = skeleton(points, s)
+    if (!curve) return
+    const c = inspect(curve, s, scene, () => null)
+    if (c) c.guide = s.guides.find((g) => !g.inactive && passesThrough(c.segments, g.via))
+    return c
+  }
+  const separation = (a, b) => between(a.segments, b.segments)
+  const tools = { skeleton, inspect, clearanceTest, rearTravel, passesThrough, longestConductor }
+  refinePowerRoutes(selected, scene, check, separation, gap)
+  packSplitPower(selected, candidates, scene, check, tools, gap)
+  alignBank(selected, scene, check, tools)
+  for (const [i, c] of selected) {
+    const locked = [...selected].filter(([k]) => k !== i).map(([, q]) => q)
+    selected.set(i, trimLead(c, scene, locked))
+  }
+  refineEnds(selected, scene, tools)
+  settleHoses(selected, candidates, scene, tools)
+  dressRoutes(selected, scene, check, separation, gap, longestConductor)
+  strapRoutes(selected, scene, tools)
+  returnAtEdge(selected, requests, scene, check, clearanceTest)
+  return requests.map((s, i) => {
+    const candidate = selected.get(i)
+    const reason = !candidates[i].choices.length
+      ? candidates[i].reason
+      : s?.h.bundle
+        ? s.allowSlack
+          ? '两条分支未能同时接通'
+          : '进回水管未能同时接通'
+        : '与其他管线间距不足'
+    const line = lines[i]
+    const row = s
+      ? report(candidate?.spec || s, candidate, reason, selected)
+      : {
+          ok: false,
+          name: line?.id,
+          kind: line?.kind,
+          family: line?.family,
+          unassessed: !!line?.unassessed,
+          reason: line?.unavailable || reason,
+        }
+    // A wire can have a geometric solution with no documented cable length.
+    // Keep electrical evidence on failed and pending rows as well.
+    if (candidate && scene.tray && line.kind === 'wire') {
+      const through = crossedSections(candidate, scene.tray)
+      if (through.length) row.through = through
+    }
+    if (Number.isInteger(candidate?.spec.h.exitIndex)) {
+      row.exitIndex = candidate.spec.h.exitIndex
+      row.moduleSource = line.module?.source
+      row.exit = candidate.spec.h.from
+      row.exitAxis = candidate.spec.h.fromAxis
+    }
+    if (line?.chassisCircuit)
+      Object.assign(row, {
+        chassisCircuit: line.chassisCircuit,
+        note: line.note,
+        psuPort: line.psuPort,
+        partSource: line.partSource,
+      })
+    if (line?.family === 'pwm') {
+      row.hub = line.hub
+      row.control = line.control
+      const {
+        slot,
+        slots,
+        usage,
+        device,
+        location,
+        header,
+        headerAmps,
+        sharedControl,
+        defaultSpeed,
+        amps,
+        ratedAmps,
+        ampBasis,
+        ledAmps,
+        startingCurrent,
+        note,
+        datumGrade,
+        headerSource,
+        ratingSource,
+        labelSource,
+        source,
+        budget,
+        nativeLength,
+      } = line
+      Object.assign(row, {
+        slot,
+        slots,
+        usage,
+        device,
+        location,
+        header,
+        headerAmps,
+        sharedControl,
+        defaultSpeed,
+        amps,
+        ratedAmps,
+        ampBasis,
+        ledAmps,
+        startingCurrent,
+        note,
+        datumGrade,
+        headerSource,
+        ratingSource,
+        labelSource,
+        leadSource: source,
+        available: budget,
+        nativeLength,
+        trialTurn: !row.ok && reason !== '长度不足' ? line.trialTurn : undefined,
+        lengthLimit: budget,
+        slack: budget ? row.slack : null,
+      })
+    }
+    // An expansion card's auxiliary USB lead is a mechanical route only.
+    // Carry the relevant instance and evidence through failures as well.
+    if (line?.family === 'pcie' && line.owner === 'aic') {
+      const {
+        slot,
+        location,
+        port,
+        device,
+        psuPort,
+        cardSource,
+        note,
+        leadNote,
+        sampleSource,
+        source,
+        overall,
+        budget,
+      } = line
+      Object.assign(row, {
+        slot,
+        location,
+        port,
+        device,
+        psuPort,
+        cardSource,
+        note,
+        leadNote,
+        sampleSource,
+        leadSource: source,
+        overall,
+        available: budget,
+      })
+    }
+    return { path: candidate?.path, report: row }
+  })
+}

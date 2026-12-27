@@ -1,0 +1,17 @@
+import {readHeader} from '../../engine/glb.mjs'
+export function presentation(p,bytes){
+ const spec=p.lighting||{}
+ const zones=new Set((spec.zones||[]).map(q=>typeof q==='string'?q:q.id).filter(Boolean))
+ let emitted=false
+ for(const m of readHeader(bytes).desc.materials||[]){
+  if(!m.emissiveFactor?.some(x=>x>0))continue
+  emitted=true
+  if(m.extras?.partscopeLight)zones.add(m.extras.partscopeLight)
+ }
+ if(emitted&&!zones.size)zones.add('device')
+ const lighting=!emitted?null:{zones:[...zones].map(id=>({id})),location:spec.location,shape:spec.shape,
+   basis:spec.layout==='observed'?'observed':spec.layout==='inferred'?'inferred':'window',
+   notes:spec.notes||spec.note||'按模型发光区域模拟。分区数量和顺序不代表已经测得的灯珠或硬件地址。',
+   sources:(spec.sources||[]).filter(s=>s?.title&&/^https?:\/\//.test(s.url)).map(s=>({title:s.title,url:s.url}))}
+ return {category:p.category,...(p.evidenceKind==='measurement'?{evidenceKind:'measurement'}:{}),scopeNote:p.scopeNote,hide:p.views?.hide||[],...(p.views?.defaultHidden?.length?{defaultHidden:p.views.defaultHidden}:{}),port:p.views?.port,focus:p.views?.focus||[],emitting:emitted,lighting,explodeSpace:p.explodeSpace||'world'}
+}

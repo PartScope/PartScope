@@ -1,0 +1,141 @@
+.powerAtlas {
+ color-scheme:dark;position:fixed;inset:0;max-width:none;max-height:none;width:min(1550px,95vw);height:min(908px,92dvh);
+ margin:auto;border:1px solid #374653;padding:0;background:#11181f;color:#e6eef6;
+ border-radius:16px;box-shadow:0 35px 110px #0009;font-size:14px;line-height:1.55;overflow:hidden;
+ --powerInk:#6be6d0;--powerLine:#2c3943;
+}
+.powerAtlas::backdrop{background:rgba(3,8,14,.78);backdrop-filter:blur(9px)}
+.powerSheet,.powerCanvas{display:flex;flex-direction:column;min-width:0;min-height:0}
+.powerSheet{height:100%}
+.powerAtlas h2,.powerAtlas h3,.powerAtlas h4,.powerAtlas p{margin:0;text-align:left;line-height:1.55;letter-spacing:normal}
+.powerAtlas button{background:transparent;cursor:pointer;color:#b4c5d4;display:inline-flex;align-items:center;gap:8px;border-radius:7px;line-height:1.4;font:inherit;padding:7px 12px}
+.powerAtlas button:hover,.powerAtlas a:hover{color:var(--powerInk);background:#243541}
+.powerAtlas :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--powerInk);outline-offset:1px}
+.powerAtlas button[aria-pressed=true]{background:#193e3e;color:#72efda}
+.powerAtlas svg:not(.powerCircuit){width:17px;height:17px;flex:none}
+.powerSheet>header{flex:none;display:flex;align-items:center;gap:22px;border-bottom:1px solid var(--powerLine);background:#171f28;padding:15px 22px}
+.powerBrand,.powerToggle,.unitIntro nav,.architectureSelect nav,.architectureSelect>div,.powerKey,.powerCanvas footer,.powerPager,.powerReading a,.powerTags{display:flex;align-items:center;gap:7px}
+.powerBrand{gap:14px;margin-right:auto}
+.powerBrand>svg:first-child{width:27px;height:27px;color:var(--powerInk)}
+.powerBrand h2{font-size:19px;font-weight:650}
+.powerBrand p{color:#93aabc;font-size:12px}
+.powerToggle{border-radius:10px;background:#10171d;gap:2px;padding:4px;white-space:nowrap}
+.powerToggle b{font:12px ui-monospace,monospace;opacity:.8}
+.powerAtlas .powerDismiss{padding:9px}
+.powerBody{display:grid;flex:1;min-height:0;grid-template-columns:minmax(0,1fr) clamp(278px,22vw,345px)}
+.powerBody aside,.powerCanvas{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.powerBody aside{background:#151e27;border-left:1px solid var(--powerLine);padding:23px;min-width:0}
+.powerCanvas{padding:22px 24px 18px;gap:18px}
+.unitIntro strong{display:block;color:#d8e8eb;font-size:clamp(14px,1.15vw,19px);margin-bottom:14px;font-weight:550;white-space:pre-wrap}
+.unitIntro nav,.architectureSelect nav,.architectureSelect>div,.powerKey,.powerCanvas footer,.powerTags{flex-wrap:wrap}
+.powerCanvas nav button,.architectureSelect>div button,.powerTags button{font-size:13px;padding:5px 11px;border:1px solid #32414c}
+.powerCanvas nav button[aria-pressed=true],.architectureSelect>div button[aria-pressed=true]{border-color:#397772}
+.architectureSelect nav{margin-bottom:13px}
+.architectureSelect nav button{font-size:15px;border-color:transparent}
+.powerGrid{background:radial-gradient(circle,#293643 0.68px,transparent .8px) center / 18px 18px,#101920;border-radius:12px;border:1px solid #27333d;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;flex:1;min-height:285px;padding:8px}
+.powerAtlas svg.powerCircuit{width:100%;height:auto;max-height:100%;position:static;pointer-events:auto;display:block;overflow:visible}
+.powerCircuit .stageBlock{cursor:pointer;transition:opacity .16s;outline:none}
+.powerCircuit .stageBlock[data-lit=false]{opacity:.49}
+.powerCircuit .stageBlock:is(:hover,:focus-visible){opacity:1}
+.stageBlock rect{fill:#18242d;stroke:color-mix(in srgb,var(--beam) 40%,#28363f);stroke-width:1.3}
+.stageBlock[aria-pressed=true] rect,.stageBlock:hover rect,.stageBlock:focus-visible rect{stroke:var(--beam);stroke-width:2.4;fill:color-mix(in srgb,var(--beam) 10%,#12202a)}
+.stageBlock[aria-pressed=true] rect{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--beam) 28%,transparent))}
+.powerCanvas footer{justify-content:space-between;font-size:12px;color:#9db1bf}
+.powerKey{gap:12px}
+.powerKey span{display:inline-flex;align-items:center;gap:6px}
+.powerKey i{width:16px;border-top:2px solid #f6b776}
+.powerKey i[data-legend="1"]{border-color:#62e3cd}.powerKey i[data-legend="2"]{border-color:#b49cff}
+.powerKey i[data-legend="3"]{border-color:#82baff;border-top-style:dashed}
+.powerArticle+.powerArticle{border-top:1px solid var(--powerLine);padding-top:13px;margin-top:15px}
+.powerBody aside h3{font-size:20px;margin:10px 0}
+.powerBody aside h4{font-size:13px;color:#8aa3b7;font-weight:500;margin:19px 0 8px}
+.powerBody aside p{font-size:14px;line-height:1.8;color:#bfcedb;margin:12px 0}
+.powerBody aside details{margin:13px 0;color:#a9bdca;font-size:13px}
+.powerBody aside summary{cursor:pointer}
+.powerBody aside .powerNote{font-size:12px;color:#8fa7ba;margin:17px 0 0}
+.powerGrade{display:inline-block;border-radius:5px;font-size:12px;padding:3px 8px;background:#163638;color:#76decc}
+.powerGrade.inferred{background:#382f24;color:#f6c68b}
+.powerGrade.reference{background:#242f45;color:#9cbfff}
+.powerAtlas :is(.powerEdge,.powerMilestone,.powerLocate){width:100%;text-align:left;justify-content:space-between;gap:8px;color:#cadbe6;border-bottom:1px solid #2a3944;border-radius:0;padding:9px 0;font-size:13px}
+.powerEdge span{font-size:11px;color:#8da6b8}
+.powerAtlas .powerEdge svg{margin-left:auto}
+.powerAtlas .powerLocate{justify-content:center;border:none;border-radius:7px;background:#69e2cd;color:#0f302f;font-weight:620;padding:9px}
+.powerAtlas .powerLocate.alt{margin-top:8px;color:#8ae2d4;border:1px solid #305751;background:#1a3637}
+.powerAtlas .powerLocate:hover{filter:brightness(1.12)}
+.powerPager{justify-content:space-between;border:1px solid #354452;border-radius:7px}
+.powerPager small{font-family:ui-monospace,monospace;font-size:12px;color:#aec4d8}
+.powerReading a{font-size:12px;line-height:1.5;color:#78cbd2;padding:5px 0;justify-content:space-between}
+.powerAtlas .powerReading svg{width:13px;height:13px}
+.powerMobile{display:flex;align-items:center;justify-content:space-between;color:#93aabc}
+.powerMobile select{border:1px solid #36525f;color:#b9f1e8;background:#1a2e38;border-radius:6px;padding:7px}
+.powerAtlasButton{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--t);padding:6px 8px;white-space:nowrap}
+.powerPanel .powerAtlasButton{width:100%;border:1px solid #32615a;background:#193835;border-radius:7px;justify-content:center}
+.stage .stageTop .seg button.powerAtlasButton{color:var(--t)}
+@media (max-width:1120px){
+ .powerBody{grid-template-columns:minmax(0,1fr) 254px}
+ .powerBody aside{padding:16px}
+ .powerCanvas{padding:16px 12px}
+ .powerGrid{padding:4px}
+}
+@media (max-width:960px){
+ .powerSheet>header{gap:10px;padding:13px 15px}
+ .powerBody{display:flex;flex-direction:column;overflow:auto}
+ .powerCanvas,.powerBody aside{overflow:visible;flex:none}
+ .powerBody aside{border-top:1px solid var(--powerLine);border-left:0}
+ .powerBrand h2{font-size:17px}
+ .powerGrid{min-height:auto}
+}
+@media(max-width:760px){
+ .powerAtlas{width:100%;height:100dvh;border:none;border-radius:0}
+ .powerSheet>header{display:grid;grid-template-columns:1fr auto;gap:8px 0;padding:10px 14px}
+ .powerToggle{grid-column:1/-1;grid-row:2}
+ .powerToggle button{flex:1;justify-content:center;padding:4px 10px;font-size:13px}
+ .powerBrand{gap:9px}
+ .powerBrand p{font-size:11px}
+ .powerBrand>svg:first-child{width:21px;height:21px}
+ .powerCanvas{padding:12px;gap:11px}
+ .unitIntro strong{font-size:13px;white-space:normal;margin-bottom:10px}
+ .powerCanvas nav,.powerKey,.architectureSelect>div{gap:4px}
+ .powerCanvas nav button,.architectureSelect>div button{font-size:12px;padding:5px 7px}
+ .powerCanvas footer{font-size:11px}
+ .powerKey{gap:9px}
+ .powerKey i{width:10px}
+ .powerCanvas footer p{display:none}
+ .powerBody aside{padding:15px}
+ .powerBody aside h3{font-size:17px}
+ .powerPager{float:right}
+ .powerPager button{padding:5px 7px}
+ .powerBody aside p{font-size:13px;margin:8px 0}
+}
+.powerModels{border-top:1px solid var(--powerLine);border-bottom:1px solid var(--powerLine);min-width:0}
+.powerModels .modelHead,.powerModels .modelLine{display:grid;align-items:stretch;grid-template-columns:minmax(165px,1.65fr) repeat(4,minmax(0,1fr))}
+.modelHead{font-size:12px;color:#889fab;letter-spacing:.03em;background:#121c24}
+.modelHead span{padding:6px 8px;text-align:center}
+.modelHead span:first-child{text-align:left}
+.modelLine{border-top:1px solid var(--powerLine)}
+.modelLine[data-active=true]{background:#19312f}
+.powerModels .modelLine button{justify-content:center;padding:4px 8px;color:#c2cdd4;border-radius:0;min-width:0;font-size:13px;line-height:1.35;border-left:1px solid var(--powerLine)}
+.powerModels .modelLine button:first-child{justify-content:space-between;text-align:left;border:none}
+.powerModels .modelLine button:hover,.powerModels .modelLine button[aria-pressed=true]{background:#1d4643;color:#73f1df}
+.powerModels .modelLine .combined{grid-column:span 2}
+.powerModels .modelLine button:first-child>span{min-width:0}
+.powerModels .modelLine b{font-weight:570;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modelLine small{color:#96acb8;font-size:11px}
+.modelLine:not([data-active=true]) svg{visibility:hidden}
+.modelPending{grid-column:span 4;display:flex;align-items:center;justify-content:center;font-size:13px;color:#9aafba;gap:8px}
+.powerModelTitle{padding-bottom:13px;margin-bottom:16px;border-bottom:1px solid var(--powerLine)}
+.powerModelTitle small{color:#a4bcc6}
+.powerModelTitle a{display:inline-flex;gap:6px;align-items:center;color:var(--powerInk);text-decoration:none;margin-top:7px}
+@media(max-width:1120px) {
+ .powerModels .modelHead,.powerModels .modelLine{grid-template-columns:minmax(135px,1.45fr) repeat(4,minmax(0,1fr))}
+ .powerModels .modelLine button{font-size:12px;padding:5px 4px}
+}
+@media(max-width:760px) {
+ .powerModels .modelHead{display:none}
+ .powerModels .modelLine{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .powerModels .modelLine button:first-child{grid-column:1/-1;padding:6px 8px}
+ .powerModels .modelLine button:first-child>span{display:flex;align-items:center;gap:7px}
+ .powerModels .modelLine button:first-child small{white-space:nowrap}
+ .powerModels .modelLine button:not(:first-child){font-size:11px;padding:5px 2px}
+ .powerToggle button{padding:5px 3px;font-size:12px}
+}

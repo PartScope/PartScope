@@ -1,0 +1,25 @@
+.fitApp .rotorEntry{display:flex;gap:10px;padding:10px 12px;width:100%;align-items:center;justify-content:flex-start;background:#1b2c34;border:1px solid #285157;color:var(--accent);font-size:13px}
+.rotorEntry small{margin-left:auto;color:#b3c8cb;font-size:12px}
+.rotorPane{min-height:0;display:flex;flex:1;flex-direction:column;font-size:13px}
+.rotorHeader,.rotorHeader button,.rotorCount,.rotorSummary>div:first-child,.rotorPane .fitOptions button{display:flex;align-items:center;gap:6px}
+.rotorHeader{padding:14px 12px 12px;border-bottom:1px solid var(--line)}
+.rotorHeader>div{flex:1}
+.rotorHeader b{font-size:15px}
+.rotorHeader small,.rotorSeats small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--muted);margin-top:3px}
+.rotorHeader button{font-size:12px;padding:6px}
+.rotorHeader button:first-child svg{width:21px;height:21px}
+.rotorSeats{display:flex;gap:6px;flex-shrink:0;overflow:auto;padding:12px}
+.fitApp .rotorSeats button{display:grid;grid-template-columns:minmax(0,1fr);flex:1 0 80px;padding:8px 5px;background:#1b242e;border:1px solid var(--line);font-size:12px}
+.fitApp .rotorSeats button[aria-pressed=true]{color:var(--accent);background:#153435;border-color:#28645e}
+.rotorContent{flex:1;overflow:auto;overscroll-behavior:contain;padding:0 9px 16px 12px;scrollbar-gutter:stable}
+.rotorSummary{padding:10px 3px 15px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
+.rotorSummary small,.rotorSummary p,.rotorSummary>div:first-child span{font-size:12px;color:#a7b8c7;margin:0;line-height:1.55}
+.rotorSummary p.rotorError{color:#ff9b86}
+.rotorSummary>div:first-child,.rotorCount{justify-content:space-between}
+.rotorPane .fitOptions{gap:6px}
+.rotorPane .fitOptions button{gap:4px;padding:6px 8px;font-size:12px}
+.rotorPane .fitOptions button svg{width:14px;height:14px}
+.rotorCount{padding:15px 3px 10px;font-weight:600}
+.rotorCount span{font-weight:400;color:var(--muted);font-size:12px}
+.fitApp .rotorContent .fitChoice:disabled{opacity:.64}
+.rotorContent .fitChoice[aria-pressed=true]{border-color:#2f706d;background:#142928}

@@ -1,0 +1,199 @@
+.stage .cpuLayers,
+.live-view .spreadLayers {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 172px);
+  padding: 5px 9px;
+  gap: 6px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #c7d7e2;
+  box-shadow: 0 4px 20px #08121b26;
+}
+.live-view .spreadLayers {
+  bottom: 118px;
+  background: var(--dock);
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+}
+@media (max-width: 730px) {
+  .live-view .spreadLayers {
+    bottom: 102px;
+    max-width: calc(100% - 24px);
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  .live-view:has(.spreadLayers) .live-zoom {
+    right: 8px;
+    top: 48%;
+    bottom: auto;
+    flex-direction: column;
+    transform: translateY(-50%);
+  }
+  .live-view:has(.spreadLayers) .finishPicker.liveFinish,
+  .stage:has(.timedSpread) .finishPicker.stageFinish {
+    top: auto;
+    bottom: 150px;
+    left: 50%;
+    width: max-content;
+    transform: translateX(-50%);
+  }
+  .stage:has(.timedSpread) .finishPicker.stageFinish {
+    bottom: 58px;
+  }
+}
+.cpuLayers svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  flex: none;
+}
+.cpuLayers > svg {
+  color: #5de2d4;
+  margin: 0 2px;
+}
+.cpuLayers button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  min-width: 30px;
+  color: inherit;
+  border-radius: 5px;
+}
+.cpuLayers button:disabled {
+  opacity: 0.45;
+}
+.cpuLayers button:not(:disabled):hover {
+  background: #54dfcd20;
+  color: #67ebdc;
+}
+.cpuLayers button:focus-visible,
+.cpuLayers input:focus-visible,
+.cpuLayers select:focus-visible {
+  outline: 2px solid #67ebdc;
+  outline-offset: 1px;
+}
+.spreadLayers output {
+  width: 42px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #60e3d3;
+}
+.spreadLayers input[type='range'] {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  height: 26px;
+  min-width: 50px;
+  width: clamp(90px, 14cqw, 200px);
+  cursor: pointer;
+  background: linear-gradient(to right, #5adfce var(--spread), #50616d var(--spread)) no-repeat center/100%
+    3px;
+  border: 0;
+  accent-color: #5adfce;
+  touch-action: pan-y;
+}
+.spreadLayers input::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #e4fffc;
+  border: 2px solid #45cbb9;
+}
+.chipChoices {
+  display: flex;
+  gap: 5px;
+}
+.chipChoices button {
+  padding: 0 11px;
+  color: #e1edf5;
+  background: #25343f;
+}
+.chipPicker {
+  position: relative;
+  min-width: 0;
+  display: flex;
+}
+.chipPicker svg {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.chipPicker select {
+  appearance: none;
+  height: 30px;
+  padding: 0 28px 0 9px;
+  width: clamp(132px, 19cqw, 206px);
+  max-width: 100%;
+  border: 0;
+  border-radius: 5px;
+  background: #24323d;
+  color: #e1edf5;
+  font: inherit;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.compactDies .chipPicker {
+  display: none;
+}
+.cpuLayers ~ .tip.hovered {
+  bottom: 68px;
+}
+@container (max-width:750px) {
+  .chipChoices {
+    display: none;
+  }
+  .compactDies .chipPicker {
+    display: flex;
+  }
+  .stage .cpuLayers {
+    bottom: 10px;
+    max-width: calc(100% - 132px);
+    gap: 3px;
+    padding: 4px 6px;
+  }
+  .cpuLayers ~ .tip.hovered {
+    bottom: 56px;
+  }
+}
+@container (max-width:490px) {
+  .stage .cpuLayers {
+    font-size: 12px;
+    max-width: calc(100% - 112px);
+  }
+  .spreadLayers > span,
+  .spreadLayers > svg {
+    display: none;
+  }
+  .spreadLayers button {
+    min-width: 26px;
+  }
+  .spreadLayers output {
+    width: 34px;
+  }
+}
+@container (max-width:340px) {
+  .stage .cpuLayers {
+    left: 46%;
+  }
+  .spreadLayers input[type='range'] {
+    width: 54px;
+  }
+  .stage .chipLayers > svg {
+    display: none;
+  }
+}
+@container (max-width:360px) {
+  .stage .timedSpread {
+    left: calc(50% + 4px);
+  }
+}

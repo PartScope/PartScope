@@ -1,0 +1,126 @@
+{
+  "models": [
+    {
+      "id": "g360-atmos-ii-pro-gold",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 70,
+        "at": "2026-12-26T18:07:40.380Z"
+      }
+    },
+    {
+      "id": "masterframe-400-mesh-gold",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 120,
+        "at": "2026-12-26T18:07:31.012Z"
+      }
+    },
+    {
+      "id": "mighty40-v180",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 49,
+        "at": "2026-12-26T16:39:44.254Z"
+      }
+    },
+    {
+      "id": "nf-a12x25-g2-pwm",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 43,
+        "at": "2026-12-26T16:14:28.369Z"
+      }
+    },
+    {
+      "id": "mighty40-f220",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 49,
+        "at": "2026-12-26T16:13:41.290Z"
+      }
+    },
+    {
+      "id": "masterfan-a120-gold",
+      "scope": "public",
+      "category": "fan",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 45,
+        "at": "2026-12-26T15:39:41.378Z"
+      }
+    },
+    {
+      "id": "rog-ddr5-rgb-6000-48gb-24gbx2-20-a513a2c71bed46",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 54,
+        "at": "2026-12-26T06:26:53.805Z"
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "g360-atmos-ii-pro-gold",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 70,
+        "at": "2026-12-26T16:46:29.076Z"
+      }
+    },
+    {
+      "id": "masterframe-400-mesh-gold",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 112,
+        "at": "2026-12-26T16:43:17.999Z"
+      }
+    },
+    {
+      "id": "rog-ddr5-rgb-6000-48gb-24gbx2-20-a513a2c71bed46",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 54,
+        "at": "2026-12-26T06:24:19.061Z"
+      }
+    }
+  ]
+}

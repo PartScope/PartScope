@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "partscope/model@1"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 96,
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,6})\\.(?:0|[1-9][0-9]{0,6})\\.(?:0|[1-9][0-9]{0,6})$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 190
+    },
+    "brand": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 190
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "board",
+        "cpu",
+        "gpu",
+        "ram",
+        "ssd",
+        "fan",
+        "psu",
+        "chassis",
+        "cooler"
+      ]
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "public",
+        "local"
+      ]
+    },
+    "adapter": {
+      "type": "string",
+      "enum": [
+        "workbench",
+        "assembly",
+        "glb",
+        "recipe"
+      ]
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    "entries": {
+      "type": "object",
+      "properties": {
+        "catalog": {
+          "type": "string"
+        },
+        "geometry": {
+          "type": "string"
+        },
+        "cover": {
+          "type": "string"
+        },
+        "sources": {
+          "type": "string"
+        },
+        "assembly": {
+          "type": "string"
+        },
+        "viewer": {
+          "type": "string"
+        },
+        "fit": {
+          "type": "string"
+        },
+        "study": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "catalog",
+        "geometry",
+        "cover",
+        "sources",
+        "assembly"
+      ],
+      "additionalProperties": false
+    },
+    "files": {
+      "minItems": 5,
+      "maxItems": 3000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 402653184
+          }
+        },
+        "required": [
+          "path",
+          "bytes"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "version",
+    "name",
+    "brand",
+    "category",
+    "scope",
+    "adapter",
+    "order",
+    "entries",
+    "files"
+  ],
+  "additionalProperties": false
+}

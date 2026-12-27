@@ -1,0 +1,142 @@
+import { gpuPlug } from './gpu-plug.js'
+
+// Installation measurements for archived v1 packages. These describe mating
+// faces and lead stock only, never an installation or a route. An updated
+// package supplies the same data through rig.info and takes precedence.
+const legacySockets = new Map([
+  [
+    '521954ef5cc29e5e3938bf3181ea35feb5c034e49abd86114cbacb3ec27a68e4',
+    {
+      part: 'workstation-power',
+      datum: 'peg',
+      reference: 'pcie-adapter-edge',
+      offset: [107.188, 127.253, 15.713],
+      out: [Math.SQRT1_2, Math.SQRT1_2, 0],
+      up: [-Math.SQRT1_2, Math.SQRT1_2, 0],
+      grade: 'inferred',
+    },
+  ],
+])
+const leadLengths = new Map([
+  [
+    'fsp-hydro-ti-pro-1000w@1.0.0',
+    {
+      source: 'https://hwbusters.com/psus/fsp-hydro-ti-pro-1000w-psu-review/2/',
+      boardLead: 600,
+      cpuLead: 700,
+      gpuLead: 700,
+    },
+  ],
+])
+
+// Measured from archived GLBs. Keep a larger E1.S heatsink out of a
+// 15 mm tray. The device tip, not the far side of the carrier, is the datum.
+const drives = new Map([
+  ['SSDPF21Q800GB01', { size: [69.85, 100.3, 15], height: 15 }],
+  [
+    'SSDPFR1Q400GBF',
+    {
+      size: [118.75, 33.75, 25],
+      height: 25,
+      length: 118.75,
+      dock: { type: 'E1.S', at: [-59.375, 4.46, -7.745], out: [-1, 0, 0], up: [0, 0, -1] },
+    },
+  ],
+  [
+    'MTFDLCE7T6THA-1BK1DABYY',
+    {
+      size: [118.75, 33.75, 15],
+      height: 15,
+      length: 118.75,
+      dock: { type: 'E1.S', at: [-59.375, -4.46, 2.755], out: [-1, 0, 0], up: [0, 0, 1] },
+    },
+  ],
+])
+// Axis centre and four bores probed on each archived frame. One blade
+// count can have a visibly off-axis AABB. The mirror spins with the hub.
+const bearings = new Map([
+  [
+    'e7e8750175e06e5dc26ac0efd2549c08c0af7596038a8de6190d97721eaf2784',
+    { pitch: 124.5, thickness: 25, spin: ['impeller'] },
+  ],
+  [
+    '78b8c28b79e394938b7a481910d6ab38e59d54d6461ed9e0fcf476a65f4e5951',
+    { pitch: 105, thickness: 25, spin: ['impeller', 'center-mirror'], reverse: true },
+  ],
+  [
+    '245fee135e3feb238641813be169069743f0ec601a31f34bb231b2497e195f3f',
+    { pitch: 105, thickness: 25, spin: ['impeller'] },
+  ],
+  [
+    '95095074314e4634772bd9e90489ecaddaa43e287f6cd040b3d6ceaa081bb0ec',
+    { pitch: 105, thickness: 27, spin: ['impeller'], padIds: ['cushion'] },
+  ],
+])
+export function measuredFan(p) {
+  if (p.type !== 5) return
+  const f = bearings.get(p.assembly?.hash)
+  if (!f) return
+  return {
+    pitch: f.pitch,
+    thickness: f.thickness,
+    center: [0, 0, 0],
+    inlet: [0, 0, f.reverse ? -1 : 1],
+    ...(f.reverse ? { reverse: true } : {}),
+    ...(f.padIds ? { padIds: [...f.padIds] } : {}),
+    rotors: [{ ids: [...f.spin], center: [0, 0, 0], axis: [0, 0, 1], sign: 1 }],
+  }
+}
+// Archived NH-C14S packages did not declare the stock NF-A14 bores.
+// Both faces measure 124.5 mm on a 140 × 25 frame (141 × 27 with pads).
+// Only reuse that survey for the same lower frame and two wire clips.
+function lowerFrame(p, info) {
+  if (p.type !== 8 || p.sku !== 'NH-C14S' || Number(p.diameter) !== 140 || Number(p.bladeDepth) !== 25)
+    return false
+  const { fanParts, clipParts, fanCenter, swapMount } = info
+  if (
+    !Array.isArray(fanParts) ||
+    !['fan-frame', 'fan-cushion', 'fan-impeller'].every((id) => fanParts.includes(id)) ||
+    !Array.isArray(clipParts) ||
+    !['clip-north', 'clip-south'].every((id) => clipParts.includes(id)) ||
+    !Array.isArray(info.zones)
+  )
+    return false
+  const zone = info.zones.find((z) => z.role === 'fan')
+  return [141, 141, 27].every(
+    (span, i) =>
+      swapMount?.into?.[i] === [0, 0, -1][i] &&
+      Math.abs(zone?.max?.[i] - zone?.min?.[i] - span) < 0.05 &&
+      Math.abs(zone?.max?.[i] - fanCenter?.[i] - span / 2) < 0.05,
+  )
+}
+export function portMeasurements(p, info) {
+  if (p.type === 5) {
+    const spec = measuredFan(p)
+    if (spec && !info.pitch) Object.assign(info, spec)
+    if (info.reverse && !info.inlet) info.inlet = [0, 0, -1]
+  }
+  if (info.stockFan == null && !info.fanSites && lowerFrame(p, info))
+    info.stockFan = { size: 140, pitch: 124.5 }
+  if (p.type === 4 && p._bundle?.version === '1.0.0' && drives.has(p.sku) && !info.dock) {
+    const measured = structuredClone(drives.get(p.sku))
+    if (!info.size) Object.assign(info, measured)
+  }
+  const sizes = leadLengths.get(p.id + '@' + p._bundle?.version)
+  if (p.type === 6 && sizes)
+    for (const key of ['boardLead', 'cpuLead', 'gpuLead']) {
+      if (!info[key]) info[key] = { overallLength: sizes[key], source: sizes.source }
+    }
+  const socket = legacySockets.get(p.data?.hash)
+  if (
+    p.type === 2 &&
+    socket &&
+    !info.powerSocket &&
+    [socket.part, socket.reference].every((id) => p.data.components?.some((c) => c.id === id))
+  ) {
+    const { at, up } = gpuPlug(
+      { at: socket.offset, axis: socket.out, up: socket.up },
+      { datum: 'housing', faceOffset: 0.01403 },
+    )
+    info.powerSocket = { ...structuredClone(socket), offset: at, up }
+  }
+}

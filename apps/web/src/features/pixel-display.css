@@ -1,0 +1,51 @@
+.stage .pxEntry svg{width:15px;height:15px;color:#75e6da}
+.stage .pxEntry[data-lit=false] svg{color:#8d9eac}
+:is(.stage,.live-view) .rgb-desk.pxDesk{width:min(354px,calc(100% - 22px))}
+.rigPixel{color:#ecf1f7;font-size:12px;min-width:0}
+.pxTitle,.pxTitle strong,.pxTitle button,.pixelEditor button,.pxActions label{display:flex;align-items:center;justify-content:center;gap:6px}
+.pxTitle{margin-bottom:12px}
+.pxTitle strong{margin-right:auto;font-size:13px}
+.rigPixel svg,.pixelEditor svg{width:15px;height:15px;flex-shrink:0}
+.pxTitle strong svg,.pxDesk strong svg{color:#72e7d6}
+.pxTitle button,.pixelEditor button{color:#c3d1df;font:inherit;line-height:1.35;cursor:pointer;height:30px;background:transparent;border:1px solid transparent;border-radius:6px;padding:0 5px}
+.pxTitle button{width:30px}
+.pxTitle button:hover,.pixelEditor button:hover{color:white;background:#2b3a48}
+.pxTitle button[aria-pressed=true],.pixelEditor button[aria-pressed=true]{color:var(--t,#61e4d4);background:#183538;border-color:#37716d}
+.pixelEditor :disabled{opacity:.46;cursor:default}
+.pixelEditor :focus-visible,.pxTitle :focus-visible{outline:2px solid #67e5d2;outline-offset:2px}
+.pixelEditor{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;font-size:12px;line-height:1.45;color:#dce5ef;user-select:none}
+.pxReadout{border-radius:9px;border:1px solid #303e4d;background:#080e15;overflow:hidden;padding:9px 8px 7px}
+.pxMeta,.pxMarkers{display:flex;align-items:center;justify-content:space-between;min-width:0;gap:5px;font-size:11px;line-height:1.5;color:#a0b5ca}
+.pxMeta{margin-bottom:8px;font-variant-numeric:tabular-nums}
+.pxMeta>span+span{color:#76dacf}
+.pxMarkers{margin-top:8px;line-height:1.4;text-align:center}
+.pxMarkers span{border-top:1px solid #3d505d;padding-top:4px}
+.pixelEditor canvas.pxGrid{position:static;display:block;max-width:100%;width:100%;height:auto;background:#080e15;pointer-events:none}
+.pixelEditor canvas.pxGrid[data-edit=true]{border-radius:5px;outline:1px solid #425362;touch-action:none;cursor:crosshair;pointer-events:auto}
+.pixelEditor canvas.pxGrid[data-edit=true]:focus-visible{outline:2px solid #65dace}
+.pxTabs,.pxActions,.pxLevel,.pxDots{display:flex;align-items:center;gap:6px}
+.pxTabs{background:#0f1720;border-radius:8px;padding:3px;gap:3px;flex-wrap:wrap}
+.pixelEditor .pxTabs button{min-width:44px;flex:1;white-space:nowrap;padding:0 3px}
+.pxCaption{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:3px 10px;color:#bfccd8;font-size:12px}
+.pixelEditor .pxCaption input{width:100%;height:31px;min-width:0;box-sizing:border-box;background:#0e161f;font:500 12px/1.45 var(--font,system-ui);padding:4px 9px;border-radius:6px;border:1px solid #394959;color:#e7f5ff;letter-spacing:.04em;user-select:text}
+.pxCaption small{grid-column:2;color:#ffca86;font-size:11px}
+.pxDots{gap:2px;justify-content:space-between;min-width:0}
+.pixelEditor .pxDots button,.pixelEditor .pxDots label{position:relative;display:flex;align-items:center;justify-content:center;padding:0;min-width:0;width:auto;flex:1;max-width:34px;height:28px;border-radius:6px;border:1px solid transparent;cursor:pointer;box-sizing:border-box}
+.pixelEditor .pxDots button[aria-pressed=true],.pixelEditor .pxDots label:hover{border-color:#74e7d9;background:#15343a}
+.pxDots i,.pxDots label:before{width:clamp(12px,65%,18px);aspect-ratio:1;border-radius:50%;background:var(--swatch);box-shadow:0 0 0 1px #cfe6ff25 inset}
+.pxDots label:before{content:'';background:conic-gradient(#ff7676,#ffcf55,#69e578,#58eff9,#7e77ff,#ec5cef,#ff7676)}
+.pxDots input[type=color]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.pxDots label:focus-within{outline:2px solid #74e7d9}
+.pxActions{justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.pxActions label,.pxActions span{margin-right:auto;color:#aebdcc}
+.pxActions input[type=checkbox]{accent-color:#64e3d2;width:14px;height:14px;margin:0}
+.pixelEditor .pxActions button{padding:0 8px;background:#202d3a;border:1px solid #384858}
+.pixelEditor .pxActions button:enabled:hover{background:#304151}
+.pxLevel{gap:12px;color:#becbda}
+.pxLevel output{width:34px;text-align:right;color:#e1f2ff;font-variant-numeric:tabular-nums}
+.pxLevel input[type=range]{min-width:30px;width:auto;flex:1;height:18px;accent-color:#62dfce;cursor:pointer}
+.pixelEditor p,.pixelEditor details{font-size:11px;line-height:1.65;color:#9fb2c5;margin:0}
+.pixelEditor p.pxNote{padding-top:9px;border-top:1px solid #394654}
+.pixelEditor details summary{cursor:pointer;color:#bed4df}
+.pixelEditor details a{color:#78e3d6}
+@container (max-width:580px){:is(.stage,.live-view) .rgb-desk.pxDesk{width:auto;max-width:none}.pixelEditor{gap:8px}}

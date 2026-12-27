@@ -1,0 +1,118 @@
+/* One set of control sizes for the workspace and the embedded studio pane. */
+.application,.crew{min-width:0}
+.header,.paged-stepTabs{background:var(--panel)}
+.pagedRow>.rowArrow{width:32px;height:32px;min-height:32px;border-color:var(--edge)}
+.paged-stepTabs .stepTabs{padding-inline:24px}
+.paged-stepTabs[data-scroll] .stepTabs{padding-inline:8px}
+.projList,.inspectBody,.pageContent,.modalBody,.sd-list,.sd-chat article{scroll-padding:8px}
+.workspace :is(.tagCloud,.missingList,.actions){max-width:100%}
+:where(.application,.crew,.modal) :is(a,button,summary):focus-visible{outline:2px solid var(--t);outline-offset:-2px}
+.btn.primary:focus-visible,.sd .sd-main:focus-visible{outline-color:var(--page);outline-offset:-4px}
+.btn:disabled,.iconBtn:disabled{opacity:.55}
+.btn.primary:disabled,.sd button.sd-main:disabled{background:var(--hover);border-color:transparent;color:var(--gray);opacity:1}
+button:not(:disabled):active,.rail a:active,.sd a:active{filter:brightness(.86)}
+:where(.stack,.modalBody,.inspectBody) p{overflow-wrap:anywhere}
+.modalBody [role=alert]{color:var(--red);background:var(--redBg);border-radius:8px;padding:8px 12px}
+.modal form>.btn.primary[type=submit]{flex-shrink:0}
+.header .projectMore{display:none}
+.header .toWorker{min-height:32px}
+.rail :where(.railQueue,.railFoot>button,.proj),.sd-list a{transition:background-color .16s,color .16s}
+.pageBar .btn:has(.live-link){min-width:32px}
+.pageBar .gateBtn small{background:var(--light);font-size:12px}
+.modelFoot .explode input{min-width:40px}
+@media(max-width:1410px){
+ .paged-stepTabs .stepTabs{padding-inline:16px}
+ .emptyModel{margin:0 16px 16px}
+}
+@media(max-width:1240px){
+ .proj{gap:8px}
+ .proj>span{width:40px;height:40px}
+ .pageBar{gap:8px}
+ .pageContent,.spaceTitle{padding-inline:16px}
+}
+@media(max-width:1140px){
+ .rail{overscroll-behavior:contain}
+ .drawerCurtain{background:#06090cb8}
+ .rail .brand{gap:8px;padding-inline:12px}
+ .brand .newProject{margin-left:auto}
+ .header .showMenu{margin-left:-4px}
+}
+@media(max-width:740px),(pointer:coarse){
+ :root{--steps:48px}
+ .segments button,.views button,.railTools .searchbox .iconBtn{min-width:44px}
+ .workspace .external,.workspace .link,.annotationRetry,.stkTitle button,.stockNav button,.stkChips button,.stkRefs button{min-height:44px}
+ .pdfMenu input[type=number]{min-height:44px!important}
+ .application .btn,.modal .btn,.btn.small,.btn.gateBtn,.btn.primary,.revision,.pageBar .toWorker,
+ .railQueue,.railFoot>button,.segments button,.tagCloud button,.missingList button,.issueList button:not(.link),.toggle,
+ .stepTabs .stepTools a,.views button,.chipRow button,.checksList section>button{min-height:44px}
+ .iconBtn,.application .iconBtn,.header .pageBar .iconBtn,.pagedRow>.rowArrow,.searchbox .iconBtn{
+  width:44px;height:44px;min-height:44px
+ }
+ .pagedRow>.rowArrow,.paged-stepTabs[data-scroll]>.rowArrow{margin-inline:0;background:transparent;border:none}
+ .pagedRow>.rowArrow:enabled:hover{background:var(--hover)}
+ .stepTabs a,.views button{min-width:44px;justify-content:center}
+ .searchbox,input:not([type=checkbox],[type=range],[type=file]),select,textarea,.searchbox input:not([type=checkbox],[type=range],[type=file]){min-height:44px}
+ .searchbox .iconBtn{margin:-1px -8px -1px 0}
+ .toggle{align-items:center}
+ .spaceTitle .btn{font-size:14px}
+ .inspectBody>.chunk>.link,.inspectBody .external,.modalBody .external{min-height:44px}
+ .railFoot,.inspector>footer{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+}
+@media(max-width:740px){
+ .pageBar{padding:0 8px;gap:4px}
+ .pageBar .breadcrumb{flex:1}
+ .pageBar .flex,.pageBar .revision,.pageBar .guideBtn,.pageBar .toWorker{display:none}
+ .header .projectMore{display:flex}
+ .pageBar .btn:has(.live-link){width:44px;min-width:44px;gap:0}
+ .pageBar .gateBtn{padding-inline:4px;min-width:44px}
+ .stepTabs{gap:12px}
+ .stepTabs a{font-size:14px}
+ .spaceTitle{padding:12px;gap:8px}
+ .spaceTitle h1{font-size:18px}
+ .spaceTitle>.actions{gap:8px}
+ .pageContent{padding-inline:12px}
+ .pageContent>.chunk,.paper{padding:12px}
+ .productPlate{padding:12px;gap:12px;margin-bottom:12px}
+ .productPlate img{height:100px;max-width:32%;max-height:26vw}
+ .productPlate h2{font-size:16px;line-height:1.4}
+ .productPlate p{margin-bottom:8px;font-size:12px}
+ .productPlate .actions{gap:4px 8px}
+ .emptyModel{margin:0 12px 12px;padding:12px;gap:8px}
+ .emptyModel h2{font-size:16px}
+ .emptyModel .actions{gap:8px}
+ .emptyModel>figure img{height:clamp(96px,20vh,176px)}
+ .sourceNav{gap:8px;margin-bottom:8px}
+ .sourceNav>.segments{max-width:100%;overflow:auto}
+ .sourceNav .field{max-width:100px}
+ .sourceNav select{min-height:44px}
+ .sourceStrip .pagedRow>.rowArrow{flex:0 0 44px}
+ .modelBar,.modelFoot,.mapBar{padding:4px 8px;min-height:52px}
+ .planeNav{gap:0;padding:0}
+ .planeNav>span{font-size:12px}
+ .planeNav>.iconBtn{width:44px;height:44px}
+ .modalBody{padding:16px}
+ .modal>header,.modal>footer{padding:8px 12px}
+}
+@media(max-width:430px){
+ .pdfMenu{padding:4px;gap:4px}
+ .pdfMenu .actions{gap:4px}
+ .pdfMenu .segments button{padding-inline:8px}
+ .pdfMenu input[type=number]{width:50px!important}
+ .pageBar{gap:0}
+ .brand img{display:none}
+ .breadcrumb .pill{display:none}
+ .spaceTitle>.actions .btn{font-size:13px}
+ .spaceTitle>.actions{gap:4px}
+ .header .pageBar .showMenu{margin-left:-4px}
+ .rail .brand{gap:4px}
+}
+@media(max-height:580px){
+ .application .rail{overflow:auto}
+ .application .projList{min-height:104px}
+ .workspace:not(.modelWork){overflow:auto}
+ .workspace>.pageContent{min-height:140px}
+ .workspace>.sourceDisplay{min-height:180px}
+}
+@media(prefers-reduced-motion:reduce){
+ .application *,.crew *,.modal *{animation-iteration-count:1!important;transition:none!important}
+}

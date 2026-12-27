@@ -1,0 +1,174 @@
+{
+  "models": [
+    {
+      "id": "nh-c14s",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 39,
+        "at": "2026-12-25T13:21:43.209Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.3",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 41,
+        "at": "2026-12-25T13:20:09.775Z"
+      }
+    },
+    {
+      "id": "kvr56u46bs8-16",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 26,
+        "at": "2026-12-25T12:23:54.947Z"
+      }
+    },
+    {
+      "id": "mpg-z890i-edge-ti-wifi",
+      "scope": "public",
+      "category": "board",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 126,
+        "at": "2026-12-25T12:16:30.610Z"
+      }
+    },
+    {
+      "id": "geforce-rtx-5070-fe",
+      "scope": "public",
+      "category": "gpu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 91,
+        "at": "2026-12-25T12:11:44.050Z"
+      }
+    },
+    {
+      "id": "core-ultra-5-225f",
+      "scope": "public",
+      "category": "cpu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 22,
+        "at": "2026-12-25T11:42:15.570Z"
+      }
+    },
+    {
+      "id": "fsp-hydro-ti-pro-1000w",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 111,
+        "at": "2026-12-25T10:51:25.998Z"
+      }
+    },
+    {
+      "id": "greatwall-k10",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 138,
+        "at": "2026-12-25T10:44:24.176Z"
+      }
+    },
+    {
+      "id": "corsair-sf1000",
+      "scope": "public",
+      "category": "psu",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 107,
+        "at": "2026-12-25T10:42:58.163Z"
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "nh-c14s",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 39,
+        "at": "2026-12-25T12:35:28.167Z"
+      }
+    },
+    {
+      "id": "nh-c14s",
+      "scope": "public",
+      "category": "cooler",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 39,
+        "at": "2026-12-25T12:19:39.427Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.2",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 41,
+        "at": "2026-12-25T12:31:52.821Z"
+      }
+    },
+    {
+      "id": "formd-t1-reference",
+      "scope": "public",
+      "category": "chassis",
+      "version": "1.0.1",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 41,
+        "at": "2026-12-25T11:51:39.085Z"
+      }
+    },
+    {
+      "id": "kvr56u46bs8-16",
+      "scope": "public",
+      "category": "ram",
+      "version": "1.0.0",
+      "adapter": "workbench",
+      "workflow": {
+        "kind": "station",
+        "parts": 26,
+        "at": "2026-12-25T12:06:05.036Z"
+      }
+    }
+  ]
+}

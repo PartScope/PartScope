@@ -1,0 +1,52 @@
+{
+  "name": "@partscope/workshop",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "reader": "node tools/build-reader.mjs",
+    "prebuild": "npm run reader",
+    "start": "node ../api/src/main.ts",
+    "studio": "node ../api/src/main.ts",
+    "ps": "node ps.mjs",
+    "build": "vite build && vite build --config viewer.config.mjs && vite build --config viewer.config.mjs --mode board",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "smoke": "node tests/browser.mjs",
+    "test:contracts": "node --test tests/skill-*.test.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@napi-rs/canvas": "0.1.100",
+    "cheerio": "1.2.0",
+    "csv-parse": "6.1.0",
+    "fflate": "0.8.2",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "meshoptimizer": "1.1.1",
+    "occt-import-js": "0.0.23",
+    "pdfjs-dist": "5.4.624",
+    "polygon-clipping": "0.15.7",
+    "sharp": "0.35.6",
+    "three": "0.188.0",
+    "three-mesh-bvh": "0.9.10",
+    "zod": "4.3.6",
+    "@partscope/publisher": "1.0.0",
+    "@partscope/store": "1.0.0",
+    "@partscope/fit": "1.0.0",
+    "@partscope/renderer": "1.0.0",
+    "playwright-core": "1.66.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "5.2.8",
+    "@fontsource-variable/space-grotesk": "5.2.10",
+    "@vitejs/plugin-react": "6.4.0",
+    "lucide-react": "1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.5"
+  }
+}

@@ -1,0 +1,227 @@
+{
+  "calibration": {
+    "scale": 0.013567022814017251,
+    "contactIntervals": 160,
+    "maxPitchError": 0.000008971193839357738,
+    "scanned": [
+      {
+        "x": {
+          "s": 7.142846044246797,
+          "b": 45.80644719349084
+        },
+        "y": {
+          "s": 7.1575957058619695,
+          "b": 1.797382202318147
+        },
+        "worst": 0.406,
+        "residual": [
+          {
+            "name": "BP_SCREW3",
+            "test": false,
+            "mm": 0.038
+          },
+          {
+            "name": "BP_SCREW2",
+            "test": true,
+            "mm": 0.133
+          },
+          {
+            "name": "BP_SCREW4",
+            "test": false,
+            "mm": 0.147
+          },
+          {
+            "name": "BP_SCREW6",
+            "test": true,
+            "mm": 0.236
+          },
+          {
+            "name": "BP_SCREW7",
+            "test": false,
+            "mm": 0.039
+          },
+          {
+            "name": "BP_SCREW8",
+            "test": false,
+            "mm": 0.117
+          },
+          {
+            "name": "BP_SCREW9",
+            "test": true,
+            "mm": 0.077
+          },
+          {
+            "name": "BP_SCREW1",
+            "test": false,
+            "mm": 0.076
+          },
+          {
+            "name": "BP_SCREW5",
+            "test": false,
+            "mm": 0.113
+          },
+          {
+            "name": "HG1",
+            "test": true,
+            "mm": 0.149
+          },
+          {
+            "name": "HG2",
+            "test": true,
+            "mm": 0.3
+          },
+          {
+            "name": "HG3",
+            "test": true,
+            "mm": 0.241
+          },
+          {
+            "name": "HG4",
+            "test": true,
+            "mm": 0.181
+          },
+          {
+            "name": "MOS_SCREW1",
+            "test": true,
+            "mm": 0.406
+          },
+          {
+            "name": "MOS_SCREW2",
+            "test": true,
+            "mm": 0.122
+          }
+        ]
+      },
+      {
+        "x": {
+          "s": -7.256959228182245,
+          "b": 1986.713399313668
+        },
+        "y": {
+          "s": 7.281898455623526,
+          "b": 2.9200329425372615
+        },
+        "worst": 0.559,
+        "residual": [
+          {
+            "name": "BP_SCREW3",
+            "test": false,
+            "mm": 0.234
+          },
+          {
+            "name": "BP_SCREW2",
+            "test": true,
+            "mm": 0.252
+          },
+          {
+            "name": "BP_SCREW4",
+            "test": false,
+            "mm": 0.116
+          },
+          {
+            "name": "BP_SCREW6",
+            "test": true,
+            "mm": 0.071
+          },
+          {
+            "name": "BP_SCREW7",
+            "test": false,
+            "mm": 0.102
+          },
+          {
+            "name": "BP_SCREW8",
+            "test": false,
+            "mm": 0.083
+          },
+          {
+            "name": "BP_SCREW9",
+            "test": true,
+            "mm": 0.29
+          },
+          {
+            "name": "BP_SCREW1",
+            "test": false,
+            "mm": 0.232
+          },
+          {
+            "name": "BP_SCREW5",
+            "test": false,
+            "mm": 0.069
+          },
+          {
+            "name": "HG1",
+            "test": true,
+            "mm": 0.378
+          },
+          {
+            "name": "HG2",
+            "test": true,
+            "mm": 0.559
+          },
+          {
+            "name": "HG3",
+            "test": true,
+            "mm": 0.497
+          },
+          {
+            "name": "HG4",
+            "test": true,
+            "mm": 0.462
+          },
+          {
+            "name": "MOS_SCREW1",
+            "test": true,
+            "mm": 0.337
+          },
+          {
+            "name": "MOS_SCREW2",
+            "test": true,
+            "mm": 0.347
+          }
+        ]
+      }
+    ]
+  },
+  "rails": [
+    16,
+    4,
+    3
+  ],
+  "counts": {
+    "switch": 1,
+    "ml": 1006,
+    "can": 47,
+    "fet": 50,
+    "diode": 2,
+    "r": 653,
+    "fanheader": 2,
+    "gpu": 1,
+    "video": 4,
+    "socket": 1,
+    "wafer": 3,
+    "aux": 7,
+    "bead": 8,
+    "ddr": 8,
+    "led": 2,
+    "poly": 24,
+    "choke": 23,
+    "drmos": 23,
+    "ntc": 3,
+    "pwm": 2,
+    "flash": 2,
+    "auxic": 2,
+    "ts": 9,
+    "shunt": 9,
+    "aura": 1,
+    "ec": 1,
+    "fanctl": 2,
+    "temp": 8,
+    "volt": 3,
+    "monitor": 1,
+    "imu": 1,
+    "clock": 1
+  },
+  "placements": 1910,
+  "holes": 17,
+  "errors": []
+}

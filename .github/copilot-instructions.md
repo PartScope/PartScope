@@ -1,0 +1,1 @@
+Follow [AGENTS.md](../AGENTS.md) and the relevant project skill under [.agents/skills](../.agents/skills). Keep studio and public builds separate. Test the change against an empty local installation as well as relevant public samples. Model data lives in PartScope-Models. Never copy private workstations or credentials into logs, files or PRs.

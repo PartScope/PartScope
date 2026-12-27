@@ -1,0 +1,35 @@
+name: 报告程序问题
+description: 崩溃、性能、渲染或装配错误。
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: "内容公开。请去掉真实联系方式、本机路径、账号、设备序列号和无权公开的附件。"
+  - type: textarea
+    id: field-1
+    attributes:
+      label: "运行环境"
+      description: "系统、浏览器、显卡、程序提交或版本，本机或公开站。"
+    validations:
+      required: true
+  - type: textarea
+    id: field-2
+    attributes:
+      label: "如何重现"
+      description: "列出操作步骤。可附只包含公开型号的分享链接。"
+    validations:
+      required: true
+  - type: textarea
+    id: field-3
+    attributes:
+      label: "预期与实际结果"
+      description: "说明差异和发生频率。性能问题请提供硬件数量和帧率。"
+    validations:
+      required: true
+  - type: textarea
+    id: field-4
+    attributes:
+      label: "补充信息"
+      description: "可附脱敏后的截图或错误文本。"
+    validations:
+      required: false

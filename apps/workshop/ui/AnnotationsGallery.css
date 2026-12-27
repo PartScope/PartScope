@@ -1,0 +1,119 @@
+/* In the workshop the usable canvas is narrower than the viewport. */
+.annDesk{container-type:inline-size;container-name:ann-view}
+.annDesk .annPane{display:flex;flex:1;min-height:0;min-width:0;position:relative}
+.annDesk .annPane>.plane{background:#142b39}
+.annDesk .annPane+.annPane{border-left:2px solid #5b7887}
+.annDesk .annPhoto{min-height:125px}
+.annDesk .annCompare{font-size:12px;gap:5px;padding-inline:10px}
+.annDesk .annCompare[aria-pressed=true]{color:var(--t);background:var(--wash);border-color:var(--activeEdge)}
+.annDesk .annPhotoChoice{flex-wrap:wrap}
+.annDesk .annRibbon button:first-child{padding:5px 6px 5px 8px}
+.annDesk .annRibbon b{font-size:12px;color:#a7f0e5;flex:none}
+.annDesk [data-pane=B] .annRibbon b{color:#bedaff}
+.annDesk .annRibbon small{flex:none;font-size:12px;line-height:1.55;padding:0 5px;border-radius:3px;background:#164a50;color:#b1f4e7}
+.annDesk [data-evidence=projection] .annRibbon small{color:#bee3ff;background:#284b68}
+.annDesk [data-evidence=reference] .annRibbon small{color:#ffdaaa;background:#4f4034}
+.annDesk [data-evidence=measurement] .annRibbon small{background:#453d63;color:#e4d8ff}
+.annDesk .annPane.annPaired .annRibbon{left:9px;top:9px;right:9px}
+.annPaired .annRibbon button:first-child{max-width:calc(100% - 45px)}
+.annDesk .annRibbon button svg{flex:none}
+.annDesk .annReturn{display:flex;gap:7px;align-items:center;position:absolute;top:51px;left:14px;background:#112f40ec;color:var(--bright);border:1px solid #6f919c7a;border-radius:6px;padding:6px 9px;font-size:12px}
+.annReturn>span{color:var(--bright)}
+.annBase,.annBasis{font-size:12px;color:var(--dim);margin-top:4px;line-height:1.5}
+.annInspector .annDot.aux,.annDesk .annDot.aux{border-radius:0;background:#8966b8}
+.annDesk .annDeck{border-top:1px solid #354d59;flex:none;background:var(--panel);padding:5px 12px 10px}
+.annDesk .annDeck.shut{padding-bottom:4px}
+.annDeck>header,.annTags,.annFilmSteps,.annTags button,.annFilm,.annTrack,.annChoose span{display:flex;align-items:center}
+.annDeck>header{gap:6px 12px;margin-bottom:5px;justify-content:space-between;flex-wrap:wrap}
+.annDeck.shut>header{margin-bottom:0}
+.annTags{flex-wrap:wrap;min-width:0;gap:2px 3px}
+.annTags button{font-size:12px;color:var(--muted);height:27px;white-space:nowrap;gap:5px;font-weight:530;border-radius:5px;padding:0 8px}
+.annTags button span{font-size:12px;opacity:.9;font-variant-numeric:tabular-nums}
+.annTags button:hover{background:var(--hover)}
+.annTags button[aria-pressed=true]{background:var(--wash);color:var(--t);font-weight:620}
+.annFilmSteps{gap:3px;flex:none;margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.annDeck .iconBtn{width:27px;height:27px}
+.annDeck .iconBtn:disabled{opacity:.34}
+.annFilmSteps>.iconBtn:last-child{margin-left:4px}
+.annFilm{gap:7px;min-width:0}
+.annFilm>.iconBtn{flex:none;border:1px solid var(--rule);background:var(--item);height:58px;width:25px;padding:0}
+.annFilm>.iconBtn:hover{background:var(--hover);color:var(--teal2)}
+.annTrack{flex:1;gap:8px;min-width:0;display:grid;grid-template-columns:repeat(var(--per),minmax(0,1fr))}
+.annTile{position:relative;min-width:0;border-radius:6px}
+.annTile .annChoose{position:relative;display:flex;align-items:center;justify-content:center;background:var(--item);height:69px;width:100%;overflow:hidden;border:1px solid var(--edge);border-radius:6px;min-width:0}
+.annChoose img{position:absolute;inset:0;object-fit:contain;width:100%;height:100%}
+.annTile .annChoose::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;border:1px solid transparent}
+.annTile .annChoose:hover{border-color:var(--activeEdge)}
+.annTile[data-sel=main] .annChoose,.annTile[data-sel=main] .annChoose::after{border-color:var(--t)}
+.annTile[data-sel=compare] .annChoose,.annTile[data-sel=compare] .annChoose::after{border-color:#4a78ad}
+.annChoose span{position:absolute;justify-content:space-between;inset:auto 0 0;color:var(--bright);font-size:12px;line-height:1;gap:4px;padding:12px 6px 6px;text-shadow:0 1px 2px #10202fb0;background:linear-gradient(transparent,#122a38d9 47%)}
+.annChoose b,.annChoose em{font-weight:550;font-style:normal;white-space:nowrap}
+.annChoose em{font-size:12px;opacity:.94;font-variant-numeric:tabular-nums}
+.annChoose small,.annChoose i{display:grid;place-items:center;height:18px;width:18px;border-radius:4px;position:absolute;top:4px;left:4px;background:#007970;color:white;font-weight:650;font-size:12px}
+.annTile[data-sel=compare] .annChoose small{background:#386ca5}
+.annChoose i{color:#b4fded;background:#0c3843e3}
+.annChoose small+i{left:25px}
+.annDeck .annPin.iconBtn{width:22px;height:22px;position:absolute;top:4px;right:4px;background:#153343c9;color:var(--bright);border:1px solid #ecfbff60;border-radius:5px}
+.annPin svg{width:13px;height:13px}
+.annDeck .annPin.iconBtn:hover{background:#0a6c70;color:var(--bright)}
+.annDesk .annLayers{padding-block:5px;min-height:44px}
+.annDesk .annTags button:focus-visible,.annDesk .annChoose:focus-visible,.annDesk .annPin:focus-visible{outline:2px solid var(--gray);outline-offset:2px}
+@container ann-view (max-width: 850px){
+ .annDesk .annPane.annPaired .planeNav{padding:2px;right:9px;bottom:9px}
+ .annDesk .annPane.annPaired .planeNav .iconBtn{width:25px;height:25px}
+ .annDesk .annPane.annPaired .annLocator{max-width:calc(100% - 200px);left:9px;bottom:10px}
+ .annDesk .annLayers .annGuide{display:none}
+ .annDesk .annTags button{padding:0 6px}
+ .annDesk .annTag button span{font-size:12px}
+}
+@container ann-view (max-width: 675px){
+ .annDesk .annSplit{flex-direction:column;min-height:245px}
+ .annDesk .annPane+.annPane{border-left:none;border-top:2px solid #7091a0}
+ .annDesk .annDeck{padding:4px 9px 7px}
+ .annDesk .annFilm{gap:5px}
+ .annDesk .annTile .annChoose{height:57px}
+ .annDesk .annFilm>.iconBtn{height:49px;width:23px}
+ .annDesk .annFilmSteps,.annDesk .annDeck>header{gap:3px}
+ .annDesk .annTags{gap:1px}
+ .annDesk .annTags button{font-size:12px}
+ .annDesk .annDeck .annTags button{padding-inline:5px}
+ .annDesk .annTools{gap:6px 8px;padding-inline:10px}
+ .annDesk .annCompare{height:33px;padding-inline:7px}
+ .annDesk .annPhotoChoice{gap:4px}
+ .annDesk .annPhotoChoice .segments button{padding-inline:8px}
+ .annDesk .annChoose span{padding-inline:4px}
+ .annDeck .annTrack{gap:5px}
+}
+@container ann-view (max-width: 410px){
+ .annDesk .annPhotoChoice .segments button small{display:none}
+ .annDesk .annTags button{gap:3px}
+ .annDesk .annDeck .annTags button:not([aria-pressed=true]) span{display:none}
+ .annDesk .annPin.iconBtn{height:21px;width:21px}
+ .annDesk .annLayers button{gap:3px;padding-inline:5px}
+ .annDesk .annLayers .annVersion>span{display:none}
+ .annDesk .annLayers .annVersion b{font-size:12px}
+}
+@media (max-height:620px){
+ .annDesk .annDeck .annChoose{height:44px}
+ .annDesk .annFilm>.iconBtn{height:42px}
+ .annDesk .annDeck{padding-block:3px 5px}
+ .annDesk .annDeck>header{margin-bottom:2px}
+ .annDesk .annTools{min-height:40px;padding-block:5px}
+ .annDesk .annLayers{min-height:36px;padding-block:1px}
+ .annDesk{overflow-y:auto}
+}
+.annDesk .annReturn.annNoLocation{left:9px;top:45px;color:var(--bright);pointer-events:none}
+.annInspector .annSelection>div:last-child{position:sticky;bottom:-12px;background:var(--panel);padding:6px 0;margin-top:5px}
+@media(max-height:735px){
+ .annInspector .annWitness{-webkit-line-clamp:1}
+ .annInspector .annSelection{max-height:48%;padding-bottom:7px}
+ .annInspector .annSelection>div:last-child{bottom:-7px}
+ .annInspector .annSelection strong{font-size:13px}
+}
+.annFilmSteps .annProgress{width:auto;max-width:125px;margin-right:7px;height:27px;border-radius:5px;border:1px solid var(--edge);font:inherit;color:var(--muted);background:var(--panel);padding:0 4px;cursor:pointer}
+.annFilmSteps .annProgress:focus-visible{outline:2px solid var(--t);outline-offset:2px}
+.annChoose[data-progress="deferred"] em,.annChoose[data-progress="review"] em{color:var(--bright)}
+@container ann-view (max-width:510px){
+ .annFilmSteps .annProgress{max-width:106px;margin-right:2px;font-size:12px}
+ .annFilmSteps{max-width:100%;flex-wrap:wrap}
+}

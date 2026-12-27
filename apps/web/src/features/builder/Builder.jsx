@@ -1,0 +1,306 @@
+import {productFinish,finishDescription} from '@partscope/fit/finishes'
+import {exportRotors} from '@partscope/fit/cooling-fans'
+import {reviseCard,exportCards} from '@partscope/fit/expansion'
+import {availableDriveSlot,reviseRack,rackReason,exportDrives,driveList,pinStorage,reviseDisk,diskLimit} from '@partscope/fit/storage'
+import React,{useMemo,useState,useRef,useEffect} from 'react'
+import {CircuitBoard,Server,Microchip,Cpu,MemoryStick,Fan,HardDrive,PcCase,PlugZap,PanelTop,Snowflake,Check,ChevronDown,Share2,ArrowUpRight,Undo2,Redo2,Download,Plus,SlidersHorizontal,AlertCircle,ChevronRight,RotateCcw,ListChecks,Box} from 'lucide-react'
+import {roles,inventory,resolveConfig,availablePlans,exampleFor,title} from '@partscope/fit/inventory'
+import {decode,encode,localKey,replace,evaluate,sanitize} from '@partscope/fit/selection'
+import {selectedFans,exportFans,withFans} from '@partscope/fit/fan-bank'
+import {fanChoices} from '@partscope/fit/case-fit'
+import Selector,{Photo} from './Selector.jsx'
+import Rig from './Rig.jsx'
+import {restoreStudio,saveStudio,studioPreset} from '@partscope/renderer/assembly/sync'
+import {browseButtons,revealControl} from '../../shared/navigation.js'
+import {routesFor} from './Routing.jsx'
+import './builder.css'
+import './workspace.css'
+
+const icons={aic:CircuitBoard,bay:Server,board:Microchip,cpu:Cpu,memory:MemoryStick,drive:HardDrive,second:HardDrive,fan:Fan,gpu:PanelTop,chassis:PcCase,cooler:Snowflake,psu:PlugZap}
+function saved(){try{const raw=localStorage.getItem(localKey);if(raw)return sanitize(JSON.parse(raw))}catch{}return null}
+function download(result,config,links){
+ const file={application:'PartScope',version:1,link:location.origin+location.pathname+encode(config),configuration:config,
+  items:roles.filter(k=>result.rows[k]&&k!=='drive'&&k!=='second'&&!(result.fit.case&&k==='fan')).map(k=>{
+   const p=result.rows[k]
+   return {role:title[k],id:p.id,...finishDescription(p.product,config.finishes?.[k]),version:p.product?._bundle?.version,name:p.product?.name||p.name,brand:p.brand,spec:p.sub,quantity:k==='memory'?result.fit.count:k==='fan'?(config.fanCount||1):1,source:p.url,position:k==='fan'?result.fit.case?.fans.map(a=>a.label):result.fit[k]?.slot?.name||undefined,geometry:p.product?'图鉴实模':'规格轮廓',installed:!result.unplaced.has(k)&&!(k==='cooler'&&result.fit.inspectClash)}
+  }).concat(exportDrives(result),exportCards(result.fit),exportRotors(result),result.fit.case?exportFans(config,result):[]),
+  storageLinks: result.fit.storage.budget,
+  storageBanks: result.fit.storage.banks,
+  gpuClearance: result.fit.case?.gpuClearance,
+  gpuPsuGap: result.fit.case?.gpuPsuGap,
+  riser:result.fit.case?.riser,
+  radiatorMounts:['loop','gpuLoop'].flatMap(k=>{
+    const r=result.fit.case?.[k]
+    const role=k==='loop'?'cooler':'gpu'
+    if(!r?.fixture?.ok)return []
+    return [{role,installed:!result.unplaced.has(role),rail:r.id,flipped:r.flip,steps:r.steps,...r.fixture}]
+  }),
+  memorySlots:result.fit.dimm,mechanicalOnly:!!result.fit.otherSlot,
+  memoryBridge:result.fit.memoryBridge && {installed:!!result.fit.memoryBridge.active&&!result.unplaced.has('memory'),
+    pitch:result.fit.memoryBridge.pitch,slots:result.fit.memoryBridge.selected?.slots,offset:result.fit.memoryBridge.selected?.offset,
+    height:result.fit.memoryBridge.height,removed:result.fit.memoryBridge.removed,
+    estimated:result.fit.memoryBridge.estimated,reason:result.fit.memoryBridge.reason},
+  clearances:result.fit.case?.metrics,radiatorGap:result.fit.case?.radiatorGap,stockFanGaps:result.fit.case?.stockFanGaps,
+  routing:links&&{units:'mm',bend:'degrees / 10 mm',hoses:links.hoses,wires:links.wires},
+  sideStudy:result.fit.case?.stack,
+  extension:result.fit.extension,
+  intersections:result.fit.intersections,fixedContact:result.fit.fixedContact,
+  cooler:result.v.cooler && {turnDegrees:(result.fit.coolerTurn||0)*90,dimmHeight:result.fit.dimmHeight,backplateGap:result.fit.backplateGap,height:result.fit.air,ramClearance:result.fit.ramMargin,memoryDistances:result.fit.coolerMemory,
+   module:result.fit.insert?.label,radiator:result.fit.case?.loop&&{label:result.fit.case.loop.label,flipped:result.fit.case.loop.flip,
+    depth:result.v.cooler.radiator?.stackDepth,hoses:result.v.cooler.radiator?.hoses.map(h=>h.length)},
+   toPSU:result.fit.case?.coolerPsuGap,removeSideBracket:!!result.fit.case?.removeSideBracket,
+   replacementClip:result.fit.case?.swapFan?result.v.cooler.swapMount.clip:undefined},
+  mounts:result.fit.case&&{screws:links?.screws,removedFans:result.fit.case.removedFans,removedTrays:result.v.chassis?.caseParts?.removed?.map(t=>t.label),hubOffset:result.v.chassis?.fanHub?.offset,psuMount:result.fit.case.powerMount?.id,psuLabel:result.fit.case.powerMount?.label,psuCenter:result.fit.case.psu?.center,rearMount:result.fit.case.rear?.id||'default',gpuFeed:result.fit.case.gpuFeed,holeError:result.fit.case.error,trayPlaneGap:result.fit.case.trayGap,traySurface:result.fit.case.traySurface,ioOffset:result.fit.case.rearOffset,daughtercard:result.fit.extension&&{name:result.fit.extension.name,installed:!result.fit.extension.omitted,uses:result.fit.extension.uses},boardPsuGap:result.fit.case.boardPsuGap,nearestPart:result.fit.case.nearestPart,psuGap:result.fit.case.psuGap,cableGap:result.fit.case.cableGap},
+  missing:result.missing.map(k=>title[k]),checks:result.issues.map(({level,label,text,url})=>({level,label,text,url})),
+  note:'仅供可视化试装。需核实 BIOS、内存 QVL、实物尺寸、线束及散热能力。'}
+ const blob=new Blob([JSON.stringify(file,null,2)],{type:'application/json'})
+ const anchor=document.createElement('a')
+ anchor.download='PartScope-'+(config.board||'parts')+'.json'
+ anchor.href=URL.createObjectURL(blob);anchor.click();setTimeout(()=>URL.revokeObjectURL(anchor.href),2000)
+}
+function metricFree(value,unit='mm'){return value==null?'—':(value<0?'超出 '+-value:value)+' '+unit}
+function Summary({result}){
+ const {fit,v,counts}=result
+ return <footer className="fitMetrics">
+  {[
+   ['内存容量',v.memory?fit.count*v.memory.gb+' GB':'—'],
+   [fit.case?'显卡最小余量':'显卡余量',fit.case&&v.gpu?.size?metricFree(Math.min(...fit.case.metrics.filter(v=>v.key==='gpu').map(v=>v.free))):metricFree(fit.gpuMargin),fit.case?fit.case.metrics.some(v=>v.key==='gpu'&&v.free<0):fit.gpuMargin<0],
+   v.cooler?.radiator?['冷排含扇厚度',v.cooler.radiator.stackDepth+' mm',result.unplaced.has('cooler')]:['散热余量',metricFree(fit.airMargin),fit.airMargin<0],
+   ['电源粗估 / 额定',(fit.budget||'—')+' / '+(v.psu?.watts||'—')+' W',fit.budget>v.psu?.watts]
+  ].map(([label,value,warn])=><div key={label} className={warn?'over':''}><small>{label}</small><b>{value}</b></div>)}
+ </footer>
+}
+export default function Builder({products,route,revision,notify,trial=false}){
+ const index=useMemo(()=>inventory(products),[revision,products])
+ const demo=useMemo(()=>index.demos.find(d=>d.demo===route.tab),[index,route.tab])
+ const example=useMemo(()=>route.id==='case'?exampleFor(index,route.tab,route.finish):route.id==='demo'&&demo?sanitize(demo.config):undefined,[index,route.id,route.tab,route.finish,demo])
+ const choices=useMemo(()=>availablePlans(index),[index])
+ const [selection,set]=useState(()=>example||route.id==='list'&&decode(route.tab)||saved()||(route.id==='add'?{}:choices[0]?.config||{}))
+ const config=useMemo(()=>resolveConfig(index,selection),[index,selection])
+ const [active,activate]=useState(example?'chassis':'board'),[check,setCheck]=useState(false),[past,record]=useState([]),[mobile,pane]=useState(example||route.id==='list'?'view':'list')
+ const [wide,setWide]=useState(false)
+ const [future,replay]=useState([])
+ const partsRef=useRef(null)
+ const [studio,setStudio]=useState(restoreStudio)
+ const [report,reportLights]=useState(null)
+ const lights=check==='lighting'
+ const openRoutes=()=>{setWide(false);setCheck('routing');pane('pick')}
+ const openLights=()=>{setWide(false);setCheck('lighting');pane('view')}
+ const adjust=patch=>{
+  const next=studioPreset({...studio,...patch})
+  setStudio(next)
+  if(!trial&&!saveStudio(next))notify('本次设置已在预览中生效，浏览器未保存灯光偏好')
+ }
+ useEffect(()=>{
+  if(!lights)return
+  const close=e=>{if(e.key==='Escape'&&!e.defaultPrevented){setCheck(false);pane('view')}}
+  window.addEventListener('keydown',close)
+  return ()=>window.removeEventListener('keydown',close)
+ },[lights])
+ const [shared,shareFlag]=useState(route.id==='list'||!!example),received=useRef()
+ const memorySeats=report?.config?.board===config.board?report?.memorySeats:undefined
+ const assembly=useMemo(()=>evaluate(index,config,memorySeats&&JSON.parse(memorySeats)),[index,config,memorySeats])
+ const screws=report?.config===config&&!report.waiting?.length?report.screws:null
+ const result=useMemo(()=>{
+   if(!screws?.checks?.length)return assembly
+   const first=screws.checks.find(q=>q.basis==='contact')||screws.checks.reduce((a,b)=>a.overlap>b.overlap?a:b)
+   const contact=first.basis==='contact',level=contact?'bad':'check'
+   const intro=screws.length+' mm 螺钉穿过 '+screws.sheet+' mm 挂耳后伸入 '+screws.reach+' mm。'
+   const text=contact?'第 '+first.hole+' 孔沿螺纹轴至内部零件仅有 '+first.available+' mm，模型出现接触。请核对原配螺钉和允许的旋入深度。'
+    :first.basis==='length'?'超出模型已复核的 '+first.tested+' mm 范围。请核对原配螺钉和允许的旋入深度。'
+    :'第 '+first.hole+' 孔距 PCB 包络约 '+first.available+' mm，差 '+first.overlap+' mm。板边和开孔有建模误差，需核实电源允许的旋入深度。'
+   const note={level,keys:['psu','chassis'],label:contact?'电源螺钉触及内部零件':'电源固定螺钉深度待核实',jump:'psu',
+    url:first.source||assembly.v.chassis?.manual,text:intro+text}
+   return {...assembly,issues:[note,...assembly.issues],counts:{...assembly.counts,[level]:assembly.counts[level]+1}}
+ },[assembly,screws])
+ const change=next=>{
+  const clean=sanitize(next)
+  if(JSON.stringify(config)===JSON.stringify(clean))return
+  record(v=>[config,...v].slice(0,24));replay([]);set(clean)
+ }
+ const [fanFocus,focusFan]=useState(null)
+ const [diskFocus,focusDisk]=useState(null)
+ const choose=k=>{setWide(false);focusDisk(k?.role==='second'?{id:k.slot,rack:k.rack,seat:k.seat,card:k.card}:null);focusFan(k?.role==='fan'&&k?.slot?{id:k.slot}:null);activate(k?.role||k);setCheck(false);pane('pick')}
+ const audit=()=>{setWide(false);setCheck(true);pane('pick')}
+ useEffect(()=>{
+  if(received.current===route)return
+  const {id,tab}=route
+  if(id==='pick'&&roles.includes(tab)){
+   choose(tab)
+  }else if(id==='add'&&tab){
+   const row=index.lookup.get(tab)
+   if(!row)return
+   const option=productFinish(row.product,route.finish)
+   const finish=option?.id!==row.product?.rig?.finishes?.default?option?.id:undefined
+   const k=row.role==='drive'&&config.drive?'second':row.role
+   if(k==='aic'){
+     change(reviseCard(config,null,{id:tab}));choose(k)
+   }else if(k==='bay'){
+     const state=result.fit.storage,r=state.catalog.find(s=>s.id===tab)
+     const open=state.positions.find(s=>s.group==='chassis'&&!rackReason(s,r,state.positions))
+     change(reviseRack(pinStorage(config,state),null,{id:tab,slot:open?.id}));choose(k)
+   }else if(k==='second'){
+     if(driveList(config).length>=diskLimit){choose(k);notify('已达当前清单容量，先移除一块硬盘');history.replaceState(null,'','#build');return}
+     const slot=availableDriveSlot(result.fit.storage,row.info)
+     const next=reviseDisk(pinStorage(config,result.fit.storage),null,{id:tab,slot})
+     change(next);choose({role:'second',slot:next.disks.at(-1).key})
+   }else if(k==='fan'&&result.fit.case){
+     const selected=selectedFans(config,result)
+     const next=fanChoices(result.v.chassis,row.info,{...result.v,fan:row.info},{...config,fan:row.id})
+      .filter(s=>s.id!=='cooler'&&!s.installed?.length&&!selected.some(i=>i.slot===s.id))
+      .map(s=>withFans(config,[...selected,{id:tab,slot:s.id,finish}]))
+      .find(c=>!evaluate(index,c).fit.fanSet.some(u=>u.blocked))
+     if(!next){choose(k);notify('没有可直接使用的空位，请先选择要替换的安装位');history.replaceState(null,'','#build');return}
+     change(next);choose({role:'fan',slot:next.fans.at(-1).slot})
+   }else{
+     const chosen=config[k]===tab?config:replace(config,k,tab)
+     if(k==='drive'&&chosen!==config){
+       const slot=availableDriveSlot(result.fit.storage,row.info,'system')
+       if(slot)chosen.driveSlot=slot
+     }
+     if(option)change({...chosen,finishes:{...chosen.finishes,[k]:finish}})
+     else if(chosen!==config)change(chosen)
+     choose(k)
+   }
+   notify('已加入'+title[k]+' · '+row.name)
+   history.replaceState(null,'','#build')
+  }else if(id==='case'||id==='demo'){
+   if(example){
+    set(example);shareFlag(true);record([]);replay([]);activate('chassis');setCheck(false);pane('view')
+   }else{
+    history.replaceState(null,'','#build');notify(id==='demo'?'整机方案缺少模型包，已保留清单':'尚无可用的机箱安装基准，已保留清单')
+   }
+  }else if(id==='list'){
+   const value=decode(tab)
+   if(value){set(value);shareFlag(true);record([]);replay([]);setCheck(false);pane('view')}
+   else{shareFlag(false);history.replaceState(null,'','#build');notify('装机链接格式不正确，已保留本机清单')}
+  }
+  received.current=route
+ },[route,index])
+ // A recipient can try alternatives and undo them before deciding to save.
+ useEffect(()=>{
+  if(trial)return
+  if(shared){
+   if(route.id==='list'&&decode(route.tab)||(route.id==='case'||route.id==='demo')&&config!==example)history.replaceState(null,'',encode(config))
+   return
+  }
+  try{localStorage.setItem(localKey,JSON.stringify(config))}catch{notify('当前浏览器未能保存清单，请导出备份')}
+ },[config,shared])
+ function undo(){
+  if(!past.length)return
+  replay([config,...future]);set(past[0]);record(past.slice(1))
+ }
+ function redo(){
+  if(!future.length)return
+  record([config,...past]);set(future[0]);replay(future.slice(1))
+ }
+ useEffect(()=>{
+  function shortcut(e){
+    if(e.key==='Escape'&&wide&&!document.querySelector('dialog[open]')){setWide(false);return}
+    if(!(e.ctrlKey||e.metaKey)||e.defaultPrevented||e.altKey||e.isComposing||
+       e.target.closest?.('input,textarea,select,[contenteditable],dialog')||document.querySelector('dialog[open]'))return
+    const key=e.key.toLowerCase()
+    if(key!=='z'&&key!=='y')return
+    e.preventDefault()
+    if(e.shiftKey||key==='y')redo()
+    else undo()
+  }
+  window.addEventListener('keydown',shortcut)
+  return()=>window.removeEventListener('keydown',shortcut)
+ },[config,past,future,wide])
+ useEffect(()=>{
+  const strip=partsRef.current
+  if(!check&&strip?.clientHeight)revealControl(strip,strip.querySelector('[aria-pressed=true]'))
+ },[active,check,mobile])
+ const {counts,rows,fit}=result
+ const extensions=fit.storage.units.filter(d=>d.role==='second')
+ const diskCount=extensions.length
+ const diskSummary=diskCount>1?[...new Set(extensions.map(d=>d.row?.name||d.choice.id))].join(' · '):null
+ const extras={aic:fit.expansion.cards,bay:fit.storage.adapters.filter(a=>a.spec?.row||!a.spec)}
+ const collectionRoles=['bay','aic'].filter(k=>index.groups[k].length||extras[k].length)
+ const fanRows=selectedFans(config,result)
+ const fanCount=fanRows.length
+ const failures=routesFor(report,config).filter(row=>!row.ok).length
+ const review=[counts.check&&'待核实 '+counts.check,counts.warn&&'联动 '+counts.warn,failures&&'管线 '+failures].filter(Boolean)
+ const installedRoles=[...roles,...collectionRoles].filter(k=>rows[k]||extras[k]?.length)
+ const quantity={memory:fit.count,second:diskCount,fan:fanCount,bay:extras.bay.length,aic:extras.aic.length}
+ const installedCount=installedRoles.reduce((n,k)=>n+(quantity[k]||1),0)
+ const multi=fanCount>1&&new Set(fanRows.map(x=>x.id)).size>1
+ const fanSummary=multi?[...new Set(fanRows.map(x=>index.lookup.get(x.id)?.name||x.id))].join(' · '):null
+ // A shared list preserves the pose seen on screen even when its recipient
+ // has a different library. The recipient still computes its own fit verdict.
+ const snapshot=fit.coolerTurn!=null?{...config,[result.v.cooler?.radiator?'pumpTurn':'coolerTurn']:fit.coolerTurn}:config
+ const share=async()=>{
+  const link=location.href.split('#')[0]+encode(snapshot)
+  try{await navigator.clipboard.writeText(link);notify('已复制装机链接，包含选件和安装设置')}
+  catch{window.prompt('复制装机链接',link)}
+ }
+ const action=(id)=>{
+  if(!id)return
+  const chosen=choices[+id]
+  if(chosen?.demo){
+   if(location.hash==='#build/demo/'+chosen.demo){change(chosen.config);shareFlag(true);activate('chassis');setCheck(false);pane('view')}
+   else location.hash='#build/demo/'+chosen.demo
+   return
+  }
+  if(id!=='blank'&&chosen?.config&&chosen.caseSample){
+   location.hash='#build/case/'+chosen.config.chassis
+   if(config!==chosen.config&&route.id==='case'&&route.tab===chosen.config.chassis){change(chosen.config);shareFlag(true);activate('chassis');setCheck(false);pane('view')}
+   return
+  }
+  change(id==='blank'?{}:chosen.config)
+  activate('board');setCheck(false);pane('list')
+ }
+ return <main className="fitApp" data-pane={mobile} data-expanded={wide} data-lighting={lights}>
+  <div className="fitHead">
+   <h1>装机台</h1>
+   {!trial&&<div className="fitPreset">
+    <SlidersHorizontal/><span>装机方案</span><ChevronDown/>
+    <select aria-label="装机方案" value="" onChange={e=>action(e.target.value)}>
+     <option value="" disabled>切换装机方案</option>
+     {choices.map((p,i)=><option key={i} value={i}>{p.demo?'整机演示 · ':''}{p.name} · {p.label}</option>)}
+     <option value="blank">新建空白清单</option>
+    </select>
+   </div>}
+   <div className="fitHistory" aria-label="编辑历史" role="group">
+    <button className="fitHeadBtn" disabled={!past.length} title="撤销上一步 (Ctrl Z)" aria-label="撤销" aria-keyshortcuts="Control+z Meta+z" onClick={undo}><Undo2/></button>
+    <button className="fitHeadBtn" disabled={!future.length} title="重做 (Ctrl Shift Z)" aria-label="重做" aria-keyshortcuts="Control+Shift+z Meta+Shift+z" onClick={redo}><Redo2/></button>
+   </div>
+   {trial?<span className="fitSave">预览帧试装 · 不写入本机清单</span>:<><div className="fitSave">{shared?<button onClick={()=>{const before=saved();if(before){record([before]);replay([])}history.replaceState(null,'','#build');shareFlag(false);notify('已保存到此浏览器')}}>保存此方案</button>:<span><Check/>本机自动保存</span>}</div>
+   <button className="fitHeadBtn" onClick={()=>download(result,snapshot,report?.config===config&&!report.waiting?.length&&!report.routing?report:undefined)} title="导出清单"><Download/><span>导出清单</span></button>
+   <button className="fitShare" onClick={share} title="复制装机链接"><Share2/><span>分享</span></button></>}
+  </div>
+  <nav className="fitSub" aria-label="装机视图" onKeyDown={browseButtons}>
+   <button aria-pressed={mobile==='list'} onClick={()=>{setCheck(false);pane('list')}}>清单</button>
+   <button aria-pressed={mobile==='view'&&!lights} onClick={()=>{setCheck(false);pane('view')}}>3D 试装</button>
+   <button aria-pressed={mobile==='pick'&&!check} onClick={()=>choose(active)}>选件</button>
+   <button aria-pressed={mobile==='pick'&&check===true} onClick={audit}>检查 {counts.bad||''}</button>
+   <button aria-label="管线" aria-pressed={check==='routing'} onClick={openRoutes}>管线{!!failures&&<i aria-hidden="true"/>}</button>
+   <button aria-pressed={lights} onClick={openLights}>灯光</button>
+  </nav>
+  <aside className="fitList" aria-label="装机清单">
+   <div className="fitListTop"><b>装机清单</b><span>{installedRoles.length} 类 · {installedCount} 件</span></div>
+   <div className="fitParts" ref={partsRef} onKeyDown={browseButtons}>
+    {[...roles,...collectionRoles].map(k=>{
+     const instance=extras[k]?.[0]
+     const row=rows[k]||instance?.row||instance?.spec?.row,issue=result.issues.find(i=>i.level==='bad'&&i.keys.includes(k))
+     const Icon=icons[k]
+     return <button key={k} title={issue?.label||(k==='fan'&&fanSummary)||(k==='second'&&diskSummary)||row?.name||title[k]} data-component={k} onClick={()=>choose(k)} aria-pressed={k===active&&!check} className={'fitRow '+(row?'filled ':'')+(issue?.level==='bad'?'isProblem':'')}>
+      <Photo row={row} Icon={Icon}/>
+      <span className="fitMeta"><small>{k==='fan'&&fanCount===1&&fit.case?.swapFan?'CPU 下置风扇':title[k]}{['cooler','gpu'].includes(k)&&result.v[k]?.changedFans?' · 自定义风扇':''}{extras[k]?.length?' × '+extras[k].length:''}{row&&k==='board'&&fit.extension?.omitted?' · 未装竖卡':''}{row&&k==='memory'?' × '+fit.count:k==='fan'&&fanCount?' × '+fanCount:k==='second'&&diskCount?' × '+diskCount:''}{k==='second'&&diskCount>1?' · '+extensions.filter(u=>u.position).length+' 已分配':fit[k]?.slot?' · '+fit[k].slot.name:''}</small>
+       <strong title={k==='fan'&&multi?fanSummary:k==='second'&&diskSummary||undefined}>{k==='second'&&(diskSummary||(!diskCount&&fit.storage.adapters.length?'转接件 × '+fit.storage.adapters.length:null))||k==='fan'&&fanSummary||row?.name||(instance?'未载入 · '+instance.id:null)||(config[k]?'未安装 · '+config[k]:result.missing.includes(k)?'挑选'+title[k]:'可选配')}</strong>
+      </span>{issue?.level==='bad'?<AlertCircle/>:row?<ChevronRight/>:<Plus/>}
+     </button>
+    })}
+   </div>
+   <button className={'fitCheckNow '+(counts.bad?'problem':'')} onClick={audit}>
+    {counts.bad?<AlertCircle/>:<ListChecks/>}<span>{counts.bad?counts.bad+' 处冲突':fit.intersections?.length?'模型交线待复核':'装机检查'}<small>{review.join(' · ')||(counts.bad?'查看冲突位置':'查看检查结果')}</small></span><ChevronRight/>
+   </button>
+  </aside>
+  <section className="fitCenter">
+   <Rig wide={wide} openRoutes={openRoutes} needsReport={check===true||check==='routing'} onExpand={()=>setWide(open=>!open)} key={studio.quality} {...{result:assembly,config,active,choose,change,studio,openLights,lights,reportLights}}/>
+   <Summary result={result}/>
+  </section>
+  <Selector key={route.id==='pick'?'pick-'+route.tab:'default'} initialRecent={route.id==='pick'&&route.tab===active} {...{active,fanFocus,diskFocus,index,result,config,check,setCheck,change,choose,icons,studio,report,openLights,adjust}} edit={patch=>change({...config,...patch})}/>
+ </main>
+}

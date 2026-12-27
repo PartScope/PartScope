@@ -1,0 +1,90 @@
+.fanPanel{display:flex;flex-direction:column;min-height:0;flex:1;container-type:inline-size;background:var(--panel)}
+.fanDesk{padding:15px 16px 12px;display:grid;gap:11px;overflow:auto;max-height:64%;flex:none;overscroll-behavior:contain;scrollbar-width:thin}
+.fanPanel button{transition:background-color .13s,color .13s,border-color .13s}
+.fanPanel button:disabled{opacity:.65}
+.fanPanel .fitPickerTitle{gap:8px}
+.fanPanel .fitPickerTitle small{color:#ffab91;font-size:11px}
+.fanDesk button.fanAll{display:flex;gap:2px;align-items:center;width:auto;color:var(--accent);background:#153331;font-size:12px;padding:4px 7px}
+.fanDesk button.fanAll:hover{color:#adf8ef;background:#234540}
+.fanAll[aria-expanded=true] svg{transform:rotate(180deg)}
+.fanPanel .fanAll svg{width:14px}
+.fanReview{padding:1px 9px;border:1px solid #303d48;border-radius:8px;background:#10151b}
+.fanReview>div{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 0}
+.fanReview>div+div{border-top:1px solid #27323a}
+.fanReview>div>button:first-child{display:grid;gap:1px;flex:1;text-align:left}
+.fanReview>div>button+button{padding:6px}
+.fanReview button span,.fanReview button em{font-size:11px;color:#a4b2c5}
+.fanReview button strong,.fanSeats button strong{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.fanReview .fanClear{font-size:12px;padding:6px 0;color:#ffc4a1}
+.fanReview button em{color:#ff9588;font-style:normal}
+.fanFaces{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:3px;background:#0e131a;border-radius:9px;border:1px solid #27303a}
+.fanFaces button,.fanSize button,.fanControls button{display:flex;align-items:center;gap:4px;justify-content:center;font-size:12px;color:#adbbcc;white-space:nowrap;min-height:31px}
+.fanFaces button[aria-pressed=true]{color:var(--accent);background:#1a3536}
+.fanFaces button span,.fanFaces button i{font-size:11px;line-height:16px;padding:0 4px;border-radius:4px;color:#8dded6;background:#21383d;font-style:normal}
+.fanFaces button i{background:#29303c;color:#afbdcd;font-size:10px}
+.fanFaces button svg{width:12px;color:#94a1b1}
+.fanSize,.fanControls{display:flex;align-items:center;gap:5px}
+.fanSize button{min-height:27px;padding:0 8px;border:1px solid transparent}
+.fanSize button[aria-pressed=true]{border-color:#475766;color:#eff6fb;background:#25303c}
+.fanSize .fanBatch{padding:0;margin-left:auto;color:var(--accent);gap:4px}
+.fanSize .fanBatch svg{width:14px}
+.fanSeats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.fanSeats button{display:flex;flex-direction:column;gap:6px;border:1px dashed #455263;background:#191f28;color:#9aaec1;padding:9px 10px}
+.fanSeats button[aria-pressed=true]{border:1px solid #50cabc;background:#172f34;color:var(--accent)}
+.fanSeats button span{display:flex;align-items:center;width:100%;gap:4px}
+.fanSeats button b{margin-right:auto;font-size:12px;line-height:18px}
+.fanSeats button span svg{width:16px}
+.fanSeats button strong{max-width:100%;font-size:11.5px;font-weight:500}
+.fanSeats button.hasError{border-color:#e57965;color:#ffa499}
+.fanStatus,.fanHint{font-size:11.5px;display:flex;align-items:center;gap:6px;color:#a8b9c9}
+.fanStatus span,.fanHint span{margin-right:auto}
+.fanHint{background:#242a34;padding:10px;border-radius:6px;font-size:12px;color:#cedae8}
+.fanHint button,.fanStatus button{display:flex;gap:3px;align-items:center;color:var(--accent);white-space:nowrap}
+.fanHint svg{width:15px}
+.fanHint.fanErr{color:#ffab91;background:#392622}
+.fanControls{flex-wrap:wrap}
+.fanKits{border:1px solid var(--line,#304050);border-radius:8px;background:rgb(103 171 185 / 4%)}
+.fanKits summary{padding:9px 10px;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--accent);font-size:13px;font-weight:600}
+.fanKits summary svg:last-child{margin-left:auto}
+.fanKits[open] summary svg:last-child{transform:rotate(180deg)}
+.fanKits>div{padding:8px 9px;border-top:1px solid #2c3946}
+.fanKits button{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;gap:6px;color:#e2e8ee;background:#1e2934;border:1px solid #364351;border-radius:6px;padding:8px;font-size:12px;min-height:34px}
+.fanKits button b{white-space:nowrap;color:var(--accent);font-size:12px}
+.fanKits button:not(:disabled):hover,.fanKits button[aria-pressed=true]{background:#173631;border-color:#337b70}
+.fanKits small,.fanPairInfo{display:block;line-height:1.55;margin-top:5px;color:#9cacc0;font-size:12px;overflow-wrap:anywhere}
+.fanKits .kitErr{color:#ffc475}
+.fanKits a{color:var(--accent)}
+.fanControls button{border:1px solid #303e4c;background:#1a2029;padding:0 9px;font-size:12px}
+.fanControls button svg{width:15px}
+.fanControls button[aria-pressed=true]{color:var(--accent);background:#193435;border-color:#2b5354}
+.fanControls .fanRemove{margin-left:auto;background:transparent;border-color:transparent;padding:0 6px}
+.fanControls .fanRemove:hover,.fanReview>div>button+button:hover{color:#ff9588;background:#372324}
+.fanControls .fanAccessory span{width:13px;height:13px;display:grid;place-items:center;border:1px solid #748b9a;border-radius:3px}
+.fanControls .fanAccessory[aria-pressed=true] span{color:#143031;border-color:var(--accent);background:var(--accent)}
+.fanControls .fanAccessory span svg{height:11px;width:11px;stroke-width:3}
+.fanSearch{margin:0 16px 5px}
+.fanSearch input::-webkit-search-cancel-button{display:none}
+.fanPanel .fitChoices{padding-top:7px;border-top:1px solid var(--line);margin-top:6px;scrollbar-width:thin}
+.fanPanel .fitChoice{padding:9px;gap:10px}
+.fanPanel .fitChoice:disabled{cursor:not-allowed;opacity:.86}
+.fanPanel .fitChoice:disabled>svg{color:#f39b80}
+.fanPanel .fitChoice>svg{color:#899aac}
+.fanPanel .fitChoice[aria-pressed=true]>svg{color:var(--accent)}
+.fanPanel .fitChoice .fitThumb,.fanPanel .fitChoice .refPiece{height:54px;width:54px}
+.fanAlternates{margin-top:6px;display:grid;align-content:start;overflow:auto;padding:4px 16px;font-size:13px}
+.fanAlternates button{padding:11px 9px;display:flex;gap:9px;align-items:center;border-top:1px solid var(--line)}
+.fanAlternates span{margin-left:auto;color:#98adbf;font-size:12px}
+@container(max-width:345px){
+ .fanDesk{padding:11px;gap:8px}
+ .fanSeats button{padding:7px}
+ .fanSize button,.fanControls button{padding:0 6px}
+ .fanSearch{margin-inline:11px}
+ .fanSize .fanBatch{padding:0}
+ .fanPanel .fitPickerTitle{gap:6px}
+}
+@media(max-height:690px){
+ .fanPanel{overflow:auto;display:block;overscroll-behavior:contain}
+ .fanDesk{gap:7px;max-height:none}
+ .fanPanel .fitChoices{overflow:visible}
+}
+@media(pointer:coarse){.fanControls button,.fanFaces button,.fanSize button{min-height:38px}}

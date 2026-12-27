@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {mountPattern,validCarrier} from '@partscope/fit/mount-pattern'
+import {radiatorPose} from '@partscope/fit/liquid'
+import {fanSites,changeRotor,replacement,arrangeRotors,validateFanSites,exportRotors} from '@partscope/fit/cooling-fans'
+import {sanitize,encode,decode,replace} from '@partscope/fit/selection'
+import {recipeLoop} from '@partscope/fit/recipe-loop'
+import {selectMountKit} from '@partscope/fit/cooling'
+
+function grid(count,width){
+ const pitch=width===120?105:124.5
+ const fans=Array.from({length:count},(_,i)=>({center:[width*(i-(count-1)/2),0,40],frame:'frame'+i,rotor:'blade'+i,guard:'guard'+i,screws:'bolt'+i,pitch}))
+ const holes=fans.flatMap(f=>[-pitch/2,pitch/2].flatMap(u=>[-pitch/2,pitch/2].map(v=>[f.center[0]+u,v])))
+ const carrier={version:1,travel:[-12,12],headroom:6,sheet:1.3,
+    profile:[[-7,-2.5],[7,-2.5],[7,2.5],[-7,2.5]],
+    slots:holes.map((at,i)=>({owner:'rail'+i%2,at}))}
+ const seat={at:[7,4,8],along:[1,0,0],into:[0,-1,0],carrier,fanIds:[]}
+ const mount={version:1,bore:3.2,depth:3.5,holes,fastener:{major:3,shaft:2.9,head:6.8,height:3,insert:2.6}}
+ const loop={span:count*width,size:[count*width+24,width,27],center:[3,0,13.5],mount,
+   at:[0,0,0],into:[0,0,1],along:[1,0,0],stackDepth:57,fans}
+ return {loop,seat}
+}
+
+for(const d of [120,140,240,280,360,420]){
+ test('registration · '+d+' both tube directions and all corner holes',()=>{
+   const width=d%120===0?120:140
+   const {loop,seat}=grid(d/width,width)
+   for(const flip of [false,true]){
+    const m=mountPattern(loop,seat,flip,4)
+    assert.ok(m.ok,m.reason)
+    assert.equal(m.screws.length,4*d/width)
+    assert.deepEqual(m.at,[11,4,8])
+    assert.ok(m.screws.every(q=>q.clearance>.99&&q.at[1]===4))
+    assert.equal(mountPattern(loop,seat,flip,6).ok,false)
+    const p=radiatorPose(loop,seat,flip,4)
+    assert.deepEqual(p.center,[11+(flip?-3:3),-24.5,8])
+    assert.equal(p.solids.length,1+d/width)
+   }
+   seat.carrier.slots.pop()
+   assert.equal(mountPattern(loop,seat).ok,false)
+ })
+}
+test('sheet, screw and reservoir individually veto an unsafe offset',()=>{
+ const {loop,seat}=grid(2,140)
+ assert.ok(validCarrier(seat.carrier))
+ loop.mount.fastener.length=6
+ assert.match(mountPattern(loop,seat).reason,/排芯/)
+ loop.mount.fastener.length=3
+ seat.carrier.headroom=1
+ assert.match(mountPattern(loop,seat).reason,/外盖/)
+ seat.carrier.headroom=4
+ seat.carrier.stops=[{at:[-157,0],owner:'lock',radius:3,depth:4}]
+ assert.ok(!mountPattern(loop,seat,true,-4).ok)
+ assert.ok(mountPattern(loop,seat,true,4).ok)
+ seat.carrier.profile[0]=[8,5]
+ assert.equal(validCarrier(seat.carrier),false)
+})
+
+const row={role:'fan',id:'unit',name:'120',info:{diameter:120,pitch:105,thickness:27,nominal:25},product:{_bundle:{version:'1'}}}
+const index={lookup:new Map([['unit',row]])}
+test('CPU and GPU seats with identical names persist independently of case fans and disk slots',()=>{
+ const a={chassis:'case',cooler:'tower',gpu:'wet',fans:[{slot:'back',id:'unit'}],disks:[{id:'ssd',key:'d1',slot:'M2_1'}]}
+ const b=changeRotor(a,'cooler','rad-1',{id:'unit',quarter:2,reverse:true,finish:'silver',bare:true})
+ const c=changeRotor(b,'gpu',['rad-1','rad-2'],{id:'off'})
+ const d=decode(encode(c).slice('#build/list/'.length))
+ assert.deepEqual(d,sanitize(c))
+ assert.deepEqual(replace(d,'gpu','air').rotors,b.rotors)
+ assert.equal(replace(d,'fan','unit').rotors.length,3)
+ assert.equal(changeRotor(c,'cooler','rad-1',null).rotors.length,2)
+ assert.equal(sanitize({...d,gpu:'another'}).rotors.length,1)
+ assert.equal(sanitize({...a,rotors:[{host:'wet',owner:'gpu',id:'../bad',slot:'oops'}]}).rotors,undefined)
+})
+test('mixed fan stack retains all screw axes, individual gaps and GPU frame identity',()=>{
+ const {loop,seat}=grid(3,120)
+ const rows={cooler:{},gpu:{}}
+ const v={cooler:{radiator:loop},gpu:{radiator:recipeLoop()}}
+ const a=changeRotor({cooler:'cpu',gpu:'wet'},'cooler','rad-2',{id:'unit',bare:true})
+ const b=changeRotor(a,'gpu',['rad-1','rad-2','rad-3'],{id:'unit'})
+ const c=changeRotor(b,'cooler','rad-1',{id:'off'})
+ const fit={}
+ arrangeRotors(index,c,v,rows,fit,()=>{})
+ assert.equal(v.cooler.radiator.stackDepth,57)
+ assert.deepEqual(v.cooler.radiator.fans.map(f=>f.mountDepth),[0,25,30])
+ const pose=radiatorPose(v.cooler.radiator,seat)
+ assert.equal(pose.fixture.screws.length,12)
+ assert.equal(pose.solids.length,3)
+ assert.deepEqual(pose.solids.map(s=>s.max[1]-s.min[1]),[27,25,30])
+ assert.ok(!loop.fans.some(f=>'mountDepth' in f))
+ assert.equal(v.gpu.radiator.stackDepth,53.82)
+ assert.deepEqual(fit.rotors.filter(u=>u.owner==='gpu').map(u=>u.hide[0]),['fan-frame-1','fan-frame-2','fan-frame-3'])
+ assert.equal(exportRotors({fit}).length,5)
+ assert.equal(fanSites(loop).length,0)
+})
+test('removable guards, air reversal, bore mismatches and verified outlet rotations',()=>{
+ const front={...fanSites({radiator:recipeLoop()})[0],cover:['hood'],samples:[{id:'unit',version:'1',depth:27,turns:[0,1,3]}]}
+ const metal={...row,info:{...row.info,guard:{ids:['guard'],depth:2}}}
+ assert.match(replacement(front,metal).reason,/护网/)
+ assert.equal(replacement(front,metal,{bare:true}).depth,25)
+ assert.match(replacement(front,metal,{reverse:true}).reason,/夹持面/)
+ assert.match(replacement(front,row,{quarter:2}).reason,/相交/)
+ assert.ok(replacement(front,row,{quarter:3}).verified)
+ assert.match(replacement(front,{...row,info:{...row.info,pitch:114}}).reason,/孔距/)
+ assert.match(replacement(front,{...row,info:{...row.info,pitch:null}}).reason,/缺少/)
+})
+test('tower frame validation rejects missing meshes, overlapping fragments and misaligned bores',()=>{
+ const at=[40,0,0],info={contact:[0,0,0],zones:[{id:'front-fan'}]}
+ const site={id:'front',label:'前风扇',owner:'clip',size:120,pitch:105,stockThickness:30,
+   holes:[-52.5,52.5].flatMap(y=>[-52.5,52.5].map(z=>[40,y,z])),
+   frame:'A',rotor:'B',fanParts:['A','B'],clipParts:['clip'],at,into:[1,0,0],up:[0,0,1],flow:[-1,0,0]}
+ const spec={unit:'mm',version:1,sites:[site]},parts=new Set(['A','B','clip'])
+ assert.equal(validateFanSites(spec,parts,info).length,1)
+ assert.throws(()=>validateFanSites({...spec,sites:[site,{...site,id:'back'}]},parts,info))
+ assert.throws(()=>validateFanSites(spec,new Set(['B','clip']),info))
+ site.holes[0][1]+=1
+ assert.throws(()=>validateFanSites(spec,parts,info))
+ const kits={mountKits:[{sockets:['AM5'],ids:['bars']},{sockets:['LGA1851'],ids:['back']}],fitHidden:['lead']}
+ assert.deepEqual(selectMountKit(kits,'AM5').info.fitHidden,['lead','back'])
+ assert.deepEqual(kits.fitHidden,['lead'])
+})

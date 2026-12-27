@@ -1,0 +1,107 @@
+import { enableRecovery } from './recover.ts'
+import { createRoot } from 'react-dom/client'
+import { lazy, Suspense, useEffect, useState, useLayoutEffect } from 'react'
+import { HashRouter, Route, Routes } from 'react-router'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { replaceCatalog } from './data.js'
+import { catalogKey, loadCatalog, request, inventoryKey } from './http.ts'
+import '../styles.css'
+import './platform.css'
+const studio = import.meta.env.MODE === 'studio'
+const Portal = lazy(() => import('../shell/main.jsx'))
+const Packages = studio ? lazy(() => import('../features/packages/Packages.tsx')) : null
+const client = new QueryClient({
+  defaultOptions: { queries: { retry: 1, staleTime: 30000, refetchOnWindowFocus: false } },
+})
+function Loading({ label = '正在打开 PartScope…' } = {}) {
+  return (
+    <div className="ps-loading" role="status">
+      <img src="./mark.svg" alt="" />
+      {label}
+    </div>
+  )
+}
+function PortalRoot() {
+  const { data, error, refetch } = useQuery({
+    queryKey: catalogKey,
+    queryFn: ({ signal }) => loadCatalog(signal),
+    structuralSharing: false,
+  })
+  const [ready, setReady] = useState<{ revision: number; empty: boolean }>()
+  const status = useQuery({
+    queryKey: ['revision'],
+    queryFn: ({ signal }) => request<{ revision: number }>('./api/v1/revision', { signal }),
+    enabled: studio,
+    refetchInterval: 2600,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  })
+  useEffect(() => {
+    if (data && status.data && status.data.revision > data.revision) {
+      void refetch()
+      void client.invalidateQueries({ queryKey: inventoryKey })
+    }
+  }, [data, status.data, refetch])
+  useLayoutEffect(() => {
+    if (!data) return
+    replaceCatalog(data.products)
+    setReady({ revision: data.revision, empty: !data.products.length })
+  }, [data])
+  // Navigation, the package manager and workshop don't need the first catalog fetch.
+  const pending =
+    error && !data ? (
+      <div role="alert" className="ps-loading">
+        <img src="./mark.svg" alt="" />
+        <strong>图鉴暂时无法读取</strong>
+        {error.message}
+        <button onClick={() => void refetch()}>重试</button>
+      </div>
+    ) : ready === undefined ? (
+      <Loading label="正在读取图鉴目录…" />
+    ) : null
+  const portal = <Portal revision={ready?.revision ?? -1} catalogPending={pending} />
+  const manager = Packages ? <Packages /> : null
+  const view = ready?.empty ? manager || <div className="ps-loading">尚未安装公开模型</div> : portal
+  return (
+    <Suspense fallback={<Loading />}>
+      <Routes>
+        {studio && <Route path="packages/:selected?" element={manager} />}
+        <Route path="build/*" element={view} />
+        {studio && (
+          <>
+            <Route path="workshop/*" element={portal} />
+            <Route path="live/*" element={portal} />
+          </>
+        )}
+        <Route path="*" element={view} />
+      </Routes>
+    </Suspense>
+  )
+}
+if (import.meta.env.PROD) enableRecovery()
+createRoot(document.getElementById('root')!).render(
+  <QueryClientProvider client={client}>
+    <HashRouter>
+      <PortalRoot />
+    </HashRouter>
+  </QueryClientProvider>,
+)
+if (location.protocol !== 'file:' && 'serviceWorker' in navigator && import.meta.env.PROD) {
+  const registry = import.meta.env.VITE_PARTSCOPE_CATALOG
+  if (!studio && registry && !navigator.serviceWorker.controller) {
+    // The first page may have displayed images before the worker took control.
+    const prefix = new URL('./objects/', registry).href
+    navigator.serviceWorker.addEventListener(
+      'controllerchange',
+      () => {
+        const covers = performance
+          .getEntriesByType('resource')
+          .map((e) => e.name)
+          .filter((name) => name.startsWith(prefix) && /\.(webp|png|jpe?g)$/.test(name))
+        navigator.serviceWorker.controller?.postMessage({ type: 'opened', covers })
+      },
+      { once: true },
+    )
+  }
+  void navigator.serviceWorker.register('./sw.js').catch(() => {})
+}

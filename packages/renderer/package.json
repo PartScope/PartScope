@@ -1,0 +1,16 @@
+{
+  "name": "@partscope/renderer",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./recipes": "./src/recipes/index.js",
+    "./boards": "./src/boards/index.js",
+    "./*": "./src/*.js"
+  },
+  "dependencies": {
+    "@partscope/fit": "1.0.0",
+    "brotli-dec-wasm": "2.3.2",
+    "three": "0.188.0"
+  }
+}

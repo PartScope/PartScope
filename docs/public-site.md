@@ -1,0 +1,32 @@
+# 部署公开图鉴
+
+## 远程目录模式
+
+程序与模型独立构建。程序仓库执行 `npm ci` 和 `npm run build:cloud`，发布 `apps/web/dist-public/` 的内容。使用小写哈希路由，部署在子目录时保留尾斜杠。通过 HTTPS 或 localhost 访问以使用 Web Crypto、WebAssembly 和离线缓存。可先运行 `npm run serve:static` 在 [本机 5231](http://127.0.0.1:5231/) 预览。
+
+模型仓库执行 `npm ci` 和 `npm run build:cloud`，发布 `dist/`。保留 `_headers` 中的匿名跨域与缓存设置。跨站读取端不发送 Cookie。索引位于 `catalog.json`，记录摘要、版本、大小和文件引用。`.psgz` 为 gzip 压缩的元数据，`.psbr` 为 Brotli 压缩的 GLB，服务器需按原始字节提供。不要给这两种文件额外设置 Content-Encoding。程序按内容地址校验资源并解压。模型独立更新后，重新打开图鉴即可读取新索引。
+
+两个 Pages 项目均使用 Git 集成，生产分支 `main`，关闭分支预览。只部署静态目录。CI 无需云平台令牌。发布新模型前检查单文件大小、浏览器内存及构建配额。大规模更新宜合并提交。保留旧版发布包用于回退。
+
+## 构建变量
+
+在构建进程环境中传入。公开站不读取本机工坊数据库。前缀 `VITE_` 的值会写入网页，请勿填入密钥。
+
+| 变量 | 作用 |
+| --- | --- |
+| `PARTSCOPE_CATALOG` | 模型库 HTTPS 清单，默认 `https://partscope-models.pages.dev/catalog.json`。本地测试允许 HTTP 回环地址 |
+| `VITE_PARTSCOPE_SOURCE` | 部署改版时填入对应源码的公开 HTTPS 地址。官方站默认指向本次构建提交 |
+| `VITE_PARTSCOPE_BILIBILI` / `VITE_PARTSCOPE_AFDIAN` | 自选的 B 站、爱发电主页 |
+| `VITE_PARTSCOPE_X` / `VITE_PARTSCOPE_PATREON` | 自选的 X、Patreon 主页 |
+
+主页为空或域名与平台不符时不显示入口。需求与投稿引导至 GitHub，不处理扣款或订阅身份。自行部署请核对链接归属和源码可获取性。
+
+## 离线与排错
+
+首次联网加载时缓存应用文件及已使用的模型资源。点「微应用」里的「下载完整图鉴」可按需下载剩余文件，支持暂停和继续。浏览器回收存储、首次未完成缓存、切换到尚未下载的模型，都会影响离线阅读。更新失败时可使用先前已校验的目录。清除网站数据会清空本地方案与缓存，操作前请导出方案。
+
+通过 `remote.json` 核对当前站点提交和目录地址。检查请求是否返回 200、Content-Type 是否正确，且 `catalog.json` 与所有资源来自同一次成功部署。使用独立静态服务器时请为 `.wasm` 提供 `application/wasm`。哈希路由无需服务端重写。部署到子路径时，避免其他 Service Worker 接管同一作用域。
+
+## 自包含站点
+
+安装并启用经过审核的本机公开模型后，运行 `npm run build:public` 生成内嵌模型版。构建目录与远程版相同，两种结果须分别保存。本机 API、工坊、SQLite、证据、私有模型和账户信息不能复制进公开站。不要将工坊服务直接暴露到公网。

@@ -1,0 +1,705 @@
+// Product coordinate system is x right, y down, z forward, in millimetres.
+// Convert into one right-handed 3D frame relative to the PCB front. A board
+// photographed sideways needs the same rotation for *all* of its anchors.
+import * as T from 'three'
+import { powerMoves, hardwareTransform } from './mount-moves.js'
+import { caseFanQuaternion, rotorQuaternion } from './fan-pose.js'
+import { mountExpansion } from './expansion-pose.js'
+import { packagePlanes, packageTurn, seatOffset, socketCovers } from './cpu-seat.js'
+import { topOffset } from './case-fit.js'
+import { memoryMeasurements, memoryRotation, mountMemoryKit } from './memory-bridge.js'
+import { riserHidden } from './riser.js'
+import { point3 } from './pcie.js'
+import { slotCount, slotCovers } from './expansion.js'
+const X = [1, 0, 0],
+  Z = [0, 0, 1]
+const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
+// Older previews use true to select the mating face without a measured point.
+function gpuAnchor(value) {
+  const point = value?.isVector3 ? [value.x, value.y, value.z] : value
+  if (point3(point)) return vec(...point)
+}
+const from = ([x = 0, y = 0, z = 0]) => vec(x, -y, z)
+const norm = (s) =>
+  s
+    .toLowerCase()
+    .replace(/^(dimm|ddr5|ddr4)/, '')
+    .replace(/[^a-z0-9]/g, '')
+const axis = (x, y, z) => new T.Quaternion().setFromEuler(new T.Euler(x, y, z))
+const basis = (a, b, c) => new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(a, b, c))
+const quad = Math.PI / 2
+// Shared by the WebGL assembly and the offline triangle survey.
+export function rearMatrices(option) {
+  const matrices = new Map()
+  for (const item of option?.moves || []) {
+    const mat = new T.Matrix4().makeRotationZ((item.turns || 0) * quad).setPosition(...item.translation)
+    for (const id of item.ids) matrices.set(id, mat)
+  }
+  return matrices
+}
+// A rail fixed to the chassis and the hardware on that rail need not
+// travel together. Only the declared members inherit each rigid move.
+export function caseMatrices(c, unplaced = new Set()) {
+  const matrices = rearMatrices(c?.rear)
+  const position = c?.powerMount
+  const bank = [
+    ...(unplaced.has('fan') ? [] : c?.fans || []),
+    !unplaced.has('cooler') && c?.loop,
+    !unplaced.has('gpu') && c?.gpuLoop,
+  ]
+  for (const move of [
+    ...bank.flatMap((s) => s?.moves || []),
+    ...powerMoves(position),
+    ...(c?.accessoryMoves || []),
+    ...(c?.riser?.moves || []),
+    ...(!unplaced.has('board') ? c?.posts?.moves || [] : []),
+  ]) {
+    const mat = hardwareTransform(move)
+    for (const id of move.ids) matrices.set(id, mat)
+  }
+  for (const [key, reg] of Object.entries(c?.rearLocks || {})) {
+    if (unplaced.has(key)) continue
+    for (const lock of reg.locks)
+      if (lock.seated && lock.move)
+        for (const id of lock.screws) {
+          const prev = matrices.get(id)
+          const shift = new T.Matrix4().makeTranslation(...lock.move)
+          matrices.set(id, prev ? shift.multiply(prev) : shift)
+        }
+  }
+  return matrices
+}
+const metric = (center, rot = axis(0, 0, 0), shift = vec(), size, ref = false) => ({
+  center,
+  rot,
+  shift,
+  size,
+  ref,
+})
+const added = (v, x, y, z) => v.clone().add(vec(x, y, z))
+
+export function boardFrame(asset, info) {
+  const components = asset.data?.components || [],
+    node = (id) => components.find((c) => c.id === id)
+  const profile = asset.profile || {},
+    pcb = node('PCB') || node('pcb')
+  const w = info.w || 244,
+    h = info.h || 305
+  const frame = info.rules?.frame,
+    body = pcb?.center || frame?.center || [418, 518, 0]
+  const [px, py] = frame?.pixels || [750, 928]
+  const s = pcb ? vec(1, 1, 1) : vec(w / px, h / py, w / px)
+  const top = body[2] + (pcb?.size?.[2] || 0) * 0.5
+  const q = axis(0, 0, (frame?.turns || 0) * quad)
+  const flat = [body[0], body[1], top]
+  const point = (a) => from(a).sub(from(flat)).multiply(s).applyQuaternion(q)
+  const center = (c) => point(c.center)
+  const origin = point([
+    (asset.data?.dimensions.width || 800) / 2,
+    (asset.data?.dimensions.height || 987) / 2,
+    0,
+  ])
+  const cpu = node(profile.targets?.cpu) || node('AM5') || node('LGA1851')
+  const peg = node(profile.targets?.peg) || node('PCI_E1') || node('PCIEX16')
+  const socketCenter = cpu ? added(center(cpu), 0, 0, cpu.size[2] / 2) : null
+  const slotCenter = peg ? center(peg) : null
+  // A latch or lever can extend past its socket. Prefer the actual edge seat
+  // measured from the top left of the board over the centre of a mesh.
+  function fixture(c) {
+    const at = frame?.seats?.[c?.id]?.at
+    if (!Array.isArray(at) || at.length !== 3 || !at.every(Number.isFinite)) return null
+    return point([body[0] - w / 2 + at[0], body[1] - h / 2 + at[1], top + at[2]])
+  }
+  // Slots measured in the installed orientation have already gone through
+  // the board rotation. Keep the native fixture transform for all other parts.
+  const pciAt = frame?.pciSpace === 'installed' ? ([x, y, z]) => vec(x - w / 2, h / 2 - y, z) : undefined
+  const primary = info.expansionSlots?.find((s) => s.primary)?.id || peg?.id
+  const pciSeat = frame?.seats?.[primary]?.at
+  const pegSeat = pciAt && point3(pciSeat) ? pciAt(pciSeat) : fixture(peg)
+  // Ignore the overhang of the release arm at the right end of long slots.
+  if (peg) slotCenter.x -= Math.max(0, (Math.max(peg.size[0], peg.size[1]) - 89) / 2)
+  const memory = (name) => {
+    const m =
+      components.find((c) => /^(dimm|ddr5)/i.test(c.id) && norm(c.id) === norm(name)) ||
+      components.find((c) => c.label?.replace(/^DIMM/, '').split(' ')[0] === name)
+    if (m) {
+      const ax = frame?.seats?.[m.id]?.axis
+      const a = (
+        Array.isArray(ax) && ax.length === 3 && ax.every(Number.isFinite) && !ax[2] && Math.hypot(...ax) > 0
+          ? from(ax).normalize()
+          : vec(...(m.size[0] > m.size[1] ? X : [0, -1, 0]))
+      ).applyQuaternion(q)
+      return metric(
+        fixture(m) || added(center(m), 0, 0, Math.max(0, m.size[2] * 0.5 - 5)),
+        basis(a, vec(...Z), a.clone().cross(vec(...Z))),
+      )
+    }
+    return null
+  }
+  const drive = (name) => {
+    const c = profile.drives?.find((d) => d.name === name)
+    if (!c?.origin || !c.axis) return null
+    const normal = from(c.normal || Z)
+        .applyQuaternion(q)
+        .normalize(),
+      along = from(c.axis).applyQuaternion(q).normalize()
+    // The M.2 card's edge is at +X. The mount is at the opposite end.
+    const a = along.clone().negate(),
+      b = normal.clone().cross(a)
+    return {
+      ...metric(point(c.origin), basis(a, b, normal)),
+      normal,
+      cover: c.cover,
+      coverParts: c.coverParts,
+    }
+  }
+  return {
+    w,
+    h,
+    origin,
+    q,
+    s,
+    point,
+    slotCenter,
+    pegSeat,
+    pciAt,
+    fixtureAt: (at) => point([body[0] - w / 2 + at[0], body[1] - h / 2 + at[1], top + at[2]]),
+    socketCenter,
+    socket: cpu,
+    memory,
+    drive,
+    valid: !!pcb,
+  }
+}
+
+// A slot centre is not always the screw axis. Accept the case's fitted
+// axis only within its allowance and if it coincides with a single measured
+// thread in this PSU drawing. A different model falls back to its PCB bounds.
+function measuredThread(f, index, psu, asset, center) {
+  const q = psu.screwChecks
+  if (
+    !q ||
+    q.datum !== 'ac' ||
+    !Array.isArray(q.holes) ||
+    !/^[a-f0-9]{64}$/.test(q.sha256) ||
+    asset.p?._bundle?.geometrySha256 !== q.sha256 ||
+    !f.thread ||
+    f.thread !== q.thread ||
+    ![q.maxAxisOffset, q.testedReach, q.diameter, q.radius].every(Number.isFinite) ||
+    q.maxAxisOffset < 0 ||
+    q.testedReach <= 0 ||
+    Math.abs(q.diameter - f.diameter) > 1e-4 ||
+    Math.abs(2 * q.radius - q.diameter) > 1e-4
+  )
+    return
+  const point = f.points[index],
+    uv = f.axes?.[index] || point
+  if (!Array.isArray(uv) || uv.length !== 2 || !uv.every(Number.isFinite)) return
+  const allowance = Number.isFinite(f.maxAxisOffset) && f.maxAxisOffset >= 0 ? f.maxAxisOffset : 0
+  if (Math.hypot(uv[0] - point[0], uv[1] - point[1]) > allowance + 1e-6) return
+  const unique = q.holes.filter(
+    (h) =>
+      h &&
+      Number.isFinite(h.u) &&
+      Number.isFinite(h.v) &&
+      Math.hypot(uv[0] - h.u, uv[1] - h.v) <= q.maxAxisOffset + 1e-6,
+  )
+  if (unique.length !== 1) return
+  const h = unique[0]
+  if (
+    ![h.at, h.axis, h.contact].every((a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite)) ||
+    !Number.isFinite(h.clearance) ||
+    h.clearance < 0 ||
+    !h.part ||
+    Math.hypot(h.axis[0] + 1, h.axis[1], h.axis[2]) > 1e-5 ||
+    Math.abs(h.at[0] - center.x - psu.size[0] / 2) > 0.1 ||
+    Math.hypot(h.at[1] - center.y - h.u, center.z - h.at[2] - h.v) > 0.01 ||
+    Math.abs(h.at[0] - h.contact[0] - h.clearance) > 0.011 ||
+    Math.hypot(h.at[1] - h.contact[1], h.at[2] - h.contact[2]) > q.radius + 0.01
+  )
+    return
+  return { part: h.part, available: h.clearance, tested: q.testedReach, axis: uv, source: q.source }
+}
+
+// The case stores hole coordinates in the AC mounting plane (+u across
+// the rear of the enclosure, +v towards the non-fan side). The PSU GLB
+// points its inlet along +X. This relative geometry is invariant when
+// the whole assembly turns or changes rails. A PCB box is a review hint,
+// not a solid interference verdict: the board may have a clearance cut.
+export function powerScrewDepth(fasteners, psu, asset) {
+  const f = fasteners,
+    center = asset?.anchors?.center,
+    data = asset?.data
+  const d = data?.dimensions
+  if (
+    !f ||
+    !Number.isFinite(f.length) ||
+    !Number.isFinite(f.sheet) ||
+    !(f.length > f.sheet) ||
+    !(f.sheet > 0) ||
+    !Number.isFinite(f.diameter) ||
+    !(f.diameter > 0) ||
+    !Array.isArray(f.points) ||
+    !f.points.length ||
+    !center ||
+    !psu?.size ||
+    ![center.x, center.y, center.z, d?.width, d?.height, psu.size[0]].every(Number.isFinite)
+  )
+    return
+  const round = (n) => Math.round(n * 1000) / 1000
+  const reach = f.length - f.sheet
+  const boards = (data?.components || []).filter(
+    (p) =>
+      p.kind === 'pcb' &&
+      [p.size, p.center].every((a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite)),
+  )
+  if (!boards.length && !psu.screwChecks) return
+  const checks = [],
+    measured = []
+  for (const [index, point] of f.points.slice(0, 12).entries()) {
+    if (!Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite)) continue
+    const registration = measuredThread(f, index, psu, asset, center)
+    if (registration) {
+      const record = { ...registration, hole: index + 1 }
+      measured.push(record)
+      const overlap = round(reach - registration.available)
+      if (overlap >= 0 || reach > registration.tested + 1e-6)
+        checks.push({ ...record, overlap: Math.max(0, overlap), basis: overlap >= 0 ? 'contact' : 'length' })
+      continue
+    }
+    const [u, v] = point
+    for (const p of boards) {
+      const [x, y, z] = p.center
+      const [depth, width, height] = p.size
+      const dy = Math.max(0, Math.abs(d.height / 2 - y - center.y - u) - width / 2)
+      const dz = Math.max(0, Math.abs(z - center.z + v) - height / 2)
+      if (Math.hypot(dy, dz) > f.diameter / 2) continue
+      const room = psu.size[0] / 2 - (x - d.width / 2 - center.x + depth / 2)
+      if (room + depth < 0 || room >= reach - 1e-4) continue
+      checks.push({ hole: index + 1, part: p.id, available: round(room), overlap: round(reach - room) })
+    }
+  }
+  return {
+    length: f.length,
+    diameter: f.diameter,
+    sheet: f.sheet,
+    reach: round(reach),
+    checks,
+    ...(measured.length ? { measured } : {}),
+  }
+}
+
+// Workshop GLBs made before bodyCenter was added place the individual
+// owners at a shared design origin. The compact mesh bakes this transform.
+// There, recover it from the folded shell, never from the switch or cord.
+export function powerDatum(info, data, document) {
+  const valid = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)
+  if (valid(info?.bodyCenter)) return info.bodyCenter
+  if (!valid(info?.size) || !Array.isArray(data?.components)) return
+  const [depth, height, width] = info.size
+  if (
+    data.dimensions?.width !== depth ||
+    data.dimensions?.height !== width ||
+    data.dimensions?.depth !== height
+  )
+    return
+  const scene = document?.scenes?.[document?.scene ?? 0]
+  const owners = scene?.nodes?.map((k) => document.nodes[k]).filter((n) => n?.extras?.partscopeId)
+  if (owners?.length > 2) {
+    const shared = owners.find((o) => valid(o.translation))?.translation
+    if (
+      shared?.every((x) => Math.abs(x) < 0.006) &&
+      owners.filter((o) => o.translation?.every((x, i) => Math.abs(x - shared[i]) < 1e-7)).length >=
+        owners.length * 0.9
+    )
+      return shared.map((x) => +(1000 * x).toFixed(5))
+  }
+  const bases = data.components
+    .filter(
+      ({ size, center }) =>
+        valid(size) &&
+        valid(center) &&
+        Math.abs(size[0] - depth) < 0.32 &&
+        Math.abs(size[1] - width) < 0.32 &&
+        size[2] < height * 0.45 &&
+        Math.abs(center[2] - size[2] / 2 + height / 2) < 0.5,
+    )
+    .map(({ size, center }) => [
+      center[0] - depth / 2,
+      width / 2 - center[1],
+      center[2] - size[2] / 2 + height / 2,
+    ])
+  if (!bases.length) {
+    const fold = data.components.find(
+      ({ size, center }) =>
+        valid(size) &&
+        valid(center) &&
+        Math.abs(size[0] - depth) < 0.32 &&
+        Math.abs(size[1] - width) < 0.32 &&
+        size[2] > height * 0.9 &&
+        Math.abs(center[2] + size[2] / 2 - height / 2) < 0.5,
+    )
+    if (fold)
+      bases.push([
+        fold.center[0] - depth / 2,
+        width / 2 - fold.center[1],
+        fold.center[2] + fold.size[2] / 2 - height / 2,
+      ])
+  }
+  if (
+    !bases.length ||
+    bases.some((row) => row.some((x, i) => Math.abs(x - bases[0][i]) > 0.15 || Math.abs(x) > 6))
+  )
+    return
+  return bases[0].map((x) => +x.toFixed(5))
+}
+// Shaft and clamp axes are independent of case fan assignments. The
+// hydraulic ends stay in the radiator's frame when the pump is rotated.
+function attachCoolingFans(result, plan, assets) {
+  const swaps = []
+  for (const item of result.fit.rotors || []) {
+    const { owner, site, choice, assetKey } = item
+    const body = plan[owner]?.[0]
+    if (item.reason || !body || !assets[owner] || (!item.off && !assets[assetKey])) continue
+    const plate = result.fit.case?.[owner === 'gpu' ? 'gpuLoop' : 'loop']
+    if (site.radiator && !plate) continue
+    // Old/partial packages must not get a second impeller on the same shaft.
+    if (assets[owner].parts && item.hide.some((k) => !assets[owner].parts.has(k.toLowerCase()))) continue
+    swaps.push(item)
+    if (item.off) continue
+    const local = site.radiator ? basis(...plate.axes.map((d) => vec(...d))) : body.rot
+    const center = vec(...item.hub)
+    if (site.radiator)
+      center
+        .sub(vec(...result.v[owner].radiator.at))
+        .applyQuaternion(local)
+        .add(vec(...(plate.fanAt || plate.at)))
+    else center.applyQuaternion(local).add(body.center)
+    const rot = local.clone().multiply(rotorQuaternion(item))
+    const shift = body.shift.clone().addScaledVector(vec(...site.into).applyQuaternion(local), 75)
+    ;(plan.fan ??= []).push({
+      ...metric(center, rot, shift),
+      assetKey,
+      slot: owner + '/' + site.id,
+      host: owner,
+      info: item.info,
+      bare: !!choice.bare,
+      finish: choice.finish,
+      removedKeys: item.removedKeys,
+      quarter: choice.quarter,
+      exhaust: item.outward,
+    })
+  }
+  return swaps
+}
+export function plan(result, assets, config) {
+  const { v, rows, fit, unplaced } = result
+  const b = assets.board && v.board && !unplaced.has('board') ? boardFrame(assets.board, v.board) : null
+  const plan = {},
+    hidden = new Set(),
+    standby = [],
+    dims = []
+  const allowed = (k) => v[k] && !unplaced.has(k)
+  const isSmall = rows.chassis?.id === 'nr200'
+  const h = v.chassis && !unplaced.has('chassis') ? v.chassis : null
+  const shell =
+    h?.size ||
+    (allowed('gpu') && v.gpu.rad
+      ? [503, 509, 240]
+      : [Math.max(410, b?.w + 92 || 0), Math.max(460, b?.h + 129 || 0), 220])
+  const [L, H, D] = shell,
+    w = b?.w || v.board?.w || 244,
+    ht = b?.h || v.board?.h || 305
+  const left = -L / 2 + (h && isSmall ? 9 : 20),
+    top = H / 2 - (h && isSmall ? 34 : 55)
+  const registered = fit.case
+  const center = registered
+    ? added(vec(...registered.origin), w / 2, -ht / 2, 0)
+    : vec(left + w / 2, top - ht / 2, -D / 2 + (h && isSmall ? 16 : 34))
+  const pos = (a, x = 0, y = 0, z = 0) => added(a, x, y, z).add(center)
+  if (registered) plan.chassis = [metric(vec())]
+  else if (h) dims.push({ id: 'chassis', size: shell, center: vec(), frame: true })
+  if (b) {
+    plan.board = [{ ...metric(pos(b.origin), b.q, vec(0, 0, -56)), scale: b.s }]
+    if (fit.extension?.omitted ?? config.omitCard)
+      for (const id of v.board.extension?.members || []) hidden.add(id)
+  }
+  if (b?.socketCenter && allowed('cpu')) {
+    const q = b.q.clone().multiply(axis(0, 0, packageTurn(v.board))),
+      loc = pos(b.socketCenter, 0, 0, packagePlanes(v.cpu) ? seatOffset(v.board, b.socket) : 0.12)
+    if (assets.cpu) plan.cpu = [{ ...metric(loc, q, vec(0, 0, 75)), face: 'bottom' }]
+    else if (!rows.cpu.product) {
+      const size =
+        v.cpu.socket === 'SP3' ? [75.4, 58.5, 5] : v.cpu.socket === 'LGA1851' ? [37.5, 45, 4] : [58, 78, 5]
+      if (v.cpu.socket === 'LGA1851' && v.board?.rules?.rotatePackage) [size[0], size[1]] = [size[1], size[0]]
+      dims.push({ id: 'cpu', size, center: added(loc, 0, 0, size[2] / 2), shift: vec(0, 0, 75) })
+    }
+    if (plan.cpu || !rows.cpu.product)
+      for (const key of socketCovers(assets.board.data, assets.board.profile)) hidden.add(key)
+  }
+  if (b?.socketCenter && allowed('cooler')) {
+    if (assets.cooler && fit.removeSocketClips) {
+      // Unbolt only the two stock mounting bars. The threaded AM5 backplate
+      // and socket retention assembly stay on the board.
+      for (const id of v.board.coolerClips ?? ['UPPER_CLIP', 'LOWER_CLIP', 'AM5_BRACKET_A', 'AM5_BRACKET_B'])
+        hidden.add(id)
+    }
+    const size = [...v.cooler.size]
+    if (config.singleFan && v.cooler.dual) size[0] = 127
+    size[2] = fit.air
+    const offset = v.cooler.dual && !config.singleFan ? 12.5 : 0
+    const seat = pos(
+      b.socketCenter,
+      0,
+      0,
+      registered || packagePlanes(v.cpu) ? topOffset(v.cpu, v.board, b.socket) : 6,
+    )
+    if (assets.cooler)
+      plan.cooler = [
+        { ...metric(seat, axis(0, 0, (v.cooler.turns || 0) * quad), vec(0, 0, 245)), face: 'contact' },
+      ]
+    else if (!rows.cooler.product)
+      dims.push({
+        id: 'cooler',
+        size,
+        center: pos(
+          b.socketCenter,
+          offset,
+          0,
+          size[2] / 2 + (registered || packagePlanes(v.cpu) ? topOffset(v.cpu, v.board, b.socket) : 6),
+        ),
+        shift: vec(0, 0, 245),
+      })
+  }
+  if (b && allowed('memory')) {
+    const anchors = (fit.dimm || []).map(b.memory)
+    if (!anchors.length || anchors.some((m) => !m)) standby.push('内存插法待定位')
+    else if (v.memory.modules || v.memory.bridge) {
+      if (assets.memory) {
+        const kit = mountMemoryKit({
+          info: v.memory,
+          anchors,
+          asset: assets.memory,
+          fit,
+          config,
+          pos,
+          standby,
+          frame: b,
+        })
+        if (kit) {
+          plan.memory = kit
+          if (kit.some((m) => m.memoryBridge))
+            for (const id of fit.memoryBridge?.removed || []) hidden.add(id)
+        }
+      }
+    } else
+      for (const [i, m] of anchors.entries()) {
+        const shift = vec(0, 0, 87 + 30 * i)
+        if (assets.memory)
+          (plan.memory ??= []).push({
+            ...metric(pos(m.center), memoryRotation(m.rot, v.memory), shift),
+            face: 'edge',
+          })
+        else if (!rows.memory.product)
+          dims.push({
+            id: 'memory',
+            size: [133.35, v.memory.height, 3.5],
+            rot: m.rot,
+            center: pos(m.center, 0, 0, v.memory.height / 2),
+            shift,
+          })
+      }
+  }
+  const child = mountExpansion({ plan, fit, assets, b, pos, standby, registered, unplaced })
+  const unitList = fit.storage?.units || ['drive', 'second'].map((role) => ({ role, m2: fit[role] }))
+  for (const [i, unit] of unitList.entries()) {
+    const k = unit.role
+    const hosted = child(unit, i)
+    if (hosted) {
+      if (hosted !== true) dims.push(hosted)
+      continue
+    }
+    if (unit.place && registered && !unplaced.has('chassis')) {
+      const { at, along, normal, owner } = unit.place
+      const [width, depth, height] = unit.dimensions
+      const n = vec(...normal),
+        x = vec(...along),
+        rot = basis(x, n.clone().cross(x), n)
+      const assetKey = k === 'second' ? 'disk@' + unit.key : k
+      const measured = assets[assetKey]?.size
+      const h = measured?.z > 0 ? measured.z : height
+      const center = vec(...at).addScaledVector(n, h / 2),
+        shift = n.clone().multiplyScalar(92 + i * 16)
+      if (measured?.x > 0 && Math.abs(width - measured.x) < 0.1)
+        center.addScaledVector(x, (width - measured.x) / 2)
+      const place = {
+        ...metric(center, rot, shift),
+        assetKey,
+        owner,
+        slot: unit.key,
+        location: unit.position,
+      }
+      if (unit.row.product) (plan[k] ??= []).push(place)
+      else dims.push({ id: k, ...place, size: [width, depth, height] })
+      continue
+    }
+    if (!unit.m2 || !b || unplaced.has('board') || unplaced.has(k)) continue
+    const socket = b.drive(unit.m2.slot.name)
+    if (!socket) standby.push(unit.m2.slot.name + ' 无三维定位')
+    else {
+      if (socket.cover) hidden.add(socket.cover)
+      for (const id of socket.coverParts || []) hidden.add(id)
+      ;(plan[k] ??= []).push({
+        ...metric(pos(socket.center), socket.rot, socket.normal.clone().multiplyScalar(45 + 38 * i)),
+        face: 'plug',
+        slot: unit.key,
+        location: unit.m2.slot.name,
+        ...(k === 'second' && unit.key ? { assetKey: 'disk@' + unit.key } : {}),
+      })
+    }
+  }
+  const riser = registered?.riser
+  if ((riser ? b?.valid : b?.slotCenter) && allowed('gpu')) {
+    if (riser) {
+      const rot = basis(...riser.axes.map((a) => vec(...a))).normalize()
+      const shift = vec(0, 75, 156).applyQuaternion(rot)
+      if (rows.gpu.product) {
+        const datum = vec(...v.gpu.edge.tip)
+        plan.gpu = [
+          {
+            ...metric(vec(...(registered.rearLocks?.gpu?.at || riser.at)), rot, shift),
+            face: riser.face,
+            datum,
+            loopDatum: datum.toArray(),
+          },
+        ]
+      } else {
+        const mid = vec(...registered.gpu.min).lerp(vec(...registered.gpu.max), 0.5)
+        dims.push({ id: 'gpu', ...metric(mid, rot, shift, v.gpu.size) })
+      }
+    } else if (!rows.gpu.product) {
+      const [length, height, thickness] = v.gpu.size
+      const at = registered
+        ? vec(...registered.gpu.min)
+        : pos(b.slotCenter, length * 0.5 - 85, -thickness + 3, 10).add(vec(-length * 0.5))
+      dims.push({
+        id: 'gpu',
+        size: [length, thickness, height],
+        center: added(at, length / 2, thickness / 2, height / 2),
+        shift: vec(0, -84, 131),
+      })
+    } else {
+      const anchor = assets.gpu?.anchors?.pegTip
+      const tip = gpuAnchor(anchor) ?? gpuAnchor(v.gpu.edge?.tip)
+      const exact = b.pegSeat && (tip || anchor === true)
+      const seat = exact
+        ? pos(b.pegSeat, 0, 0, registered?.rearLocks?.gpu?.lift || 0)
+        : pos(b.slotCenter, 0, 0, 2.1)
+      const pose = { ...metric(seat, axis(quad, 0, 0), vec(0, -84, 131)), face: exact ? 'pegTip' : 'peg' }
+      if (exact && tip) {
+        pose.datum = tip
+        pose.loopDatum = tip.toArray()
+      } else if (!exact && registered?.gpuLoop) {
+        pose.loopDatum = gpuAnchor(assets.gpu?.anchors?.peg)?.toArray()
+      }
+      plan.gpu = [pose]
+    }
+    if (!registered && v.gpu.rad) {
+      if (assets.gpu?.fitLoop && plan.gpu?.[0]) {
+        plan.gpu[0].roof = vec(-12, H / 2 - 5, 22)
+        standby.push('显卡冷排仅作规格示意，未配准机箱安装孔')
+      } else if (h)
+        dims.push({ id: 'gpu', size: [360, 28, 120], center: vec(0, H / 2 - 18, 22), shift: vec(0, 66, 0) })
+    }
+  }
+  for (const id of slotCovers(fit.expansion?.slots || [], plan)) hidden.add(id)
+  if (allowed('psu') && registered?.psu) {
+    const { center, axes } = registered.psu
+    const at = vec(...center),
+      // A seat stores [inward depth, height axis, width axis]. Delivered
+      // GLBs use [+X AC face, Y breadth, +Z fan]. Set the inlet upwards
+      // and the fan towards the removable side, without mirroring a mesh.
+      rot = assets.psu
+        ? basis(vec(...axes[0]).negate(), vec(...axes[2]).negate(), vec(...axes[1]).negate())
+        : basis(...axes.map((a) => vec(...a))),
+      shift = vec(124, 78, 98)
+    if (assets.psu) plan.psu = [metric(at, rot, shift)]
+    else if (!rows.psu.product) dims.push({ id: 'psu', size: v.psu.size, center: at, rot, shift })
+  } else if (allowed('psu')) {
+    const [depth, height, width] = v.psu.size,
+      small = h && isSmall
+    const at = small
+      ? vec(L / 2 - height / 2 - 26, H / 2 - depth / 2 - 38, -D / 2 + width / 2 + 9)
+      : vec(-L / 2 + depth / 2 + 5, -H / 2 + height / 2 + 8, 4)
+    const shift = vec(-44, -33, 64)
+    if (assets.psu) plan.psu = [metric(at, basis(vec(-1), vec(0, 0, 1), vec(0, 1, 0)), shift)]
+    else if (!rows.psu.product)
+      dims.push({ id: 'psu', size: small ? [height, depth, width] : v.psu.size, center: at, shift })
+  }
+  if (allowed('fan') && registered) {
+    for (const seat of registered.fans) {
+      const center = vec(...(seat.hub || seat.center)),
+        dir = vec(...seat.into),
+        shift = seat.owner === 'cooler' ? vec(0, 0, 169) : dir.clone().multiplyScalar(-180)
+      const info = seat.info || v.fan
+      const rot = caseFanQuaternion(seat, info)
+      if (seat.assetKey ? !seat.proxy : rows.fan?.product)
+        (plan.fan ??= []).push({
+          ...metric(center, rot, shift),
+          owner: seat.owner,
+          slot: seat.id,
+          info,
+          bare: seat.bare ?? config.bareFan,
+          assetKey: seat.assetKey,
+          exhaust: seat.exhaust,
+          removedKeys: seat.removedKeys,
+          quarter: seat.quarter,
+          variant: seat.variant,
+          insert: seat.insert,
+          rpmOffset: seat.rpmOffset,
+        })
+      else dims.push({ id: 'fan', size: seat.extent, center: vec(...seat.center), shift, owner: seat.owner })
+    }
+  } else if (allowed('fan') && h) {
+    const r = v.fan.diameter / 2
+    plan.fan = [
+      isSmall
+        ? metric(vec(-L / 2 + r + 12, H / 2 - 16, 4), axis(quad, 0, 0), vec(0, 85, 0))
+        : metric(vec(-L / 2 + 17, top - r + 25, 21), axis(0, quad, 0), vec(-76, 0, 0)),
+    ]
+  }
+  const swaps = attachCoolingFans(result, plan, assets)
+  if (registered) {
+    // Unseat from the component side. The board travels out of its standoffs,
+    // not backwards through the perforated tray. Fans stay with their mount.
+    const separation = (id, item) => {
+      if (id === 'chassis') return
+      // Front carriers and their disks leave on the guides, independently
+      // of the motherboard's lateral lift off its standoffs.
+      if (id === 'bay' || item.location?.startsWith('rack/') || item.location?.startsWith('case/')) return
+      if (riser && (id === 'gpu' || item.host === 'gpu')) return
+      if (id === 'board') item.shift = vec(0, 0, 68)
+      else if (id === 'fan' && h.groups.sideBracket.includes(item.owner)) item.shift = vec(0, 0, 365)
+      else if (item.shift) item.shift.z += 68
+    }
+    for (const [id, group] of Object.entries(plan)) for (const item of group) separation(id, item)
+    for (const item of dims) separation(item.id, item)
+  }
+  const riserParts = riserHidden(
+    h,
+    registered,
+    riser && ((plan.gpu && assets.gpu) || dims.some((d) => d.id === 'gpu')) ? slotCount(v.gpu) : 0,
+  )
+  return {
+    plan,
+    swaps,
+    hidden,
+    riserParts,
+    dims,
+    standby,
+    b,
+    center,
+    freeRoute: config.freeRoute === true,
+    memorySeats: memoryMeasurements(result, b),
+  }
+}

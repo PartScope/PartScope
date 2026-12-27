@@ -1,0 +1,62 @@
+{
+  "name": "partscope-project",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PartScope/PartScope.git"
+  },
+  "version": "1.0.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "tools/*"
+  ],
+  "engines": {
+    "node": ">=24.14 <27",
+    "npm": ">=11"
+  },
+  "packageManager": "npm@11.19.1",
+  "scripts": {
+    "dev": "node tools/dev.mjs",
+    "build": "npm run build -w @partscope/web",
+    "build:cloud": "node tools/build-cloud.mjs",
+    "build:public": "npm run build:public -w @partscope/web && node tools/export-site.ts",
+    "start": "node apps/api/src/main.ts",
+    "serve:static": "node tools/static-server.mjs",
+    "model": "node tools/cli/src/main.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint --deny-warnings apps/api/src apps/web/src/platform apps/web/src/features/packages packages tools tests",
+    "format:check": "prettier --check apps/api/src apps/web/src/platform apps/web/src/features/packages packages tools tests apps/web/vite.config.ts",
+    "test": "node --test --test-concurrency=2 tests/*.test.ts tests/assembly-render.mjs tests/pcie-travel.mjs tests/board-posts.mjs tests/fan-rail.mjs tests/power-depth.mjs tests/fit-tangents.mjs tests/fit-surfaces.mjs tests/markers.mjs tests/pixel-display.mjs",
+    "test:viewer": "npm run test -w @partscope/web",
+    "test:studio": "npm run test:contracts -w @partscope/workshop",
+    "test:browser": "node tests/browser.mjs",
+    "verify": "npm run format:check && npm run typecheck && npm run lint && npm test && npm run test:studio && npm run build:all",
+    "build:workshop": "npm run build -w @partscope/workshop",
+    "build:all": "npm run build:workshop && npm run build",
+    "format": "prettier --write apps/api/src apps/web/src/platform apps/web/src/features/packages packages tools tests apps/web/vite.config.ts",
+    "test:upgrade": "node tests/upgrade.mjs",
+    "test:rig": "node tests/rig-demo.mjs",
+    "test:studio-ui": "node tests/studio-live.mjs",
+    "test:bay-picker": "node tools/qa-gold/bay-picker.mjs",
+    "test:gallery": "node tests/gallery.mjs",
+    "test:cpu": "node tests/cpu-gallery.mjs",
+    "test:public": "node tests/public.mjs",
+    "test:edition": "node tests/edition.mjs",
+    "test:pack": "node tests/independent.mjs",
+    "verify:models": "npm run model -- verify && npm run test:viewer && npm run test:browser && npm run test:edition",
+    "bundle": "node tools/distribute.mjs"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "oxlint": "1.99.0",
+    "prettier": "3.10.3",
+    "playwright-core": "1.66.1",
+    "yazl": "3.3.1"
+  }
+}

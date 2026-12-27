@@ -1,0 +1,211 @@
+/* Keep the view switch, inspection controls and the selection panels in a
+   single flow. The width of the canvas can change independently of the page. */
+.app .fitApp {
+  --accent:var(--t);--light:#e6ecf2;--muted:var(--ink-secondary);--fine:var(--thin);
+  --line:#2a313a;--panel:#14171d;
+  background:var(--surface-canvas)
+}
+.fitApp .fitHead {background:var(--panel);gap:12px}
+.fitHead h1 {font:var(--section-heading)}
+.fitHistory {display:flex;align-items:center;gap:2px}
+.fitHistory .fitHeadBtn {width:var(--button-size);height:var(--button-size);padding:0}
+.fitHead .fitSave {color:var(--ink-secondary)}
+.fitApp .fitShare,.fitApp .fitPreset,.fitHead>.fitHeadBtn {height:var(--button-size);border-radius:var(--control-radius)}
+.fitApp .fitPreset:focus-within {outline:2px solid var(--t);outline-offset:2px}
+.fitApp .fitParts {scroll-padding-block:6px;min-height:0}
+.fitApp .fitListTop {padding-inline:16px}
+.fitListTop span,.fitCheckNow small,.fitMeta small {font-variant-numeric:tabular-nums}
+.fitApp .fitMeta small {font-size:12px;line-height:1.4}
+.fitApp .fitRow::after {background:var(--thin)}
+.fitApp .fitChoice .fitMeta strong {font-size:14px}
+.fitApp button.fitRow[aria-pressed=true],.fitApp button.fitChoice[aria-pressed=true] {
+  background:var(--wash);border-color:var(--stroke-active)
+}
+.fitApp .fitCheckNow {flex:none;align-items:center;line-height:1.45;border-radius:var(--control-radius);gap:9px;margin:8px 12px 12px;padding:10px 12px}
+.fitApp .fitCheckNow small {display:block;font-size:12px;line-height:1.4;margin:3px 0 0;font-weight:400}
+.fitCheckNow span {color:var(--bright);font-size:14px}
+.fitApp .fitCheckNow small{white-space:normal;text-wrap:balance}
+.rig .rigNotes .rigRouteJump {
+  display:inline-flex;align-items:center;gap:6px;pointer-events:auto;
+  color:var(--ink-caution);background:var(--floating);border:1px solid var(--floating-line);
+  width:fit-content;max-width:100%;min-height:var(--control-size);line-height:1.4;
+  text-align:left;font-size:12px;padding:5px 8px;border-radius:var(--control-radius)
+}
+.rig .rigNotes .rigRouteJump:hover {border-color:var(--ink-caution)}
+.rig .rigNotes .rigRouteJump svg{height:15px;width:15px;flex:none}
+.fitApp .fitTabs {justify-content:space-between;padding-inline:14px;gap:8px}
+.fitApp .fitTabs button {font-size:13px;white-space:nowrap;gap:4px}
+.fitApp .fitTabs button[aria-pressed=true]{color:var(--accent)}
+.fitApp .fitTabs em {padding:1px 5px;color:var(--ink-caution);font-variant-numeric:tabular-nums}
+.fitApp .fitFixed {background:var(--panel)}
+.fitApp .fitPanel :is(.fitChoice,.fitIssue,.fitSearch) {border-radius:var(--control-radius)}
+.fitApp .fitSub i {width:6px;height:6px;background:var(--ink-caution);border-radius:50%}
+.fitApp .fitMetrics {flex-shrink:0;background:var(--panel);border-color:var(--line);min-height:70px}
+.fitApp .fitMetrics>div {border-color:var(--line)}
+.fitApp .fitMetrics b {font-weight:600}
+.fitApp .fitMetrics small {color:var(--ink-secondary)}
+.fitApp .fitMetrics .over b {color:var(--ink-error)}
+.fitCenter .rig {container-type:size}
+.rig .rigToolbar {
+  position:absolute;inset:16px 16px auto;display:flex;align-items:flex-start;flex-wrap:wrap;
+  gap:8px;justify-content:space-between;pointer-events:none;z-index:2
+}
+.rigToolbar .rigBar {position:static;width:100%;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.rig .rigToolbar .rigSwitch {
+  position:static;transform:none;margin:0;max-width:100%;overflow-x:auto;overflow-y:hidden;
+  flex-wrap:nowrap;scrollbar-width:none;overscroll-behavior:contain;gap:2px;
+  background:var(--floating);border-color:var(--floating-line);border-radius:10px
+}
+.rig .rigToolbar .rigSwitch button {height:var(--control-size);flex:none;font-size:13px;border-radius:6px;padding-inline:9px}
+.rig .rigToolbar .rigSwitch button[aria-pressed=true],.rigTools .rigExpand[aria-pressed=true] {
+  color:var(--t);background:var(--wash);box-shadow:inset 0 0 0 1px #315858
+}
+.rigToolbar .rulerPicker {margin-left:auto}
+.rig .rigTools {right:16px;bottom:16px;background:var(--floating);gap:2px;padding:4px}
+.rig .rigTools>button {width:32px;height:32px}
+.rig .rigNotes {left:16px;bottom:16px;gap:6px;color:var(--muted);max-width:calc(100% - 94px)}
+.rig .rigNotes>span {line-height:1.5;font-size:12px}
+.rig .rigNotes .rigActions {display:flex;flex-wrap:wrap;gap:6px}
+.rig .rigNotes .rigActions:empty, .rig .rigNotes .rigActions .rigActionShort {display:none}
+.rig .rigNotes .rigActions > button :is(.rigActionFull,.rigActionShort){font:inherit;color:inherit;line-height:1.4}
+.rig .rigNotes .rigActions button {
+  height:auto;min-height:var(--control-size);font-size:12px;margin:0;
+  padding:5px 9px;max-width:100%;border-radius:var(--control-radius);
+  background:var(--floating);color:var(--muted);border-color:var(--floating-line)
+}
+.rig .rigNotes .rigActions button:is(:hover,[aria-pressed=true]) {border-color:var(--stroke-active);color:var(--t)}
+.rig .rigNotes .rigActions .rigContact {color:var(--ink-caution)}
+.rig .rigNotes :is(.rigProgress,.rigLimit) {
+  background:var(--floating);border:1px solid var(--floating-line);border-radius:7px;padding:5px 8px;width:fit-content
+}
+.rig .rigNotes .rigProgress {
+  display:inline-flex;align-items:center;gap:7px;max-width:100%;font-variant-numeric:tabular-nums
+}
+.rigProgress .rigProgressCount {border-left:1px solid var(--floating-line);padding-left:8px;color:var(--t);white-space:nowrap}
+.rigProgress .rigLoad {flex:none}
+.rig .rigNotes .rigLimit button {pointer-events:auto;color:var(--t)}
+@media(min-width:881px){
+  .fitApp[data-expanded=true] {grid-template-columns:minmax(0,1fr)}
+  .fitApp[data-expanded=true]>.fitList,.fitApp[data-expanded=true]>.fitPanel {display:none}
+  .fitApp[data-expanded=true]>.fitCenter {grid-column:1/-1}
+}
+@media(min-width:881px) and (max-width:1260px){
+  .fitApp .fitTabs {padding-inline:10px;gap:4px}
+  .fitApp .fitTabs button {font-size:12px;gap:4px}
+}
+@media(min-width:881px) and (max-height:860px){
+  .app .fitApp {grid-template-rows:50px minmax(0,1fr)}
+  .fitApp .fitListTop,.fitApp .fitTabs {min-height:44px}
+  .fitApp .fitParts {gap:2px;padding-block:5px}
+  .fitApp button.fitRow {padding:5px 8px;min-height:52px;max-height:70px;gap:9px}
+  .fitRow .fitMeta strong {font-size:12.5px}
+  .fitApp .fitCheckNow {padding:8px 11px;margin:6px 10px 10px}
+  .fitApp .fitMetrics {min-height:62px;padding-block:8px}
+  .fitApp .fitFixed {padding:12px;gap:10px}
+}
+@media(max-width:880px){
+  .fitApp .fitHead {padding:0 10px;gap:6px}
+  .fitApp .fitSub button {font-size:13px;gap:4px;white-space:nowrap}
+  .app:has(.fitApp[data-expanded=true][data-pane=view])>.header {display:none}
+  .app .fitApp[data-expanded=true][data-pane=view] {grid-template-rows:0 0 minmax(0,1fr)}
+  .fitApp[data-expanded=true][data-pane=view]>.fitHead,
+  .fitApp[data-expanded=true][data-pane=view]>.fitSub,
+  .fitApp[data-expanded=true][data-pane=view]>.fitCenter>.fitMetrics {display:none}
+  .app .fitApp {grid-template-rows:50px 44px minmax(0,1fr)}
+  .fitApp .fitCheckNow {padding:8px 12px;margin:6px 10px max(8px,env(safe-area-inset-bottom))}
+  .fitApp .fitCheckNow small {display:inline-block;margin:0 0 0 8px}
+  .fitApp .fitSave button {font-size:12px;min-height:40px}
+  .fitApp .fitHead .fitHeadBtn,.fitApp .fitHead .fitShare {width:40px;min-width:35px;height:40px;padding-inline:0}
+  .fitApp .fitHead .fitShare {width:44px;height:36px}
+  .fitApp .fitHistory {gap:0}
+  .fitHeadBtn svg,.fitShare svg {width:18px;height:18px}
+  .fitApp .fitMetrics {min-height:58px}
+}
+@media(max-width:540px){
+  .fitHead h1 {display:none}
+  .fitApp .fitHead .fitPreset {padding-inline:10px;gap:6px}
+  .fitApp .fitHead .fitPreset>svg:first-child {display:block}
+  .fitApp .fitHead .fitSave {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fitApp .fitHead .fitSave button {width:100%}
+}
+@media(max-width:367px){
+  .fitApp .fitHead {gap:3px;padding:0 6px}
+  .fitApp .fitHead .fitPreset {padding-inline:6px}
+  .fitApp .fitHead .fitPreset>svg:first-child {display:none}
+  .fitApp .fitHead .fitHeadBtn {width:34px}
+  .fitApp .fitCheckNow small {font-size:11px}
+}
+@container (max-width:700px){
+  .rig .rigToolbar {inset:10px 10px auto;gap:5px}
+  .rigToolbar .rigBar {gap:5px}
+  .rig .rigToolbar .rigSwitch {gap:0;padding:3px}
+  .rig .rigToolbar .rigSwitch button {padding-inline:7px;gap:4px;font-size:12px}
+  .rig .rigToolbar .rigSwitch button svg {display:none}
+  .rig .rigNotes {left:10px;bottom:10px;max-width:calc(100% - 74px)}
+  .rig .rigTools {bottom:10px;right:10px}
+  .rig .rigNotes .rigActions button {font-size:12px;padding-inline:7px}
+}
+@container (max-width:470px) {
+  .rigToolbar .rigBar {display:contents}
+  .rig .rigToolbar {justify-content:center}
+  .rig .rigToolbar .rigSwitch {padding:2px}
+  .rig .rigToolbar .rigSwitch button {padding-inline:6px;min-height:34px}
+  .rig .rigNotes .rigActions {max-width:100%;gap:5px}
+  .rig .rigNotes .rigActions button {flex:none;min-height:36px;white-space:nowrap}
+}
+/* The collision action and cooler orientation must stay visible together.
+   Use the short wording if the viewport is narrow or the controls share a row. */
+@container (max-width:470px) or ((max-width:960px) and (max-height:380px)) {
+  .rig .rigNotes .rigActions .rigActionShort {display:inline}
+  .rig .rigNotes .rigActions .rigActionFull {display:none}
+  .rig .rigNotes .rigActions button {gap:4px;padding-inline:7px}
+  .rig .rigNotes .rigActions svg {width:15px;height:15px}
+  .rig .rigNotes .rigLightChip {display:none}
+}
+@container (max-height:380px){
+  .rig .rigToolbar {inset:6px 6px auto;gap:3px}
+  .rig .rigToolbar .rigBar {display:flex;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;pointer-events:auto}
+  .rig .rigToolbar .rigBar .rigSwitch {flex:none}
+  .rig .rigToolbar .rigSwitch button {min-height:28px;height:28px}
+  .rig .rigTools {flex-direction:row;top:auto;bottom:5px;right:6px}
+  .rig .rigTools button {width:27px;height:27px}
+  .rig .rigNotes {left:6px;bottom:5px;max-width:calc(100% - 210px)}
+  .rig .rigNotes>span:not(.rigProgress):not(.rigLimit),.rig .rigNotes>small {display:none}
+  .rig .rigNotes .rigActions {overflow:auto;max-width:100%;width:fit-content;flex-wrap:nowrap;scrollbar-width:none;pointer-events:auto}
+  .rig .rigNotes .rigActions button {flex:none;max-width:none;white-space:nowrap}
+}
+@media(min-width:540px) and (max-width:880px) and (max-height:520px) {
+  .app .fitApp {grid-template-columns:auto minmax(0,1fr);grid-template-rows:46px auto minmax(0,1fr)}
+  .fitApp>.fitCenter,.fitApp>.fitList,.fitApp>.fitPanel {grid-column:1/-1}
+  .fitApp .fitHead {grid-column:1;grid-row:1;gap:2px;padding-inline:6px;border-right:1px solid var(--line)}
+  .fitHead h1 {display:none}
+  .fitApp .fitHead .fitPreset {gap:4px;padding-inline:6px;font-size:12px}
+  .fitApp .fitHead .fitHeadBtn,.fitApp .fitHead .fitShare {width:36px;min-width:32px}
+  .fitApp .fitSave {max-width:104px}
+  .fitApp .fitSub {grid-column:2;grid-row:1;align-self:stretch}
+  .fitApp .fitSub button {font-size:12px;flex:auto;gap:3px;padding:0 4px}
+  .app .fitApp .fitMetrics {min-height:34px;padding:4px 0;grid-template-columns:repeat(4,1fr)}
+  .app .fitApp .fitMetrics>div {justify-content:center;flex-flow:row wrap;align-items:baseline;gap:0 6px;padding:0 3px}
+  .fitApp .fitFixed {padding:8px 12px;gap:8px}
+  .fitApp .fitChoices {padding-bottom:12px}
+  .fitApp button.fitRow {min-height:57px;padding-block:3px}
+  .fitApp .fitListTop {min-height:38px}
+  .fitApp .fitCheckNow {margin-block:4px;padding-block:6px}
+}
+@media(min-width:540px) and (max-width:667px) and (max-height:520px) {
+  .fitApp .fitHead .fitPreset>svg:first-child,.fitApp .fitHead .fitPreset>svg:last-of-type {display:none}
+  .fitApp .fitHead .fitHeadBtn,.fitApp .fitHead .fitShare {width:32px}
+  .fitApp .fitSub button {padding-inline:2px}
+}
+@container (min-width:530px) and (max-height:380px) {
+  .rig .rigToolbar {overflow-x:auto;white-space:nowrap;flex-wrap:nowrap;scrollbar-width:none;pointer-events:auto}
+  .rig .rigToolbar .rigBar {display:contents}
+  .rig .rigToolbar .rigSwitch {flex:none;padding:2px}
+  .rig .rigToolbar .rigSwitch button {font-size:12px;padding-inline:6px;min-height:32px}
+  .rig .rigToolbar .rigSwitch button svg {display:none}
+  .rig .rigTools {padding:2px}
+  .rig .rigTools button {width:32px;height:32px}
+  .rig .rigNotes {display:flex;max-width:calc(100% - 220px);align-items:center}
+  .rig .rigNotes .rigActions {min-width:0}
+  .rig .rigNotes .rigRouteJump {white-space:nowrap;flex:none}
+}

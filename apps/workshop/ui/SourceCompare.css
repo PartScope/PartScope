@@ -1,0 +1,101 @@
+.hasComparison .sourceNav .segments{max-width:100%;min-width:0}
+.hasComparison .sourceNav .actions{flex-wrap:wrap}
+.cmpDesk{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;margin:0 24px 15px;gap:10px;container-type:inline-size;container-name:source-compare}
+.cmpDesk select{width:100%;min-width:0;padding:7px 25px 7px 10px;color:var(--ink);font-weight:510;text-overflow:ellipsis;font-size:13px;line-height:1.4}
+.cmpTools,.cmpStep,.cmpPartner,.cmpFinding,.cmpStamp,.cmpBelow p{display:flex;align-items:center;gap:10px}
+.cmpTools,.cmpPartner{min-width:0}
+.cmpStep{gap:3px;flex:none;white-space:nowrap;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cmpStep .iconBtn{background:var(--item);border:1px solid var(--edge);width:31px;height:33px}
+.cmpStep span{min-width:38px;text-align:center}
+.cmpTools .cmpMode,.cmpPartner button{flex:none;white-space:nowrap}
+.cmpTools .cmpMode[aria-pressed=true]{font-size:13px;background:var(--wash);color:var(--t);border-color:var(--activeEdge)}
+.cmpTools select,.cmpPartner select{background-color:var(--item);flex:1;border:1px solid var(--edge);border-radius:8px}
+.cmpFinding{padding:9px 13px;border-radius:8px;font-size:12px;line-height:1.6;background:var(--item);color:var(--amber);align-items:flex-start}
+.cmpFinding>svg{margin-top:2px;flex:none}
+.cmpFinding>div{max-height:6.4em;overflow:auto;overflow-wrap:anywhere}
+.cmpFinding span{font-weight:690;margin-right:12px;color:var(--amber)}
+.cmpFinding>a,.cmpBelow>a,.cmpBelow .external{margin-left:auto;white-space:nowrap;flex:none}
+.cmpFinding .external{color:var(--amber)}
+.cmpPartner{font-size:12px;white-space:nowrap;color:var(--muted)}
+.cmpPartner select{padding-block:5px}
+.cmpGallery{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;flex:1;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:var(--item);gap:2px}
+.cmpGallery.split{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cmpPanel{position:relative;min-width:0;min-height:0;overflow:hidden;display:flex;background:var(--item)}
+.cmpPanel .plane{flex:1;background-color:var(--item);background-image:radial-gradient(#7694a233 .8px,transparent .8px);background-size:16px 16px}
+.cmpPanel .spinRow,.cmpPanel .empty{margin:auto}
+.cmpStamp{position:absolute;top:12px;left:12px;font-size:12px;line-height:1;padding:6px 10px 6px 6px;gap:7px;border-radius:6px;background:#132b3eeb;color:var(--bright);pointer-events:none;box-shadow:0 2px 10px #1424302b}
+.cmpStamp b,.cmpBelow b{font-size:12px;display:inline-grid;place-items:center;min-width:19px;height:19px;font-weight:660;border-radius:4px;background:var(--wash);color:var(--t)}
+.cmpPanel[data-reference=true] .cmpStamp b,.cmpBelow p:first-child b{color:var(--amber);background:var(--light)}
+.cmpBelow{max-height:7em;overflow:auto;display:grid;gap:7px;font-size:12px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+.cmpBelow p{margin:0;align-items:start;gap:7px;min-width:0}
+.cmpBelow:empty{display:none}
+.cmpMeta .note{margin-top:18px}
+.cmpMeta .chunk{overflow-wrap:anywhere}
+.cmpMeta .chunk>h3{font-size:14px;font-weight:625;line-height:1.55;color:var(--bright)}
+.cmpMeta .chunk p{font-size:13px;line-height:1.7;white-space:pre-wrap}
+.cmpMeta .details code{word-break:break-all}
+.workspace .spaceTitle .cmpDrawer{display:none}
+@media(max-width:1410px){.cmpDesk{margin-inline:18px}}
+@media(max-width:1010px){.workspace .spaceTitle .cmpDrawer{display:inline-flex}}
+@container source-compare (max-width:660px){
+ .cmpGallery.split{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
+ .cmpTools .cmpMode{padding-inline:8px;font-size:12px}
+ .cmpTools{gap:6px}
+ .cmpPanel .planeNav{right:7px;bottom:7px;padding:2px}
+ .cmpPanel .planeNav button{width:27px;height:27px}
+ .cmpStamp{left:8px;top:8px;font-size:12px;padding-block:4px}
+ .cmpBelow{max-height:5em}
+}
+@container source-compare (max-width:470px){
+ .cmpTools{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .cmpTools>select{grid-column:1/-1;grid-row:1;padding-block:6px}
+ .cmpTools .cmpMode{height:31px}
+ .cmpStep .iconBtn{height:30px;width:31px}
+ .cmpFinding{padding:7px 8px;gap:7px}
+ .cmpFinding>div{max-height:4.8em}
+ .cmpFinding>svg{display:none}
+ .cmpFinding span{margin-right:7px}
+ .cmpPartner{gap:6px}
+ .cmpPartner select{padding:5px}
+ .cmpBelow p{flex-wrap:wrap;display:block}
+ .cmpBelow b{margin-right:6px}
+ .cmpBelow a{margin-left:4px}
+}
+@media(max-width:740px){
+ .cmpDesk{margin:0 12px 10px;gap:7px}
+ .hasComparison .sourceNav .segments{width:100%;padding:3px}
+ .hasComparison .sourceNav .segments button{font-size:12px;min-height:32px;text-align:center;padding-inline:3px}
+}
+@media(max-width:370px){
+ .hasComparison .sourceNav .segments button{font-size:12px;padding-inline:1px}
+ .hasComparison .sourceNav .segments{padding:2px}
+}
+@media(max-height:660px){
+ .hasComparison{overflow:auto}
+ .cmpDesk{min-height:435px}
+ .cmpBelow{max-height:4em}
+}
+
+.cmpMobile{display:none}
+@container source-compare (max-width:660px){
+ .cmpGallery.split:not([data-pane=both]){grid-template-rows:minmax(0,1fr)}
+ .cmpGallery.split[data-pane=A] .cmpPanel[data-side=B],.cmpGallery.split[data-pane=B] .cmpPanel[data-side=A],
+ .cmpBelow[data-pane=A] .cmpB,.cmpBelow[data-pane=B] .cmpA{display:none}
+ .cmpMobile{display:flex;gap:4px;align-items:center;background:var(--item);border-radius:6px;padding:2px}
+ .cmpMobile button{border-radius:5px;font-size:12px;font-weight:530;min-height:28px;color:var(--t);flex:1}
+ .cmpMobile button[aria-pressed=true]{color:var(--t);background:var(--item);box-shadow:0 1px 3px #0b2a3612;font-weight:630}
+ .cmpDesk:has(.cmpMobile) .cmpFinding>div{max-height:3.2em}
+ .cmpGallery.split[data-pane=both] .cmpStamp{font-size:12px;padding:3px;left:5px;top:5px}
+ .cmpGallery.split[data-pane=both] .cmpPanel .planeNav{bottom:3px;right:3px}
+ .cmpGallery.split[data-pane=both] .cmpPanel .planeNav button{height:22px;width:22px}
+ .cmpGallery.split[data-pane=both] .cmpPanel .planeNav i,.cmpGallery.split[data-pane=both] .cmpPanel .planeNav span,
+ .cmpGallery.split[data-pane=both] .cmpPanel .planeNav button[title="顺时针旋转"]{display:none}
+}
+@media(max-height:730px) and (max-width:660px){
+ .cmpDesk:has(.cmpMobile) .cmpBelow{max-height:3.2em}
+ .cmpDesk:has(.cmpMobile) .cmpFinding>div{max-height:3.2em}
+ .cmpGallery.split{min-height:155px}
+ .cmpGallery.split[data-pane=both]{min-height:315px}
+ .hasComparison:has(.cmpMobile){overflow:auto}
+ .hasComparison:has(.cmpGallery[data-pane=both]) .cmpDesk{min-height:587px}
+}

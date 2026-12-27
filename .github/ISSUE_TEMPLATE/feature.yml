@@ -1,0 +1,28 @@
+name: 功能建议
+description: 提出软件交互、渲染、装配或建模工具改进。
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: "内容公开。请去掉真实联系方式、本机路径、账号、设备序列号和无权公开的附件。"
+  - type: textarea
+    id: field-1
+    attributes:
+      label: "想解决的问题"
+      description: "描述具体情境与当前困难。"
+    validations:
+      required: true
+  - type: textarea
+    id: field-2
+    attributes:
+      label: "建议的行为"
+      description: "怎样验证改进有效？"
+    validations:
+      required: true
+  - type: textarea
+    id: field-3
+    attributes:
+      label: "相关资料"
+      description: "可选的截图、兼容性要求和替代方案。"
+    validations:
+      required: false

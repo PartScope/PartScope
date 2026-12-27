@@ -1,0 +1,94 @@
+import {powerLines} from '@partscope/fit/routing'
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {casePatterns} from '../../../packages/fit/src/route-patterns.js'
+import {solveFlexible} from '@partscope/fit/flex'
+import {Matrix4} from 'three'
+const line={id:'line-a',family:'eps',kind:'wire',from:[-100,0,0],to:[100,0,0],fromAxis:[1,0,0],toAxis:[-1,0,0],radius:3,length:350,lengthMode:'maximum',fromStraight:8,toStraight:8,minBendRadius:18}
+const source={id:'clip',scope:'exact',author:'安装记录',build:'demo',url:'https://example.org/routing',family:'eps',start:10,end:16,layout:'顶置',note:'上梁旁边的弯折',visible:'direct'}
+const cfg={version:1,zones:[{id:'top',at:[0,54,0],size:[48,25,20],owner:'bridge',role:'window',label:'上梁'}],sources:[source],patterns:[{id:'bypass',label:'上梁借道',via:['top'],when:{psuMount:['low']},steps:['先插 EPS'],family:'eps',evidence:['clip']}]}
+const guide=(data=cfg,move=new Map(),hidden=new Set(),mount='low')=>casePatterns(data,{powerMount:{id:mount}},move,hidden)
+const run=(patterns=guide(),obstacles=[],l=line)=>solveFlexible([l],{patterns,obstacles})[0]
+const block={min:[-33,24,-35],max:[33,88,35],label:'盖板'}
+
+test('机箱建议引导对直端点绕梁，仍符合弯折限制，关闭后走直线',()=>{
+ const {path,report}=run()
+ assert.equal(report.advice.used,true)
+ assert.ok(path.getPoint(.5).y>41)
+ assert.ok(report.tightestRadius>=line.minBendRadius)
+ assert.ok(report.length<=line.length)
+ const basic=run([])
+ assert.equal(basic.report.length,200)
+ assert.equal(basic.report.advice,undefined)
+})
+test('翻转、拆除、换电源架都按实际布局重建借道区域',()=>{
+ const rotated=run(guide(cfg,new Map([['bridge',new Matrix4().makeRotationX(Math.PI)]])))
+ assert.equal(rotated.report.advice.used,true);assert.ok(rotated.path.getPoint(.5).y< -41)
+ for(const plan of [guide(cfg,new Map(),new Set(['bridge'])),guide(cfg,new Map(),new Set(),'high')]){
+   const r=run(plan)
+   assert.equal(r.report.advice.used,false);assert.ok(r.report.advice.reason)
+   assert.equal(r.report.length,200)
+ }
+})
+test('建议不能挖通实壁，不能放宽线长或把半径不足的孔认作已借道',()=>{
+ const r=run(guide(),[block])
+ assert.equal(r.report.advice.used,false);assert.match(r.report.advice.reason,/盖板/)
+ assert.equal(r.report.length,200)
+ const short=run(guide(),[],{...line,length:207})
+ assert.equal(short.report.advice.used,false);assert.ok(short.report.length<=207)
+ const no=run(guide(),[],{...line,length:112})
+ assert.equal(no.report.ok,false);assert.equal(no.path,undefined);assert.match(no.report.reason,/长度/)
+ const fat=run(guide(),[],{...line,radius:11})
+ assert.equal(fat.report.advice.used,false);assert.match(fat.report.advice.reason,/外径/)
+})
+test('最终圆角轨迹须按顺序经过所有区域，缺失来源与异种线路不能套用',()=>{
+ const two=structuredClone(cfg)
+ two.zones=[-65,65].map((x,i)=>({...cfg.zones[0],id:'z'+i,at:[x,0,0],size:[16,14,14]}))
+ two.patterns[0].via=['z0','z1']
+ assert.equal(run(guide(two)).report.advice.used,true)
+ two.patterns[0].via.reverse()
+ assert.equal(run(guide(two),[],{...line,length:207}).report.advice.used,false)
+ assert.equal(run(guide({...cfg,sources:[]})).report.advice,undefined)
+ assert.equal(run(guide({...cfg,sources:[{...source,url:'javascript:alert(1)'}]})).report.advice,undefined)
+ assert.equal(run(guide(),[],{...line,family:'gpu'}).report.advice,undefined)
+})
+test('多个镜头按实装去重，辅助线束只显示推定，插座不足不能静默丢掉风扇',()=>{
+ for(const [family,build,grade] of [['eps','demo','同版可见段'],['eps','second','同版多例'],['harness','second','线种推定']]){
+  const p=structuredClone(cfg)
+  p.sources[0].family=family
+  p.sources.push({...source,id:'clip2',family,build})
+  p.patterns[0].evidence.push('clip2')
+  assert.equal(run(guide(p)).report.advice.grade,grade)
+ }
+ const missing={kind:'wire',id:'PWM 2',unavailable:'没有空闲风扇插座'}
+ const [one,two]=solveFlexible([line,missing],{patterns:guide()})
+ assert.ok(one.report.ok);assert.equal(two.report.ok,false);assert.equal(two.report.kind,'wire')
+ assert.equal(two.report.reason,missing.unavailable)
+})
+test('保留另一根管线通行，不因采纳建议制造冲突',()=>{
+ const multi=[line,{...line,id:'ac',family:'ac',minBendRadius:22,length:200,radius:10,from:[-100,54,0],to:[100,54,0],lengthMode:'fixed'}]
+ const out=solveFlexible(multi,{patterns:guide()})
+ assert.equal(out[0].report.advice.used,false)
+ assert.ok(out.every(o=>o.report.ok&&o.report.separation>=.6))
+})
+test('双 8 针转接、缺失的 EPS 和硬盘线束保留为待核，不画虚假的端到端路径',()=>{
+ const result={v:{board:{eps:1},psu:{gpu16Ports:2}},fit:{case:{gpuFeed:{distance:20.3}},gpuCable:{demand:1,ports:2},storage:{units:[{position:'case/drive1'},{position:'M2_1',m2:{}}]}}}
+ const lines=powerLines(result,{plan:{gpu:[{}],psu:[{}],board:[{}]},hidden:new Set()},{},{})
+ assert.deepEqual(lines.map(l=>l.family),['gpu','eps','storage'])
+ assert.ok(lines[0].unavailable.includes('20.3 mm'))
+ assert.ok(lines[2].unavailable.includes('1 块'))
+ for(const row of solveFlexible(lines)){
+    assert.equal(row.report.unassessed,true)
+    assert.equal(row.report.ok,false)
+    assert.equal(row.path,undefined)
+ }
+})
+test('后架无名称时采用默认位置，镜像或退化变换不可伪装成新走线区域',()=>{
+ const local=structuredClone(cfg)
+ local.patterns[0].when={rearMount:['default']}
+ const active=(pose,transforms=new Map())=>casePatterns(local,pose,transforms,new Set()).filter(p=>!p.inactive)
+ assert.equal(active({}).length,1)
+ assert.equal(active({rear:{id:'upper'}}).length,0)
+ assert.equal(active({},new Map([['bridge',new Matrix4().makeScale(0,1,1)]])).length,0)
+ assert.equal(active({},new Map([['bridge',new Matrix4().makeScale(-1,1,1)]])).length,0)
+})

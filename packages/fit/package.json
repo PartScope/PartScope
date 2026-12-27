@@ -1,0 +1,38 @@
+{
+  "name": "@partscope/fit",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./conductors": "./src/conductors.js",
+    "./fasteners": "./src/fasteners.js",
+    "./pcie": "./src/pcie.js",
+    "./expansion-pose": "./src/expansion-pose.js",
+    "./expansion": "./src/expansion.js",
+    "./optical": "./src/optical.js",
+    "./finishes": "./src/finishes.js",
+    "./demos": "./src/demos.js",
+    "./inventory": "./src/inventory.js",
+    "./selection": "./src/selection.js",
+    "./cpu-seat": "./src/cpu-seat.js",
+    "./installed-ports": "./src/installed-ports.js",
+    "./loom-ties": "./src/loom-ties.js",
+    "./retainers": "./src/retainers.js",
+    "./routing": "./src/routing.js",
+    "./flex": "./src/flex.js",
+    "./recipe-loop": "./src/recipe-loop.js",
+    "./mount-pattern": "./src/mount-pattern.js",
+    "./liquid": "./src/liquid.js",
+    "./cooling-fans": "./src/cooling-fans.js",
+    "./cooling": "./src/cooling.js",
+    "./storage": "./src/storage.js",
+    "./fan-bank": "./src/fan-bank.js",
+    "./case-fit": "./src/case-fit.js",
+    "./riser": "./src/riser.js",
+    "./side-stack": "./src/side-stack.js",
+    "./placement": "./src/placement.js"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  }
+}

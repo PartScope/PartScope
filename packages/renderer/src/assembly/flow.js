@@ -1,0 +1,347 @@
+import { fanTap } from './fan-tap.js'
+import { routePlanner } from './route-planner.js'
+import { renderRetainers } from './retainers.js'
+import * as T from 'three'
+import { conductorPaths, loomMesh, powerHousing, inlineHousing, signalHousing } from './harness.js'
+import { powerLines, routingSpace, waterLines } from '@partscope/fit/routing'
+import { shafts } from '@partscope/fit/cooling'
+const V = (a = [0, 0, 0]) => new T.Vector3(...a)
+const frame = (p, q) => new T.Matrix4().makeRotationFromQuaternion(q).setPosition(p)
+const rotScale = 1.38
+
+// Hold a component at the measured shaft, not its bounding-box centre.
+// The rotor is a child of the pivot, so a subsequent remount can still
+// reposition the entire stack, including its motor and the stationary grid.
+// Early GLBs specify a shaft in drawing coordinates (top-left in mm).
+// Procedural parts store the pivot in their own parent's coordinates.
+// Never estimate a hub from the extents of an odd number of blades.
+export function mountAxes(info, parts) {
+  const rotors = shafts(info)
+  const used = new Set(rotors.flatMap((r) => r.ids.map((id) => id.toLowerCase())))
+  const { width, height } = info?.dimensions || {}
+  if (Number.isFinite(width) && Number.isFinite(height) && Array.isArray(info.spin))
+    for (const id of info.spin) {
+      if (typeof id !== 'string' || used.has(id.toLowerCase())) continue
+      const xy = info.shafts?.[id]
+      if (!Array.isArray(xy) || xy.length !== 2 || !xy.every(Number.isFinite)) continue
+      used.add(id.toLowerCase())
+      rotors.push({
+        ids: [id],
+        center: [xy[0] - width / 2, height / 2 - xy[1], 0],
+        axis: [0, 0, 1],
+        sign: parts.get(id.toLowerCase())?.userData.partscopeSpinSign,
+      })
+    }
+  for (const [id, part] of parts) {
+    const spin = part.userData.spin
+    if (
+      !part.parent ||
+      used.has(id) ||
+      !spin ||
+      ![spin.x, spin.y, spin.dir].every(Number.isFinite) ||
+      Math.abs(spin.dir) !== 1
+    )
+      continue
+    const parent = part.parent.matrixWorld
+    rotors.push({
+      ids: [id],
+      center: new T.Vector3(spin.x, spin.y, 0).applyMatrix4(parent).toArray(),
+      axis: new T.Vector3(0, 0, 1).transformDirection(parent).toArray(),
+      sign: spin.dir,
+    })
+    used.add(id)
+  }
+  return rotors
+}
+export function bindShafts(info, parts, group) {
+  group.updateMatrixWorld(true)
+  const rotors = mountAxes(info, parts)
+  if (!rotors.length) return false
+  for (const [i, shaft] of rotors.entries())
+    for (const id of shaft.ids) {
+      const part = parts.get(id.toLowerCase()),
+        parent = part?.parent
+      if (!parent) continue
+      const origin = V(shaft.center).applyMatrix4(parent.matrixWorld.clone().invert())
+      const pivot = new T.Group()
+      pivot.name = 'mount.' + id
+      pivot.position.copy(origin)
+      parent.add(pivot)
+      pivot.updateMatrixWorld(true)
+      pivot.attach(part)
+      const axis = V(shaft.axis).transformDirection(parent.matrixWorld.clone().invert())
+      pivot.userData.mountedRotor = {
+        axis: axis.toArray(),
+        rate: rotScale * (shaft.sign === 1 ? 1 : -1) * Math.min(3, (shaft.rpm || 2000) / 2000),
+        key: i,
+      }
+      parts.set(id.toLowerCase(), pivot)
+    }
+  return true
+}
+
+export function motorSet(root, rotors, rpmOffset = 0) {
+  const groups = new Set()
+  root.traverseVisible((node) => {
+    const motion = node.userData.mountedRotor
+    if (!motion) return
+    groups.add(motion.key)
+    rotors.push({
+      node,
+      axis: V(motion.axis),
+      rate: motion.rate + (Math.sign(motion.rate) * rotScale * rpmOffset) / 2000,
+      base: node.quaternion.clone(),
+    })
+  })
+  return groups.size
+}
+export function visibleBounds(group) {
+  const box = new T.Box3(),
+    part = new T.Box3()
+  group.updateMatrixWorld(true)
+  group.traverseVisible((node) => {
+    if (!node.isMesh) return
+    const g = node.isInstancedMesh ? node : node.geometry
+    if (!g.boundingBox) g.computeBoundingBox()
+    if (g.boundingBox) box.union(part.copy(g.boundingBox).applyMatrix4(node.matrixWorld))
+  })
+  return box
+}
+
+// A woven textile normal map is tiled at constant physical scale. No
+// photographed highlights. One small shared texture per installed pair.
+function braid() {
+  const n = 64,
+    texels = new Uint8Array(n * n * 4)
+  const height = (u, v) =>
+    Math.cos(((u + v) * Math.PI) / 8) * 0.47 +
+    Math.sin(((u - v) * Math.PI) / 8) * 0.54 +
+    Math.cos(((v - u) * Math.PI) / 2) * 0.09
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const dx = height(x - 1, y) - height(x + 1, y),
+        dy = height(x, y - 1) - height(x, y + 1)
+      const s = 127 / Math.hypot(dx, dy, 1)
+      texels.set([128 + dx * s, 128 + dy * s, 128 + s, 255], 4 * (y * n + x))
+    }
+  const map = new T.DataTexture(texels, n, n)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.anisotropy = 4
+  map.needsUpdate = true
+  return map
+}
+export function installLoop(asset, wrap, loop, pose, undo, datum) {
+  wrap.updateMatrixWorld(true)
+  const body = frame(wrap.position, wrap.quaternion).multiply(
+    new T.Matrix4().makeTranslation(...datum.map((x) => -x)),
+  )
+  const dest = new T.Matrix4().makeBasis(...pose.axes.map((v) => V(v))).setPosition(...pose.at)
+  const move = dest
+    .multiply(new T.Matrix4().makeTranslation(...loop.at.map((x) => -x)))
+    .multiply(body.clone().invert())
+  const fanMove = pose.fanGap
+    ? new T.Matrix4().makeTranslation(...pose.into.map((x) => pose.fanGap * x)).multiply(move)
+    : move
+  const bank = new Set()
+  if (pose.fanGap)
+    for (const f of loop.fans || []) {
+      for (const id of [f.frame, f.rotor, f.guard, f.screws, ...(f.extra || [])].flat().filter(Boolean)) {
+        const part = asset.parts.get(id.toLowerCase())
+        if (!part) continue
+        bank.add(part)
+        // Some recipes group all fan frames under one remote node.
+        part.traverseAncestors((p) => bank.add(p))
+      }
+    }
+  const remote = new Set(loop.parts.map((id) => asset.parts.get(id.toLowerCase())).filter(Boolean))
+  for (const node of remote) {
+    let skip = false
+    node.traverseAncestors((o) => {
+      if (remote.has(o)) skip = true
+    })
+    if (!node.parent || skip) continue
+    undo.push({ node, base: node.matrix.clone() })
+    node.matrix
+      .copy(node.parent.matrixWorld)
+      .invert()
+      .multiply(bank.has(node) ? fanMove : move)
+      .multiply(node.matrixWorld)
+    node.matrix.decompose(node.position, node.quaternion, node.scale)
+    node.matrixWorldNeedsUpdate = true
+  }
+}
+
+// Start pathfinding as soon as placement data is decoded. The rendering
+// thread is free to compile materials and present the solid parts meanwhile.
+export function loom() {
+  const planner = routePlanner()
+  function assemble(
+    { result, layout, assets, config, hide, world, aux, pump, gpuPump, clones },
+    prepare = false,
+  ) {
+    const hoses = [
+      ...(pump ? waterLines(result, layout, config) : []),
+      ...(gpuPump ? waterLines(result, layout, config, 'gpu') : []),
+    ]
+    const cables = powerLines(result, layout, assets, config)
+    const lines = [...hoses, ...cables]
+    if (!lines.length) return {}
+    const space = routingSpace(result, layout, assets)
+    const data = planner.get(lines, space, prepare)
+    if (prepare || data?.pending) return data
+    const { solved, retainers } = data
+    const tubing = new T.Group(),
+      cardLines = new T.Group(),
+      wiring = new T.Group(),
+      wires = new T.Group()
+    tubing.name = 'installed-hoses'
+    wires.name = 'installed-wires'
+    const resultRows = []
+    let strain, nylon, black, insulation
+    function material(wire) {
+      if (wire)
+        return (nylon ??= new T.MeshStandardMaterial({
+          color: 0x24252a,
+          roughness: 0.68,
+          metalness: 0.02,
+          normalMap: braid(),
+          normalScale: new T.Vector2(0.42, 0.42),
+        }))
+      return (black ??= new T.MeshStandardMaterial({
+        color: 0x29292d,
+        roughness: 0.73,
+        metalness: 0.07,
+        normalMap: braid(),
+        normalScale: new T.Vector2(0.48, 0.48),
+      }))
+    }
+    const sharedPlugs = new Set()
+    for (const [i, h] of lines.entries()) {
+      const { path, report } = solved[i]
+      const wire = h.kind === 'wire'
+      const row = wire
+        ? {
+            ...report,
+            ties: retainers.byLine[i].map(({ id, owner, at, label, names, style, channel }) => ({
+              id,
+              owner,
+              at,
+              label,
+              names,
+              style,
+              channel,
+            })),
+            available: h.budget,
+            overall: h.overall,
+            leadSource: h.source,
+            datumGrade: h.datumGrade,
+            nativeLength: h.nativeLength,
+            slack: h.budget ? report.slack : null,
+            lengthLimit: h.budget,
+          }
+        : report
+      resultRows.push(row)
+      if (!path || (wire && (config.hideWires || hide.has(h.owner)))) continue
+      if (h.terminal) {
+        // The original stowed connector is hidden. Borrow its materials and
+        // meshes for the fitted terminal, outside the disposable tube group.
+        const plug = assets.chassis?.parts.get(h.terminal.id.toLowerCase())
+        if (plug) {
+          plug.updateWorldMatrix(true, false)
+          const copy = plug.clone(true)
+          const local = world.matrixWorld.clone().invert().multiply(plug.matrixWorld)
+          copy.matrix.fromArray(h.terminal.matrix).multiply(local)
+          copy.matrix.decompose(copy.position, copy.quaternion, copy.scale)
+          copy.visible = true
+          copy.traverse((node) => {
+            if (node.isInstancedMesh) clones.push(node)
+          })
+          wiring.add(copy)
+        }
+      }
+      const tracks = wire && h.cores && conductorPaths(path, h)
+      const geo = tracks
+        ? loomMesh(tracks)
+        : new T.TubeGeometry(
+            path,
+            Math.min(600, Math.max(88, Math.ceil(path.length / (wire ? 1.5 : 2)))),
+            h.radius,
+            wire ? 14 : 20,
+            false,
+          )
+      const uv = geo.attributes.uv,
+        period = wire ? 2 : 3
+      for (let k = 0; uv && k < uv.count; k++)
+        uv.setXY(
+          k,
+          (uv.getX(k) * path.length) / period,
+          uv.getY(k) * Math.round((Math.PI * 2 * h.radius) / period),
+        )
+      if (tracks) {
+        insulation ??= new T.MeshStandardMaterial({ color: 0x2c2c30, roughness: 0.48, metalness: 0.025 })
+        row.cores = tracks.length
+        const lengths = tracks.map((t) =>
+          t.points.reduce((s, p, i) => (i ? s + p.distanceTo(t.points[i - 1]) : 0), 0),
+        )
+        row.longest ??= Math.round(Math.max(...lengths) * 10) / 10
+      }
+      const line = new T.Mesh(geo, tracks ? insulation : material(wire))
+      line.name = h.id
+      line.castShadow = line.receiveShadow = true
+      const parent = wire ? wires : h.kind === 'gpu-hose' ? cardLines : tubing
+      parent.add(line)
+      if (h.module && Number.isInteger(report.exitIndex)) {
+        strain ??= new T.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.53, metalness: 0.02 })
+        parent.add(fanTap(h.module, report.exitIndex, strain))
+      }
+      if (report.joint) {
+        strain ??= new T.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.56, metalness: 0.025 })
+        parent.add(inlineHousing(report.joint, strain))
+      }
+      if (h.boot) {
+        strain ??= new T.MeshStandardMaterial({ color: 0x191a1c, roughness: 0.62, metalness: 0.03 })
+        parent.add(signalHousing(h.boot, 'boot', h.radius, strain))
+      }
+      const fittings = [...(h.plugs || [])]
+      if (h.commonPlug && !sharedPlugs.has(h.commonPlug.id)) {
+        sharedPlugs.add(h.commonPlug.id)
+        fittings.push(h.commonPlug)
+      }
+      for (const p of fittings) {
+        if (tracks) {
+          strain ??= new T.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.53, metalness: 0.02 })
+          parent.add(powerHousing(p, p === h.commonPlug ? 24 : h.cores, strain))
+          continue
+        }
+        strain ??= new T.MeshStandardMaterial({ color: 0x191a1c, roughness: 0.62, metalness: 0.03 })
+        parent.add(signalHousing(p, h.family, h.radius, strain))
+      }
+    }
+    for (const [parent, bundle] of [
+      [pump, tubing],
+      [gpuPump, cardLines],
+    ]) {
+      if (!parent || !bundle.children.length) continue
+      parent.updateMatrix()
+      parent.matrix.clone().invert().decompose(bundle.position, bundle.quaternion, bundle.scale)
+      parent.add(bundle)
+      aux.push(bundle)
+    }
+    if (wires.children.length) {
+      const fitted = retainers.bands.filter(
+        (b) => !hide.has(b.owner) && b.lines.every((i) => !hide.has(lines[i].owner) && solved[i].path),
+      )
+      if (fitted.length && !config.hideWires) renderRetainers(fitted, wires)
+      wiring.add(wires)
+      world.add(wiring)
+      aux.push(wires)
+    }
+    return { hoses: resultRows.slice(0, hoses.length), wires: resultRows.slice(hoses.length), holder: wiring }
+  }
+  assemble.prepare = (input) => assemble(input, true)
+  assemble.dispose = planner.dispose
+  return assemble
+}

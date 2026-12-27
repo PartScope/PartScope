@@ -1,0 +1,9 @@
+{
+  "id": "lga4710-2",
+  "version": "1.0.0",
+  "title": "LGA4710-2 / E2 · 4710 触点与绝缘底座 · TE 2397198",
+  "params": {
+    "kind": "lga",
+    "format": "LGA4710-2"
+  }
+}

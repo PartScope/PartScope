@@ -1,0 +1,36 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import { fileURLToPath } from 'node:url'
+const file = (value: string) => fileURLToPath(new URL(value, import.meta.url))
+export default defineConfig(({ mode }) => {
+  const studio = mode === 'studio'
+  const proxy = Object.fromEntries(
+    ['/api', '/models', '/world', '/thumb', '/manual', '/preview'].map((route) => [
+      route,
+      {
+        target: 'http://127.0.0.1:5241',
+        changeOrigin: true,
+        configure: (server: any) =>
+          server.on('proxyReq', (req: any) => {
+            if (req.getHeader('origin')) req.setHeader('origin', 'http://127.0.0.1:5241')
+          }),
+      },
+    ]),
+  )
+  return {
+    base: './',
+    plugins: [react()],
+    worker: { format: 'es' },
+    resolve: {
+      dedupe: ['react', 'react-dom', 'three', 'lucide-react'],
+      alias: { '@partscope/workshop': studio ? file('../workshop/ui/Embedded.jsx') : file('src/noDesk.jsx') },
+    },
+    server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
+    build: {
+      outDir: studio ? 'dist' : 'dist-public',
+      chunkSizeWarningLimit: 1800,
+      target: 'es2022',
+      sourcemap: false,
+    },
+  }
+})

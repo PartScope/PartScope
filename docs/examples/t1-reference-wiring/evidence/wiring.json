@@ -1,0 +1,400 @@
+{
+  "videos": [
+    {
+      "id": "wait-ref20",
+      "url": "https://www.bilibili.com/video/BV1Lh4y1A7dA/",
+      "author": "瓦特Wait",
+      "build": "wait-z690i-sf600-4070fe",
+      "scope": "series",
+      "shots": [
+        {
+          "id": "wait-open",
+          "start": 115,
+          "end": 116,
+          "layout": "T1 V2.0 REF 直插，Z690I UNIFY，开顶、侧架未装，机身平放",
+          "family": "other",
+          "visible": "context",
+          "note": "01:55 主板随下压散热器落入框内，底侧可见直插长槽。主板背面被冲孔板遮住，不能确认背线。"
+        },
+        {
+          "id": "wait-pwm-top",
+          "start": 122,
+          "end": 123,
+          "layout": "T1 V2.0 REF，SI-100 换 T30，SF600 已挂，开顶斜俯视",
+          "family": "pwm",
+          "visible": "partial",
+          "note": "02:02 风扇边角引出的编织线跨过散热鳍片顶缘，至主板上缘小插头。风扇旁另有短接头悬空，未见最终收束和串接关系。"
+        },
+        {
+          "id": "wait-ac",
+          "start": 134,
+          "end": 135,
+          "layout": "T1 V2.0 REF，开盖，正看主板，SF600 实面朝观察侧，显卡未装",
+          "family": "ac",
+          "visible": "partial",
+          "note": "02:14 电源上方可见弯头已接，粗线沿电源顶缘向机头侧延伸。02:02 此处还是空座。未见中途如何折返至后框。"
+        },
+        {
+          "id": "wait-dc",
+          "start": 134,
+          "end": 135,
+          "layout": "T1 V2.0 REF，SF600 实面朝侧架，模组口朝下，显卡未装，正侧视",
+          "family": "harness",
+          "visible": "direct",
+          "note": "02:14 多根黑线从 SFX 底侧模组端向下，在侧纵梁内侧作宽 U 形再上返至主板靠电源的一边。另有一束穿透明理线梳，暂从前下伸出。无法逐根区分 EPS 和 24 针，弯底为装显卡前的临时姿态。"
+        },
+        {
+          "id": "wait-switch",
+          "start": 134,
+          "end": 135,
+          "layout": "T1 V2.0 REF，正侧视，前板在右，未装显卡",
+          "family": "other",
+          "visible": "partial",
+          "note": "02:14 从前框开关小板向机内伸出的细线在电源靠前下角附近向下，进入下纵梁内侧。下段被梁和线束遮挡，未见板端。"
+        },
+        {
+          "id": "wait-gpu-empty",
+          "start": 142,
+          "end": 143,
+          "layout": "T1 V2.0 REF，4070 FE 入箱前，正侧视",
+          "family": "gpu",
+          "visible": "context",
+          "note": "02:22 正面可辨 RTX 4070 侧边供电口仍空，前框小板细线在机头可见。"
+        },
+        {
+          "id": "wait-fan-rack",
+          "start": 155,
+          "end": 156,
+          "layout": "T1 V2.0 REF，4070 FE 已入箱，侧架尚在手中，朝观察者展示风扇",
+          "family": "pwm",
+          "visible": "partial",
+          "note": "02:35 独立侧架上只看到一把扇，编织线由扇框边缘出，尚未看清板端。02:47 侧架装好后并排可见的是下压散热器原位扇和侧架扇，不能据此当成双扇冷排。"
+        },
+        {
+          "id": "wait-gpu-leave",
+          "start": 162,
+          "end": 163,
+          "layout": "T1 V2.0 REF，4070 FE，侧架就位，未合网板，侧口近景",
+          "family": "gpu",
+          "visible": "direct",
+          "note": "02:42 供电插头已入显卡，黑色线束从侧口出，位于独立下纵梁下方，向前下方转。未见插头内部及直出长度。"
+        },
+        {
+          "id": "wait-rear",
+          "start": 180,
+          "end": 181,
+          "layout": "T1 V2.0 REF，机尾斜视，显卡直插，侧架复装",
+          "family": "ac",
+          "visible": "context",
+          "note": "03:00 后架交流入口在下，与 P9 方向相符。内侧电缆被后架及风扇遮挡。"
+        },
+        {
+          "id": "wait-gpu-return",
+          "start": 191,
+          "end": 192,
+          "layout": "T1 V2.0 REF，4070 FE，底板已装，侧网扣合前，机头在右",
+          "family": "gpu",
+          "visible": "direct",
+          "note": "03:11 同一根供电束从显卡外侧靠下沿向机头方向贴近底板边缘延伸。侧网正在就位，看不清前端转入电源的部分，无法判定最终受压。"
+        }
+      ]
+    },
+    {
+      "id": "itxlab-ref20",
+      "url": "https://www.bilibili.com/video/BV1ht4y1w7qj/",
+      "author": "ITXLAB",
+      "build": "itxlab-c8i-spx750-3080ti",
+      "scope": "series",
+      "shots": [
+        {
+          "id": "itxlab-sfx",
+          "start": 433,
+          "end": 434,
+          "layout": "T1 2.0 REF 直插，5800X、C8I、SPX750，台面展示",
+          "family": "other",
+          "visible": "context",
+          "note": "07:13 独立展示海韵 SFX，尚未固定。适用于辨认电源，不能确定装机朝向。"
+        },
+        {
+          "id": "itxlab-tray",
+          "start": 468,
+          "end": 469,
+          "layout": "T1 2.0 REF，直插骨架，主板、电源未落位，斜俯视",
+          "family": "other",
+          "visible": "context",
+          "note": "07:48 开放机架可见支撑主板一侧的网板，电源和主板在桌上。未显示板后走线窗或夹层内穿线。"
+        },
+        {
+          "id": "itxlab-dimm",
+          "start": 550,
+          "end": 551,
+          "layout": "T1 2.0 REF，侧方开盖，塔式散热，双白色内存，SFX 在旁",
+          "family": "harness",
+          "visible": "hidden",
+          "note": "09:10 手在内存与电源之间操作，挡住插头和目标插座。不能按位置把线判给 24 针或 CPU。"
+        },
+        {
+          "id": "itxlab-dimm-loom",
+          "start": 557,
+          "end": 558,
+          "layout": "T1 2.0 REF，机身翻转，SFX 在画面左侧，斜看内存边缘",
+          "family": "harness",
+          "visible": "partial",
+          "note": "09:17 黑色线束沿白色内存外侧集中，在侧扇与电源内侧局部可见。两端均不可追踪。"
+        },
+        {
+          "id": "itxlab-gpu-leave",
+          "start": 562,
+          "end": 563,
+          "layout": "T1 2.0 REF，3080 Ti FE，机尾在左，机头在右，侧架单扇已上，侧网未扣",
+          "family": "gpu",
+          "visible": "direct",
+          "note": "09:22 可见卡边供电口接黑线，线束从独立下纵梁下方朝前下方散开。前端转角及电源接口没有同时入镜。"
+        },
+        {
+          "id": "itxlab-gpu-return",
+          "start": 566,
+          "end": 567,
+          "layout": "T1 2.0 REF，3080 Ti FE 直插，开侧，机头在右",
+          "family": "gpu",
+          "visible": "direct",
+          "note": "09:26 可见卡外供电束沿下缘向机头，近卡头弧形上返。线束进入机内后被挡，未见电源端以及合盖后的挤压情况。"
+        },
+        {
+          "id": "itxlab-cross",
+          "start": 566,
+          "end": 567,
+          "layout": "T1 2.0 REF，侧架闭合，塔式散热器在左，电源在右",
+          "family": "harness",
+          "visible": "partial",
+          "note": "09:26 另有一根较圆滑的线从塔散下缘横穿梁内，起止点被遮挡。不能因其较粗就认定为交流线。"
+        },
+        {
+          "id": "itxlab-back",
+          "start": 595,
+          "end": 596,
+          "layout": "T1 2.0 REF，从后方看装有两把小扇的后架及网板",
+          "family": "other",
+          "visible": "hidden",
+          "note": "09:55 网板挡住板背，未见线束穿过网板或在板后横走，不能据此认定有或没有板后走线。"
+        },
+        {
+          "id": "itxlab-rear-fans",
+          "start": 610,
+          "end": 611,
+          "layout": "T1 2.0 REF，双小扇后架移到桌面，后方斜视",
+          "family": "harness",
+          "visible": "partial",
+          "note": "10:10 小扇红黄黑尾线和白色线头在桌面可见，未接线。无清晰针脚与板端，不判断调速制式或安装后的朝向。"
+        }
+      ]
+    },
+    {
+      "id": "meng-ref-5080",
+      "url": "https://www.bilibili.com/video/BV1Ux3C6eEfQ/",
+      "author": "很哇塞的萌汉子",
+      "build": "meng-revolt-inspire5080",
+      "scope": "series",
+      "shots": [
+        {
+          "id": "meng-dc-panel",
+          "start": 206,
+          "end": 207,
+          "layout": "T1 Reference 直插，具体修订未辨，Phanteks Revolt SFX 手持，模组面近景",
+          "family": "other",
+          "visible": "context",
+          "note": "03:26 可辨 CPU/PCIe、Motherboard 成对口及显卡专用口分区。仅作后续端面辨认，手持方向不代表安装方向。"
+        },
+        {
+          "id": "meng-tray",
+          "start": 246,
+          "end": 247,
+          "layout": "T1 Reference，主板支撑网板一侧朝上，装螺钉",
+          "family": "other",
+          "visible": "hidden",
+          "note": "04:06 从外侧能看见网板和固定螺钉。看不清 PCB 与网板之间是否有线，也未见整束电源线穿越该面。"
+        },
+        {
+          "id": "meng-loom-in",
+          "start": 248,
+          "end": 249,
+          "layout": "T1 Reference，平放，塔式散热，侧架未装，显卡未装",
+          "family": "harness",
+          "visible": "partial",
+          "note": "04:08 手把黑色并线送向塔散和内存一侧，接头被遮住。无法逐线辨认。"
+        },
+        {
+          "id": "meng-eps-edge",
+          "start": 250,
+          "end": 251,
+          "layout": "T1 Reference，俯看主板上缘，双塔风冷、双内存，侧架未装",
+          "family": "eps",
+          "visible": "partial",
+          "note": "04:10 在塔散和主板供电散热片旁的上缘按压一组约八芯平行黑线，位置和束宽符合 CPU 供电。看不清座上字样和电源端，EPS 归类为推断，只支持主板端局部。"
+        },
+        {
+          "id": "meng-psu-loop",
+          "start": 254,
+          "end": 255,
+          "layout": "T1 Reference，平放，后框在左，Revolt SFX 实面朝观察侧，显卡未装",
+          "family": "harness",
+          "visible": "direct",
+          "note": "04:14 多根黑线从朝向显卡舱的模组面出，朝网板内侧收拢，在电源下方扎束后呈 U 形回到内存旁。可见扎束，不能确认扎在机箱上。"
+        },
+        {
+          "id": "meng-atx-pair",
+          "start": 254,
+          "end": 255,
+          "layout": "T1 Reference，开侧，SFX 模组面可见，主板靠内存一侧在旁",
+          "family": "atx",
+          "visible": "partial",
+          "note": "04:14 两组较宽模组口位置与 03:26 Motherboard 区一致，出线并入下方回弯束，近内存边被遮挡。主板端针位及各股连续性未确认。"
+        },
+        {
+          "id": "meng-switch",
+          "start": 254,
+          "end": 255,
+          "layout": "T1 Reference，平放，机头在右，主板和电源已装",
+          "family": "other",
+          "visible": "partial",
+          "note": "04:14 前框小板附近一股细线沿电源机头一侧向下并入束线区，细线去向未见全程。不能据此识别主板接口。"
+        },
+        {
+          "id": "meng-beam",
+          "start": 255,
+          "end": 256,
+          "layout": "T1 Reference，侧网未合，双塔、SFX 已装，无显卡",
+          "family": "other",
+          "visible": "context",
+          "note": "04:15 黑色纵梁跨过已扎束的线回弯区。装梁动作可以确认，梁下净距及压线与否不能从画面读数。"
+        },
+        {
+          "id": "meng-ac-entry",
+          "start": 270,
+          "end": 271,
+          "layout": "T1 Reference，机身翻转，后框近景，显卡未装",
+          "family": "ac",
+          "visible": "partial",
+          "note": "04:30 将粗交流延长线拉过后架入口附近，机身方向有翻转。只能确认后端进线，不能按屏幕上下直接判后架版本。"
+        },
+        {
+          "id": "meng-ac-run",
+          "start": 285,
+          "end": 286,
+          "layout": "T1 Reference，翻转，后架交流入口靠显卡槽一侧，开侧斜俯视",
+          "family": "ac",
+          "visible": "partial",
+          "note": "04:45 交流入口已就位，可见粗线沿显卡舱一侧的纵梁内缘朝前，经过塔散下缘附近。线至电源前半程被遮住。"
+        },
+        {
+          "id": "meng-gpu-box",
+          "start": 292,
+          "end": 293,
+          "layout": "T1 Reference，桌上展示显卡包装",
+          "family": "gpu",
+          "visible": "context",
+          "note": "04:52 可辨 MSI INSPIRE 3X OC 5080 包装，属非公版。外接面板或拓展件的实际厚度未确认。"
+        },
+        {
+          "id": "meng-gpu-empty",
+          "start": 325,
+          "end": 326,
+          "layout": "T1 Reference，微星 5080 直插，锁后挡片，侧架未上",
+          "family": "gpu",
+          "visible": "context",
+          "note": "05:25 侧边供电口尚空，便于定位下一镜插头。"
+        },
+        {
+          "id": "meng-gpu-fold",
+          "start": 329,
+          "end": 330,
+          "layout": "T1 Reference，微星 5080 侧口近景，Revolt SFX 在后，侧架尚未就位",
+          "family": "gpu",
+          "visible": "direct",
+          "note": "05:29 线束从显卡插头出即向背板一侧回折，穿入显卡与上方主舱之间。只确认出线方向，不能量直出长度、判断插合质量或认定该弯折可复用。"
+        },
+        {
+          "id": "meng-fan-loose",
+          "start": 356,
+          "end": 357,
+          "layout": "T1 Reference，T30 与侧架在机外，扇框近景",
+          "family": "pwm",
+          "visible": "partial",
+          "note": "05:56 扇框边缘有短编织尾线和自由接头，未见主板端，不能判定安装后的走向及串联方式。"
+        },
+        {
+          "id": "meng-rack-on",
+          "start": 364,
+          "end": 365,
+          "layout": "T1 Reference，微星 5080 就位，侧架向机身落下",
+          "family": "other",
+          "visible": "context",
+          "note": "06:04 装有侧扇的支架在显卡侧口上方就位。线束在支架里侧，压线情况不可读。"
+        },
+        {
+          "id": "meng-gpu-after",
+          "start": 372,
+          "end": 373,
+          "layout": "T1 Reference，微星 5080，已装侧架，侧网未合",
+          "family": "gpu",
+          "visible": "direct",
+          "note": "06:12 仍可辨卡边上方回折的短弧，与两套 FE 在下梁下方沿机底朝前的可见起段不同。机内后续路径和最终面板压力均不明。"
+        }
+      ]
+    },
+    {
+      "id": "mm-ref-invert",
+      "url": "https://www.bilibili.com/video/BV1Sv4y1t7XJ/",
+      "author": "Machines & More（Tacoma213 转载）",
+      "build": "mm-ref-evga-rear-hose",
+      "scope": "series",
+      "shots": [
+        {
+          "id": "mm-invert-io",
+          "start": 695,
+          "end": 696,
+          "layout": "T1 Reference 直插，机身倒置，EVGA 显卡，背面斜视，侧排后端靠 I/O",
+          "family": "other",
+          "visible": "context",
+          "note": "11:35 显卡输出在画面上方，主板 I/O 在右，交流座紧邻显卡。按卡与插座的相对位置对应常规下置入口。画面外侧见冷排鳍片，未见全部扇位、排长和版本。"
+        },
+        {
+          "id": "mm-hose-out",
+          "start": 695,
+          "end": 696,
+          "layout": "T1 Reference，EVGA 直插，机身倒置，侧排后水室，侧网未装，机尾近景",
+          "family": "hose",
+          "visible": "direct",
+          "note": "11:35 后架开口中有两个分开的水管套口，黑色编织软管从水室往主板 I/O 一侧弯回，靠显卡一条还向远离显卡的方向折弯。只支持水室端，不知冷头、管长或实际留量。"
+        },
+        {
+          "id": "mm-ac-near",
+          "start": 696,
+          "end": 697,
+          "layout": "T1 Reference，EVGA 直插，机身倒置，交流座靠显卡一侧，侧排水室朝机尾",
+          "family": "ac",
+          "visible": "partial",
+          "note": "11:36 交流入口后方见较平滑的黑线顺 I/O 一侧、贴近编织管弯曲。入口内端被外壳遮挡，按位置推为交流线，不能确认电源端或与水管间的净距。"
+        },
+        {
+          "id": "mm-tank-end",
+          "start": 709,
+          "end": 710,
+          "layout": "T1 Reference，倒置，机尾正视，显卡输出在上，侧排在左",
+          "family": "hose",
+          "visible": "partial",
+          "note": "11:49 图表叠化时仍可辨水室上下两个管口及各自短弧。不能由标题或热测图推断此帧冷排的实际尺寸、扇数和完整接法。"
+        },
+        {
+          "id": "mm-loom",
+          "start": 709,
+          "end": 710,
+          "layout": "T1 Reference，倒置，机尾正视，温度图开始叠入",
+          "family": "harness",
+          "visible": "partial",
+          "note": "11:49 主板 I/O 下方的画面底缘有横向黑色平行束，两端均被挡。不能判作 EPS、风扇线或 24 针。"
+        }
+      ]
+    }
+  ]
+}

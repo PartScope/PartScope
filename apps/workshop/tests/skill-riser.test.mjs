@@ -1,0 +1,274 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Vector3} from 'three'
+import {inspectChassis} from '../tools/ps/chassis.mjs'
+import {inventory} from '@partscope/fit/inventory'
+import {evaluate, sanitize, encode, decode, replace} from '@partscope/fit/selection'
+import {caseMatrices, plan} from '@partscope/fit/placement'
+import {riserOverlaps,riserOwners} from '@partscope/fit/riser'
+import {powerLines, routingSpace} from '@partscope/fit/routing'
+import {caseGauges} from '@partscope/renderer/assembly/gauge'
+
+// Synthetic millimetre fixture. Both cards and mounts are deliberately
+// asymmetric. A direct +90° turn or a centred bounding box cannot pass.
+const unit = [1,0,0], down = [0,-1,0], zero = [0,0,0]
+const hardware = ['tray','side','back','seat','host','lock','post','short','long','one','two','three']
+const owners = {components:hardware.map(id=>({id}))}
+const shell = {
+  version:1, layout:'riser', revision:'fixture', center:zero, size:[360,260,150], formats:['Mini-ITX'],
+  maxAir:55, maxGpu:320, gpuH:150, gpuD:61, power:['SFX'], maxPsu:130, fanSizes:[], fanPos:'无',
+  topRad:0, desc:'转接测试', manual:'https://example.org/fixture',
+  sideInnerZ:{positive:70,negative:-70},
+  groups:{open:['side'],back:['back'],frame:['side','back']},
+  keepouts:[
+    {owner:'seat',label:'插座',min:[-110,45,-20],max:[-40,52,-16]},
+    {owner:'short',label:'内侧排线',min:[-90,10,-4],max:[-70,20,-3]},
+    {owner:'long',label:'外侧排线',min:[-90,10,-6],max:[-70,20,-5]},
+  ],
+  mounts:{
+    board:{at:[-160,60,5], holes:[[-150,50,3],[-10,50,3],[-150,-100,3],[-10,-100,3]],
+      owner:'tray',io:{min:[-164,-88,5],max:[-161,55,50]}},
+    gpu:{at:[-160,45,-9],slots:3,covers:[['one'],['two'],['three']],riser:{
+      owner:'seat',at:[-73,45,-13],along:unit,up:down,gen:5,lanes:16,
+      host:{owner:'host',at:[-73,-104,10]},
+      positions:[
+        {id:'normal',label:'原位',firstSlot:0,offset:zero,show:['short']},
+        {id:'outer',label:'外移',firstSlot:1,offset:[0,0,-20],show:['long','post'],hide:['short'],
+          moves:[{ids:['seat','lock'],translation:[0,0,-20]}]},
+      ],
+    }},
+    psu:{at:[85,40,35],into:down,across:unit},fans:[],
+  },
+}
+const board = {
+  shape:'Mini-ITX',w:170,h:170,peg:'PEG',gen:5,
+  mount:{thickness:2,width:170,height:170,holes:[[10,-10],[150,-10],[10,-160],[150,-160]],peg:{id:'PEG'},outliers:[]},
+  rules:{frame:{seats:{PEG:{at:[87,164,5],axis:unit}}}},
+}
+const gpu = {size:[240,110,40],slots:2,gen:5,gpu16:1,edge:{tip:[-33,-50,-16]},
+  powerSocket:{at:[30,52,2],out:[0,1,0],up:[0,0,1]}}
+const sample = {chassis:'box',board:'mb',gpu:'card',psu:'power'}
+const assets = {
+  board:{data:{dimensions:{width:170,height:170},components:[
+    {id:'PCB',center:[85,85,-1],size:[170,170,2]},
+    {id:'PEG',center:[87,164,6],size:[91,8,12]},
+  ]},profile:{targets:{peg:'PEG'}}},
+  gpu:{anchors:{pegTip:new Vector3(...gpu.edge.tip)}},
+  psu:{anchors:{center:new Vector3()},data:{dimensions:{width:100,height:125},components:[
+    {id:'socket',kind:'connector',label:'12V-2x6',size:[10,18,10],center:[6,55,-5]},
+  ]}},
+}
+function run(patch={},mutate=()=>{}) {
+  const h=structuredClone(shell), g=structuredClone(gpu), b=structuredClone(board)
+  const psu={size:[100,63.5,125],factor:'SFX',watts:850,gpu16:1,gpu16Ports:1}
+  mutate(h,g,b)
+  const checked=inspectChassis(h,owners)
+  assert.deepEqual(checked.issues,[])
+  const product=(id,type,info)=>({id,name:id,type,brand:'Test',rig:{info},_bundle:{version:'1.2.3'}})
+  const index=inventory([{...product('box',7,{}),chassis:checked.body},
+    product('card',2,g),product('mb',0,b),product('power',6,psu),
+    product('aic',10,{slots:1,length:80,mechanical:4})])
+  const config=sanitize({...sample,...patch})
+  const result=evaluate(index,config)
+  const layout=plan(result,assets,config)
+  return {result,c:result.fit.case,layout,config}
+}
+const close=(a,b)=>assert.ok(new Vector3(...a).distanceTo(new Vector3(...b))<.00001,a+' ≠ '+b)
+const issue=(r,s)=>r.issues.some(i=>i.label.includes(s))
+
+test('转接机箱须有有效的双端基准、正交方向和随动件',()=>{
+  assert.equal(inspectChassis(shell,owners).body.mounts.gpu.riser.face,'pegTip')
+  assert.deepEqual(new Set(riserOwners(shell)),new Set(hardware.slice(3)))
+  for(const [edit,reason] of [
+    [(gpu)=>delete gpu.riser,/主板端/],
+    [(gpu)=>gpu.covers.pop(),/挡片/],
+    [(_,r)=>r.up=unit,/正交/],
+    [(_,r)=>r.positions[1].id='normal',/重复/],
+    [(_,r)=>r.positions[0].firstSlot=3,/挡片/],
+    [(_,r)=>r.positions[1].moves[0].translation=[0,0,20],/位移/],
+    [(_,r)=>r.positions[1].moves[0].ids.push('host'),/主板端/],
+    [(_,r)=>r.positions[1].show.push('short'),/拆装/],
+  ]){
+    const h=structuredClone(shell)
+    edit(h.mounts.gpu,h.mounts.gpu.riser)
+    assert.match(inspectChassis(h,owners).issues.join(' '),reason)
+    assert.equal(inventory([{type:7,id:'box',chassis:h}]).lookup.has('box'),false)
+  }
+  for(const [edit,reason] of [
+    [r=>r.host.at=[0,-400,5],/机身之外/],
+    [r=>r.positions[1].moves[0].ids.push('ghost'),/不存在/],
+  ]){
+    const h=structuredClone(shell)
+    edit(h.mounts.gpu.riser)
+    assert.match(inspectChassis(h,owners).issues.join(' '),reason)
+  }
+})
+
+test('显卡按金手指末端落座，原位和外移的挡片、排线、线束、占位及测量同步',()=>{
+  const normal=run(), outer=run({riserMount:'outer'})
+  for(const [i,{result,c,layout,config}] of [normal,outer].entries()){
+    assert.deepEqual([...result.unplaced],[])
+    assert.equal(c.riser.hostError,0)
+    assert.equal(c.firstSlot,i)
+    assert.equal(c.riser.capacity,3-i)
+    close(c.gpu.min,[-160,-65,-49-20*i])
+    close(c.gpu.max,[80,45,-9-20*i])
+    assert.equal(c.cableGap,undefined)
+    assert.deepEqual(result.fit.expansion.occupied.map(x=>x.position),[1+i,2+i])
+    const p=layout.plan.gpu[0]
+    assert.equal(p.face,'pegTip')
+    close(p.center.toArray(),[-73,45,-13-20*i])
+    close(p.datum.toArray(),gpu.edge.tip)
+    close(new Vector3(0,0,1).applyQuaternion(p.rot).toArray(),[0,0,-1])
+    close(new Vector3(0,1,0).applyQuaternion(p.rot).toArray(),down)
+    close(layout.b.pegSeat.clone().add(layout.center).toArray(),c.riser.host.at)
+    const moved=caseMatrices(c)
+    assert.equal(moved.has('host'),false)
+    if(i)close(new Vector3(...shell.mounts.gpu.riser.at).applyMatrix4(moved.get('seat')).toArray(),p.center.toArray())
+    else assert.equal(moved.size,0)
+    const parts=i?['short','two','three']:['post','long','one','two']
+    assert.deepEqual(new Set(layout.riserParts),new Set(parts))
+    const space=routingSpace(result,layout,assets)
+    assert.equal(space.obstacles.some(q=>q.label==='外侧排线'),!!i)
+    assert.equal(space.obstacles.some(q=>q.label==='内侧排线'),!i)
+    assert.equal(space.obstacles.find(q=>q.label==='插座').max[2],-16-20*i)
+    const wire=powerLines(result,layout,assets,config).find(w=>w.family==='gpu')
+    close(wire.toAxis,down)
+    close(wire.plugs[1].at,[-10,-57,-31-20*i])
+    const dims=caseGauges(result).gpu.dims
+    for(const [k,d] of dims.entries())
+      assert.equal(new Vector3(...d.span[0]).distanceTo(new Vector3(...d.span[1])),gpu.size[k])
+    assert.equal(c.metrics.find(x=>x.label==='卡厚').free,i?1:21)
+  }
+  assert.deepEqual(normal.layout.plan.board[0],outer.layout.plan.board[0])
+  assert.deepEqual(normal.c.psu,outer.c.psu)
+  assert.deepEqual(run().layout.riserParts,normal.layout.riserParts)
+})
+
+test('分享、清单和切箱重新选择档位，空架保留转接件并装回全部挡片',()=>{
+  const {config,layout}=run({gpu:'',riserMount:'outer'})
+  assert.deepEqual(layout.riserParts,['short'])
+  assert.deepEqual(decode(encode(config).slice('#build/list/'.length)),config)
+  assert.equal(replace(config,'chassis','other').riserMount,undefined)
+  assert.equal(sanitize({...config,riserMount:'bad/url'}).riserMount,undefined)
+  const stale=run({riserMount:'old'})
+  assert.equal(stale.c.riser.id,'normal')
+  assert.ok(issue(stale.result,'档位已更新'))
+})
+
+test('转接档位、主板端错位、侧板限厚或显卡缺基准时给出明确原因，不回退直插',()=>{
+  for(const [patch,alter,reason] of [
+    [{riserMount:'outer'},(_,g)=>g.slots=3,'槽数超限'],
+    [{riserMount:'outer'},(_,g)=>g.size[2]=42,'侧板空间不足'],
+    [{},(_,g)=>delete g.edge,'金手指末端待定位'],
+    [{},(_,g,b)=>delete b.rules,'主板端待定位'],
+    [{},h=>h.mounts.gpu.riser.host.at[2]+=3,'未对齐'],
+    [{board:''},undefined,'缺少可用主板'],
+  ]){
+    const {result,layout}=run(patch,alter)
+    assert.ok(result.unplaced.has('gpu')&&issue(result,reason),reason)
+    assert.equal(layout.plan.gpu,undefined)
+    assert.ok(!layout.riserParts.includes('two'))
+  }
+  const {result,layout}=run({cards:[{id:'aic',key:'c1'}]},h=>Object.assign(h.mounts.gpu.riser,{gen:4,lanes:8}))
+  assert.match(result.fit.expansion.cards[0].reason,/未登记扩展卡直插/)
+  assert.equal(layout.plan.aic,undefined)
+  assert.equal(result.fit.pegWidth,8)
+  assert.ok(issue(result,'转接 Gen4 ×8'))
+})
+
+test('规格卡沿两个局部轴和叉乘厚度轴旋转，斜装用所有角点的外廓',()=>{
+  const {c,layout}=run({gpu:'5070fe',psu:''},h=>{
+    h.mounts.gpu.riser.up=[0,-Math.SQRT1_2,Math.SQRT1_2]
+    h.sideInnerZ.positive=73
+  })
+  const outline=layout.dims.find(q=>q.id==='gpu')
+  assert.equal(layout.plan.gpu,undefined)
+  assert.deepEqual(outline.size,[242,112,40.5])
+  const corners=Array.from({length:8},(_,k)=>new Vector3(...outline.size.map((n,i)=>k&(1<<i)?n/2:-n/2))
+    .applyQuaternion(outline.rot).add(outline.center).toArray())
+  for(const bound of ['min','max'])close(c.gpu[bound],zero.map((_,i)=>Math[bound](...corners.map(q=>q[i]))))
+  // Both probes sit inside the world bounds. Only the second touches the card.
+  assert.equal(riserOverlaps(c,{min:[-100,38,50],max:[-70,42,55]}),false)
+  assert.equal(riserOverlaps(c,{min:[-100,-10,10],max:[-70,-5,15]}),true)
+})
+
+test('转接显卡与电源按两个旋转实体的外廓比较，移至另一档即可让位',()=>{
+  const movePsu=h=>{h.mounts.psu.at=[85,40,18]}
+  const clash=run({},movePsu)
+  assert.ok(issue(clash.result,'转接显卡与电源空间重叠')&&clash.result.unplaced.has('gpu'))
+  assert.ok(clash.layout.plan.psu&&!clash.layout.plan.gpu)
+  const clear=run({riserMount:'outer'},movePsu)
+  assert.deepEqual([...clear.result.unplaced],[])
+  assert.ok(clear.layout.plan.psu&&clear.layout.plan.gpu)
+})
+
+test('直插布局沿用主板 PEG 坐标和原先的包络，不应用转接配件',()=>{
+  const {c,layout}=run({riserMount:'outer',psu:''},h=>{h.layout='direct';delete h.mounts.gpu.riser})
+  assert.equal(c.riser,undefined)
+  assert.deepEqual(layout.riserParts,[])
+  assert.deepEqual(c.gpu,{min:[-160,5,-9],max:[80,45,101]})
+  close(layout.plan.gpu[0].center.toArray(),[-73,-104,10])
+  close(new Vector3(0,1,0).applyQuaternion(layout.plan.gpu[0].rot).toArray(),[0,0,1])
+})
+
+test('直插显卡兼容旧版布尔标记、实体向量和未加载模型的定位数据',()=>{
+  const direct=h=>{h.layout='direct';delete h.mounts.gpu.riser}
+  const {result,config}=run({psu:''},direct)
+  const place=(anchors)=>plan(result,{board:assets.board,gpu:{anchors}},config).plan.gpu[0]
+  const measured=[-30,-51,-14]
+  const unloaded=plan(result,{board:assets.board},config).plan.gpu[0]
+  assert.deepEqual(unloaded.loopDatum,gpu.edge.tip)
+  for(const [anchors,expected] of [
+    [{pegTip:new Vector3(...measured)},measured],
+    [{pegTip:measured},measured],
+    [{pegTip:true},gpu.edge.tip],
+    [{},gpu.edge.tip],
+  ]){
+    const p=place(anchors)
+    assert.equal(p.face,'pegTip')
+    close(p.center.toArray(),[-73,-104,10])
+    close(p.datum.toArray(),expected)
+    assert.deepEqual(p.loopDatum,expected)
+  }
+  delete result.v.gpu.edge
+  result.fit.case.gpuLoop={}
+  const flag=place({pegTip:true})
+  assert.equal(flag.face,'pegTip')
+  close(flag.center.toArray(),[-73,-104,10])
+  assert.equal(flag.datum,undefined)
+  assert.equal(flag.loopDatum,undefined)
+  const legacy=place({pegTip:false,peg:new Vector3(...measured)})
+  assert.equal(legacy.face,'peg')
+  assert.deepEqual(legacy.loopDatum,measured)
+  assert.equal(place({peg:true}).loopDatum,undefined)
+  const spec=run({gpu:'5070fe',psu:''},direct).layout
+  assert.equal(spec.plan.gpu,undefined)
+  assert.deepEqual(spec.dims.find(d=>d.id==='gpu').size,[242,40.5,112])
+})
+
+test('整模接触记录只提醒同一版本、同一实际档位，不改装配结论',()=>{
+  const observation={key:'gpu',id:'card',refVersion:'1.2.3',label:'核对原位后锁',text:'原位卡挡片与锁耳发生局部接触。',riserMount:'normal'}
+  const records=[observation,{...observation,label:'核对外移档',riserMount:'outer'},
+    {...observation,key:'psu',id:'power',label:'核对电源耳片',riserMount:undefined}]
+  const probe=(config,observedContacts=records)=>run(config,h=>{h.observedContacts=observedContacts}).result
+  const base=run().result,standard=probe({})
+  assert.deepEqual(standard.unplaced,base.unplaced)
+  assert.deepEqual(standard.fit.case.metrics,base.fit.case.metrics)
+  const first=standard.issues.find(x=>x.label===observation.label)
+  assert.deepEqual(first.keys,['chassis','gpu'])
+  assert.equal(first.level,'check')
+  assert.equal(first.jump,'gpu')
+  assert.equal(first.source,'observedContact')
+  assert.equal(issue(standard,'核对外移档'),false)
+  assert.equal(issue(standard,'核对电源耳片'),true)
+  const alt=probe({riserMount:'outer'})
+  assert.equal(issue(alt,observation.label),false)
+  assert.equal(issue(alt,'核对外移档'),true)
+  assert.equal(issue(alt,'核对电源耳片'),true)
+  for(const set of [{refVersion:'2.0.0'},{id:'elsewhere'}])assert.equal(issue(probe({},[{...observation,...set}]),observation.label),false)
+  assert.equal(issue(probe({gpu:undefined}),observation.label),false)
+  for(const bad of [[observation,observation],[{...observation,riserMount:'invalid'}],[{...observation,key:'bogus'}],[{...observation,refVersion:''}]]){
+    assert.ok(inspectChassis({...shell,observedContacts:bad},owners).issues.length)
+  }
+})

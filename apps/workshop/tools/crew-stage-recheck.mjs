@@ -1,0 +1,33 @@
+// Re-run the same read-only checks for a paused card from an older
+// controller. Keep the observations with the exact pinned version, not in
+// acceptance records. Refuse to inspect or relabel another worker's frame.
+import {Library} from '../engine/library.mjs'
+import {Orders} from '../engine/crew/store.mjs'
+import {checkpointSummary,pinCheckpoint} from '../engine/crew/checkpoint.mjs'
+import {previewCard} from '../engine/crew/cert/preflight.mjs'
+import {resolve} from 'node:path'
+import {need,safeId,now} from '../engine/util.mjs'
+
+const lib=new Library(process.env.PARTSCOPE_LIBRARY||'../../storage/workshop'),store=new Orders(lib)
+try{
+ for(const arg of process.argv.slice(2)){
+  const id=safeId(arg),o=store.load(store.forProject(id)),h=checkpointSummary(lib,o)
+  need(o.plugin==='workcell'&&o.state==='blocked'&&!o.workers,'仅允许补充已停止的工坊预览记录')
+  const read=()=>lib.cache('render/live/2/'+id)
+  const v=read()
+  need(v?.phase==='ready'&&v.seq===h?.seq&&v.model.hash===h.hash&&lib.head(id)?.rev===v.rev,'当前保存版本与最后一帧不同')
+  const result=await previewCard({lib,id,role:'model'},resolve(process.env.PARTSCOPE_CELLS||'../crew-cells',id))
+  const {summary,items}=need(result.probes,'未获得独立几何观察')
+  need(!summary.unavailable,summary.unavailable)
+  const main=lib.tx(()=>{
+   const latest=read()
+   need(store.load(o.key).version===o.version&&lib.head(id)?.rev===v.rev&&latest.job===v.job&&
+    latest.seq===v.seq&&latest.model.hash===v.model.hash&&checkpointSummary(lib,o)?.token===h.token,'工单已变化，停止旧版导出')
+   o.tasks.model.metrics.preflight={at:now(),frame:v.seq,job:v.job,asset:v.model.hash,items,mechanical:summary}
+   const next=pinCheckpoint(lib,o,o.halt?.reason||h.reason)
+   need(next.hash===h.hash,'不能把观察写到其他装配上')
+   return next
+  })
+  console.log(id,main.seq,main.pending,summary,items.length)
+ }
+}finally{lib.close()}

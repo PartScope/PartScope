@@ -1,0 +1,11 @@
+{
+  "name": "@partscope/cli",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@partscope/store": "1.0.0",
+    "@partscope/contract": "1.0.0",
+    "@partscope/publisher": "1.0.0"
+  }
+}

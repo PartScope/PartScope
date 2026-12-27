@@ -1,0 +1,521 @@
+import { mountPattern } from './mount-pattern.js'
+import { occupiedRail } from './bay-clearance.js'
+import { blockFan, finishFans } from './fan-bank.js'
+import { sameRelease } from './case-fit.js'
+import { fanGroup, radiatorChoices, validLoop } from './cooling.js'
+
+// Independent bases for the pump contact and the radiator screw grid. Both
+// the rule list and the renderer consume this rigid transform, in mm.
+const add3 = (a, b) => a.map((v, i) => v + b[i])
+const sub = (a, b) => a.map((v, i) => v - b[i])
+const shift = (o, a, d) => o.map((v, i) => v + d * a[i])
+const dot = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0)
+const cross = ([x, y, z], [a, b, c]) => [y * c - z * b, z * a - x * c, x * b - y * a]
+const axes = (x, z) => [x, cross(z, x), z]
+const basis = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+]
+const fixed = (q) => Math.round(q * 100) / 100
+const mm = (v) => fixed(v) + ' mm'
+const collides = (a, b) =>
+  b && a.min.every((x, i) => Math.min(a.max[i], b.max[i]) - Math.max(x, b.min[i]) > 0.5)
+const extent = (s, b) => basis.map((_, i) => b.reduce((n, v, j) => n + s[j] * Math.abs(v[i]), 0))
+const bounds = (p, s) => ({ min: shift(p, s, -0.5), max: shift(p, s, 0.5) })
+export function portBounds(to, toAxis, sections, owner, label) {
+  const collar = []
+  for (const row of Array.isArray(sections) ? sections.slice(0, 8) : []) {
+    if (
+      ![row?.length, row?.radius].every((v) => Number.isFinite(v) && v > 0 && v < 100) ||
+      !Number.isFinite(row.offset) ||
+      row.offset < 0 ||
+      row.offset > 100
+    )
+      continue
+    const center = shift(to, toAxis, -row.offset - row.length / 2)
+    const size = toAxis.map(
+      (v) => row.length * Math.abs(v) + 2 * row.radius * Math.sqrt(Math.max(0, 1 - v * v)),
+    )
+    collar.push({ ...bounds(center, size), port: owner, label })
+  }
+  return collar
+}
+export function radiatorPose(r, seat, flip = false, railOffset) {
+  const fixture = mountPattern(r, seat, flip, railOffset)
+  if (fixture.ok) seat = { ...seat, at: fixture.at }
+  const src = axes(r.along, r.into)
+  const dst = axes(
+    seat.along.map((v) => (flip ? -v : v)),
+    seat.into,
+  )
+  const rotate = (v) => basis.map((_, i) => src.reduce((n, d, j) => n + dst[j][i] * dot(v, d), 0))
+  // The rail datum is the contact face on the fan side. In a sandwich,
+  // move the radiator out by its own thickness plus the intervening rail.
+  // The row of fan axes follows the opposite face of that rail.
+  const gap = seat.sandwich?.sheet || 0
+  const datum = gap ? shift(seat.at, seat.into, -r.size[2] - gap) : seat.at
+  const point = (p) => add3(datum, rotate(sub(p, r.at)))
+  if (gap && fixture.ok) {
+    fixture.sandwich = seat.sandwich
+    const screws = fixture.screws
+    const fans = r.fans || []
+    // A factory bank already contains its long screws. Only generate
+    // replacement hardware for altered or empty seats.
+    for (const screw of screws) {
+      const projected = fans
+        .map((f) => ({ f, d: Math.hypot(...sub(point(f.center), screw.at)) }))
+        .sort((a, b) => a.d - b.d)
+      const f = projected[0]?.f
+      if (f?.changed) screw.grip = f.frameDepth ?? f.mountDepth
+    }
+  }
+  // Tube nipples can extend past an end tank. The base point belongs to
+  // the hole grid, not necessarily to the middle of the aluminium block.
+  const center = shift(point(r.center), seat.into, (r.stackDepth + gap - r.size[2]) / 2)
+  const size = extent([r.size[0], r.size[1], r.stackDepth + gap], dst)
+  return {
+    id: seat.id,
+    fixture,
+    moves: seat.moves,
+    hide: seat.hide,
+    inspect: seat.carrier?.inspect,
+    steps: seat.carrier?.steps,
+    label: seat.label,
+    at: datum,
+    ...(gap ? { fanAt: shift(datum, seat.into, gap), fanGap: gap } : {}),
+    into: seat.into,
+    along: dst[0],
+    owner: seat.owner,
+    axes: basis.map(rotate),
+    center,
+    size,
+    box: bounds(center, size),
+    // The end tank projects past the rotor bank. Keep these as separate
+    // solids so a hose can depart its collar alongside the last fan.
+    solids: [
+      { label: '冷排水室', ...bounds(point(r.center), extent(r.size, dst)) },
+      ...(r.fans?.length ? r.fans : [{ center: r.at }])
+        .map((f) => {
+          const width = r.span / (r.fans?.length || 1)
+          const pos = point(f.center)
+          const depth = f.mountDepth ?? r.stackDepth - r.size[2]
+          if (!depth) return null
+          const at = shift(pos, seat.into, r.size[2] + gap + depth / 2 - dot(sub(pos, datum), seat.into))
+          return {
+            label: '冷排风扇',
+            ...bounds(
+              at,
+              extent(
+                [r.fans?.length ? width : r.span, Math.max(r.size[1], r.fans?.length ? width : 0), depth],
+                dst,
+              ),
+            ),
+          }
+        })
+        .filter(Boolean),
+    ],
+    fanIds: seat.fanIds,
+    flip,
+    ports: (r.hoses || []).map((h) => {
+      const to = point(h.to),
+        toAxis = rotate(h.toAxis)
+      const collar = portBounds(to, toAxis, h.collar, h.toOwner, '冷排接管压环')
+      return { to, toAxis, collar }
+    }),
+  }
+}
+
+export function replacedFans(chassis, fit, unplaced) {
+  const where = fit.case
+  const fans = where?.fans || []
+  const attachments = chassis?.mounts?.fans || []
+  const removed = new Set()
+  for (const seat of attachments)
+    if (where?.removedFans?.includes(seat.id)) for (const part of seat.installed || []) removed.add(part)
+  if (!unplaced.has('fan'))
+    for (const target of fans) {
+      if (!target.group && !target.installed) continue
+      for (const s of attachments)
+        if (
+          s.id === target.id ||
+          (s.group &&
+            fanGroup(s) === fanGroup(target) &&
+            s.at.every((q, i) => Math.abs(q - target.at[i]) < (s.size + target.size) / 2 - 0.5))
+        )
+          for (const part of s.installed || []) removed.add(part)
+    }
+  for (const [role, plate] of [
+    ['cooler', where?.loop],
+    ['gpu', where?.gpuLoop],
+  ])
+    if (plate && !unplaced.has(role))
+      for (const s of attachments)
+        if (plate.fanIds.includes(s.id)) for (const part of s.installed || []) removed.add(part)
+  const keep = new Set()
+  for (const f of [
+    ...(unplaced.has('fan') ? [] : fans),
+    ...(unplaced.has('cooler') ? [] : [where?.loop]),
+    ...(unplaced.has('gpu') ? [] : [where?.gpuLoop]),
+  ]) {
+    for (const id of f?.hide || []) removed.add(id)
+    for (const id of f?.retain || []) keep.add(id)
+  }
+  return [...removed].filter((id) => !keep.has(id))
+}
+
+// The two witness points are in case millimetres. The gap is the distance
+// between surfaces, not extra thickness available along the radiator axis.
+// Ignore the survey if either bank has moved, lost a member or been swapped.
+function stockFanGap(rows, role, c, loop, pose, fan) {
+  const product = rows[role].product
+  const survey = product?.coolerSurvey
+  if (!survey || loop.changedFans || c.rear) return
+  const mounted = new Set(fan.installed)
+  const arms = [c.powerMount, c.riser, c.loop, c.gpuLoop, ...c.fans].filter(Boolean)
+  if (
+    arms.some((arm) =>
+      [arm.move, arm.hide, ...(arm.moves || []).map((m) => m.ids)].some((ids) =>
+        ids?.some((id) => mounted.has(id)),
+      ),
+    )
+  )
+    return
+  const studies = [survey, ...(Array.isArray(survey.variants) ? survey.variants : [])]
+  for (const study of studies) {
+    if (!sameRelease(rows.chassis, study?.chassis)) continue
+    const group = study.stockFans
+    if (!Array.isArray(group?.samples) || (group.model && group.model !== product.assembly?.hash)) continue
+    const found = group.samples.find(
+      (q) =>
+        q?.seat === fan.id &&
+        q.rail === pose.id &&
+        q.flip === pose.flip &&
+        Number.isFinite(q.slide) &&
+        Math.abs(q.slide - pose.fixture.slide) < 0.0001,
+    )
+    if (!found || !mounted.has(found.host) || !loop.parts.includes(found.part)) continue
+    const { gap, span, host, part } = found
+    if (
+      !Number.isFinite(gap) ||
+      gap < 0 ||
+      gap >= 50 ||
+      !Array.isArray(span) ||
+      span.length !== 2 ||
+      !span.every((v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) ||
+      Math.abs(Math.hypot(...sub(span[0], span[1])) - gap) > 0.001
+    )
+      continue
+    return { role, seat: fan.id, label: fan.label, host, part, span, gap }
+  }
+}
+
+const overlapRail = (a, b) => a && b && (a.id === b.id || a.fanIds.some((id) => b.fanIds.includes(id)))
+function pickRail(seats, id, occupied) {
+  return id ? seats.find((a) => a.id === id) : seats.find((a) => !overlapRail(a, occupied)) || seats[0]
+}
+// Resolve stepped rails before planning any intersecting fan or drive bay.
+// All points in the catalogue remain in their original home frame.
+export function registerStackSteps(v, config, excluded) {
+  const h = v.chassis,
+    mounts = h?.mounts
+  if (!mounts?.radiators?.some((s) => s.stackSteps?.length)) return
+  const pending = [],
+    translations = new Map()
+  let first
+  for (const role of ['cooler', 'gpu']) {
+    if (excluded?.has(role)) continue
+    const loop = v[role]?.radiator
+    if (!loop) continue
+    const target = pickRail(radiatorChoices(h, loop), role === 'gpu' ? config.gpuRail : config.rail, first)
+    if (!target || overlapRail(target, first)) continue
+    first ??= target
+    const step = target.stackSteps?.find((a) => loop.stackDepth <= a.limit + 0.0001)
+    if (!step) continue
+    for (const move of step.moves) for (const id of move.ids) translations.set(id, move.translation)
+    pending.push({ id: target.id, role, step })
+  }
+  if (!pending.length) return
+  const seat = (s) => {
+    const t = translations.get(s.owner),
+      staged = pending.find((p) => p.id === s.id)
+    if (!t && !staged) return s
+    return {
+      ...s,
+      ...(t ? { at: add3(s.at, t) } : {}),
+      ...(staged ? { moves: [...(s.moves || []), ...staged.step.moves], activeStep: staged.step.limit } : {}),
+    }
+  }
+  v.chassis = {
+    ...h,
+    mounts: { ...mounts, fans: mounts.fans.map(seat), radiators: mounts.radiators.map(seat) },
+  }
+  return pending
+}
+export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }, role = 'cooler') {
+  const h = v.chassis,
+    r = v[role]?.radiator,
+    graphics = role === 'gpu'
+  const [rail, flip, offset] = graphics
+    ? [config.gpuRail, config.flipGpuRail, config.gpuRailOffset]
+    : [config.rail, config.flipRail, config.railOffset]
+  const ref = h?.manual || rows.chassis?.url || rows[role].url
+  const show = (severity, message, detail, roles = [role, 'chassis']) =>
+    add(severity, roles, (graphics ? '显卡 · ' : '') + message, detail, ref, role)
+  if (!validLoop(r)) {
+    show('check', '冷排基准不完整', '保留整套选件，需核对螺孔、安装面和水管端点后才能实装。')
+    unplaced.add(role)
+    return
+  }
+  if (rejectedSteps?.has(role)) {
+    unplaced.add(role)
+    const reasons = rejectedSteps.get(role)
+    if (reasons.length)
+      for (const issue of reasons)
+        add(issue.level, issue.keys, issue.label, issue.text, issue.url, issue.jump)
+    else show('bad', '冷排挂位未生效', '当前配置无法使用联动支架，已恢复原始位置。')
+    return
+  }
+  const seats = radiatorChoices(h, r)
+  const occupied = graphics && !unplaced.has('cooler') ? fit.case?.loop : undefined
+  const shares = (a) => overlapRail(a, occupied)
+  const target = pickRail(seats, rail, occupied)
+  if (!target || !fit.case) {
+    const possible =
+      !h || h.topRad >= r.span || h.sideRad?.includes(r.span) || h.rearRad === r.span || seats.length > 0
+    show(
+      !possible || seats.length ? 'bad' : 'check',
+      !possible
+        ? graphics
+          ? '无法安装 ' + r.span + ' 冷排'
+          : '无 ' + r.span + ' mm 冷排位'
+        : seats.length
+          ? '冷排位置不可用'
+          : '冷排安装面待定位',
+      !possible
+        ? '当前机箱没有支持这一标称规格的冷排支架。'
+        : seats.length
+          ? '请选择当前机箱中已登记的安装位。'
+          : '请选用有相应冷排安装基准的机箱。未定位时保留清单，不装入总成。',
+    )
+    unplaced.add(role)
+    return
+  }
+  const c = fit.case
+  if (c.powerMount?.blocks?.some((id) => id === target.id || target.fanIds.includes(id))) {
+    show(
+      'bad',
+      '冷排与电源架共用安装孔',
+      c.powerMount.label + ' 占用' + target.label + '的支架，换挂位后可重新试装。',
+      [role, 'chassis', 'psu'],
+    )
+    unplaced.add(role)
+    return
+  }
+  const pose = radiatorPose(r, target, !!flip, offset)
+  const mount = (c[graphics ? 'gpuLoopFit' : 'loopFit'] = pose.fixture)
+  if (!mount.ok) {
+    show(
+      r.mount && target.carrier ? 'bad' : 'check',
+      '冷排安装孔未配准',
+      mount.reason + ' 暂不装入水冷总成。',
+    )
+    unplaced.add(role)
+    return
+  }
+  c[graphics ? 'gpuLoop' : 'loop'] = pose
+  // Keep a valid hole pattern available to the adjustment slider even
+  // when the current offset projects a tank into an occupied drive bay.
+  if (occupiedRail(fit, pose, role, add, ref)) {
+    unplaced.add(role)
+    return
+  }
+  const overlaps = (b) => pose.solids.some((part) => collides(part, b))
+  if (occupied && (shares(target) || (occupied.solids || [occupied.box]).some(overlaps))) {
+    show('bad', '两套冷排共用安装空间', '已保留 CPU 冷排，请改选显卡冷排位置或更换散热方案。', [
+      'gpu',
+      'cooler',
+      'chassis',
+    ])
+    unplaced.add(role)
+    return
+  }
+  show(
+    'note',
+    target.label + ' · ' + mount.screws.length + ' 孔已对齐',
+    '沿轨偏移 ' +
+      mm(mount.slide) +
+      '，螺杆与长槽最小侧隙 ' +
+      mm(mount.clearance) +
+      '。紧固件为试配模型，螺纹和可用长度待实物核对。',
+  )
+  if (target.activeStep)
+    show(
+      'note',
+      '支架联动 · ' + mm(target.activeStep) + ' 档',
+      '按总厚选择安装档，随动支架和风扇使用同一组偏移。',
+    )
+  if (target.sandwich)
+    show(
+      'check',
+      '支架夹装 · 间隔 ' + mm(target.sandwich.sheet),
+      '排体和风扇分别贴合支架两面。保留原扇时请确认长螺钉穿过夹层后的有效旋入长度。',
+    )
+  // Catalog measurements for the complete three-part assembly expire on
+  // any change to the chassis or PSU edition or either mounting position.
+  const survey = rows[role].product?.coolerSurvey
+  if (
+    !r.changedFans &&
+    c.powerMount &&
+    !c.rear &&
+    c.psu &&
+    !unplaced.has('psu') &&
+    sameRelease(rows.chassis, survey?.chassis) &&
+    sameRelease(rows.psu, survey?.mounts?.psu) &&
+    Array.isArray(survey.mounts.samples)
+  ) {
+    const clearance = survey.mounts.samples.find(
+      (o) =>
+        o?.rail === pose.id &&
+        o.mount === c.powerMount.id &&
+        o.flip === pose.flip &&
+        Math.abs((o.slide ?? 0) - mount.slide) < 0.0001,
+    )
+    if (Number.isFinite(clearance?.gap) && clearance.gap >= 0 && typeof clearance.bracket === 'string') {
+      c[graphics ? 'gpuRadiatorGap' : 'radiatorGap'] = clearance
+      if (clearance.gap < 1 && !collides(pose.box, c.psu.box)) {
+        show(
+          'check',
+          '冷排与电源安装件净距不足 1 mm',
+          clearance.bracket +
+            ' 与冷排总成的模型间距约 ' +
+            mm(clearance.gap) +
+            '。请核实绑带、折边和安装公差。',
+          ['psu', role, 'chassis'],
+        )
+      }
+    }
+  }
+  const railLimit = c.powerMount?.radiatorLimits?.find((rule) => rule.ids.includes(target.id))
+  for (const [name, used, limit, note] of [
+    ['挂位允许排体厚度', r.size[2], railLimit?.maxRadiator, railLimit?.note],
+    ['冷排全长', r.size[0], target.maxLength],
+    ['冷排宽度', r.size[1], target.maxWidth],
+    [
+      '含扇厚度',
+      r.stackDepth,
+      Math.min(target.limit ?? Infinity, target.stackSteps?.at(-1)?.limit ?? Infinity),
+    ],
+    ['夹层外侧排体厚度', r.size[2], target.sandwich?.maxRadiator],
+    ['夹层内侧风扇与护网', r.stackDepth - r.size[2], target.sandwich?.maxFan],
+  ]) {
+    if (!Number.isFinite(limit)) continue
+    const free = fixed(limit - used)
+    c.metrics.push({ label: name, used, limit, free, key: role })
+    if (free < 0) {
+      unplaced.add(role)
+      show(
+        'bad',
+        name + '超出 ' + mm(-free),
+        target.label + ' 限制 ' + mm(limit) + '，所选组件为 ' + mm(used) + '。' + (note || ''),
+      )
+    }
+  }
+  for (const [key, b, label] of [
+    ['psu', c.psu?.box, '电源'],
+    ['gpu', c.gpu, '显卡'],
+    ['cooler', c.cooler, v.cooler?.radiator ? '冷头' : '处理器散热器'],
+  ]) {
+    if (unplaced.has(key) || !overlaps(b)) continue
+    show(
+      'bad',
+      '冷排与' + label + '空间重叠',
+      target.label + ' 包含风扇和护网的总厚度为 ' + mm(r.stackDepth) + '，请调整安装位置。',
+      [...new Set([role, key, 'chassis'])],
+    )
+    unplaced.add(role)
+  }
+  if (unplaced.has(role)) return
+  const conflicts = unplaced.has('fan')
+    ? []
+    : c.fans.filter(
+        (s) =>
+          pose.fanIds.includes(s.id) ||
+          overlaps(s.box) ||
+          pose.ports.some((p, i) =>
+            p.collar.length
+              ? p.collar.some((z) => collides(z, s.box))
+              : p.to.every(
+                  (v, j) => v >= s.box.min[j] - r.hoses[i].radius && v <= s.box.max[j] + r.hoses[i].radius,
+                ),
+          ),
+      )
+  for (const conflict of conflicts) {
+    add(
+      'bad',
+      ['fan', role, 'chassis'],
+      conflict.label + ' 已被冷排占用',
+      '保留冷排总成。可在散热器或显卡选项中直接换扇，也可为机箱风扇选择其他空位。',
+      ref,
+      'fan',
+    )
+    if (fit.fanSet) blockFan(fit, conflict, '已被冷排占用')
+    else unplaced.add('fan')
+  }
+  finishFans(fit, unplaced)
+  const removed = new Set(replacedFans(h, fit, unplaced))
+  for (const f of h.mounts.fans) {
+    if (!f.installedThickness || !f.installed?.length || f.installed.some((key) => removed.has(key))) continue
+    const size = f.into.map((x) => (Math.abs(x) > 0.99 ? f.installedThickness : f.size))
+    const fan = bounds(shift(f.at, f.into, f.installedThickness / 2), size)
+    const gap = fixed(
+      Math.min(
+        ...pose.solids.map((b) =>
+          Math.max(...fan.min.map((x, i) => Math.max(x - b.max[i], b.min[i] - fan.max[i]))),
+        ),
+      ),
+    )
+    const measured = stockFanGap(rows, role, c, r, pose, f)
+    if (measured && (gap <= 15 || measured.gap <= 15)) {
+      const d = measured.gap
+      ;(c.stockFanGaps ??= []).push(measured)
+      // Coincident triangles alone cannot distinguish a seated face from
+      // interference. Keep an existing hard overlap blocked in that case.
+      const blocked = d === 0 && gap < -0.5
+      if (blocked) unplaced.add(role)
+      show(
+        blocked ? 'bad' : d < 1 ? 'check' : 'ok',
+        d === 0 ? '冷排与原装风扇模型接触' : '冷排至原装扇实模净距 ' + mm(d),
+        f.label +
+          (d < 1
+            ? ' 与冷排间隙不足 1 mm，请复核安装公差。'
+            : ' 与冷排总成按原装位置测量，取模型表面最近两点。'),
+      )
+      continue
+    }
+    if (gap > 15) continue
+    if (gap < -0.5) unplaced.add(role)
+    c.metrics.push({
+      label: '冷排至原装扇',
+      key: role,
+      comment: '按外廓估算',
+      used: r.stackDepth,
+      limit: fixed(r.stackDepth + gap),
+      free: gap,
+    })
+    show(
+      gap < -0.5 ? 'bad' : 'check',
+      gap < 0 ? '冷排侵入原装风扇包络' : '冷排至原装扇外廓估算 ' + mm(gap),
+      f.label +
+        ' 按含附件厚度 ' +
+        mm(f.installedThickness) +
+        ' 估算。可从机箱或水冷安装选项中拆下原装风扇，或调转冷排。',
+    )
+  }
+  const lengths = r.hoses.map((h) => h.nominal ?? h.length)
+  const note =
+    '水管标称 ' +
+    [...new Set(lengths)].join(' / ') +
+    ' mm。装配后按接头方向和允许弯曲量计算路径，详见「管线」。'
+  show('check', target.label + ' · 含扇 ' + mm(r.stackDepth), '排体 ' + r.size.join(' × ') + ' mm。' + note)
+}

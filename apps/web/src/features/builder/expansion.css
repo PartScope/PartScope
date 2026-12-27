@@ -1,0 +1,16 @@
+.xHost{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;text-align:left;color:inherit}
+.xStack{margin:4px 0 16px;background:#101820;border:1px solid var(--disk-border);border-radius:7px;overflow:hidden}
+.xStack>div{display:grid;align-items:center;grid-template-columns:18px minmax(65px,1fr) minmax(0,1.45fr);gap:6px;padding:8px 9px}
+.xStack>div+div{border-top:1px solid var(--disk-border)}
+.xStack b,.xStack small{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.xStack [data-filled=true]{background:#25313a}
+.xStack small{text-align:right;color:var(--accent)}
+.xStack [data-filled=true] small,.xStack span{color:var(--disk-muted)}
+.xStack span{font-variant-numeric:tabular-nums;font-size:11px}
+.xDevices .xSelected{border:1px solid var(--disk-border);border-radius:7px;overflow:hidden;margin-bottom:8px}
+.xSelected>.diskLink{width:100%;justify-content:space-between;padding:9px 12px;border-top:1px solid var(--disk-border)}
+.xDevices .bayRow .fitThumb{width:62px;max-height:54px;object-fit:contain;flex-shrink:0}
+.xChoice+.xChoice{margin-top:6px}
+.xDevices .xCaution{color:var(--disk-hot)}
+.xDevices .diskHint:empty{display:none}
+.xDevices .bayRowMain>em{font-size:11px;color:var(--disk-muted);font-style:normal}

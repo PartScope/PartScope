@@ -1,0 +1,139 @@
+.casePanels{position:absolute;left:18px;top:65px;z-index:1;width:max-content}
+.registeredCase .rigNotes span{width:fit-content}
+.rigRuler{position:absolute;inset:0;width:100%!important;height:100%!important;pointer-events:none;overflow:hidden}
+.rigRuler .rulerVolume{fill:none;stroke-width:1;stroke-dasharray:5 4;opacity:.8}
+.rigRuler :is(.mountHoles,.mountSeats){fill:none;stroke-width:2;stroke:#72f4db;filter:drop-shadow(0 1px 1px #10141c)}
+.rigRuler .mountSeats{stroke:#ffd29b;stroke-width:1.5}
+.pegGauge i{display:inline-block;width:8px;height:8px;border:2px solid #72f4db;border-radius:50%}
+.pegGauge i+i{width:11px;height:11px;border-color:#ffd29b}
+.rigRuler g path,.rigRuler rect{stroke:currentColor;stroke-width:1;fill:none}
+.rigRuler rect{fill:#101a22;stroke-opacity:.8}
+.rigRuler text{font-size:12px;font-weight:550;fill:currentColor;font-variant-numeric:tabular-nums}
+.rulerPicker{position:absolute;right:18px;top:65px}
+.rigSwitch button:disabled{opacity:.4;cursor:default}
+.rig.registeredCase{container:machine / inline-size}
+@container machine (max-width:585px){
+ .registeredCase .rigBar{left:4px;right:4px;top:6px;justify-content:center;gap:4px;flex-wrap:wrap}
+ .registeredCase .rigSwitch button{padding:0 6px;font-size:11px;height:25px}
+ .registeredCase .rigSwitch svg{display:none}
+ .registeredCase .casePanels{transform:none;left:7px;top:48px}
+ .rulerPicker{right:7px;top:48px}
+}
+@container machine (max-width:407px){
+ .registeredCase .casePanels,.registeredCase .rulerPicker{top:85px}
+ .registeredCase .rigSwitch button{padding:0 5px}
+ .registeredCase .rulerPicker button{padding-inline:4px}
+ .registeredCase .rigSwitch{padding:2px;gap:0}
+}
+.caseFit{display:grid;gap:3px;font-size:12px;font-variant-numeric:tabular-nums}
+.caseFit header,.caseFit p{display:flex;margin:0;align-items:center;justify-content:space-between;gap:8px}
+.caseFit header{font-size:13px;margin-bottom:4px}
+.caseFit p,.caseFit small{font-size:11px;color:#99adbd;line-height:1.6}
+.fitApp .caseFit button{display:grid;grid-template-columns:55px minmax(16px,1fr) 97px 53px;gap:8px;align-items:center;color:#bfd1de;text-align:right;padding:3px 1px;line-height:1.35;font-size:12px;border-radius:4px}
+.fitApp .caseFit button:hover{background:#1e313c;color:#fff}
+.caseFit button span:first-child{text-align:left}
+.caseFit button i{height:4px;border-radius:3px;background:#2c3d4b}
+.caseFit button b{display:block;height:100%;border-radius:3px;background:currentColor;opacity:.78}
+.caseFit button :is(i,strong){color:var(--accent)}
+.caseFit button.flush :is(i,strong){color:#f5ba77}
+.caseFit button.over :is(i,strong){color:#ff8a74}
+.fitChecks>.caseFit{margin:10px 0 17px}
+.stackStudy{border-top:1px solid var(--line);padding-top:9px;min-width:0}
+.stackStudy .fitOptions{gap:5px}
+.stackStudy .fitOptions span{margin-right:auto}
+.stackStudy .fitOptions button{min-width:42px;justify-content:center;padding-inline:7px}
+.stackChecks{color:#a8bac9;line-height:1.55;font-size:12px;margin-top:9px}
+.stackChecks header{display:flex;justify-content:space-between;color:#f8e5c5}
+.stackChecks p{margin:3px 0 0}
+.stackChecks p:last-child{color:var(--muted);font-size:11px}
+.stackChecks .stackAlert{color:#ffab89}
+.rigNotes .rigProbe{pointer-events:auto;border:1px solid #a77f4e;background:#312a21eb;color:#ffd69c;gap:6px;padding:5px 8px;width:max-content;font-size:11px}
+.fitFixed:has(.caseFit){max-height:min(67%,440px);grid-template-columns:minmax(0,1fr)}
+@media(max-width:1280px){.casePanels{left:10px;top:57px}}
+@media(max-width:1050px) and (min-width:881px),(max-width:540px){
+ .registeredCase .rigBar{gap:4px}
+ .casePanels{left:50%;top:99px;transform:translateX(-50%)}
+}
+@media(max-width:540px){.registeredCase .rigBar{justify-content:center}.registeredCase .rigBar>.rigSwitch{flex-shrink:0}}
+@media(max-height:650px){.fitFixed:has(.caseFit){max-height:59%}}
+@container machine (max-width:665px){
+ .registeredCase .rulerPicker{right:8px}
+ .registeredCase .rulerPicker button{padding:0 6px;font-size:11px}
+}
+@container machine (max-width:465px){
+ .registeredCase .rulerPicker{left:50%;right:auto;width:max-content;transform:translateX(-50%);top:91px}
+ .registeredCase .casePanels{left:50%;top:48px;transform:translateX(-50%)}
+}
+@container machine (max-width:335px){
+ .registeredCase .rulerPicker{top:116px}
+ .registeredCase .casePanels{top:79px}
+}
+@container machine (min-width:466px) and (max-width:535px){
+ .registeredCase .rulerPicker:has(button:nth-child(7)){right:4px}
+ .registeredCase .rulerPicker:has(button:nth-child(7)) button{padding-inline:3px}
+}
+.rigNotes .rigTurn{background:#102829f2;border-color:#2a6967;color:#a8eee0}
+.rigNotes .rigContact{background:#352622ef;border-color:#a16351;color:#ffbea8}
+.rigNotes .rigContact svg{color:#ff9979}
+.rigNotes :is(.rigContact,.rigTurn):hover,.rigNotes .rigContact[aria-pressed=true]{border-color:currentColor;filter:brightness(1.18)}
+.fitRamGap{font-size:12px;color:#a6bac7;font-variant-numeric:tabular-nums}
+.fitApp .fitFixed:has(.fitRamGap){max-height:min(65%,475px);grid-template-columns:minmax(0,1fr)}
+.rigClash{stroke-linejoin:round;filter:drop-shadow(0 1px 2px #2a0a00)}
+@media (max-width:760px){.rigNotes :is(.rigContact,.rigTurn){max-width:100%;font-size:10px;line-height:1.25;min-height:28px}}
+.powerBracket{display:grid;gap:8px;color:var(--muted,#9aaebb);font-size:12px;line-height:1.55;margin:10px 0}
+.powerBracket header{display:flex;align-items:center;justify-content:space-between;gap:6px;grid-column:1/-1}
+.powerBracket strong{color:var(--text,#dee8ef);font-size:13px;font-weight:600}
+.powerPositions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:6px}
+.powerPositions button{display:flex;align-items:center;justify-content:center;min-height:33px;padding:5px 7px;border:1px solid #384451;color:#cfdae3;border-radius:7px;background:#1d252e;font-size:12px}
+.powerPositions button[aria-pressed=true]{color:#65e2d1;border-color:#47968e;background:#173536}
+.powerPositions button:hover,.frameGuide summary:hover{border-color:#74dacb;color:#8ff6e6}
+.powerBracket p{margin:0}
+.frameGuide{border-top:1px solid #323c46;padding:8px 0 1px}
+.frameGuide summary{color:#bdcbd6;cursor:pointer;width:fit-content}
+.frameGuide section{padding-top:8px}
+.frameGuide ol{margin:5px 0 2px;padding-left:18px}
+.frameGuide li{padding-left:2px;margin:3px 0}
+.frameGuide li::marker{color:#57d5c5}
+/* Contrast the dark punched steel in the isolated mounting view only. */
+.rig.registeredCase[data-panels=brackets] {
+ background-size:100% 100%;
+ background-color:#32455a;
+ background-image:radial-gradient(ellipse at center,#678392 0%,#475e72 58%,#253446 100%);
+}
+.rig.registeredCase[data-panels=brackets] .rigNotes .rigLimit {color:#f5fafb;text-shadow:0 1px 3px #111b26}
+.rig.registeredCase[data-panels=brackets] .rigNotes .rigProbe {color:#b6f8ef;background:#10232def;border-color:#70cebd80}
+@container machine (max-width:690px){
+ .registeredCase[data-panels=brackets] .rigBar {flex-wrap:wrap;gap:4px}
+ .registeredCase[data-panels=brackets] .rigBar .rigSwitch button {padding-inline:6px;font-size:11px}
+}
+@container machine (max-width:490px){
+ .registeredCase[data-panels=brackets] .casePanels {top:85px}
+}
+.caseFit .mountGap {padding-block:6px;gap:14px;line-height:1.5}
+.caseFit .mountGap strong{font-variant-numeric:tabular-nums;color:var(--accent);white-space:nowrap}
+.caseFit .mountGap:has(strong) span{max-width:82%}
+.caseFit .mountGap[data-power-gap="0"] strong{color:#ff9e85}
+.fitOptions .railSeat{display:grid;gap:7px;width:100%;min-width:0;background:#19252b;border:1px solid #314852;padding:9px 11px;border-radius:9px}
+.railSeat>div{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.railSeat strong{color:var(--accent)}
+.railSeat input{accent-color:var(--accent);min-width:38px;width:100%;flex:1}
+.railSeat output{font-variant-numeric:tabular-nums;min-width:59px;text-align:right}
+.railSeat details{color:#b3c5d0;line-height:1.65}
+.railSeat summary{cursor:pointer}
+.railSeat ol{margin:8px 0;padding-left:1.5em}
+.railSeat.invalid{background:#382621;color:#ffbf8a;border-color:#68402e}
+.fitFixed:has(.railSeat){max-height:min(68%,580px);grid-template-columns:minmax(0,1fr)}
+.registeredCase .casePanels{max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:thin}
+.registeredCase .casePanels>button{white-space:nowrap;flex:none}
+@media(max-width:800px){.fitApp .fitFixed:has(.railSeat){max-height:59%}}
+.caseFittings{margin:10px 0;display:block;background:#151c25;border:1px solid #313e4c;border-radius:10px;color:#dbe6ef;font-size:12px}
+.caseFittings summary{cursor:pointer;font-weight:500;padding:10px 11px;line-height:1.6}
+.caseFittings summary span{margin-left:10px;color:#a7bbcd;font-size:11px}
+.caseFittings button{font:inherit;color:#b1eee7;background:#193938;border:1px solid #326462;padding:4px 9px;border-radius:6px;min-height:29px;cursor:pointer}
+.caseFittings button:hover:enabled{background:#224c48;border-color:#5edde1}
+.caseFittings button:disabled{background:#1a2530;color:#8b9ead;border-color:#34414e;cursor:default}
+.caseFittings small{display:block;font-size:11.5px;line-height:1.65;color:#a7b7c8}
+.trayControls,.hubPose{border-top:1px solid #303e4d;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.trayControls>div,.hubPose>div,.hubPose label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
+.hubPose input{flex:1;min-width:38px;accent-color:#52dfcb}
+.hubPose output{min-width:72px;text-align:right;color:#76dace;font-size:11px;font-variant-numeric:tabular-nums}

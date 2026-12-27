@@ -1,0 +1,103 @@
+import React,{useEffect,useState} from 'react'
+import {ArrowLeft,ChevronRight,Search,MessageSquareText,Boxes,PanelRight,Check,X,RefreshCw,AlertCircle} from 'lucide-react'
+import products from '../../platform/data.js'
+import {registeredCase} from '@partscope/fit/riser'
+const TrialBuild=React.lazy(()=>import('../builder/Builder.jsx'))
+import {Stage} from '../atlas/Stage.jsx'
+import './trial.css'
+const DieLens=React.lazy(()=>import('../atlas/DieLens.jsx'))
+const names={verified:'规格核实',observed:'实物可见',corroborated:'多源核实',inferred:'结构推定',unknown:'待核实'}
+const normal=v=>String(v||'').toLowerCase().normalize('NFKC').replace(/[_.\s·-]/g,'')
+function Tray({mobile,close,children}){
+ const modal=React.useRef()
+ React.useLayoutEffect(()=>{
+  if(!mobile)return
+  const dialog=modal.current,button=document.activeElement
+  dialog.showModal()
+  return()=>{dialog.close();if(button?.isConnected)button.focus({preventScroll:true})}
+ },[mobile])
+ const body=<aside className="trial-parts" aria-label="部件目录">{children}</aside>
+ return mobile?<dialog ref={modal} className="trial-panel" aria-label="部件目录" onCancel={close}
+  onClick={e=>{if(e.target===e.currentTarget)close()}}>{body}</dialog>:body
+}
+export default function Trial({stream,seq,published}){
+ const [build,simulate]=useState(false)
+ const [p,load]=useState(null),[error,warn]=useState('')
+ const [selected,select]=useState(-1),[full,setFull]=useState(false),[panel,expand]=useState(()=>window.innerWidth>990)
+ const [search,type]=useState(''),[lens,open]=useState(null)
+ const {id,name}=stream
+ const list=React.useRef(),find=React.useRef()
+ const [count,more]=useState(48),[reload,refresh]=useState(0)
+ const [mobile,setMobile]=useState(()=>matchMedia('(max-width:990px)').matches)
+ useEffect(()=>{
+  const screen=matchMedia('(max-width:990px)')
+  function adjust(){setMobile(screen.matches);expand(!screen.matches)}
+  screen.addEventListener('change',adjust)
+  return()=>screen.removeEventListener('change',adjust)
+ },[])
+ useEffect(()=>{
+  warn('');load(null)
+  const ctl=new AbortController()
+  let wait
+  // A new live mesh may arrive a few seconds before its interaction data.
+  // Retry only this same sequence. Never mix a newer product with this frame.
+  const request=attempt=>fetch('/api/crew/'+id+'/trial?seq='+seq,{signal:ctl.signal,cache:'no-store'}).then(async r=>{
+   if(r.status===404&&attempt<3&&!ctl.signal.aborted){
+    wait=setTimeout(()=>request(attempt+1),800*2**attempt)
+    return
+   }
+   if(!r.ok)throw Error('这帧还没有配套交互资料。可回到实时预览继续检查实体。')
+   const d=await r.json()
+   if(d.id!==id||d.data?.hash!==stream.model?.hash)throw Error('工位已切换版本，请返回实时预览查看新帧。')
+   if(!ctl.signal.aborted)load(d)
+  }).catch(e=>{if(!ctl.signal.aborted)warn(e instanceof TypeError||e instanceof SyntaxError?'无法读取本帧的交互资料，请检查连接后重试。':e.message)})
+  request(0)
+  return()=>{clearTimeout(wait);ctl.abort()}
+ },[id,seq,stream.model?.hash,reload])
+ const sandbox=React.useMemo(()=>registeredCase(p?.chassis)?{products:[...products.filter(x=>x.id!==p.id),{...p,rig:p.rig||products.find(x=>x.id===p.id)?.rig}],route:{id:'case',tab:p.id}}:null,[p])
+ const parts=p?.profile?.parts||p?.detail||[],query=normal(search)
+ const inferred=parts.filter(c=>c.grade==='inferred'||c.level==='inferred').length
+ const matches=parts.map((item,i)=>({item,i})).filter(({item})=>!query||normal([item.label,item.id,item.description,item.title].join(' ')).includes(query))
+ const choose=index=>{select(index);if(mobile)expand(false)}
+ const active=parts[selected]
+ const focus=p?.profile?.targets||{}
+ const anchors=p?.profile?[['CPU',focus.cpu],['芯片组',focus.pch],['M.2',focus.m2all],['内存',focus.ram],['后置 I/O',focus.io]]:
+  [...new Set([...(p?.data.skill?.focus||[]),...p?.data.skill?.packages?.map(q=>q.parts[0])||[]])].slice(0,5).map(k=>[parts.find(q=>q.id===k)?.label,k])
+ return <section className={'ps-trial'+(panel&&!build?' tray-open':'')} aria-label="交互试装" data-frame={seq}>
+  <header>
+   <a href={'#live/'+id} aria-label="返回实时预览" title="返回实时预览"><ArrowLeft/>实时预览</a>
+   <b title={p?.name||name}>{p?.name||name}</b><span>试装 · 第 {seq} 帧</span>
+   {published&&<a href={'#'+id} aria-label="正式图鉴" title="在正式图鉴中打开此产品"><Boxes/>正式图鉴</a>}
+   <a href={'#workshop/crew/'+id} aria-label="工位对话" title="与本工位沟通"><MessageSquareText/>工位对话</a>
+   {sandbox&&<button aria-label={build?'查看机箱':'整机试装'} aria-pressed={build} onClick={()=>simulate(!build)}><Boxes/>{build?'查看机箱':'整机试装'}</button>}
+   {!build&&<button disabled={!p} aria-pressed={panel} aria-expanded={!!p&&panel} aria-label="切换部件目录" onClick={()=>expand(!panel)}><PanelRight/>部件目录</button>}
+  </header>
+  {error?<div role="alert" className="trial-load"><AlertCircle/><strong>交互试装暂时无法打开</strong><p>{error}</p>
+   <button onClick={()=>refresh(v=>v+1)}><RefreshCw size={16}/>重新加载</button></div>:!p?<p className="trial-load" role="status">正在载入本帧分件和交互资料…</p>:build&&sandbox?<React.Suspense fallback={<p>正在装入当前帧…</p>}><TrialBuild key={seq} {...sandbox} revision={seq} trial/></React.Suspense>:<>
+   <Stage key={p.id} {...{p,selected,full,setFull}} setSelected={choose} onLens={open}/>
+   {panel&&<Tray mobile={mobile} close={()=>expand(false)}>
+    <h2><Boxes/>部件目录<small role="status">{search?matches.length+' / ':''}{parts.length}</small>
+     {mobile&&<button aria-label="关闭部件目录" className="trial-dismiss" onClick={()=>expand(false)}><X/></button>}
+    </h2>
+    <label><Search/><input ref={find} type="search" placeholder="搜索部件、型号或位号" aria-label="搜索试装部件" value={search} onChange={e=>{type(e.target.value);more(48);list.current.scrollTop=0}}/></label>
+    <div className="trial-shortcuts">{anchors.map(([label,k])=>{
+     const i=parts.findIndex(q=>q.id===k)
+     return i>=0?<button key={k} aria-pressed={i===selected} title={label} onClick={()=>choose(i)}>{label}</button>:null
+    })}</div>
+    {active&&<button className="trial-on" onClick={()=>choose(-1)} title="取消选中"><Check/>{active.label}<span>取消</span></button>}
+    <div className="trial-list" ref={list}>
+     {matches.slice(0,count).map(({i,item})=><button key={item.id} data-trial={item.id} aria-pressed={selected===i} onClick={()=>choose(i)}>
+      <span>{item.label}<small>{item.id}{names[item.grade]?' · '+names[item.grade]:''}</small></span><ChevronRight/>
+     </button>)}
+     {!matches.length&&<div className="trial-empty" role="status"><p>{query?'没有匹配的部件':'本帧暂无部件记录'}</p>{query&&<button onClick={()=>{type('');more(48);find.current?.focus()}}>清空搜索</button>}</div>}
+     {matches.length>count&&<button onClick={()=>more(n=>n+48)}>查看更多部件</button>}
+    </div>
+    <details><summary>实物依据和推定范围{inferred>0&&<strong> · {inferred} 项推定</strong>}</summary><p>{p.note}</p>
+     {!!p.url&&<a href={p.url} target="_blank" rel="noreferrer">产品资料 ↗</a>}
+     {p.evidence?.slice(0,8).map(([label,url])=><a key={url} href={url} target="_blank" rel="noreferrer">{label} ↗</a>)}
+    </details>
+   </Tray>}
+   {lens&&<React.Suspense fallback={null}><DieLens p={p} dieId={lens} onDie={open} close={()=>open(null)}/></React.Suspense>}
+  </>}
+ </section>
+}

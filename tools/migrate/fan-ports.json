@@ -1,0 +1,399 @@
+[
+  {
+    "id": "masterfan-a140",
+    "scope": "public",
+    "version": "1.0.0",
+    "sku": "MFZ-P4NA-19NPK-R1",
+    "inputSha": "0552064beb21347cb131385d2f3dcccfcff9d591ef209b4c1e4a72b92a91a51e",
+    "assemblyInputSha": "d44cc97921ced8858cb7e3d4cf16bbeec240faeed6b8ffc68b7ec3803b868846",
+    "basis": "34-cm-masterfan-a140/housing.mjs 与 leads.mjs",
+    "modelCenter": [-14.303, 0, -0.4258],
+    "modelExit": [55.697, 24.8, -12.3258],
+    "port": {
+      "exitAxis": [1, 0, 0],
+      "exitGrade": "model",
+      "source": "https://www.coolermaster.com/en-us/products/masterfan-a-series.html",
+      "ratedAmps": 0.15,
+      "ampBasis": "rated",
+      "safetyCurrent": 1,
+      "radius": 1.56,
+      "wireLengthNote": "MFZ-P4NA-19NPK-R1。12 V 额定 0.15 A，安全电流 1 A 单列。线束图为示意，主线长度与串接回传待核。"
+    }
+  },
+  {
+    "id": "masterfan-a120-gold",
+    "scope": "public",
+    "version": "1.0.1",
+    "sku": "MasterFan A120 GOLD",
+    "inputSha": "74722432486cc8b9e1cbeffcb051ab15585f733991136c5b2a4b413191bd50d3",
+    "assemblyInputSha": "7c2e54d3307293612dcb03cf8e01d6b116193f08501da130eb5aef3dcd297914",
+    "basis": "26-cm-masterfan-a120-gold/register.mjs、review.md、leads.mjs，黑金版上市规格图",
+    "modelCenter": [0, 14.303, -0.43234],
+    "modelExit": [23, -45.697, -12.33234],
+    "port": {
+      "exitAxis": [0, -1, 0],
+      "exitGrade": "model",
+      "source": "https://www.ithome.com/1/018/406.htm",
+      "ratedAmps": 0.17,
+      "ampBasis": "rated",
+      "radius": 1.56,
+      "wireLengthNote": "按 G360 GOLD 套装的 120 mm 风扇 12 V、2.04 W 核算，单扇 0.17 A。主线长度与串接回传待核。",
+      "ratingSource": "https://24h.pchome.com.tw/prod/DRAE9Z-A900KJZVC",
+      "safetyCurrent": 1
+    }
+  },
+  {
+    "id": "mighty40-v180",
+    "scope": "public",
+    "version": "1.0.0",
+    "sku": "Mighty40 V180",
+    "inputSha": "7f14a2a79369677bdeb2160a1e30895f4d8b03edc8077134932051ff616cc27c",
+    "assemblyInputSha": "6f2deabb1bb200be78551c9500077fae82adeb67bba381a336ca93745f856741",
+    "basis": "29-cm-mighty40-v180/input/sources/spec.jpg，HAF II 500 技术表第 4 页后扇栏",
+    "modelCenter": [-9.46192, 0, 0],
+    "modelExit": [80.53808, 38.633, -17.38],
+    "port": {
+      "exitGrade": "model",
+      "source": "https://www.1foteam.com/ressources/site/document/product/presentation-de-la-gamme-pour-cooler-master-haf-ii-500-noir_16473.pdf#page=4",
+      "amps": 0.3,
+      "ampBasis": "maximum"
+    }
+  },
+  {
+    "id": "nf-a12x25-g2-pwm",
+    "scope": "public",
+    "version": "1.0.0",
+    "sku": "NF-A12x25 G2 PWM",
+    "inputSha": "162479637a8445436565870d9472bf8b6a6db077fac3d441bf2bb549f09f7ead",
+    "assemblyInputSha": "2f55381091802d7899a06167239711c084e933ec5d7a3e7a1ce8e986396c5a3a",
+    "basis": "27-noctua-nf-a12x25-g2-pwm，GLB 的 cores 端点",
+    "modelCenter": [-7.2, 6.635, 0],
+    "modelExit": [-33.7, -53.365, -10.55],
+    "port": {
+      "exitGrade": "model",
+      "source": "https://www.noctua.at/en/products/nf-a12x25-g2-pwm/specifications",
+      "amps": 0.15,
+      "ampBasis": "maximum",
+      "wireLengthNote": "G2 PWM 12 V 单只。原线 200 mm，接随附 NA-EC1 后共 500 mm。NA-YC1 为独立 Y 分线器。"
+    }
+  },
+  {
+    "id": "mighty40-f220",
+    "scope": "public",
+    "version": "1.0.0",
+    "sku": "Mighty40 F220",
+    "inputSha": "86ea495fdaa805c7d568b3c30d63b2b587db88589d33191fcd219fc89c06df3f",
+    "assemblyInputSha": "9c3ae001c9b4ad88b13f2bf96634243e496be67195fd501fe11fa17732061a03",
+    "basis": "28-cm-mighty40-f220，HAF II 500 技术表第 4 页前扇栏",
+    "modelCenter": [-9.028, 0, 0],
+    "modelExit": [100.972, 54.25, -17.38],
+    "port": {
+      "exitGrade": "model",
+      "source": "https://www.1foteam.com/ressources/site/document/product/presentation-de-la-gamme-pour-cooler-master-haf-ii-500-noir_16473.pdf#page=4",
+      "amps": 0.5,
+      "ampBasis": "maximum"
+    }
+  },
+  {
+    "id": "sl-inf",
+    "scope": "public",
+    "version": "1.0.0",
+    "sku": "UF-RSLIN120-1B",
+    "inputSha": "3f85d7f87b75f052d8c7cc42c45376bde7140bc4a5cbfae1a451556386559ffd",
+    "assemblyInputSha": "4d2f354aa94570bcfbdd774c741cfe89c4f00967861b0385e0340275ed8d7eb8",
+    "basis": "原厂反叶版说明书与滑槽、锁键装配试验",
+    "port": {
+      "center": [0, 0, 0],
+      "exit": [60, 0, 0],
+      "exitAxis": [1, 0, 0],
+      "exitGrade": "inferred",
+      "source": "https://lian-li.com/product/uni-fan-sl-infinity-reverse-blade/",
+      "ratedAmps": 0.18,
+      "ampBasis": "rated",
+      "rail": {
+        "family": "UF-RSLIN120-1B",
+        "pitch": 120,
+        "limit": 4,
+        "ledAmps": 0.6,
+        "adapter": {
+          "center": [63.3, 0, 0],
+          "size": [6.6, 27.9, 20.4],
+          "outlets": [
+            {
+              "at": [65.3, -13.95, 0],
+              "axis": [0, -1, 0]
+            },
+            {
+              "at": [65.3, 13.95, 0],
+              "axis": [0, 1, 0]
+            }
+          ],
+          "source": "https://drive.google.com/file/d/1vzfj3jvPqgxKCPvEM5KEERgsLmuz42SR/view?usp=sharing",
+          "grade": "inferred",
+          "contacts": {
+            "count": 6,
+            "pitch": 2.54,
+            "y": 1.8,
+            "width": 9.5
+          },
+          "latches": [
+            {
+              "y": 11.4,
+              "neck": 4.4,
+              "head": 6.5
+            },
+            {
+              "y": -7.7,
+              "neck": 5.1,
+              "head": 7.2
+            }
+          ]
+        }
+      },
+      "radius": 1.9,
+      "wireLengthNote": "有线反叶版每只 12 V 电机 0.18 A，另接 5 V 灯光 0.60 A。按说明书沿滑槽从接触端装入可换向供电模块，外形与出线口依图估计。原线长度和转速回传次序待核。"
+    },
+    "upgrade": {
+      "geometry": "aa00e056ed383955e6668fdea5829624e5102de9fafb7ed6684e51fe96d9e4e3",
+      "casting": "5b7b738c94dd89fc59445b728fad2c780214e45c4644514a056de08815cc58ca"
+    }
+  },
+  {
+    "id": "sw4-pro",
+    "scope": "public",
+    "version": "1.0.0",
+    "sku": "BL099",
+    "inputSha": "a8e467f1950eeecab3a13be03ba63203aec2cbe7a8f1ca17acb8144e69b7db15",
+    "assemblyInputSha": "8512a381b2765e2b82ee303b9a14df6497549636f65d6976be33e7311f87b5a0",
+    "basis": "packages/renderer/src/recipes/fan-cable.js L227–319，readModel 实渲染节点抽测",
+    "modelCenter": [0, 0, 0],
+    "modelExit": [70, 30.38, -7.43],
+    "port": {
+      "center": [0, 0, 0],
+      "exit": [70, 30.38, -7.43],
+      "exitAxis": [1, 0, 0],
+      "exitGrade": "model",
+      "wireLength": 500,
+      "source": "https://www.bequiet.com/en-us/products/silent-wings-pro-4-140mm-pwm",
+      "ratedAmps": 0.5,
+      "ampBasis": "rated",
+      "safetyCurrent": 0.5,
+      "radius": 1.95,
+      "wireLengthNote": "BL099 140 mm。厂家分别列输入电流与安全电流各 0.50 A，无串接。"
+    }
+  },
+  {
+    "id": "p12-max-dbb",
+    "scope": "public",
+    "version": "1.0.0",
+    "sku": "ACFAN00280A",
+    "inputSha": "a0ec625321f69cb6087594684058781aba663fc72a3980cd36aa43c1809da6fe",
+    "assemblyInputSha": "4529aaca5e203264fcd27cfea2380f516edbbb28bd8c68806865c1866237a24b",
+    "basis": "packages/renderer/src/recipes/fan-cable.js L227–319，readModel 实渲染节点抽测",
+    "modelCenter": [0, 0, 0],
+    "modelExit": [60, -30, -7.43],
+    "port": {
+      "center": [0, 0, 0],
+      "exit": [60, -30, -7.43],
+      "exitAxis": [1, 0, 0],
+      "exitGrade": "model",
+      "wireLength": 400,
+      "source": "https://cdn.thefpsreview.com/wp-content/uploads/2023/03/Spec_Sheet_P12_Max_EN.pdf#page=1",
+      "ratedAmps": 0.29,
+      "ampBasis": "rated",
+      "wireLengthNote": "黑色双滚珠版，2023 年原厂规格表存档。铭牌 0.29 A，未注明最大值。与 FDB 共用料号。"
+    }
+  },
+  {
+    "id": "p12-max",
+    "scope": "public",
+    "version": "1.0.0",
+    "sku": "ACFAN00280A",
+    "inputSha": "b4f0f494d59d36b3e914ca9d71034329977b7aecafd01f34fad185346f53d251",
+    "assemblyInputSha": "1d35c8e13da55145beaa440b255f170b77c56c8c860f23e427fd252d8505d814",
+    "basis": "packages/renderer/src/recipes/fan-cable.js L227–319，readModel 实渲染节点抽测",
+    "modelCenter": [0, 0, 0],
+    "modelExit": [60, -30, -7.43],
+    "port": {
+      "center": [0, 0, 0],
+      "exit": [60, -30, -7.43],
+      "exitAxis": [1, 0, 0],
+      "exitGrade": "model",
+      "wireLength": 400,
+      "source": "https://www.arctic.de/media/3d/1d/c2/1705490814/Spec_Sheet_P12_Max_EN.pdf#page=1",
+      "ratedAmps": 0.29,
+      "ampBasis": "rated",
+      "wireLengthNote": "黑色流体动压轴承版，铭牌 0.29 A，未注明最大值。与双滚珠版共用料号，实物轴承另核。"
+    }
+  },
+  {
+    "id": "t30",
+    "scope": "public",
+    "version": "1.0.0",
+    "sku": "PH-F120T30_BG",
+    "inputSha": "784dcff7103b38797bb28147a9c83f92556b8f35c25791185be2d03810590cdc",
+    "assemblyInputSha": "39b3a6110eff802d30ec867d8611cb81d10fdd484ff926225cfde0c01db06a0d",
+    "basis": "packages/renderer/src/recipes/fan-cable.js L227–319，readModel 实渲染节点抽测",
+    "modelCenter": [0, 0, 0],
+    "modelExit": [60, -33.8, -9.93],
+    "port": {
+      "center": [0, 0, 0],
+      "exit": [60, -33.8, -9.93],
+      "exitAxis": [1, 0, 0],
+      "exitGrade": "model",
+      "wireLength": 130,
+      "extensionLength": 500,
+      "source": "https://phanteks.com/product/t30-120/",
+      "amps": 0.41,
+      "ampBasis": "maximum",
+      "radius": 1.95,
+      "wireLengthNote": "T30-120。原线 130 mm，随附 500 mm 延长线。支持 PWM 串接，未核对分支长度和测速针。档位不明时以 Advanced 最大值核算。"
+    }
+  },
+  {
+    "id": "fan",
+    "scope": "public",
+    "version": "1.0.0",
+    "sku": "NF-A12x25 PWM",
+    "inputSha": "289ceb970c8747c5e66c3e07e6705bd2460de160b36f3a7fa664016994e57514",
+    "assemblyInputSha": "4d89a7028d9213a489f1f6ba45cfc0f5916bc5096851d006a69b72df1ec3ea64",
+    "basis": "packages/renderer/src/recipes/fan-cable.js L227–319，readModel 实渲染节点抽测",
+    "modelCenter": [0, 0, 0],
+    "modelExit": [-60, -58, -7.43],
+    "port": {
+      "center": [0, 0, 0],
+      "exit": [-60, -58, -7.43],
+      "exitAxis": [-1, 0, 0],
+      "exitGrade": "model",
+      "wireLength": 200,
+      "extensionLength": 300,
+      "source": "https://www.noctua.at/en/products/nf-a12x25-pwm/specifications",
+      "amps": 0.14,
+      "ampBasis": "maximum",
+      "radius": 1.95,
+      "wireLengthNote": "一代 12 V PWM。原线 200 mm，接随附 NA-EC1 后共 500 mm。NA-YC1 为独立 Y 分线器。"
+    }
+  },
+  {
+    "id": "sl-inf-r120b",
+    "scope": "local",
+    "version": "1.0.0",
+    "sku": "UF-RSLIN120-1B",
+    "inputSha": "78b8c28b79e394938b7a481910d6ab38e59d54d6461ed9e0fcf476a65f4e5951",
+    "basis": "原厂反叶版说明书与滑槽、锁键装配试验",
+    "port": {
+      "center": [1.36, 0, 0],
+      "exit": [61.36, 0, 0],
+      "exitAxis": [1, 0, 0],
+      "exitGrade": "inferred",
+      "source": "https://lian-li.com/product/uni-fan-sl-infinity-reverse-blade/",
+      "ratedAmps": 0.18,
+      "ampBasis": "rated",
+      "rail": {
+        "family": "UF-RSLIN120-1B",
+        "pitch": 120,
+        "limit": 4,
+        "ledAmps": 0.6,
+        "adapter": {
+          "center": [63.3, 0, 0],
+          "size": [6.6, 27.9, 20.4],
+          "outlets": [
+            {
+              "at": [65.3, -13.95, 0],
+              "axis": [0, -1, 0]
+            },
+            {
+              "at": [65.3, 13.95, 0],
+              "axis": [0, 1, 0]
+            }
+          ],
+          "source": "https://drive.google.com/file/d/1vzfj3jvPqgxKCPvEM5KEERgsLmuz42SR/view?usp=sharing",
+          "grade": "inferred",
+          "contacts": {
+            "count": 6,
+            "pitch": 2.54,
+            "y": 1.8,
+            "width": 9.5
+          },
+          "latches": [
+            {
+              "y": 11.4,
+              "neck": 4.4,
+              "head": 6.5
+            },
+            {
+              "y": -7.7,
+              "neck": 5.1,
+              "head": 7.2
+            }
+          ]
+        }
+      },
+      "radius": 1.9,
+      "wireLengthNote": "有线反叶版每只 12 V 电机 0.18 A，另接 5 V 灯光 0.60 A。按说明书沿滑槽从接触端装入可换向供电模块，外形与出线口依图估计。原线长度和转速回传次序待核。"
+    },
+    "upgrade": {
+      "geometry": "81bbfc1852172bf87c10d4c803c910cfcd7ef4d210d283a6a5226316e48162cc",
+      "print": "efa01ba31e2f5d08aaf12880b0aba251199382b656fb9d5fee8e05434eb86fed"
+    }
+  },
+  {
+    "id": "nf-a12-pwm",
+    "scope": "local",
+    "version": "1.0.0",
+    "sku": "NF-A12x25 PWM",
+    "inputSha": "95095074314e4634772bd9e90489ecaddaa43e287f6cd040b3d6ceaa081bb0ec",
+    "basis": "assembly.mjs L34",
+    "port": {
+      "center": [0, 0, 0],
+      "exit": [-26.5, -61, -13],
+      "exitAxis": [0, -1, 0],
+      "exitGrade": "inferred",
+      "source": "https://www.noctua.at/en/products/nf-a12x25-pwm/specifications",
+      "wireLength": 200,
+      "extensionLength": 300,
+      "amps": 0.14,
+      "ampBasis": "maximum",
+      "wireLengthNote": "采用后支架线托的工装路径末端。独立 NA-EC1 延长线需另行装上。"
+    }
+  },
+  {
+    "id": "p12-max-sample",
+    "scope": "local",
+    "version": "1.0.0",
+    "sku": "ACFAN00280A",
+    "inputSha": "245fee135e3feb238641813be169069743f0ec601a31f34bb231b2497e195f3f",
+    "basis": "assembly.mjs L38",
+    "port": {
+      "center": [0, 0, 0],
+      "exit": [60, -29.3, -12.8],
+      "exitAxis": [1, 0, 0],
+      "exitGrade": "inferred",
+      "source": "https://www.arctic.de/media/3d/1d/c2/1705490814/Spec_Sheet_P12_Max_EN.pdf",
+      "wireLength": 400,
+      "ratedAmps": 0.29,
+      "ampBasis": "rated",
+      "wireLengthNote": "黑色 ACFAN00280A。工装线槽绕向 +X。图纸列出的电流未明确为最大值。"
+    }
+  },
+  {
+    "id": "sw4-pro-bl099",
+    "scope": "local",
+    "version": "1.0.0",
+    "sku": "BL099",
+    "inputSha": "e7e8750175e06e5dc26ac0efd2549c08c0af7596038a8de6190d97721eaf2784",
+    "basis": "sw.mjs L120–129 and sw-catalog.mjs L27",
+    "port": {
+      "center": [0, 0, 0],
+      "exit": [70, 28.13, -9.45],
+      "exitAxis": [1, 0, 0],
+      "exitGrade": "inferred",
+      "source": "https://www.bequiet.com/en-us/products/silent-wings-pro-4-140mm-pwm",
+      "wireLength": 500,
+      "ratedAmps": 0.5,
+      "ampBasis": "rated",
+      "safetyCurrent": 0.5,
+      "wireLengthNote": "后架四股导线至 [57.62,28.13,−10.56]。向外接续到可拆冷排角件，外套从 +X 外侧引出，依工装末段推定。"
+    }
+  }
+]

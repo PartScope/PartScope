@@ -1,0 +1,135 @@
+/* Local to both the embedded shadow root and the standalone workbench. */
+.annotationWait{grid-column:1/-1}
+.mapBar.hasAnnotations,.mapBar.annTools{display:flex;flex-wrap:wrap;gap:8px 12px}
+.mapBar.annTools{justify-content:space-between}
+.mapBar.hasAnnotations .field{min-width:110px}
+.hasAnnotations .annotationModes,.annTools .annotationModes{flex:none}
+.annTools .segments button,.hasAnnotations .annotationModes button{display:flex;gap:6px;align-items:center;justify-content:center}
+.annotationModes small,.annPhotoChoice .segments small{font-size:12px;font-weight:530;font-variant-numeric:tabular-nums;opacity:.84}
+.annotationRetry{color:var(--amber);display:flex;gap:5px;align-items:center;font-size:12px}
+.annPhotoChoice,.annCompact.btn,.annSingle,.annAlert{display:flex;align-items:center;gap:5px}
+.annSingle{font-size:13px;color:var(--dim);margin-right:6px}
+.annPhotoChoice{min-width:0}
+.annPhotoChoice .field{max-width:265px}
+.annPhotoChoice .segments{margin-right:6px}
+.annCompact.btn{display:none}
+.annAlert{text-align:left;gap:8px;background:var(--light);color:var(--amber);min-height:36px;padding:7px 18px;border-bottom:1px solid var(--edge);font-size:12.5px;flex:none}
+.annAlert span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.annPhoto{display:flex}
+.annPhoto>.plane{background:#142b39}
+.annPhoto canvas{cursor:grab}
+.annOverlay{position:absolute;inset:0;display:grid;place-items:center;background:#142b39}
+.annOverlay .spinRow{color:var(--bright)}
+.annRibbon{position:absolute;left:14px;right:14px;top:12px;display:flex;align-items:center;gap:8px;justify-content:space-between;pointer-events:none}
+.annRibbon button,.annLocator{display:flex;align-items:center;gap:7px;padding:6px 9px;border-radius:6px;border:1px solid #9abed447;background:#152f40ed;font-size:12px;color:#f3fbfc;min-width:0;pointer-events:auto}
+.annRibbon button:first-child{max-width:80%}
+.annRibbon button+button{flex-shrink:0;color:#a5f3ed}
+.annRibbon button:hover,.annLocator:hover{background:#235066;color:#fff}
+.annRibbon span,.annLocator,.annSelection>div>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.annLocator{position:absolute;left:17px;bottom:21px;max-width:calc(100% - 244px);color:var(--bright)}
+.annLayers,.annLayers [role=group],.annLayers button,.annVersion{display:flex;align-items:center}
+.annLayers{flex:none;justify-content:space-between;min-height:57px;gap:12px;background:var(--panel);border-top:1px solid var(--rule);padding:10px 17px}
+.annLayers [role=group]{gap:3px;flex:none}
+.annLayers button{height:32px;padding:0 9px;gap:7px;font-size:12.5px;color:var(--ink);border-radius:5px;white-space:nowrap}
+.annLayers button:hover,.annStatus:hover{background:var(--hover)}
+.annLayers button[aria-pressed=false]{color:var(--dim)}
+
+.annLayers strong,.annVersion b{font-weight:600;font-variant-numeric:tabular-nums}
+.annLayers button.solo[aria-pressed=true]{background:var(--tint);color:var(--teal2)}
+.annGuide{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:12px;color:var(--dim)}
+.annDot{flex:none;width:8px;height:8px;display:inline-block;background:#0e8e86;border-radius:50%}
+.annDot.zones{background:#c07628;border-radius:1px;transform:rotate(45deg)}
+.annLayers .annVersion{color:var(--teal2);font-weight:550}
+.annVersion b{color:var(--dim);font-size:12px}
+.annInspector.inspector>.inspectBody{padding:0;display:flex;flex-direction:column;overflow:hidden}
+.annInspector .annSearch{padding:13px 15px 7px;flex:none}
+.annInspector .annCount,.annCount div,.annStatus,.annBottom,.annSelection>div,.annSelection>div>span,.annSelection .link{display:flex;align-items:center;gap:6px}
+.annCount,.annBottom,.annSelection>div{justify-content:space-between}
+.annCount{margin-top:6px;color:var(--dim);font-size:12px;min-height:26px;font-variant-numeric:tabular-nums}
+.annCount b{font-weight:630;color:var(--ink)}
+.annCount .iconBtn{width:27px;height:27px}
+.annCount .iconBtn:disabled{opacity:.36}
+.annCount div{gap:3px}
+.annRows{flex:1;min-height:60px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 9px 8px}
+.annRows>button{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 9px;width:100%;min-width:0;min-height:48px;border-radius:6px}
+.annRows>button span{flex:1;min-width:0}
+.annRows>button b,.annRows>button small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.annRows>button b{font-size:12.5px;line-height:1.45;color:var(--ink);font-weight:550}
+.annRows>button small{font-size:12px;color:var(--dim);margin-top:3px}
+.annRows>button:hover{background:var(--hover)}
+.annRows>button[aria-pressed=true]{background:var(--wash);color:var(--teal2)}
+.annRows>button[aria-pressed=true] b,.annRows>button[aria-pressed=true] small{color:inherit}
+.annNoHits{padding:24px 0;text-align:center;color:var(--dim);font-size:13px}
+.annNoHits p{margin:0 0 9px}
+.annSelection,.annHint{flex:none;border-top:1px solid var(--border);background:var(--panel)}
+.annHint{display:flex;align-items:flex-start;gap:8px;padding:12px 17px;color:var(--muted);font-size:12px;line-height:1.65}
+.annHint svg{margin-top:2px;color:var(--teal)}
+.annSelection{padding:7px 17px 12px;max-height:43%;overflow:auto}
+.annSelection>div>span{font-size:12px;color:var(--dim);gap:8px;padding-left:1px}
+.annSelection>div .iconBtn{width:26px;height:26px;margin-right:-4px}
+.annSelection strong{display:block;line-height:1.45;font-size:14px;color:var(--ink);margin:3px 0 2px;overflow-wrap:anywhere}
+.annSelection .annMeasure{color:var(--teal2);font-weight:540;font-size:12px;font-variant-numeric:tabular-nums}
+.annWitness{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}
+.annSelection>div:last-child{justify-content:flex-start;gap:18px;margin-top:10px}
+.annSelection .link{gap:4px;color:var(--teal);font-size:12.5px;font-weight:590}
+.annBottom{font-size:12px}
+.annStatus{min-width:0;text-align:left;padding:6px;border-radius:4px;color:var(--dim);margin-left:-5px}
+.annStatus i{width:7px;height:7px;border-radius:50%;background:#208477}
+.annStatus i[data-stale]{background:#b76b2a}
+.annStatus b{color:var(--ink);font-size:12px;font-weight:560}
+.annProvenance{width:min(555px,94vw)}
+.annProvenance .modalBody section+section,.annProvenance .note{padding-top:15px;margin-top:15px;border-top:1px solid var(--border)}
+.annSourceHead>div{display:flex;align-items:center;gap:10px}
+.annProvenance h3{margin-bottom:8px;overflow-wrap:anywhere}
+.annProvenance p{font-size:13px;line-height:1.64;color:var(--dim);overflow-wrap:anywhere;margin:5px 0}
+.annDigests{display:grid;gap:9px}
+.annDigests>div{display:grid;gap:10px;grid-template-columns:60px minmax(0,1fr)}
+.annDigests span,.annDigests code{font-size:12px;color:var(--dim)}
+.annDigests code{color:var(--ink);overflow-wrap:anywhere;user-select:all}
+@media(max-width:1250px){
+ .annGuide{display:none}
+ .annLayers{padding-inline:9px}
+ .annPhotoChoice .field{max-width:205px}
+}
+@media(max-width:1010px){
+ .annCompact.btn{display:flex;height:34px;padding-inline:10px}
+ .annLayers{min-height:52px}
+ .annTools .annPhotoChoice{margin-left:auto}
+ .annPhotoChoice .field{max-width:240px}
+}
+@media(max-width:730px){
+ .annTools.mapBar{gap:7px;padding:8px 10px}
+ .annTools .annPhotoChoice{order:3;flex:1 0 100%;margin-left:0}
+ .annTools .annPhotoChoice .segments,.annTools .annPhotoChoice .field{margin-right:auto;max-width:65%;flex:1}
+ .annTools .annPhotoChoice .segments{max-width:225px}
+ .annCompact.btn{font-size:12px}
+ .annTools .annotationModes button,.hasAnnotations .annotationModes button{gap:4px;padding-inline:8px}
+ .annRibbon{left:9px;right:9px;top:8px;gap:5px}
+ .annRibbon button{padding:5px 7px;font-size:12px}
+ .annLayers{gap:4px;min-height:48px;padding:6px}
+ .annLayers button{padding:0 6px;gap:4px;font-size:12px}
+ .annLocator{left:10px;bottom:15px;max-width:calc(100% - 210px)}
+ .annSingle{margin-right:auto}
+ .hasAnnotations .annotationModes{flex-basis:100%}
+ .hasAnnotations.assemblyBar{gap:6px}
+}
+@media(max-width:415px){
+ .annVersion>span,.annTools .annotationModes small,.hasAnnotations .annotationModes small{display:none}
+ .annTools .annotationModes button{padding-inline:7px}
+ .annCompact.btn{padding-inline:7px}
+}
+@media(max-height:520px){
+ .annInspector .annSearch{padding-block:6px 2px}
+ .annHint{display:none}
+ .annInspector.inspector>.inspectBody{overflow:auto}
+ .annSelection{max-height:none}
+ .annRows{min-height:105px}
+ .annLayers{min-height:39px;padding-block:3px}
+ .annBottom{min-height:28px}
+}
+.annAlert.annDonor{background:var(--item);border-color:var(--edge);color:var(--amber);font-weight:600}
+@media (max-width:570px){
+ .annTools .annotationModes.annThree{flex:1 1 auto}
+ .annTools .annotationModes.annThree button{flex:1;padding-inline:5px;font-size:12px}
+ .annTools .annotationModes.annThree button svg{display:none}
+}

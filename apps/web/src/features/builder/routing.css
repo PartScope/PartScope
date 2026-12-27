@@ -1,0 +1,47 @@
+.fitApp .fitTabs:has(.routeTab){gap:clamp(8px,1vw,20px);padding-inline:14px;justify-content:space-between}
+.fitApp .fitTabs:has(.routeTab) button{font-size:clamp(12px,.84vw,14px)}
+.fitTabs .routeTab svg{color:var(--hot,#ffac68);width:14px;height:14px}
+.routePanel{padding:18px 17px 28px;line-height:1.55;font-size:13px;font-variant-numeric:tabular-nums}
+.routePanel header,.routePanel header span,.routeLimit,.routeLimit label,.routeVisible{display:flex;align-items:center;gap:8px}
+.routeReview{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:8px 10px;margin-top:10px;color:var(--ink-caution);background:var(--panel);border:1px solid var(--line);border-radius:var(--control-radius)}
+.routeReview button{font-size:12px;min-height:var(--control-size);color:var(--t);background:var(--wash);border:1px solid var(--stroke-active);border-radius:6px;padding-inline:10px}
+.routeReview button:is([aria-pressed=true],:hover){color:#0e2224;background:var(--t)}
+.routePanel header>strong{font-size:16px}.routePanel header span{margin-left:auto;font-size:12px;color:var(--aqua,#60e1d0);gap:4px}
+.routePanel p,.routeItem small{color:#a2b2c1;margin:9px 0 14px;font-size:12px}
+.routePanel .routeLimits{padding:12px 0;border-block:1px solid var(--line);margin:12px 0 18px}
+.routeLimit{margin-bottom:8px;flex-wrap:wrap}.routeLimit label{flex:1}
+.routeLimit label span:first-child{margin-right:auto;font-weight:600}
+.routeLimit label span:last-child{color:#a1b1c3;font-size:12px}
+.routeLimit input,.routeLimit button{border:1px solid #384551;border-radius:6px;background:#131a22;height:32px;color:inherit}
+.routeLimit input{padding:3px 5px 3px 9px;font:inherit;width:72px}.routeLimit input::placeholder{color:#b9cad6;opacity:1}
+.routeLimit button{width:32px;display:grid;place-items:center}.routeLimit button:disabled{opacity:.4}
+.routeLimit input[aria-invalid=true]{border-color:#ff9668}.routeLimit small{width:100%;color:#ff9668}
+.routeVisible{margin-top:12px;font-size:12px}.routeVisible input{accent-color:#51d7c8}
+.routeItem{border-bottom:1px solid var(--line);padding:0 0 12px;margin-bottom:15px}
+.routeItem header svg{width:16px;height:16px;color:#8ca8bb}.routeItem header span svg{width:13px;height:13px;color:inherit}
+.routeItem[data-ok=false] header span,.routeItem[data-ok=false] p{color:#ffac68}
+.routeItem dl{display:grid;grid-template-columns:1fr auto;gap:4px 8px;font-size:12px;margin:9px 0 0}
+.routeItem dt{color:#9eb1bf}.routeItem dd{margin:0;text-align:right;font-weight:540}
+.routeItem small{display:block;margin-bottom:0}.routePanel .routeJump{color:#60decf;font-weight:600;padding:4px 0}
+@media(max-width:1220px){.fitApp .fitTabs:has(.routeTab){gap:6px;padding-inline:10px}}
+.routePreference p{margin:5px 0 8px 23px;line-height:1.5}
+.routeGuide{font-size:12px;margin-top:9px;border-left:2px solid #708398;padding-left:9px;color:#becbd8}
+.routeGuide[data-used=true]{border-color:#3abca8}
+.routeGuide summary{cursor:pointer;line-height:1.65}
+.routeGuide summary:hover,.routeGuide summary:focus-visible,.routeGuide[data-used=true] summary b,.routeGuide a{color:#66e0d0}
+.routeGuide .routeChain{margin:8px 0;color:#e4eaf0}
+.routeGuide ol{padding-inline-start:16px;margin:6px 0 10px}
+.routeGuide .routeShot{padding:6px 0}
+.routeGuide .routeShot small{margin-top:3px;line-height:1.55}
+.routeGuide span{color:#a1b4c7}
+.routeGuide a{text-decoration:none}
+.routeGuide a:hover{text-decoration:underline}
+.routePanel .routeItem[data-pending=true] header span{color:#f5c878}
+.loomSummary{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel-raised);font-size:12px}
+.loomSummary summary{cursor:pointer;display:list-item;font-weight:600;color:#6ce2d3}
+.loomSummary summary span{display:block;margin:3px 0 0 13px;color:var(--ink);font-weight:500}
+.loomSummary div{margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}
+.loomSummary small,.routePassages small{display:block;color:#a7bac9;font-size:11.5px}
+.loomSummary p{margin:8px 0 1px}
+.routePassages li{margin-bottom:5px}
+.routeGuide.routePassages li span{color:#65ddce}

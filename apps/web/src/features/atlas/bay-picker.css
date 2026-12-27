@@ -1,0 +1,292 @@
+.bayPicker {
+  --bay-ink: var(--t, #58e1ce);
+  --bay-muted: #a0afbe;
+  --bay-line: #313b47;
+  color: var(--bright, #f3f6fa);
+  font-size: 13px;
+  margin: 14px 0 17px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--line, #282e37);
+}
+.bayPicker * {
+  min-width: 0;
+}
+.bayPicker button,
+.bayPicker summary {
+  color: var(--bay-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  gap: 4px;
+}
+.bayPicker button:focus-visible,
+.bayPicker summary:focus-visible {
+  outline: 2px solid var(--bay-ink);
+  outline-offset: 2px;
+}
+.bayPicker button:not(:disabled):hover,
+.bayPicker summary:hover {
+  color: var(--bay-ink);
+}
+.bayPicker button:disabled {
+  opacity: 0.43;
+  cursor: default;
+}
+.bayPicker svg {
+  flex: none;
+}
+.bayPicker p {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  margin: 5px 0 0;
+}
+.bayPicker header,
+.bayTarget {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bayPicker header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.bayPicker header span,
+.bayTarget > span {
+  font-size: 12px;
+  color: var(--bay-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bayPicker header span {
+  margin-right: auto;
+}
+.bayPicker header button,
+.bayTarget button {
+  min-height: 30px;
+}
+.bayPicker .bayOverview {
+  flex: none;
+  color: var(--bay-ink);
+  border-radius: 6px;
+  padding: 0 9px;
+  background: #183436;
+  border: 1px solid #2b5654;
+}
+.bayPicker .bayOverview:hover {
+  background: #204544;
+  border-color: #42887e;
+}
+.bayActions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin: 7px 0 5px;
+}
+.bayActions button {
+  flex: none;
+  min-height: 33px;
+}
+.bayTrays {
+  display: grid;
+  grid-template-columns: repeat(var(--bay-cols), minmax(0, 1fr));
+  gap: 4px;
+  margin: 7px 0 8px;
+}
+.bayTrays button {
+  height: 47px;
+  flex-direction: column;
+  border-radius: 6px;
+  background: #1b2028;
+  border: 1px solid var(--bay-line);
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.bayTrays button[data-loaded='true'] {
+  background: #183334;
+  color: #91ebdf;
+  border-color: #2a5555;
+}
+.bayTrays button[aria-pressed='true'] {
+  border-color: var(--bay-ink);
+  color: var(--bay-ink);
+}
+.bayTrays button[aria-pressed='true'][data-loaded='true'] {
+  color: #063633;
+  background: var(--bay-ink);
+}
+.bayPicker .bayTrays button[aria-pressed='true'][data-loaded='true']:hover {
+  color: #062c2a;
+}
+.bayTarget {
+  justify-content: space-between;
+}
+.bayTarget button:first-child {
+  color: var(--bright, #f3f6fa);
+  font-size: 13px;
+  font-weight: 550;
+  text-align: left;
+  overflow-wrap: anywhere;
+  justify-content: start;
+  gap: 6px;
+}
+.bayTarget button:first-child svg,
+.bayPicker .bayTarget button:last-child:not(:first-child) {
+  color: var(--bay-ink);
+  flex: none;
+}
+.bayInterface {
+  font-size: 12px;
+  color: var(--bay-muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.bayDisks {
+  display: grid;
+  gap: 5px;
+  margin: 9px 0 5px;
+}
+.bayPicker .bayDisk {
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  gap: 9px;
+  padding: 8px;
+  background: #1c222a;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.bayPicker .bayDisk:hover {
+  background: #222b35;
+}
+.bayPicker .bayDisk[aria-pressed='true'] {
+  border-color: #32756e;
+  background: #192e30;
+}
+.bayDisk img,
+.bayOutline {
+  width: 37px;
+  height: 38px;
+  object-fit: contain;
+  flex: none;
+}
+.bayOutline {
+  display: grid;
+  place-items: center;
+  border: 1px dashed #46515e;
+  color: #98a9ba;
+  border-radius: 4px;
+}
+.bayDiskText {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.bayDiskText strong {
+  color: #eef3f9;
+  font-size: 12.5px;
+  font-weight: 560;
+  line-height: 1.45;
+}
+.bayDiskText small,
+.bayDiskText em {
+  font-size: 11px;
+  font-style: normal;
+  color: #adbbca;
+}
+.bayDiskText em {
+  color: #f0c590;
+}
+.bayChoose {
+  color: var(--bay-ink);
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex: none;
+}
+.bayPicker .bayFill {
+  flex: 1;
+  border: 1px solid #2f615d;
+  background: #182e32;
+  color: var(--bay-ink);
+  border-radius: 7px;
+  min-height: 33px;
+  gap: 6px;
+}
+.bayPicker .bayFill:disabled {
+  opacity: 1;
+  background: transparent;
+  color: var(--bay-muted);
+  border-color: var(--bay-line);
+}
+.bayPicker summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  min-height: 31px;
+  list-style: none;
+}
+.bayPicker summary::-webkit-details-marker {
+  display: none;
+}
+.bayPicker details[open] summary svg {
+  transform: rotate(180deg);
+}
+.bayExcluded > div {
+  display: grid;
+  gap: 3px;
+  border-top: 1px solid var(--line);
+  padding: 7px 0;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.bayExcluded small,
+.bayPicker .bayCaution {
+  color: #ecbd85;
+  font-size: 12px;
+}
+.bayBus p {
+  font-size: 12px;
+  color: #c9d2de;
+}
+.bayPicker .baySave {
+  font-size: 11.5px;
+  color: #93a1b2;
+}
+@media (max-width: 880px) {
+  .bayPicker header button,
+  .bayTarget button,
+  .bayPicker summary {
+    min-height: 38px;
+  }
+  .bayActions button {
+    min-height: 40px;
+  }
+  .bayTrays button {
+    height: 50px;
+  }
+}
+.stage .bayProgress {
+  position: absolute;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  border: 1px solid #445564;
+  border-radius: 8px;
+  color: #d7edeb;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.bayProgress button {
+  color: var(--accent, #58e1cb);
+  pointer-events: auto;
+}

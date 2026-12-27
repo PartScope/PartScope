@@ -1,0 +1,229 @@
+// All distances in mm. These are physical routing witnesses, not an electrical pinout.
+import { Vector3, Quaternion } from 'three'
+import { gpuPlugPins } from './pcie.js'
+const vec = (a) => new Vector3(...a)
+const smooth = (t) => t * t * (3 - 2 * t)
+
+export function grid(rows, dx, dy = dx, y0 = 0) {
+  return rows.flatMap((n, j) =>
+    Array.from({ length: n }, (_, i) => [(i - (n - 1) / 2) * dx, (j - (rows.length - 1) / 2) * dy + y0]),
+  )
+}
+// An injection-moulded 12+4 housing uses the narrow ridge for sense leads.
+// The two tails on a 24-position connector converge inside shared boots.
+// Branch placement is illustrative, including any doubled terminal entries.
+function pins(n, sharedEnd = false) {
+  if (n === 16) return gpuPlugPins
+  if (n === 18 && sharedEnd)
+    return grid([7, 7], 4.2).flatMap(([x, y]) =>
+      Math.abs(Math.abs(x) - 8.4) < 0.01
+        ? [
+            [x - 0.96, y],
+            [x + 0.96, y],
+          ]
+        : [[x, y]],
+    )
+  return grid([n / 2, n / 2], 4.2)
+}
+
+// Six conductors may terminate in an eight-position modular housing.
+// Keying and unused positions vary by PSU. End the visible wires inside
+// one boot rather than selecting two nominally empty cavities.
+export function fitting(n, p) {
+  if (n === 5) {
+    const count = p.sata ? 15 : p.pins === 6 ? 6 : 5
+    const pitch = p.sata ? 1.27 : p.pitch || 4.2
+    return { count, pitch, cavities: grid(count === 6 ? [3, 3] : [count], pitch), boot: count !== 5 }
+  }
+  const count = n === 6 && p.pins === 8 ? 8 : n
+  const pitch = n === 6 && p.pitch > 0 ? p.pitch : 4.2
+  const cavities = n === 16 ? gpuPlugPins : grid([count / 2, count / 2], pitch)
+  return { count, pitch, cavities, boot: count !== n }
+}
+function entries(n, p, sharedEnd) {
+  if (n === 5) {
+    if (p.tether || p.pins === 6) return grid([2, 3], 1.89)
+    return grid([5], p.sata ? 3.6 : p.pitch || 4.2)
+  }
+  if (n !== 6) return pins(n, sharedEnd)
+  const { cavities, boot } = fitting(n, p)
+  return boot ? grid([3, 3], 2.12) : cavities
+}
+// The lead budget reserves the full plug and its exit allowance. Only
+// the first part is a moulding. Exposed body length is an estimate based
+// on the 15 mm loose plug with the nose seated inside the header.
+export const gpuShell = (d) => Math.min(d, 8.9)
+
+function pack(n) {
+  if (n === 16) return [...grid([4, 4, 4], 2.18, 2.18, 0.39), ...grid([4], 1.52, 0, -3.67)]
+  const rows = { 5: [2, 3], 6: [3, 3], 8: [3, 2, 3], 10: [3, 4, 3], 18: [3, 4, 4, 4, 3] }[n]
+  return rows && grid(rows, 1.89)
+}
+export function localBasis(p) {
+  const z = vec(p.axis).normalize(),
+    x = vec(p.up).cross(z).normalize()
+  return { x, y: z.clone().cross(x), z }
+}
+
+// Match purely geometric entries to the cross section with a minimum-cost
+// assignment. A crossed pair would increase the sum of squared travel.
+function assign(section, ports) {
+  const n = section.length,
+    alloc = () => new Float64Array(n + 1)
+  const u = alloc(),
+    v = alloc(),
+    p = alloc(),
+    prev = alloc()
+  for (let i = 1; i <= n; i++) {
+    p[0] = i
+    const best = alloc().fill(Infinity),
+      seen = alloc()
+    let j = 0
+    do {
+      seen[j] = 1
+      const r = p[j],
+        [x, y] = section[r - 1]
+      let shift = Infinity,
+        next = 0
+      for (let k = 1; k <= n; k++)
+        if (!seen[k]) {
+          const port = ports[k - 1]
+          const d = (x - port[0]) ** 2 + (y - port[1]) ** 2 - u[r] - v[k]
+          if (d < best[k]) {
+            best[k] = d
+            prev[k] = j
+          }
+          if (best[k] < shift) {
+            shift = best[k]
+            next = k
+          }
+        }
+      for (let k = 0; k <= n; k++) {
+        if (seen[k]) {
+          u[p[k]] += shift
+          v[k] -= shift
+        } else best[k] -= shift
+      }
+      j = next
+    } while (p[j])
+    do {
+      const k = prev[j]
+      p[j] = p[k]
+      j = k
+    } while (j)
+  }
+  const result = []
+  for (let j = 1; j <= n; j++) result[p[j] - 1] = ports[j - 1]
+  return result
+}
+
+export function conductorPaths(path, h, insideShell = true) {
+  const n = h.cores,
+    layout = pack(n)
+  if (!layout || !h.plugs?.[0]) return
+  const plug = h.commonPlug || h.plugs[1] || h.tail
+  if (!plug?.up || !h.plugs[0].up) return
+  const head = localBasis(h.plugs[0]),
+    tail = localBasis(plug)
+  // Rotate the whole cross section by parallel transport. Reinitializing
+  // the normal at each corner twists the leads at close-to-vertical runs.
+  const frames = [],
+    L = path.length,
+    q = new Quaternion()
+  const knots = new Set([0, L])
+  for (const piece of path.pieces) {
+    const steps = Math.max(1, Math.ceil((piece.end - piece.start) / (piece.radius ? 2.0 : 4)))
+    for (let i = 0; i < steps; i++) knots.add(piece.start + ((piece.end - piece.start) * i) / steps)
+  }
+  const a = Math.min(0.29 * L, n === 18 ? 25 : 17, h.fromStraight + 4)
+  const b = Math.min(0.29 * L, n === 18 ? 23 : 16, h.toStraight + 5)
+  for (let i = 1; i <= 14; i++) {
+    knots.add((a * i) / 14)
+    knots.add(L - (b * i) / 14)
+  }
+  let last = head.z,
+    normal = head.x.clone()
+  for (const s of [...knots].sort((x, y) => x - y)) {
+    if (frames.length && s - frames.at(-1).s < 0.01 && s !== L) continue
+    const z = path.getTangent(s / L),
+      p = path.getPoint(s / L)
+    normal.applyQuaternion(q.setFromUnitVectors(last, z)).normalize()
+    frames.push({ p, z, s, x: normal.clone(), y: z.clone().cross(normal) })
+    last = z
+  }
+  // Both ends face into the harness. End-view coordinates are mirrored
+  // across the vertical axis of the receiving plug.
+  const end = frames.at(-1)
+  const turn = Math.atan2(-tail.x.dot(end.y), -tail.x.dot(end.x))
+  const first = assign(layout, entries(n, h.plugs[0], false))
+  const final = assign(
+    layout,
+    entries(n, plug, !!h.commonPlug).map(([x, y]) => [-x, y]),
+  )
+  const radii = layout.map((_, i) => (n === 16 ? (i >= 12 ? 0.54 : 0.95) : n === 18 ? 0.81 : 0.852))
+  const scale = Math.min(1, h.radius / Math.max(...layout.map(([x, y], i) => Math.hypot(x, y) + radii[i])))
+  const tracks = layout.map((_, i) => ({ radius: radii[i] * scale, points: [] }))
+  for (const { s, p, x, y } of frames) {
+    const entrance = s < a,
+      amount = entrance ? 1 - smooth(s / a) : s > L - b ? smooth((s - L + b) / b) : 0
+    const u = Math.max(0, Math.min(1, (s - a) / (L - b - a)))
+    let theta = turn * smooth(u)
+    const lay = path.pieces[0]?.roll
+    if (lay) {
+      const S = (t) => smooth(Math.max(0, Math.min(1, t)))
+      const middle = S((u - 0.12) / 0.76)
+      theta += lay[0] * (S(u / 0.12) - middle) + lay[1] * (middle - S((u - 0.88) / 0.12))
+    }
+    const sn = Math.sin(theta),
+      cs = Math.cos(theta)
+    for (const [i, [xx, yy]] of layout.entries()) {
+      const [px, py] = entrance ? first[i] : final[i]
+      // Allow the wires to open sideways before two pin rows settle
+      // into four or five stacked rows. Linear interpolation pinches the
+      // inner diagonals even with a collision-free centreline.
+      const loose = 1 + (n === 16 ? 0.25 : n === 18 ? 0.29 : 0.08) * 4 * amount * (1 - amount)
+      const u = xx * scale * (1 - amount) * loose + px * amount,
+        v = yy * scale * (1 - amount) * loose + py * amount
+      tracks[i].points.push(
+        p
+          .clone()
+          .addScaledVector(x, u * cs - v * sn)
+          .addScaledVector(y, v * cs + u * sn),
+      )
+    }
+  }
+  if (insideShell && n === 16) {
+    // Extend the insulated conductors inside the rigid exit allowance.
+    // These runs are axial, remain within the reserved connector box,
+    // and do not extend the solved path or change either bend constraint.
+    const start = h.plugs[0].depth,
+      finish = plug.depth
+    for (const { points } of tracks) {
+      if (start > gpuShell(start))
+        points.unshift(points[0].clone().addScaledVector(head.z, gpuShell(start) - start - 0.16))
+      if (finish > gpuShell(finish))
+        points.push(
+          points
+            .at(-1)
+            .clone()
+            .addScaledVector(tail.z, gpuShell(finish) - finish - 0.16),
+        )
+    }
+  }
+  return tracks
+}
+
+// Measure only the portion between the two cable exits. The short
+// extensions drawn inside closed GPU plug housings do not consume slack.
+export function longestConductor(path, h) {
+  if (!h.cores || !h.plugs?.[0]?.up || !(h.commonPlug || h.plugs[1] || h.tail)?.up) return
+  const tracks = conductorPaths(path, h, false)
+  if (!tracks?.length) return
+  let max = 0
+  for (const { points } of tracks) {
+    let length = 0
+    for (let j = 1; j < points.length; j++) length += points[j].distanceTo(points[j - 1])
+    max = Math.max(max, length)
+  }
+  return max
+}

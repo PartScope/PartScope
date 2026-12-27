@@ -1,0 +1,10 @@
+.brandRow:has(.vendorGroup){height:auto;min-height:32px;flex-wrap:wrap;row-gap:6px}
+.brandRow:has(.vendorGroup) .icon{margin-right:0}
+.vendorGroup,.vendorMarks{min-width:0;display:flex;align-items:center;gap:10px}
+.vendorGroup{flex:1 1 0;flex-wrap:wrap;row-gap:5px}
+.vendorMarks{max-width:100%;flex-wrap:wrap;row-gap:4px}
+.brandRow .vendorMarks .vendor{max-width:100%;flex:0 1 auto;min-width:0}
+.brandRow .vendorMarks .vendorFallback,.brandRow .vendorGroup .vendorName{overflow:visible;white-space:normal;line-height:1.35;max-width:100%;overflow-wrap:anywhere}
+.brandRow .vendorGroup .vendorName{border:0;padding:0}
+.vendorJoin{font-size:17px;font-weight:500;line-height:1;color:var(--gray)}
+.vendorSample{font-size:12px;color:var(--gray)}

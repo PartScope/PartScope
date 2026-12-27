@@ -63,6 +63,8 @@ Use glTF meters in geometry and millimeters in catalog and fit data. Map every n
 }
 ```
 
+For a collaboration, keep the manufacturer in `brand` and list the other brands in the catalog, for example `{"brand":"Seasonic","coBrands":["Noctua"]}`. List each partner once and only for a documented collaboration. The atlas uses its local marks in the supplied order and falls back to the individual brand name if an image is unavailable. See [vendor marks](../apps/web/brand-sources.md).
+
 An optional `brandMark` could be `{"src":"pkg:/vendor.webp","width":82,"cn":"Example"}`. Store covers and marks in the package. Rear I/O, cabling and linked slots need a `profile` or workshop scene. Without these, the viewer can display groups and cameras only.
 
 Use `workbench` for workshop geometry and scenes, `assembly` for assembly inspection packages and `recipe` for supported CPU, GPU and fan parameters with included public parts. The viewer requires model data for boards, RAM and SSDs. Ship new rendering code in the application. Model packages are data only.

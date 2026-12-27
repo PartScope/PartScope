@@ -104,7 +104,7 @@ async function createEdition({dir,p,bytes,meta,result,sockets},{site,lib,store,v
  }
  const customMark=await productMark(dir,p,put)
  const previousMark=previous&&old('catalog').brandMark
- const notice=!customMark&&!previousMark?.src?.startsWith('pkg:/')&&await markNotice(entry.brand,site)
+ const notice=await markNotice(entry,site,!!customMark||!!previousMark?.src?.startsWith('pkg:/'))
  if(notice)result.warnings.unshift(notice)
  if(['board','ram','gpu','cpu','psu','chassis','cooler','fan','bay','aic'].includes(p.category)){
   try{

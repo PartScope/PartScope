@@ -1,5 +1,6 @@
 import { canIsolate, isolatedPackage } from '../studio/preview-host.js'
 import { assemblyProfile } from './assembly-profile.js'
+import { partGroups, hiddenOwners, hiddenLabels, pickedPart } from '../part-visibility.js'
 import { mountStage } from '../studio/stage.js'
 import { profileFor, indexFor } from './index.js'
 import { projectLanes } from '../lane-view.js'
@@ -7,7 +8,7 @@ import { accepts, widthOf, lengthOf, sataFace, drivePoint } from './board.js'
 import { layoutLabels } from '../label-view.js'
 import { chassisMarkers, chassisMarkerVisible } from './chassis-markers.js'
 
-function footprintLayer(root, def, parts, state, project) {
+function footprintLayer(root, def, parts, state, project, omitted) {
   const point = (node, a, b) => {
     node.setAttribute('x', a)
     node.setAttribute('y', b)
@@ -44,6 +45,16 @@ function footprintLayer(root, def, parts, state, project) {
   const corners = (fn, x0, x1, y0, y1) => [fn(x0, y0), fn(x1, y0), fn(x1, y1), fn(x0, y1)]
   for (const g of root.querySelectorAll('.footprints .foot')) {
     const n = +g.dataset.foot
+    const owner =
+      state.groupMode === 'm2'
+        ? def.drives.find((d) => d.n === n)?.part
+        : state.groupMode === 'dimm'
+          ? def.memory.parts[n]
+          : def.sataParts?.[n] || def.targets.sata
+    if (omitted.has(owner)) {
+      g.style.visibility = 'hidden'
+      continue
+    }
     if (state.groupMode === 'm2') {
       const d = def.drives.find((q) => q.n === n)
       if (!d) continue
@@ -279,6 +290,10 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
   const def = p.scene || (p.assembly ? assemblyProfile(p) : profileFor(p)),
     host = root.querySelector('.packageHost')
   const parts = new Map(p.data.components.map((q) => [q.id, q]))
+  const groups = partGroups(def, p.data.components)
+  let hiddenKey = '',
+    omitted = new Set(),
+    hidden = new Set()
   const layerOwners =
     p.type === 1
       ? new Set(
@@ -304,8 +319,7 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
   const labels = packageMarkers(p, def, parts)
     .map((m) => ({ ...m, i: indexFor(def, m.part) }))
     .filter((m) => m.i >= 0)
-  const idToIndex = Object.fromEntries(def.parts.map((v, i) => [v.id, i]))
-  const match = (hit) => (hit?.id ? (idToIndex[def.pick[hit.id] || hit.id] ?? -1) : -1)
+  const match = (hit) => pickedPart(groups, def.pick, hidden, hit?.id)
   let shape = '',
     fx = '',
     layoutKey = '',
@@ -347,7 +361,7 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
   canvas.setAttribute('aria-label', p.name + ' 交互模型。方向键旋转，加减缩放，Home 复位。')
   function overlay(project, w, h, direction, world) {
     if (state.tracking) projectLanes(root, null, state.plan, project)
-    if (state.groupMode) footprintLayer(root, def, parts, state, project)
+    if (state.groupMode) footprintLayer(root, def, parts, state, project, omitted)
     if (def.parts[state.selected]?.kind === 'mounts') {
       for (const el of root.querySelectorAll('[data-bore]')) {
         const m = def.mounts[+el.dataset.bore - 1],
@@ -402,6 +416,8 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
         state.selected < 0 &&
         face &&
         !blocked &&
+        !omitted.has(owner || part) &&
+        !hidden.has(i) &&
         !state.insertHidden?.includes(owner || part) &&
         !state.bare &&
         pt[0] > 12 &&
@@ -432,6 +448,13 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
   stage.overlay(overlay)
   function sync(instant = false, force = false) {
     if (closed || !loaded) return
+    const visibilityKey = state.hiddenParts?.join(',') || ''
+    if (visibilityKey !== hiddenKey) {
+      hiddenKey = visibilityKey
+      omitted = hiddenOwners(groups, state.hiddenParts)
+      hidden = hiddenLabels(groups, state.hiddenParts)
+      stage.act('hiddenParts', [...omitted])
+    }
     if (state.bayDrives) {
       const key = state.bayAttempt + '|' + state.bayDrives.map((u) => u.key + '=' + u.src).join('|')
       if (key !== bayKey) {
@@ -575,6 +598,7 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
     }
   }
   return {
+    visibilityGroups: groups.members,
     action,
     schedule: () => sync(),
     photo: async () => {

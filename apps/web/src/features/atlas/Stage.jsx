@@ -32,6 +32,7 @@ import {profileFor,indexFor} from '@partscope/renderer/boards'
 import {sessionFor,stateFor,accepts} from '@partscope/renderer/boards/board'
 import {planForView} from '@partscope/renderer/boards/trace-layout'
 import {powerStep} from '@partscope/renderer/power-path'
+import {HiddenParts,PartEye} from './PartVisibility.jsx'
 import {PowerPath} from './PowerPath.jsx'
 import {Network as PowerIcon} from 'lucide-react'
 const PowerAtlas=React.lazy(()=>import('./power/PowerAtlas.jsx'))
@@ -74,7 +75,7 @@ export function Stage(props){
    <span className="stageError">{$t(load.error)}<button onClick={()=>{receive(null);again(n=>n+1)}}>{$t("重试")}</button></span>:<span>{$t("正在载入分件…")}</span>}</div></section>
  return <BoundStage {...props} p={p.viewerUrl?load.entry:p}/>
 }
-function BoundStage({active=true,p,selected,setSelected,siteIndex=0,full,setFull,initialLabels=true,onLens,pickedFinish,changeFinish,bayPicker,plate:metalwork}){
+function BoundStage({active=true,visibility,p,selected,setSelected,siteIndex=0,full,setFull,initialLabels=true,onLens,pickedFinish,changeFinish,bayPicker,plate:metalwork}){
  const [explode,setExplode]=useState(false),[labels,setLabels]=useState(initialLabels),[hover,setHover]=useState(-1)
  const [readingPower,readPower]=useState(false)
  const [attempt,reload]=useState(0)
@@ -146,6 +147,7 @@ function BoundStage({active=true,p,selected,setSelected,siteIndex=0,full,setFull
  },[locale,readiness,modelLabel])
  const root=useRef(),viewer=useRef(),state=useRef({explode,selected}),pickRef=useRef()
  const model=state.current
+ model.hiddenParts=visibility?.hidden
  const [bayStatus,setBayStatus]=useState(null)
  const [bayAttempt,retryBay]=useState(0)
  const lastFocus=useRef(bayPicker?.viewRevision??bayPicker?.focusRevision??0)
@@ -300,13 +302,14 @@ function BoundStage({active=true,p,selected,setSelected,siteIndex=0,full,setFull
     const preview=threadFallback&&await import('@partscope/renderer/studio/preview-host')
     if(signal.aborted)return
     if(preview?.canIsolate()){
-      v=preview.isolatedView(root.current,p,model,choosePart,setHover,firstFrame,threadFallback)
+      v=preview.isolatedView(root.current,p,model,choosePart,setHover,firstFrame,threadFallback,groups=>{if(!signal.aborted)visibility?.bind(groups)})
     }else{
       const [{mountView},kit,casting]=await Promise.all([import('@partscope/renderer/viewer'),p.type?import('@partscope/renderer/recipes'):null,castingFor(p,signal)])
       if(signal.aborted)return
       v=mountView(root.current,p,model,choosePart,setHover,kit||{},casting,firstFrame)
     }
    }
+   if(v?.visibilityGroups)visibility?.bind(v.visibilityGroups)
    setMountedEdge(v?.contact?{product:p.id,...v.contact}:null)
    setFallback(!v);viewer.current=v
   }
@@ -318,7 +321,7 @@ function BoundStage({active=true,p,selected,setSelected,siteIndex=0,full,setFull
  },[p,active,compatibility,attempt])
  useEffect(()=>{viewer.current?.refreshOptics?.(p.optics)},[p,p.optics,active])
  useEffect(()=>{viewer.current?.schedule()},[explode,selected,siteIndex,labels,full,fx,bare,length,partView,choices,memoryMode,channel,usbModes,loads,disabled,wireless,spinning,side,hole,inspectMux,operation,fanLimit,lamp,ident,rgbUI,pixel?.program,lightPoint,model.edgeFace,model.sample,cpuSpread,readingPower,model.insertId,pace,model.finish?.id])
- useEffect(()=>{viewer.current?.schedule()},[dieCut,model.bearingLift,model.branch,model.bayDrives,metalwork])
+ useEffect(()=>{viewer.current?.schedule()},[dieCut,model.bearingLift,model.branch,model.bayDrives,metalwork,model.hiddenParts])
  useEffect(()=>{chooseBus('')},[p,selected])
  useEffect(()=>{if(!section&&!cartridge)setSlice(null)},[section,cartridge])
  useEffect(()=>{
@@ -334,7 +337,7 @@ function BoundStage({active=true,p,selected,setSelected,siteIndex=0,full,setFull
  useEffect(()=>{const key=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&root.current?.getClientRects().length&&!root.current.closest('[inert]')){
   if(diagram)closeMap();else if(electrical)endPower();else if(rgbUI)closeRGB();else if(model.mux)setInspectMux('');else if(lightUI)showLight(false);else if(menu)setMenu(false);else if(selected!==-1)pick(-1);else setFull(false)
  }};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[menu,selected,lightUI,rgbUI,diagram,screen,!!electrical,model.mux?.id])
- const current=electrical?-1:selected>=0?selected:labels?timer:-1
+ const current=electrical?-1:selected>=0?selected:labels&&!visibility?.isHidden(timer)?timer:-1
  const detail=def?.parts[current]||p.detail?.[current]
  const peerSet=p.partSets?.find(s=>s.root===selected||s.indices.includes(selected))
  const faces=peerSet?.banks&&p.partSets.filter(s=>s.banks&&s.stock===peerSet.stock)
@@ -387,8 +390,8 @@ function BoundStage({active=true,p,selected,setSelected,siteIndex=0,full,setFull
   {fallback&&<div className="fallback">{(!p.trial||p.cover)&&<img alt={$t(p.name)} src={asset(p)}/>}<p className="stageError" role="alert">{$t(fail||'WebGL 暂不可用。')} {$t("可在部件列表中查询标注。")}<button onClick={()=>reload(n=>n+1)}>{$t("重试")}</button></p></div>}
   {item?.kind==='mounts'&&!fallback&&<svg className="mountOverlay">{def.mounts.filter(q=>!hole||q.n===hole).map(q=><g key={q.n} data-bore={q.n} onClick={()=>setHole(q.n)}><circle r="11"/><text x="15" y="4">{$t(String(q.n).padStart(2,'0'))}</text></g>)}</svg>}
   {tracking&&<LaneDrawing plan={model.plan} inspect={inspect} mux={model.mux} trace={key=>kind==='cpu'?controls.branch(key):controls.follow(indexFor(def,session.edges[key].part),key)}/>}
-  {groupMode&&!model.mux&&labels&&!fallback&&<Footprints session={session} focus={()=>doIt('focus')} mode={groupMode} single={single} length={model.length} setLength={setLength} select={pick} tracking={tracking} channel={channel} setChannel={setChannel} onTrace={controls.trace} onMap={open} diagram={diagram}/>}
-  {tracking&&<RouteControl {...controls} diagram={diagram} plan={model.plan} {...{memoryMode,setMemoryMode,channel,setChannel,length:model.length,setLength,single}}/>}
+  {groupMode&&!model.mux&&labels&&!fallback&&<Footprints session={session} visibility={visibility} selected={selected} focus={()=>doIt('focus')} mode={groupMode} single={single} length={model.length} setLength={setLength} select={pick} tracking={tracking} channel={channel} setChannel={setChannel} onTrace={controls.trace} onMap={open} diagram={diagram}/>}
+  {tracking&&<RouteControl visibility={visibility} {...controls} diagram={diagram} plan={model.plan} {...{memoryMode,setMemoryMode,channel,setChannel,length:model.length,setLength,single}}/>}
   {electrical&&<PowerPath p={p} step={electrical} onStep={selectPower} close={endPower} pick={pick} openPower={openPower}/>}
   {readingPower&&p.type===6&&<React.Suspense fallback={<div className="architectureWait" role="status">{$t("正在打开架构图…")}</div>}>
    <PowerAtlas p={p} initial={electrical?.node?.id||p.power?.nodes.find(q=>q.parts.includes(p.detail?.[selected]?.id))?.id}
@@ -399,7 +402,7 @@ function BoundStage({active=true,p,selected,setSelected,siteIndex=0,full,setFull
   {fallback&&p.type===6&&<button className="powerFallback" onClick={openPower}>{$t("电源架构图")}</button>}
   <div className={'annotations '+(readiness==='loading'||!labels||fallback||groupMode||naked||tracking||diagram||rgbUI||electrical?'off':'')}>
    <svg width="100%" height="100%">{p.parts.map(([n],i)=><polyline key={i} className={'connector '+(selected===i||hover===i?'hot':'')}/>)}</svg>
-   {p.parts.map(([n],i)=><button key={i} className={'pin '+(selected===i||hover===i?'hot':'')} aria-label={$t('查看'+n)} aria-pressed={selected===i}
+   {p.parts.map(([n],i)=><button key={i} className={'pin '+(selected===i||hover===i?'hot':'')} data-omitted={visibility?.isHidden(i)||undefined} aria-label={$t('查看'+n)} aria-pressed={selected===i}
     onPointerEnter={e=>{if(e.pointerType==='mouse')setHover(i)}} onPointerLeave={()=>setHover(-1)}
     onClick={()=>pick(i===selected?-1:i)}><i aria-hidden="true"/><span>{$t(markerName(n,i))}</span></button>)}
   </div>
@@ -416,6 +419,7 @@ function BoundStage({active=true,p,selected,setSelected,siteIndex=0,full,setFull
     {rotating&&<button aria-pressed={model.spinning} onClick={()=>{if(model.uncovered||selected>=0&&!inspectFans||side==='explode')view('normal');if(steps&&!model.spinRatio)changeLimit(steps.length-1);else setSpinning(!model.spinning)}}>{$t(model.spinning?'停转':'慢转')}</button>}
     {def&&<><button className="rearToggle" aria-pressed={mode==='bare'} onClick={()=>view('bare')}>{$t("裸板")}</button>{!frontOnly&&<button className="rearToggle" aria-pressed={mode==='back'} onClick={()=>view('back')}>{$t("背面")}</button>}<button className="rearToggle" aria-pressed={mode==='io'} onClick={()=>view('io')}>{$t("后置 I/O")}</button></>}</div>
    <div className="tools">
+    <HiddenParts visibility={visibility} selected={selected} onOpen={()=>{setMenu(false);showLight(false);closeRGB()}}/>
     {p.type===6&&<button className="quickLens psuDiagram" aria-label={$t("电源架构图")} title={$t("电源架构图与拓扑对照")} onClick={openPower}><PowerIcon size={16}/><span>{$t("架构图")}</span></button>}
     {firstLens&&<button className="quickLens" title={$t(lensTitle)} aria-label={$t(lensTitle)} onClick={()=>onLens?onLens(firstLens.id):location.hash=p.id+'/die/'+firstLens.id}>{diagramLens?<Microchip size={16}/>:<Microscope size={16}/>}<span>{$t(lensName)}</span></button>}
     <button className="labelSwitch" title={$t("部件标注")} aria-pressed={labels} onClick={()=>{setLabels(!labels);setSelected(-1);setHover(-1)}}>{$t("部件标注")}<span className="toggle"/></button>
@@ -455,7 +459,10 @@ function BoundStage({active=true,p,selected,setSelected,siteIndex=0,full,setFull
    {!showSpread&&!showDies&&!groupMode&&!tracking&&!diagram&&!electrical&&<div className="guide">{def&&selected<0&&<MapButton onClick={open}/>}<span><Orbit/>{$t("拖拽旋转")}</span><span><Mouse/>{$t("滚轮缩放")}</span><span><MousePointer2/>{$t("点击部件")}</span></div>}
   </div>}
   {!groupMode&&!tracking&&!diagram&&p.parts[current]&&<div className={'tip frosted '+(selected<0?'hovered':'')} role="status">
-   <div><b>{$t(detail?.title||p.parts[current][1])}</b>{detail?.source?<a className="manual" target="_blank" rel="noreferrer" href={detail.source}>{$t(detail.page?'手册 p.'+detail.page:detail.sourceText||'拆解参考')}</a>:<small className={detail?.provisional?'provisional':undefined}>{$t(detail?.gradeText?detail.gradeText:detail?.grade==='inferred'?'部分推定':detail?.grade==='verified'?'资料核实':detail?.grade==='observed'||detail?.view==='back'?'照片重建':'示意定位')}</small>}{selected>=0&&!fallback&&<button className="focusPart" onClick={()=>doIt("focus")}><ZoomIn/>{$t("特写")}</button>}{selected>=0&&<IconBtn title={$t("关闭标注")} onClick={()=>{setSelected(-1);setHover(-1)}}><X/></IconBtn>}</div>
+   <div><b>{$t(detail?.title||p.parts[current][1])}</b>{detail?.source?<a className="manual" target="_blank" rel="noreferrer" href={detail.source}>{$t(detail.page?'手册 p.'+detail.page:detail.sourceText||'拆解参考')}</a>:<small className={detail?.provisional?'provisional':undefined}>{$t(detail?.gradeText?detail.gradeText:detail?.grade==='inferred'?'部分推定':detail?.grade==='verified'?'资料核实':detail?.grade==='observed'||detail?.view==='back'?'照片重建':'示意定位')}</small>}{selected>=0&&!fallback&&<PartEye visibility={visibility} index={selected} caption onToggle={e=>{
+    setTimer(-1);setHover(-1)
+    if(e.detail===0)requestAnimationFrame(()=>root.current?.querySelector('.hiddenTrigger')?.focus({preventScroll:true}))
+   }}/>}{selected>=0&&!fallback&&<button className="focusPart" onClick={()=>doIt("focus")}><ZoomIn/>{$t("特写")}</button>}{selected>=0&&<IconBtn title={$t("关闭标注")} onClick={()=>{setSelected(-1);setHover(-1)}}><X/></IconBtn>}</div>
    {selected>=0&&plate&&<button type="button" className="microInline" onClick={()=>showInk(true)}>{$t("丝印对照")}</button>}
    {selected>=0&&socket&&<div role="group" className="contactFaces" aria-label={$t("插座拆装")}>
     <div>{[['covered','闭盖'],['lift','拆盖'],['detail','针床']].map(([key,title])=><button type="button" key={key} aria-pressed={(model.socketMode||'detail')===key}
@@ -502,9 +509,9 @@ function BoundStage({active=true,p,selected,setSelected,siteIndex=0,full,setFull
    </div>}
    {selected>=0&&item?.kind==='mounts'&&<div className="holeButtons">{[0,...def.mounts.map(m=>m.n)].map(n=><button key={n} aria-pressed={n===hole} onClick={()=>setHole(n)}>{$t(n||'全部')}</button>)}</div>}
    {!!p.type&&selected>=0&&!fallback&&<div className="partActions componentNav">
-    <button onClick={()=>pick((selected+p.parts.length-1)%p.parts.length)}><ArrowLeft/>{$t("上一个")}</button>
+    <button onClick={()=>pick(visibility?.step(selected,-1)??(selected+p.parts.length-1)%p.parts.length)}><ArrowLeft/>{$t("上一个")}</button>
     {hasDies&&detail?.kind==='die'?<button onClick={()=>view('inside')}><Layers3/>{$t("芯粒总览")}</button>:<button onClick={()=>view('explode')}><Layers3/>{$t("分解总览")}</button>}
-    <button onClick={()=>pick((selected+1)%p.parts.length)}>{$t("下一个")}<ArrowRight/></button>
+    <button onClick={()=>pick(visibility?.step(selected,1)??(selected+1)%p.parts.length)}>{$t("下一个")}<ArrowRight/></button>
    </div>}
    {impellers&&<div className="wifiControls"><button aria-pressed={spinning} onClick={()=>setSpinning(!spinning)}>{$t(spinning?'停止转动':(impellers.length===2?'双风扇慢转':'叶轮慢转'))}</button></div>}
    {linkage&&<div className="wifiControls linkage" role="group" aria-label={$t(linkage.title)}>

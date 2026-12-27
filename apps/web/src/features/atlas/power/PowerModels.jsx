@@ -45,7 +45,7 @@ export function PowerModels({models,current,active,part,onChange}){
      const available=!!nodes.length
      const combined=available&&!nodes.some(n=>n.id==='rectify')&&p.power.links.some(l=>l.from==='filter'&&l.to==='pfc')
      return <div className="modelLine" key={p.id} data-model={p.id} data-active={selected}>
-       <button type="button" aria-pressed={selected} onClick={()=>onChange(p.id,part)} disabled={!available} title={$t(p.brand+' '+p.name)}>
+       <button type="button" aria-pressed={selected} onClick={()=>onChange(p.id,part)} disabled={!available} title={$t(p.brand)+' '+$t(p.name)}>
          <span><b>{$t(p.name)}</b><small>{$t(p.brand)}{$t(current.id===p.id?' · 本机':'')}</small></span>
          <ChevronRight/>
        </button>
@@ -53,7 +53,7 @@ export function PowerModels({models,current,active,part,onChange}){
          if(combined&&id==='rectify')return null
          const cell=nodes.find(n=>n.id===id)
          return <button type="button" key={id} data-col={id} className={id==='pfc'&&combined?'combined':''}
-           aria-label={$t(p.name+' · '+title+' · '+(cell?.label||'未提供'))}
+           aria-label={[$t(p.name),$t(title),$t(cell?.label||'未提供')].join(' · ')}
            aria-pressed={selected&&part===id} onClick={()=>onChange(p.id,id)} disabled={!cell}>
            {$t(cell?.label||'—')}
          </button>

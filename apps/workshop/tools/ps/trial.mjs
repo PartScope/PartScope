@@ -50,7 +50,7 @@ export async function saveTrial(lib,{p,dir},snap){
   for(const {key} of rows)if(!active.has(key))lib.db.prepare('DELETE FROM cached WHERE key=?').run(key)
   lib.cache(prefix+seq,result)
  })
- return {frame:seq,parts:result.parts.length,study:result.optics?.dies?.length||result.assembly?.dies?.length||0,board:!!result.profile,markNotice:mark?undefined:await markNotice(result.brand)}
+ return {frame:seq,parts:result.parts.length,study:result.optics?.dies?.length||result.assembly?.dies?.length||0,board:!!result.profile,markNotice:await markNotice(result,undefined,!!mark)}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await run(async()=>{
  const lib=library()

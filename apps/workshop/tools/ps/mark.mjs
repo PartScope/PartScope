@@ -8,19 +8,28 @@ import {root} from '../../engine/util.mjs'
 
 // Optional presentation metadata. Neither a missing mark nor an absent
 // station checkout should stop the workshop from previewing or publishing.
-export async function markNotice(brand,site=resolve(root,'../web')){
+export async function markNotice(product,site=resolve(root,'../web'),custom=false){
  const src=join(site,'src/branding')
+ const item=typeof product==='string'?{brand:product}:product||{}
+ let current=item.brand||'品牌未填写'
  try{
-  const {brandKey}=await import(pathToFileURL(join(src,'brand-key.js')))
+  const {productBrands}=await import(pathToFileURL(join(src,'brand-key.js')))
   const marks=JSON.parse(await readFile(join(src,'brands.json'),'utf8'))
-  const key=brandKey(brand)
-  const mark=key&&Object.hasOwn(marks,key)&&marks[key]
-  if(!mark)return '品牌标识 · '+(brand||'品牌未填写')+' 尚未登记，详情页将显示文字。请在 apps/web/src/branding/brands.json 和 marks 中补齐。'
-  if(mark.textOnly===true && !mark.file && typeof mark.cn==='string' && String(brand).trim())return
-  if(!/^[\w.-]+\.(svg|webp|png|jpe?g)$/i.test(mark.file)||!(mark.w>0))throw Error('文件名或显示宽度无效')
-  await sharp(await readFile(join(src,'marks',mark.file))).resize(48,28,{fit:'inside'}).raw().toBuffer()
+  const entries=productBrands(item,marks)
+  const missing=[]
+  if(!entries.length&&!custom)missing.push(current)
+  for(const [i,{name,key}] of entries.entries()){
+   if(!i&&custom)continue
+   current=name
+   const mark=Object.hasOwn(marks,key)&&marks[key]
+   if(!mark){missing.push(name);continue}
+   if(mark.textOnly===true&&!mark.file&&typeof mark.cn==='string')continue
+   if(!/^[\w.-]+\.(svg|webp|png|jpe?g)$/i.test(mark.file)||!(mark.w>0))throw Error('文件名或显示宽度无效')
+   await sharp(await readFile(join(src,'marks',mark.file))).resize(48,28,{fit:'inside'}).raw().toBuffer()
+  }
+  if(missing.length)return '品牌标识 · '+missing.join('、')+' 尚未登记，详情页将显示文字。请在 apps/web/src/branding/brands.json 和 marks 中补齐。'
  }catch{
-  return '品牌标识 · '+(brand||'品牌未填写')+' 的图鉴配置或图像无法读取，请核对 apps/web/src/branding/brands.json 和 marks。'
+  return '品牌标识 · '+current+' 的图鉴配置或图像无法读取，请核对 apps/web/src/branding/brands.json 和 marks。'
  }
 }
 

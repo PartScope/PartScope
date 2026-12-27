@@ -24,7 +24,8 @@
 .fanFaces button i{background:#29303c;color:#afbdcd;font-size:10px}
 .fanFaces button svg{width:12px;color:#94a1b1}
 .fanSize,.fanControls{display:flex;align-items:center;gap:5px}
-.fanSize button{min-height:27px;padding:0 8px;border:1px solid transparent}
+.fanSize{flex-wrap:wrap}
+.fanSize button{flex:none;min-height:27px;padding:0 8px;border:1px solid transparent}
 .fanSize button[aria-pressed=true]{border-color:#475766;color:#eff6fb;background:#25303c}
 .fanSize .fanBatch{padding:0;margin-left:auto;color:var(--accent);gap:4px}
 .fanSize .fanBatch svg{width:14px}

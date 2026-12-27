@@ -4,8 +4,9 @@ import {driveOptions,sizeText,accepts,widthOf,lengthOf,channelLabel,sataLabel} f
 import {indexFor} from '@partscope/renderer/boards'
 import {X,ArrowLeft} from 'lucide-react'
 import {MapButton} from './Fabric.jsx'
+import {PartEye} from './PartVisibility.jsx'
 
-export function Footprints({mode,focus,select,single,length,setLength,tracking,channel,setChannel,session,onTrace,onMap,diagram}){
+export function Footprints({visibility,selected,mode,focus,select,single,length,setLength,tracking,channel,setChannel,session,onTrace,onMap,diagram}){
  const m2=mode==='m2',ram=mode==='dimm'
  const {def,edges}=session
  const slots=m2?def.drives.filter(c=>!single||single.name===c.name):(ram?def.memory.slots:def.sataNames).map(name=>({name}))
@@ -34,6 +35,7 @@ export function Footprints({mode,focus,select,single,length,setLength,tracking,c
     {single&&<button className="returnGroup" onClick={()=>select(indexFor(def,'m2all'))}><ArrowLeft/>{$t("全部插座")}</button>}
     <b>{$t(single?single.name:m2?'M.2 安装区':ram?(def.memory.generation||'DDR5')+' 内存插槽':'SATA 6 Gb/s')}</b>
     {single&&<button className="returnGroup refocus" onClick={focus}>{$t("特写")}</button>}
+    <PartEye visibility={visibility} index={selected} caption/>
     <MapButton onClick={onMap}/>
     <button className="returnGroup" onClick={onTrace}>{$t("追踪通道")}</button>
     <span>{$t(m2?length?shown.length+' 个匹配':'共 '+slots.length+' 个':ram?slots.length+' 条 · '+channelLabel(def.memory):slots.length+' 个 · '+sataLabel(def))}</span>

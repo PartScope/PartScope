@@ -81,7 +81,7 @@ export default function PowerAtlas({p,initial,close,locate,pick}){
       <nav aria-label={$t("按电路功能浏览")}>{families.map((name,i)=><button aria-pressed={reference.section===i} key={name} onClick={()=>compare(diagrams.find(d=>d.section===i))}>{$t(name)}</button>)}</nav>
       <div>{diagrams.filter(d=>d.section===reference.section).map(d=><button key={d.id} data-design={d.id} aria-pressed={d.id===reference.id} onClick={()=>compare(d)}>{$t(d.name)}</button>)}</div>
      </div>:<div className="unitIntro">
-       {!peer&&<strong>{$t(series.length?series.map(n=>n.label).join('  /  '):active.name)}</strong>}
+       {!peer&&<strong>{series.length?series.map(n=>$t(n.label)).join('  /  '):$t(active.name)}</strong>}
        <nav>{[['','总览'],['bus','+12 V'],['low','+5 V / +3.3 V'],['sb','待机'],['control','控制']].filter(([k])=>!k||graph.nodes.some(n=>n.id===k)).map(([k,t])=><button key={k} aria-pressed={key===k} onClick={()=>select(k)}>{$t(t)}</button>)}</nav>
      </div>}
     <div className="powerGrid">

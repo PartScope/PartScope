@@ -6,6 +6,7 @@ import * as T from 'three'
 import { studio } from './lighting.js'
 import { finishModel } from './finish.js'
 import { geometry } from './scene.js'
+import { pinGroups, hiddenLabels } from './part-visibility.js'
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const vec = (x, y, z) => new T.Vector3(x, y, z)
 export function mountView(root, product, state, onPick, onHover, partsKit, casting, firstFrame, remote) {
@@ -56,6 +57,10 @@ export function mountView(root, product, state, onPick, onHover, partsKit, casti
     throw e
   }
   const { group, parts, pins, W, H, settings, dispose } = model
+  const visibilityGroups = pinGroups(pins),
+    omitted = new Set()
+  let previousHidden,
+    hidden = new Set()
   if (remote) {
     settings.probe = remote.probe
     settings.save = remote.save
@@ -334,6 +339,12 @@ export function mountView(root, product, state, onPick, onHover, partsKit, casti
     group.rotation.set(rx - expl * (settings.openPitch ?? 0.57), ry, rz, 'XYZ')
     const units = (2 * filmTan * camera.position.z * unitsPerMetre) / (camera.zoom * h)
     group.position.set(panX * units, -panY * units - expl * liftCentre + 7 * units, 0)
+    if (previousHidden !== state.hiddenParts) {
+      previousHidden = state.hiddenParts
+      hidden = hiddenLabels({ members: visibilityGroups }, state.hiddenParts)
+      omitted.clear()
+      for (const index of hidden) if (pins[index]?.p) omitted.add(pins[index].p)
+    }
     for (const p of parts) {
       const { lift, dx, dy } = p.userData
       p.position.set(dx * expl, -dy * expl, lift * expl)
@@ -348,6 +359,7 @@ export function mountView(root, product, state, onPick, onHover, partsKit, casti
             : p.userData.inspectOnly === undefined &&
               !(state.uncovered ? exposed : focused?.hide)?.includes(p.name)
         if (state.vramMode) p.visible = p === pins[anchor]?.p
+        if (omitted.has(p) || hidden.has(p.userData.target)) p.visible = false
         if (p.userData.fbga && p.visible) {
           // The reference designator and pads stay on the card. The actual
           // package is a rigid group and may be picked and rotated independently.
@@ -451,6 +463,10 @@ export function mountView(root, product, state, onPick, onHover, partsKit, casti
   let hitChannel = '',
     hitSite = 0
   function raycast(e) {
+    const index = hitPart(e)
+    return hidden.has(index) ? -1 : index
+  }
+  function hitPart(e) {
     hitChannel = ''
     hitSite = 0
     const bb = canvas.getBoundingClientRect()
@@ -658,6 +674,7 @@ export function mountView(root, product, state, onPick, onHover, partsKit, casti
   obs?.observe(root)
   size()
   return {
+    visibilityGroups,
     action,
     schedule,
     resize: size,

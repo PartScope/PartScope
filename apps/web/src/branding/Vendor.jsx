@@ -1,30 +1,43 @@
-import { $t } from '@partscope/i18n'
+import { $t, getLocale } from '@partscope/i18n'
 import React from 'react'
 import marks from './brands.json'
-import {brandKey} from './brand-key.js'
+import {productBrands} from './brand-key.js'
+import './vendor.css'
 
-// Keep separate files so switching a product loads only its own logo.
-const assets=import.meta.glob('./marks/*',{eager:true,query:'?url&no-inline',import:'default'})
+// The URLs are bundled locally. Only the marks used on screen are requested.
+const assets=import.meta.glob('./marks/*.{svg,png,jpg,webp}',{eager:true,query:'?url&no-inline',import:'default'})
+
+function Mark({entry,custom}){
+ const {key,name}=entry
+ const mark=Object.hasOwn(marks,key)&&marks[key]
+ const registered=mark?.file&&assets['./marks/'+mark.file]
+ const [failed,fail]=React.useState([])
+ const src=[custom?.src,registered].find(url=>url&&!failed.includes(url))
+ const local=src&&src===custom?.src
+ const label=$t(name)
+ const width=local?Math.max(24,Math.min(128,Number(custom.width)||84)):mark?.w
+ const tone=local?(custom.tone==='color'?'color':'mono'):mark?.tone||'mono'
+ return src?<img className={'vendor '+tone} data-vendor={key} width={width} height="28"
+   src={src} alt={label} title={label} onError={()=>fail(prev=>[...prev,src])}/>
+  :<b className="vendorFallback" data-vendor={key}>{label}</b>
+}
 
 export function Vendor({p}){
- const key=brandKey(p.brand)
+ const entries=productBrands(p,marks)
  const custom=p.brandMark
- const mark=custom?{w:custom.width||84,cn:custom.cn||p.cn||'',tone:custom.tone==='color'?'color':'mono'}:Object.hasOwn(marks,key)&&marks[key]
- const src=custom?.src||(mark?.file&&assets['./marks/'+mark.file])
- const [failed,fail]=React.useState('')
- // Some workshop entries use cn for a category or model name. Only carry
- // sample status and co-brand credits through to the catalog header.
- const raw=String(p.cn||'')
- const cn=mark?(raw.includes(' × ')?raw.replace(/\s+联名电源$/,''):mark.cn):raw
- const brand=$t(p.brand)
- const label=$t(cn)
- const caption=label?.startsWith(brand+' · ')?label.slice(brand.length+3):label
- const title=[caption!==brand?caption:'',mark&&p._bundle?.scope==='local'?$t('本机样品'):''].filter(Boolean).join(' · ')
- return <>
-  {src&&failed!==src
-   ?<img className={'vendor '+(mark.tone||'mono')} data-vendor={key} width={mark.w} height="28"
-      src={src} alt={$t(p.brand)} title={$t(p.brand)} onError={()=>fail(src)}/>
-   :<b className="vendorFallback">{$t(p.brand)}</b>}
-  {title&&<span className="vendorName" title={title}>{title}</span>}
- </>
+ const names=entries.map(({name,key},i)=>getLocale()==='en'?$t(name):
+  (!i&&custom?.cn)||marks[key]?.cn||name)
+ const title=names.join(' × ')
+ const showCaption=getLocale()!=='en'&&names.some((name,i)=>name!==entries[i].name)
+ const sample=p._bundle?.scope==='local'
+ return <div className="vendorGroup" title={title}>
+  <div className="vendorMarks">
+   {entries.map((entry,i)=><React.Fragment key={entry.key}>
+    {i>0&&<span className="vendorJoin" aria-hidden="true">×</span>}
+    <Mark entry={entry} custom={i===0?custom:null}/>
+   </React.Fragment>)}
+  </div>
+  {showCaption&&<span className="vendorName">{title}</span>}
+  {sample&&<span className="vendorSample">{$t('本机样品')}</span>}
+ </div>
 }

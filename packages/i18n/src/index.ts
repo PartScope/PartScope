@@ -5,6 +5,8 @@ import atlas from '../en/atlas.json' with { type: 'json' }
 import builder from '../en/builder.json' with { type: 'json' }
 import fit from '../en/fit.json' with { type: 'json' }
 import phrases from '../en/phrases.json' with { type: 'json' }
+import lanes from '../en/lanes.json' with { type: 'json' }
+import power from '../en/power.json' with { type: 'json' }
 import systems from '../en/systems.json' with { type: 'json' }
 
 export { chooseLanguage, chooseLocale, getLocale, locales, preferenceKey } from './locale.ts'
@@ -33,7 +35,8 @@ export function register(messages: Record<string, string>) {
   for (const list of formats.values()) list.sort((a, b) => b.weight - a.weight)
   cache.clear()
 }
-for (const messages of [shell, catalog, atlas, builder, fit, systems, phrases]) register(messages)
+for (const messages of [shell, catalog, atlas, builder, fit, systems, phrases, power, lanes])
+  register(messages)
 
 /** Optional model prose is plain text. It cannot define patterns or change built-in messages. */
 export function modelTextVersion() {
@@ -84,6 +87,12 @@ function translate(value: string, depth = 0): string {
     descriptions.get(value) ??
     descriptions.get(key) ??
     (key.length <= 320 ? renderFormat(key, depth) : undefined)
+  // A template ending in "。" may otherwise consume the following sentence,
+  // and splitting on every delimiter discards punctuation used by exact keys.
+  if (depth < 3 && (result === undefined || han.test(result)) && /。./.test(key)) {
+    const sentences = key.split(/(?<=。)/).map((part) => translate(part.trim(), depth + 1))
+    if (sentences.every((part) => !han.test(part))) result = sentences.join(' ')
+  }
   if (result === undefined && depth < 3) {
     // UI text often joins already resolved fields with slashes, bullets, units or numeric counts.
     const pieces = key.split(/(\s+[·|/×]\s+|[，。；：、（）【】]|\n)/)

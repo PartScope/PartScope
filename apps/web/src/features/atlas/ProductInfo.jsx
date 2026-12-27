@@ -9,6 +9,7 @@ import React from 'react'
 import {Fan,PcCase,Share2,ChevronRight,ExternalLink,Info,LocateFixed,Layers3,Database,Cpu,PanelTop,Network,Microchip,Search} from 'lucide-react'
 import {IconBtn} from './Stage.jsx'
 import {MaterialInsights} from './MaterialInsights.jsx'
+import {PartEye} from './PartVisibility.jsx'
 import {Vendor} from '../../branding/Vendor.jsx'
 import brandSources from '../../../brand-sources.md?url&no-inline'
 import './review-scope.css'
@@ -39,7 +40,9 @@ function EvidenceCard({p}){
   {gaps.length>0&&<p className="proofWarning">{$t(gaps[0].note)}<strong> {$t("偏差")} {$t(gaps[0].overlap)} mm</strong></p>}
  </section>
 }
-export function ProductInfo({finish,products=[],bayPicker,plate,choosePlate,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def,standalone=false,variants,select,children}){
+export function ProductInfo({visibility,finish,products=[],bayPicker,plate,choosePlate,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def,standalone=false,variants,select,children}){
+ const needle=partQuery.trim().toLowerCase()
+ const matches=tab===1?p.parts.flatMap((row,i)=>!needle||row.some(v=>typeof v==='string'&&(v.toLowerCase().includes(needle)||$t(v).toLowerCase().includes(needle)))?[i]:[]):[]
  const demo=React.useMemo(()=>!standalone && installedDemos(products).find(d=>[d.demo,d.config.chassis,d.config.gpu].includes(p.id)),[standalone,products,p.id])
  return (   <section className="inspector" aria-label={$t("配件详情")}>
     <div className="headInfo">
@@ -93,11 +96,29 @@ export function ProductInfo({finish,products=[],bayPicker,plate,choosePlate,p,se
      </section>)}
      <div className="note"><Info/><p>{$t(p.note)}</p></div>
     </>}
-    {tab===1&&<section className="partlist"><div className="parthead"><h2><LocateFixed/>{$t("定位部件")} <small>{p.parts.length}</small></h2>
-     {(def||p.parts.length>10)&&<div className="input"><Search/><input type="search" aria-label={$t("搜索部件或引脚")} value={partQuery} placeholder={$t("搜索接口、排针或丝印编号")} onChange={e=>setPartQuery(e.target.value)}/></div>}</div>
-     {p.parts.every(t=>!t.join(' ').toLowerCase().includes(partQuery.trim().toLowerCase()))&&<p className="note">{$t("没有匹配项，试试 USB 或风扇。")}</p>}
-     {p.parts.map(([name,title,desc],i)=>[name,title,desc].join(' ').toLowerCase().includes(partQuery.trim().toLowerCase())&&<button key={i} className={i===selected?'on':''} onClick={()=>{setSelected(i===selected?-1:i);if(innerWidth<881)document.querySelector('.workspace').scrollTo(0,0)}}>
-      <span><LocateFixed/>{$t(name)}{(def||p.targets)&&title!==name&&!name.includes(title)&&<small className="alias">{$t(title)}</small>}<ChevronRight/></span>{selected===i&&<p>{$t(desc)}</p>}</button>)}<small>{$t("接口方向请对照对应型号的官方手册。几何结构为外观重建。")}</small></section>}
+    {tab===1&&<section className="partlist">
+     <div className="parthead">
+      <h2><LocateFixed/>{$t("定位部件")} <small>{p.parts.length}</small></h2>
+      {(def||p.parts.length>10)&&<div className="input"><Search/><input type="search" aria-label={$t("搜索部件或引脚")} value={partQuery} placeholder={$t("搜索部件或引脚")} onChange={e=>setPartQuery(e.target.value)}/></div>}
+     </div>
+     {!matches.length&&<p className="note">{$t("没有匹配项，试试 USB 或风扇。")}</p>}
+     {matches.map(i=>{
+       const [name,title,desc]=p.parts[i],hidden=visibility?.isHidden(i)
+       const alias=(def||p.targets)&&title&&title!==name&&!name.includes(title)&&$t(title)!==$t(name)
+       return <div className="partRow" data-hidden={hidden} key={i}>
+        <button className={'partLocate'+(i===selected?' on':'')} aria-pressed={i===selected} title={hidden?$t('显示并定位'):undefined} onClick={()=>{
+          if(hidden)visibility.toggle(i)
+          setSelected(i===selected?-1:i)
+          if(innerWidth<881)document.querySelector('.workspace')?.scrollTo(0,0)
+        }}>
+         <span><LocateFixed/><span className="partRowName">{$t(name)}{alias&&<small className="alias">{$t(title)}</small>}</span><ChevronRight/></span>
+         {selected===i&&<p>{$t(desc)}</p>}
+        </button>
+        <PartEye visibility={visibility} index={i}/>
+       </div>
+     })}
+     <small>{$t("接口方向请对照对应型号的官方手册。几何结构为外观重建。")}</small>
+    </section>}
     {tab===2&&<section className="sources">
       <h2><Database/>{$t("规格依据")}</h2>
       {p.release?.type==='photo-catalogue'&&<div className="atlas-proof"><strong>{$t("照片重建 · r")}{$t(p.release.revision)}</strong><p>{$t("独立对照")} {$t(p.release.references)} {$t("张参照图与")} {$t(p.release.screens)} {$t("个实机视图，使用")} {$t(p.release.models)} {$t("种公共模型。")}</p><p>{$t(p.scopeNote)}</p><p>{$t("外形和拆解用于结构说明。装配尺寸与公差请以制造商资料为准。")}</p></div>}

@@ -194,6 +194,7 @@ export async function projectProduct({dir,p,model,modelUrl,cover,save,trial=fals
   return n<0?[]:[[areas[n].label,areas[n].grade==='inferred'?'结构推定':'查看分件',n]]
  })]]
  const item={id:safeId(p.id),type,sku:p.sku,name,brand:catalog.brand||p.brand||file.identity?.manufacturer||'',cn:catalog.cn||names[type],url,
+  ...(Array.isArray(catalog.coBrands??p.coBrands)?{coBrands:catalog.coBrands??p.coBrands}:{}),
   ...Object.fromEntries(facets.filter(k=>catalog[k]).map(k=>[k,String(catalog[k])])),
   tags:catalog.tags||[...new Set([p.variant,...values.filter(([s,t])=>/^(容量|接口|板型|速率|闪存|组织|插座|额定功率|格式)$/.test(s)&&t.length<26).map(q=>q[1]),names[type]].filter(v=>v&&v.length<28))].slice(0,5),
   specs,parts,note:p.scopeNote||catalog.note,evidence:refs.filter(q=>q[1]!==url),keywords:[p.sku,p.revision,p.boardNo].filter(Boolean),scripted:true,trial,

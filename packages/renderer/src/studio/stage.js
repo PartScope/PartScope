@@ -139,7 +139,9 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
     baseObject,
     frameCount = 0,
     fitAgain = true
-  const muted = new Set(),
+  // Catalog visibility survives camera presets and is independent of workshop mute.
+  const omitted = new Set(),
+    muted = new Set(),
     parts = new Map(data.components.map((x) => [x.id, x]))
   let motion = explodeTimeline(data),
     placedAmount = 0
@@ -710,7 +712,8 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
       const display = q.mesh.userData.psPlate
         ? q.mesh.userData.psPlate === insert?.profile
         : !insert?.hide.includes(q.owner)
-      q.mesh.visible = display && !muted.has(q.owner) && !alternate && !hidden && showMark
+      q.mesh.visible =
+        display && !omitted.has(q.owner) && !muted.has(q.owner) && !alternate && !hidden && showMark
       if (q.mesh.visible && items.has(q.owner)) items.get(q.owner).on = true
       const useHighlight = layout?.lit
         ? layout.lit.has(q.owner)
@@ -787,6 +790,10 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
         break
       case 'flip':
         return act('view', view === 'back' ? 'front' : 'back')
+      case 'hiddenParts':
+        omitted.clear()
+        for (const id of v) if (parts.has(id)) omitted.add(id)
+        break
       case 'mute':
         if (muted.has(v)) muted.delete(v)
         else if (meshes.some((m) => m.owner !== v && m.mesh.visible)) muted.add(v)

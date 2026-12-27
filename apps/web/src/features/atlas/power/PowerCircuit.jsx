@@ -27,6 +27,29 @@ const anchorText=[
  [16,389,'03   待机','aux'],
  [492,394,'04   控制与散热','signal'],
 ]
+// The blocks are 146 viewBox units wide. Measure the translated label in
+// the diagram's font, then pick a balanced word boundary for long labels.
+let metrics
+function blockText(label,phone){
+ if(!metrics&&typeof document!=='undefined'){
+  metrics=document.createElement('canvas').getContext('2d')
+  if(metrics)metrics.font='600 100px Inter, "Microsoft YaHei UI", sans-serif'
+ }
+ const width=text=>metrics?metrics.measureText(text).width/100:Array.from(text).reduce((v,c)=>v+(c.charCodeAt(0)<128?.61:1),0)
+ const size=phone?19:17
+ let lines=[label],measure=width(label)
+ if(measure*size>132){
+  for(const match of label.matchAll(/\s+·\s+|\s+/g)){
+   const i=match.index,left=label.slice(0,i),right=label.slice(i+match[0].length)
+   if(!left||!right||/^[VWA]\b/.test(right)&&/\d$/.test(left))continue
+   const span=Math.max(width(left),width(right))
+   if(span<measure){lines=[left,right];measure=span}
+  }
+ }
+ const font=Math.max(12,Math.min(lines.length===2?17:size,Math.floor(1280/Math.max(measure,1))/10))
+ return lines.map((line,i)=><text key={i} className="blockText" textAnchor="middle" y={lines.length===1?23:12+font*1.1*i}
+   fill="#e0ebf2" fontSize={font} textLength={width(line)*font>130?130:undefined} lengthAdjust="spacingAndGlyphs" fontWeight="580">{line}</text>)
+}
 export function PowerCircuit({graph,selected,focus,compact=false}){
  const uid=useId().replace(/[^a-z0-9]/gi,'')
  const {nodes,links}=graph
@@ -57,16 +80,15 @@ export function PowerCircuit({graph,selected,focus,compact=false}){
  {nodes.map((n,i)=>{
    const active=n.id===selected
    const color=tint[n.tone]
-   const units=Array.from(n.label).reduce((len,c)=>len+(c.charCodeAt(0)<128?.61:1),0)
-   const font=Math.max(12,Math.min(graph.phone?19:17,130/Math.max(1,units)))
+   const name=$t(n.label)
    return <g transform={'translate('+n.x+' '+n.y+')'} key={n.id} className="stageBlock"
-     style={{'--beam':color}} data-node={n.id} data-lit={lit.ids.has(n.id)} aria-label={$t(n.label)}
+     style={{'--beam':color}} data-node={n.id} data-lit={lit.ids.has(n.id)} aria-label={name}
      role={compact?undefined:'button'} aria-pressed={compact?undefined:active} tabIndex={compact?undefined:0}
      onClick={()=>focus(n.id)} onKeyDown={e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();focus(n.id)}}}>
      <rect x="-73" y="-43" width="146" height="86" rx="9"/>
      <text fontFamily="ui-monospace,Consolas,monospace" x="-61" y="-20" fontSize="13" fill={color}>{$t(String(i+1).padStart(2,'0'))}</text>
-     <path transform="translate(-19 -31)" d={marks[n.icon]||marks.control} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-     <text textAnchor="middle" y="23" fill="#e0ebf2" fontSize={font} textLength={units*font>130?130:undefined} lengthAdjust="spacingAndGlyphs" fontWeight="580">{$t(n.label)}</text>
+     <path transform="translate(-19 -34)" d={marks[n.icon]||marks.control} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+     {blockText(name,graph.phone)}
    </g>
  })}
  </svg>

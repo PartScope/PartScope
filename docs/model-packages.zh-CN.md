@@ -57,6 +57,8 @@ CPU 散热器属于 `cooler`。按[散热器工位蓝图](partscope-modeling/ref
 }
 ```
 
+联名产品在 `brand` 中保留主品牌，在图鉴资料中按展示顺序列出合作方，例如 `{"brand":"Seasonic","coBrands":["Noctua"]}`。只填写有资料确认的联名关系。图鉴会依次读取[品牌标识](../apps/web/brand-sources.md)，缺图的品牌单独显示名称。
+
 可选 `brandMark` 例如 `{"src":"pkg:/vendor.webp","width":82,"cn":"厂商名称"}`。封面与标识必须在本包中。复杂的后置接口、走线和插槽联动需要 `profile` 或工坊场景说明。缺少这些资料时，通用查看器仅按分件与镜头显示。不会根据品类虚构通道。
 
 `workbench` 用于正式工位生成的几何和场景。`assembly` 用于已保留检查记录的装配包。`recipe` 仅接受内置的 CPU、显卡、风扇参数和本包内的公共件数据。主板、内存或 SSD 不使用旧式程序化替代件。增加新渲染算法需要随软件发布，数据包不能注入 JS。

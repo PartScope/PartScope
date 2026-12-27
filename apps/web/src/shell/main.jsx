@@ -16,6 +16,7 @@ import {ViewBoundary} from '../shared/ViewBoundary.jsx'
 import {profileFor} from '@partscope/renderer/boards'
 import Dialogs from './Dialogs.jsx'
 import products,{byId,cats} from '../platform/data.js'
+import {usePartVisibility} from '../features/atlas/PartVisibility.jsx'
 import {ProductInfo} from '../features/atlas/ProductInfo.jsx'
 
 import '../styles.css'
@@ -216,6 +217,7 @@ export default function App({revision,catalogPending}){
   const link=location.href.split('#')[0]+catalogPath(p,selected,siteIndex)+suffix
   try{await navigator.clipboard.writeText(link);notify(selected>=0?'已复制部件链接':'已复制型号链接')}catch{setModal('share')}
  }
+ const visibility=usePartVisibility(p,selected,setSelected)
  const review=p.verification,def=profileFor(p)
  const chosen=compare.includes(p.id),saved=favorite.includes(p.id)
  const {ref:track,prev,next,page,overflow}=usePager(p.id+'/'+list.map(row=>row.id).join(',')+'/'+route.area)
@@ -269,8 +271,8 @@ export default function App({revision,catalogPending}){
    <IconBtn title={$t("使用帮助")} className="help" onClick={()=>setModal('help')}><CircleHelp/></IconBtn>
   </aside>
   <main className="workspace" inert={!inCatalog||!!route.die}>
-   <ViewBoundary key={p.id+'@'+p._bundle?.version}><Stage plate={plate} bayPicker={bayPicker} pickedFinish={finish?.id} changeFinish={selectFinish} active={inCatalog&&!resolving&&!route.die} {...{p,full,setFull,selected,setSelected,siteIndex}}/></ViewBoundary>
-   <ProductInfo finish={finish?.id} plate={plate} choosePlate={choosePlate} bayPicker={bayPicker} products={products} variants={p.family?all.filter(x=>x.family===p.family):[]} {...{select,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def}}>
+   <ViewBoundary key={p.id+'@'+p._bundle?.version}><Stage visibility={visibility} plate={plate} bayPicker={bayPicker} pickedFinish={finish?.id} changeFinish={selectFinish} active={inCatalog&&!resolving&&!route.die} {...{p,full,setFull,selected,setSelected,siteIndex}}/></ViewBoundary>
+   <ProductInfo visibility={visibility} finish={finish?.id} plate={plate} choosePlate={choosePlate} bayPicker={bayPicker} products={products} variants={p.family?all.filter(x=>x.family===p.family):[]} {...{select,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def}}>
     {p.draft?<div className="actions reviewActions"><button className="primary" onClick={()=>location.hash='#live/'+p.id}>{$t("返回实时预览")}</button><button className="filter" onClick={()=>location.hash='#workshop/'+p.id+'/model'}>{$t("查看工单")}</button></div>:<div className="actions">
      <button className="primary" onClick={()=>chosen?setModal('compare'):toggleCompare(p.id)}>{chosen?<Check/>:<Plus/>}{$t(chosen?'查看对比台':'加入对比')}</button>
      <button className="toBuild" title={$t("加入装机清单")} onClick={()=>{previous.current.catalog=location.hash||'#'+p.id;location.hash='#build/add/'+p.id+(finish?'/'+finish.id:'')}}><PcCase/>{$t("装机")}</button>

@@ -66,3 +66,19 @@ test('every English UI message accounts for all placeholders', () => {
     }
   }
 })
+
+test('atlas labels preserve electrical terminology and the units of lane counts', () => {
+  const architecture = english('交错式 PFC / 全桥 LLC / 同步整流 / 低压 DC-DC')
+  assert.match(architecture, /Interleaved PFC/)
+  assert.match(architecture, /Low-voltage DC-DC/)
+  assert.doesNotMatch(architecture, /[\u3400-\u9fff]/)
+  assert.equal(english('电磁干扰滤波'), 'EMI filter')
+  const filter = english('同版评测列出 4 颗 X 电容、6 颗 Y 电容和两只电感。屏蔽盒内布置为示意。')
+  assert.match(filter, /four X capacitors, six Y capacitors and two inductors/)
+  assert.doesNotMatch(filter, /LED|[\u3400-\u9fff]/)
+  const budget = english(
+    '按 PCIE7 与 SLIM3–6 全部使用计算。当前扩展与存储合计 PCIe 4.0 ×68，另有 0 路 SATA。X550 的 PCIe 3.0 ×4 和 BMC 独立计算。',
+  )
+  assert.match(budget, /PCIe 4\.0 ×68 plus 0 SATA ports/)
+  assert.doesNotMatch(budget, /[\u3400-\u9fff]/)
+})

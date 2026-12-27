@@ -1,0 +1,90 @@
+/* Independent of the view mode. One row per physical group. */
+.stage .pin[data-omitted]{display:none}
+.partRow{display:flex;align-items:flex-start;gap:5px;border-bottom:1px solid var(--line)}
+.partRow .partLocate{display:flex;flex:1;min-width:0;flex-direction:column;align-items:stretch;padding:15px 0;gap:8px;text-align:left;color:var(--muted);overflow-wrap:anywhere}
+.partlist .partRow .partLocate>span{white-space:normal;line-height:1.45;gap:8px}
+.partRowName{min-width:0;overflow-wrap:anywhere}
+.partRow .partLocate svg{flex:none;width:16px;height:16px}
+.partlist .partRowName .alias{display:block;white-space:normal;margin:3px 0 0;line-height:1.4;overflow:visible}
+.partRow[data-hidden=true] .partLocate:not(:hover){color:var(--gray)}
+.partRow .partEye,.hiddenPanel header button{flex:none;width:34px;height:34px;color:var(--gray);border-radius:7px}
+.partRow .partEye{margin-top:8px}
+.partlist .partRow .partEye svg{margin:0}
+.partRow .partEye[data-hidden=true]{background:#213936;color:var(--t)}
+.partRow .partEye:hover,.hiddenPanel header button:hover,.tip .partEye:hover{color:var(--t);background:#243840}
+.partEye>svg,.hiddenTrigger svg,.hiddenPanel svg{width:16px;height:16px;flex:none}
+.stage .tip,.stage .groupGuide{max-height:calc(100% - 110px);overflow-y:auto;overflow-wrap:anywhere;overscroll-behavior:contain;scrollbar-width:thin}
+.stage .tip:not(.hovered)>div:first-child{flex-wrap:wrap;gap:6px 9px;overflow-wrap:anywhere}
+.stage .tip>div:first-child b{min-width:0;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.stage .tip>div:first-child:has(>.icon){padding-right:32px;position:relative}
+.stage .tip .partEyeText{margin-left:auto;color:#d5e5ee;gap:4px;font-size:12px;white-space:nowrap;min-height:25px;border-radius:6px;padding:2px 4px}
+.stage .tip .partEyeText+.focusPart{margin-left:0;white-space:nowrap;min-height:25px}
+.stage .tip>div:first-child:has(>.icon)>.icon{position:absolute;right:0;top:-4px;margin:0;width:30px;height:30px}
+.hiddenTrigger{color:#d2dae3;gap:6px;font-size:12px;min-height:32px;padding:4px 7px;border-radius:7px;white-space:nowrap}
+.hiddenTrigger:hover,.hiddenTrigger[aria-expanded=true],.hiddenTrigger[data-active=true]{background:#1a3435;color:var(--t)}
+.hiddenTrigger b,.hiddenPanel header b{font:600 11px/1.6 Inter,sans-serif;min-width:18px;min-height:18px;text-align:center;border-radius:5px;padding:0 4px;background:#ffffff12;color:inherit;font-variant-numeric:tabular-nums}
+.stageTop:has(.hiddenTrigger[aria-expanded=true]){z-index:12}
+.stageTop .hiddenPanel{position:absolute;z-index:4;top:calc(100% + 9px);right:0;width:min(314px,100%);max-height:calc(100cqh - 100% - 54px);display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;border:1px solid #394952;border-radius:12px;background:#11191ff7;box-shadow:0 12px 36px #05090e70;outline:none;color:#e0edf4;font-size:13px}
+.hiddenPanel header{flex:none;display:flex;align-items:center;gap:9px;padding:6px 8px 6px 15px;border-bottom:1px solid var(--line)}
+.hiddenPanel header b{color:var(--t)}
+.hiddenPanel header button{margin-left:auto}
+.hiddenPanel .emptyHidden{color:#aebfcd;font-size:13px;line-height:1.65;margin:0;padding:15px;text-align:left}
+.hiddenPanel ul{min-height:min(50px,12cqh);overflow-y:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:4px 7px;scrollbar-width:thin}
+.hiddenPanel .hiddenRestore,.hiddenPanel .hideCurrent{display:flex;justify-content:space-between;align-items:center;width:100%;padding:10px 9px;gap:10px;text-align:left;line-height:1.45;overflow-wrap:anywhere;border-radius:7px}
+.hiddenPanel .hiddenRestore svg{color:var(--gray)}
+.hiddenPanel .hiddenRestore:hover,.hiddenPanel .hiddenRestore:hover svg,.hiddenPanel .hideCurrent:hover{background:#213137;color:var(--t)}
+.hiddenPanel .hideCurrent{padding:11px 15px;border-bottom:1px solid var(--line);border-radius:0;color:var(--t);flex:none;flex-wrap:wrap;justify-content:flex-start;gap:6px}
+.hiddenPanel .hideCurrent span{color:var(--muted);flex:1 1 100%}
+.hiddenPanel footer{padding:10px 12px;border-top:1px solid var(--line);flex:none}
+.hiddenPanel footer button{min-height:34px;background:#1c3837;border:1px solid #397369;color:#81eee1;gap:6px;border-radius:7px;width:100%}
+.hiddenPanel footer button:hover{background:#24504c}
+.hiddenSearch{display:flex;align-items:center;gap:6px;margin:10px 12px 2px;padding:7px 9px;border:1px solid #394952;border-radius:7px;background:#19232c;color:var(--gray)}
+.hiddenSearch:focus-within{border-color:var(--t)}
+.hiddenSearch input:focus-visible{outline:none}
+.hiddenSearch input{background:none;border:0;min-width:0;width:100%;font:inherit;color:var(--bright)}
+@container (width < 1120px){
+ .hiddenTrigger span{display:none}
+ .hiddenTrigger{padding-inline:4px;gap:4px}
+}
+@container (width < 700px){
+ .stage .tip,.stage .groupGuide{max-height:calc(100% - 128px)}
+ .stage:has(.caseViews) .tip{max-height:calc(100% - 152px)}
+ .stage .tip .partEyeText,.stage .tip .focusPart{min-height:32px}
+ .stageTop .hiddenPanel{max-height:calc(100cqh - 100% - 25px)}
+ .hiddenTrigger{min-height:36px}
+}
+
+@container (height < 475px) or (width < 535px){
+ .stageTop .hiddenPanel{top:0;max-height:calc(100cqh - 28px);width:min(340px,100%);background:#11191f}
+ .stageTop .hiddenPanel .hiddenRestore{min-height:42px}
+}
+.stage .groupTop,.stage .groupGuide .sizes{flex-wrap:wrap;gap:5px 9px}
+.stage .groupGuide .sizes button{flex:1 0 auto;min-width:38px;padding:0 6px}
+.stage .groupGuide .groupTop{position:relative;padding-right:27px}
+.stage .groupGuide .groupTop .closeGroup{position:absolute;top:0;right:0}
+.stage .groupTop .partEyeText{font-size:12px;gap:4px;white-space:nowrap;color:#a9eadf;padding:4px}
+.stage .rcTop{flex-wrap:wrap}
+.stage .rcTop .partEyeText{display:inline-flex;align-items:center;gap:4px;padding:4px 5px;margin-left:auto;font-size:12px;color:#bfced9;border-radius:6px}
+.stage .rcTop .partEyeText:hover{background:#213837;color:var(--t)}
+.stage .rcTop .partEyeText+.rcClose{margin-left:0}
+.stage .stageTop:has(.hiddenTrigger){gap:6px 12px;flex-wrap:wrap}
+.stage .stageTop:has(.hiddenTrigger) .tools{margin-left:auto;margin-right:0}
+.stage .stageTop .tools>.labelSwitch{white-space:nowrap}
+.stage .stageTop .seg{min-width:0;max-width:100%;flex-wrap:wrap}
+.stage .stageTop .seg.frosted.caseViews{flex-wrap:wrap}
+.stage .stageTop .seg.frosted.caseViews button{white-space:normal;line-height:1.2;height:auto;min-height:32px}
+@container (width < 550px){
+ .stage .stageTop .seg.frosted.caseViews{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+ .stage .stageTop .seg.frosted.caseViews button{min-height:32px;padding-inline:3px}
+ .stage .stageTop .seg.frosted.caseViews button svg{display:none}
+ .stage .stageTop .seg.caseViews:has(>button:nth-child(7):last-child){grid-template-columns:repeat(12,minmax(0,1fr))}
+ .stage .stageTop .caseViews:has(>button:nth-child(7):last-child)>button{grid-column:span 3}
+ .stage .stageTop .caseViews:has(>button:nth-child(7):last-child)>button:nth-child(-n+3){grid-column:span 4}
+}
+@container (width < 350px){
+ .stage .stageTop .seg.frosted button:is(button){padding-inline:2px;min-width:0;gap:0;font-size:11px}
+}
+@container (max-width:1050px){
+ .stage .stageTop:has(.hiddenTrigger) .tools{gap:5px}
+ .stage .stageTop .seg.caseViews button{padding-inline:8px}
+}

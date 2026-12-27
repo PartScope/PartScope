@@ -7,6 +7,8 @@ import { join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 import { registryCache } from '@partscope/renderer/remote'
 import { publicServer } from '../tools/static-server.mjs'
+import marks from '../apps/web/src/branding/brands.json' with { type: 'json' }
+import { productBrands } from '../apps/web/src/branding/brand-key.js'
 const root = resolve('apps/web/dist-public')
 const { registry, revision } = JSON.parse(await readFile(join(root, 'remote.json'), 'utf8'))
 const result = await fetch(registry, { redirect: 'error' })
@@ -59,6 +61,22 @@ try {
       .first()
       .waitFor()
     assert.equal(await page.locator('.app').getAttribute('data-version'), item.version)
+    // The service worker must include partner marks even for models the user
+    // has never opened online. Unregistered manufacturers can still use text.
+    if (offline) {
+      for (const { key } of productBrands(item, marks)) {
+        if (!Object.hasOwn(marks, key)) continue
+        const logo = page.locator('.brandRow img[data-vendor="' + key + '"]')
+        assert.equal(await logo.count(), 1, item.id + ' / ' + key)
+        assert.ok(
+          await logo.evaluate(async (img) => {
+            await img.decode()
+            return img.naturalWidth
+          }),
+          item.id + ' / ' + key,
+        )
+      }
+    }
   }
   try {
     await open(start)

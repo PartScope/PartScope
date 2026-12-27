@@ -104,7 +104,7 @@ export default function StoragePicker({config,index,result,change,choose,Photo,d
     {!home&&<button onClick={previous} aria-label={$t("返回盘位")}><ArrowLeft/></button>}
     <b tabIndex={-1} ref={title}>{$t(heading)}</b>
     {home&&<>
-     <small>{selected.length} {$t("块")}</small><button className="diskBatch" disabled={!max||!positions.some(p=>!p.disabled&&!p.taken&&!p.external)} onClick={()=>open({mode:'many'})}>{$t("批量添加")}</button><button className="diskAction" onClick={()=>open({mode:'pick'})} disabled={all.length>=diskLimit}><Plus/>{$t("添加硬盘")}</button></>}
+     <small>{$t(selected.length+" 块")}</small><button className="diskBatch" disabled={!max||!positions.some(p=>!p.disabled&&!p.taken&&!p.external)} onClick={()=>open({mode:'many'})}>{$t("批量添加")}</button><button className="diskAction" onClick={()=>open({mode:'pick'})} disabled={all.length>=diskLimit}><Plus/>{$t("添加硬盘")}</button></>}
    </header>
    {home&&<div className="bayTabs" role="group" aria-label={$t("盘位类型")}>
     {sections.map(([k,name])=><button key={k} aria-pressed={section===k} onClick={()=>{open();tab(k)}}>{$t(name)}<small aria-hidden="true">{positions.filter(p=>p.group===k&&!p.disabled&&!p.taken).length} {$t("空闲")}</small></button>)}

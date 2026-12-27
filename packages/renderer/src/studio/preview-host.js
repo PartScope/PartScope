@@ -191,6 +191,7 @@ function viewState(state) {
     'deckCut',
     'fanLimit',
     'uncovered',
+    'hiddenParts',
     'bearingLift',
     'branch',
     'bare',
@@ -198,7 +199,7 @@ function viewState(state) {
   ]
   return Object.fromEntries(keys.map((k) => [k, state[k]]))
 }
-export function isolatedView(root, product, state, onPick, onHover, firstFrame, fallback) {
+export function isolatedView(root, product, state, onPick, onHover, firstFrame, fallback, onGroups) {
   const canvas = root.querySelector('canvas'),
     paint = classicLabels(root, state)
   const view = () => ({ state: viewState(state), tipHeight: root.querySelector('.tip')?.offsetHeight })
@@ -209,6 +210,9 @@ export function isolatedView(root, product, state, onPick, onHover, firstFrame, 
     { product, ...view(), transform: state.transform },
     (op, value) => {
       switch (op) {
+        case 'visibilityGroups':
+          onGroups?.(value)
+          break
         case 'ready':
           state.hdr = value
           firstFrame()

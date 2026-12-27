@@ -31,7 +31,7 @@
 .fitListTop>span{margin-left:auto;font-size:12px;color:var(--muted)}
 .fitParts,.fitChoices,.fitChecks{overflow:auto;flex:1;overscroll-behavior:contain;scrollbar-gutter:stable}
 .fitParts{padding:7px 6px 8px 11px;display:flex;flex-direction:column;gap:3px}
-.fitApp button.fitRow{border:1px solid transparent;flex:1 0 auto;min-height:55px;max-height:84px;gap:11px;justify-content:flex-start;width:100%;padding:7px 9px;position:relative}
+.fitApp button.fitRow{border:1px solid transparent;flex:1 0 auto;min-height:55px;gap:11px;justify-content:flex-start;width:100%;padding:7px 9px;position:relative}
 .fitRow::after{height:1px;content:"";position:absolute;bottom:-3px;left:64px;right:10px;background:var(--fine)}
 .fitRow:last-child::after,.fitRow[aria-pressed=true]::after{display:none}
 .fitThumb,.refPiece{width:47px;height:47px;flex:none;object-fit:contain}
@@ -39,9 +39,10 @@
 .fitRow:not(.filled) .refPiece{border:1px dashed #35404b;border-radius:7px;height:38px}
 .refPiece svg{height:22px;width:22px}
 .refPiece small{font-size:10px;color:var(--muted)}
-.fitMeta{display:flex;flex:1;text-align:left;flex-direction:column;align-items:flex-start;gap:3px;overflow:hidden}
-.fitMeta small{display:block;max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:11px;color:var(--muted)}
-.fitMeta strong{color:var(--light);font-size:13px;line-height:1.4;font-weight:580;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.refPiece:lang(en){min-width:64px}
+.fitMeta{display:flex;flex:1;text-align:left;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;overflow-wrap:anywhere}
+.fitMeta small{display:block;max-width:100%;font-size:11px;color:var(--muted)}
+.fitMeta strong{color:var(--light);font-size:13px;line-height:1.4;font-weight:580;display:block;overflow-wrap:anywhere}
 .fitRow:not(.filled) .fitMeta strong{font-weight:400;color:var(--muted)}
 .fitRow>svg{color:#688496;width:15px}
 .fitRow.isProblem>svg,.fitRow.isProblem small{color:#ff897b}
@@ -62,7 +63,9 @@
 .fitTabs button[aria-pressed=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:currentColor}
 .fitTabs em{padding:1px 6px;border-radius:5px;color:#ecbf88;background:#3b3024;font-size:11px;font-style:normal}
 .fitFixed{padding:15px 17px;background:#14181e;border-bottom:1px solid var(--line);display:grid;gap:12px;max-height:48%;overflow:auto;flex:none}
-.fitPickerTitle{display:flex;align-items:center;gap:9px}
+.fitPickerTitle{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px}
+.fitPickerTitle>*{flex:none;max-width:100%;overflow-wrap:anywhere}
+.fitPickerTitle .fitRef{margin-left:auto}
 .fitPickerTitle b{font-size:17px;color:#f5f8fc}
 .fitPickerTitle small{font-size:12px;color:var(--muted);margin-right:auto}
 .fitPickerTitle button{width:24px;height:25px;color:#8497aa}

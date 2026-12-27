@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util'
 import { pipeline } from 'node:stream/promises'
 import { randomUUID } from 'node:crypto'
 import yazl from 'yazl'
+import brands from '../apps/web/src/branding/brands.json' with { type: 'json' }
 import { ModelStore, projectRoot } from '@partscope/store'
 
 const { values: opts, positionals } = parseArgs({
@@ -68,6 +69,7 @@ async function walk(from, to, exclude = () => false) {
     else if (row.isFile()) await file(target, src)
   }
 }
+const publicMarks = new Set(Object.values(brands).map((mark) => 'apps/web/src/branding/marks/' + mark.file))
 const sourceExclusions = (path, base) =>
   [
     '.tmp',
@@ -90,7 +92,7 @@ const sourceExclusions = (path, base) =>
   ].includes(base) ||
   /^(?:\.env(?:\..*)?|id_(?:ed25519|rsa))$/i.test(base) ||
   /\.(?:pyc|log|sqlite.*|bak|tmp|pem|key|p12|pfx|jks|kdbx)$/i.test(base) ||
-  /^apps\/web\/src\/branding\/marks(?:$|\/)/.test(path) ||
+  (path.startsWith('apps/web/src/branding/marks/') && !publicMarks.has(path)) ||
   /^apps\/workshop\/(?:lib\/type\/marks|products|work|web|player-dist|board-dist|reader\/player\.js)(?:$|\/)/.test(
     path,
   )

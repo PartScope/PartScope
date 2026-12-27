@@ -1,7 +1,7 @@
 .powerAtlas {
  color-scheme:dark;position:fixed;inset:0;max-width:none;max-height:none;width:min(1550px,95vw);height:min(908px,92dvh);
  margin:auto;border:1px solid #374653;padding:0;background:#11181f;color:#e6eef6;
- border-radius:16px;box-shadow:0 35px 110px #0009;font-size:14px;line-height:1.55;overflow:hidden;
+ border-radius:16px;box-shadow:0 35px 110px #0009;font-size:14px;line-height:1.55;overflow:hidden;overflow-wrap:anywhere;
  --powerInk:#6be6d0;--powerLine:#2c3943;
 }
 .powerAtlas::backdrop{background:rgba(3,8,14,.78);backdrop-filter:blur(9px)}
@@ -15,11 +15,13 @@
 .powerAtlas svg:not(.powerCircuit){width:17px;height:17px;flex:none}
 .powerSheet>header{flex:none;display:flex;align-items:center;gap:22px;border-bottom:1px solid var(--powerLine);background:#171f28;padding:15px 22px}
 .powerBrand,.powerToggle,.unitIntro nav,.architectureSelect nav,.architectureSelect>div,.powerKey,.powerCanvas footer,.powerPager,.powerReading a,.powerTags{display:flex;align-items:center;gap:7px}
-.powerBrand{gap:14px;margin-right:auto}
+.powerBrand{min-width:0;gap:14px;margin-right:auto}
 .powerBrand>svg:first-child{width:27px;height:27px;color:var(--powerInk)}
 .powerBrand h2{font-size:19px;font-weight:650}
 .powerBrand p{color:#93aabc;font-size:12px}
-.powerToggle{border-radius:10px;background:#10171d;gap:2px;padding:4px;white-space:nowrap}
+.powerToggle{min-width:0;border-radius:10px;background:#10171d;gap:2px;padding:4px}
+.powerToggle button{min-width:0;white-space:normal;line-height:1.3;justify-content:center;text-wrap:balance}
+.powerAtlas .powerDismiss{flex:none}
 .powerToggle b{font:12px ui-monospace,monospace;opacity:.8}
 .powerAtlas .powerDismiss{padding:9px}
 .powerBody{display:grid;flex:1;min-height:0;grid-template-columns:minmax(0,1fr) clamp(278px,22vw,345px)}
@@ -32,7 +34,7 @@
 .powerCanvas nav button[aria-pressed=true],.architectureSelect>div button[aria-pressed=true]{border-color:#397772}
 .architectureSelect nav{margin-bottom:13px}
 .architectureSelect nav button{font-size:15px;border-color:transparent}
-.powerGrid{background:radial-gradient(circle,#293643 0.68px,transparent .8px) center / 18px 18px,#101920;border-radius:12px;border:1px solid #27333d;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;flex:1;min-height:285px;padding:8px}
+.powerGrid{background:radial-gradient(circle,#293643 0.68px,transparent .8px) center / 18px 18px,#101920;border-radius:12px;border:1px solid #27333d;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;place-items:center;flex:1 0 auto;min-height:285px;padding:8px}
 .powerAtlas svg.powerCircuit{width:100%;height:auto;max-height:100%;position:static;pointer-events:auto;display:block;overflow:visible}
 .powerCircuit .stageBlock{cursor:pointer;transition:opacity .16s;outline:none}
 .powerCircuit .stageBlock[data-lit=false]{opacity:.49}
@@ -66,8 +68,8 @@
 .powerPager small{font-family:ui-monospace,monospace;font-size:12px;color:#aec4d8}
 .powerReading a{font-size:12px;line-height:1.5;color:#78cbd2;padding:5px 0;justify-content:space-between}
 .powerAtlas .powerReading svg{width:13px;height:13px}
-.powerMobile{display:flex;align-items:center;justify-content:space-between;color:#93aabc}
-.powerMobile select{border:1px solid #36525f;color:#b9f1e8;background:#1a2e38;border-radius:6px;padding:7px}
+.powerMobile{display:flex;flex-wrap:wrap;gap:7px;align-items:center;justify-content:space-between;color:#93aabc}
+.powerMobile select{flex:1 1 170px;min-width:0;max-width:100%;border:1px solid #36525f;color:#b9f1e8;background:#1a2e38;border-radius:6px;padding:7px}
 .powerAtlasButton{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--t);padding:6px 8px;white-space:nowrap}
 .powerPanel .powerAtlasButton{width:100%;border:1px solid #32615a;background:#193835;border-radius:7px;justify-content:center}
 .stage .stageTop .seg button.powerAtlasButton{color:var(--t)}
@@ -87,7 +89,7 @@
 }
 @media(max-width:760px){
  .powerAtlas{width:100%;height:100dvh;border:none;border-radius:0}
- .powerSheet>header{display:grid;grid-template-columns:1fr auto;gap:8px 0;padding:10px 14px}
+ .powerSheet>header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 0;padding:10px 14px}
  .powerToggle{grid-column:1/-1;grid-row:2}
  .powerToggle button{flex:1;justify-content:center;padding:4px 10px;font-size:13px}
  .powerBrand{gap:9px}
@@ -103,7 +105,7 @@
  .powerCanvas footer p{display:none}
  .powerBody aside{padding:15px}
  .powerBody aside h3{font-size:17px}
- .powerPager{float:right}
+ .powerPager{max-width:100%}
  .powerPager button{padding:5px 7px}
  .powerBody aside p{font-size:13px;margin:8px 0}
 }
@@ -119,7 +121,7 @@
 .powerModels .modelLine button:hover,.powerModels .modelLine button[aria-pressed=true]{background:#1d4643;color:#73f1df}
 .powerModels .modelLine .combined{grid-column:span 2}
 .powerModels .modelLine button:first-child>span{min-width:0}
-.powerModels .modelLine b{font-weight:570;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.powerModels .modelLine b{font-weight:570;display:block;white-space:normal;overflow-wrap:anywhere}
 .modelLine small{color:#96acb8;font-size:11px}
 .modelLine:not([data-active=true]) svg{visibility:hidden}
 .modelPending{grid-column:span 4;display:flex;align-items:center;justify-content:center;font-size:13px;color:#9aafba;gap:8px}
@@ -137,5 +139,14 @@
  .powerModels .modelLine button:first-child>span{display:flex;align-items:center;gap:7px}
  .powerModels .modelLine button:first-child small{white-space:nowrap}
  .powerModels .modelLine button:not(:first-child){font-size:11px;padding:5px 2px}
- .powerToggle button{padding:5px 3px;font-size:12px}
+ .powerToggle{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+ .powerToggle button{padding:5px 3px;font-size:12px;gap:4px;height:100%}
+ .powerModels .modelLine button:first-child>span{flex-wrap:wrap}
+}
+
+@media(max-width:500px){
+ .powerToggle b{display:none}
+ .powerModels .modelLine{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .powerModels .modelLine button:not(:first-child){border-top:1px solid var(--powerLine);padding:6px 4px;font-size:12px}
+ .powerModels .modelPending{grid-column:1/-1;flex-wrap:wrap}
 }

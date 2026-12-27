@@ -37,6 +37,13 @@ export default function Dialogs(props){
  const [q,search]=useState(''),[filters,filter]=useState({}),[diff,differences]=useState(false),[tool,openTool]=useState(null),[error,warn]=useState('')
  const compared=compare.map(byId).filter(Boolean),adding=modal==='add'
  const [cat,setCat]=useState(modal==='filter'?p.type:adding&&compared.length?compared[0].type:-1)
+ const [narrow,setNarrow]=useState(()=>matchMedia('(max-width: 880px)').matches)
+ useEffect(()=>{
+  const screen=matchMedia('(max-width: 880px)')
+  const update=()=>setNarrow(screen.matches)
+  screen.addEventListener('change',update)
+  return ()=>screen.removeEventListener('change',update)
+ },[])
  const close=()=>setModal(adding?'compare':'')
  useEffect(()=>{
   const d=dialog.current;d.showModal();input.current?.focus()
@@ -62,10 +69,12 @@ export default function Dialogs(props){
   return cat===7&&key!=='brand'?(x.chassis?.[key]||[]).map(s=>typeof s==='number'?s+' mm':s):[x[key]]
  }
  const options=specific.map(([label,key])=>[label,key,Array.from(new Set(matchCategory.flatMap(x=>valuesFor(x,key)).filter(Boolean)))])
- const advanced=cat===8||cat===6||cat===7||cat===2||cat===4||cat===3||cat===5
+ const advanced=narrow||cat===8||cat===6||cat===7||cat===2||cat===4||cat===3||cat===5
  const found=matchCategory.filter(x=>match(x,q)&&Object.entries(filters).every(([key,value])=>!value||valuesFor(x,key).includes(value)))
  const groups=products.filter(x=>(modal!=='favorites'||favorite.includes(x.id))&&(!adding||!compare.includes(x.id))&&match(x,q))
  const stats=groups.reduce((s,p)=>{s[p.type]=(s[p.type]||0)+1;return s},{})
+ const choices=['全部',...cats].map((name,i)=>({name,id:i-1,count:i?(stats[i-1]||0):groups.length})).filter(c=>c.id<0||products.some(x=>x.type===c.id))
+ const changeCategory=id=>{setCat(id);filter({})}
  useEffect(()=>{if(results.current)results.current.scrollTop=0},[cat,q,filters])
  function navigateResults(e){
    if(e.nativeEvent.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return
@@ -100,8 +109,15 @@ export default function Dialogs(props){
  {modal==='pair'&&<PairLens mate={props.mate} {...{p,select,asset,setModal,notify:props.notify}}/>}
  {modal==='atlas'&&<SiliconAtlas {...{p,select,asset,compare,setModal,changeCompare,error}}/>}
  {['catalog','search','filter','favorites','add'].includes(modal)&&<>
- <div className="input"><Search/><input aria-label={$t("输入搜索内容")} ref={input} value={q} placeholder={$t("搜索型号、品牌、芯片组或参数…")} onChange={e=>search(e.target.value)} onKeyDown={navigateResults} aria-controls="hardware-results"/>{q&&<IconBtn title={$t("清空搜索")} onClick={()=>{search('');input.current.focus()}}><X/></IconBtn>}</div>
- {modal!=='filter'&&<div className="pills categoryChoices" onKeyDown={browseButtons} aria-label={$t("筛选分类")}>{['全部',...cats].map((name,i)=>(i===0||products.some(x=>x.type===i-1))&&<button key={name} aria-pressed={cat===i-1} onClick={()=>{setCat(i-1);filter({})}}>{$t(name)}<small aria-hidden="true">{$t(i?(stats[i-1]||0):groups.length)}</small></button>)}</div>}
+ <div className="input"><Search/><input aria-label={$t("输入搜索内容")} ref={input} value={q} placeholder={$t(narrow?'型号、品牌或参数':'搜索型号、品牌、芯片组或参数…')} onChange={e=>search(e.target.value)} onKeyDown={navigateResults} aria-controls="hardware-results"/>{q&&<IconBtn title={$t("清空搜索")} onClick={()=>{search('');input.current.focus()}}><X/></IconBtn>}</div>
+ {modal!=='filter'&&(narrow?<label className="categorySelect">
+   <ListFilter/><span>{$t('硬件类别')}</span>
+   <select aria-label={$t('筛选分类')} value={cat} onChange={e=>changeCategory(Number(e.target.value))}>
+     {choices.map(({name,id,count})=><option key={id} value={id}>{$t(name)} · {count}</option>)}
+   </select>
+ </label>:<div className="pills categoryChoices" onKeyDown={browseButtons} aria-label={$t('筛选分类')}>
+   {choices.map(({name,id,count})=><button key={id} aria-pressed={cat===id} onClick={()=>changeCategory(id)}>{$t(name)}<small aria-hidden="true">{count}</small></button>)}
+ </div>)}
  {(modal==='filter'||modal==='catalog')&&advanced?<div className="componentFilters">
  {options.filter(o=>o[2].length>1).map(([label,key,values])=><label key={key} className={filters[key]?'active':''}><small>{$t(label)}</small>
   <select aria-label={$t(label)} value={filters[key]||''} onChange={e=>filter({...filters,[key]:e.target.value})}>

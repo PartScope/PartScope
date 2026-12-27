@@ -706,6 +706,8 @@
   "扩展盘管理": "Extra drives",
   "返回盘位": "Back to bays",
   "块": "drives",
+  "1 块": "1 drive",
+  "{} 块": "{0} drives",
   "批量添加": "Add multiple",
   "盘位类型": "Mount type",
   "不足 · 需要": "short · Need",

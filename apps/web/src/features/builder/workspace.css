@@ -52,8 +52,7 @@
 }
 .rigToolbar .rigBar {position:static;width:100%;flex-wrap:wrap;justify-content:space-between;gap:8px}
 .rig .rigToolbar .rigSwitch {
-  position:static;transform:none;margin:0;max-width:100%;overflow-x:auto;overflow-y:hidden;
-  flex-wrap:nowrap;scrollbar-width:none;overscroll-behavior:contain;gap:2px;
+  position:static;transform:none;margin:0;max-width:100%;flex-wrap:wrap;justify-content:center;gap:2px;
   background:var(--floating);border-color:var(--floating-line);border-radius:10px
 }
 .rig .rigToolbar .rigSwitch button {height:var(--control-size);flex:none;font-size:13px;border-radius:6px;padding-inline:9px}
@@ -97,7 +96,7 @@
   .app .fitApp {grid-template-rows:50px minmax(0,1fr)}
   .fitApp .fitListTop,.fitApp .fitTabs {min-height:44px}
   .fitApp .fitParts {gap:2px;padding-block:5px}
-  .fitApp button.fitRow {padding:5px 8px;min-height:52px;max-height:70px;gap:9px}
+  .fitApp button.fitRow {padding:5px 8px;min-height:52px;gap:9px}
   .fitRow .fitMeta strong {font-size:12.5px}
   .fitApp .fitCheckNow {padding:8px 11px;margin:6px 10px 10px}
   .fitApp .fitMetrics {min-height:62px;padding-block:8px}
@@ -105,7 +104,7 @@
 }
 @media(max-width:880px){
   .fitApp .fitHead {padding:0 10px;gap:6px}
-  .fitApp .fitSub button {font-size:13px;gap:4px;white-space:nowrap}
+  .fitApp .fitSub button {font-size:13px;gap:4px;white-space:nowrap;flex:1 1 auto;min-width:max-content}
   .app:has(.fitApp[data-expanded=true][data-pane=view])>.header {display:none}
   .app .fitApp[data-expanded=true][data-pane=view] {grid-template-rows:0 0 minmax(0,1fr)}
   .fitApp[data-expanded=true][data-pane=view]>.fitHead,
@@ -130,6 +129,7 @@
 }
 @media(max-width:367px){
   .fitApp .fitHead {gap:3px;padding:0 6px}
+  .fitApp .fitSub button {font-size:12px;gap:2px}
   .fitApp .fitHead .fitPreset {padding-inline:6px}
   .fitApp .fitHead .fitPreset>svg:first-child {display:none}
   .fitApp .fitHead .fitHeadBtn {width:34px}
@@ -164,15 +164,27 @@
 }
 @container (max-height:380px){
   .rig .rigToolbar {inset:6px 6px auto;gap:3px}
-  .rig .rigToolbar .rigBar {display:flex;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;pointer-events:auto}
+  .rig .rigToolbar .rigBar {display:flex;flex-wrap:wrap;justify-content:center}
   .rig .rigToolbar .rigBar .rigSwitch {flex:none}
   .rig .rigToolbar .rigSwitch button {min-height:28px;height:28px}
   .rig .rigTools {flex-direction:row;top:auto;bottom:5px;right:6px}
   .rig .rigTools button {width:27px;height:27px}
   .rig .rigNotes {left:6px;bottom:5px;max-width:calc(100% - 210px)}
   .rig .rigNotes>span:not(.rigProgress):not(.rigLimit),.rig .rigNotes>small {display:none}
-  .rig .rigNotes .rigActions {overflow:auto;max-width:100%;width:fit-content;flex-wrap:nowrap;scrollbar-width:none;pointer-events:auto}
-  .rig .rigNotes .rigActions button {flex:none;max-width:none;white-space:nowrap}
+  .rig .rigNotes .rigActions {max-width:100%;width:fit-content;pointer-events:auto}
+  .rig .rigNotes .rigActions button {flex:none;max-width:100%;white-space:normal;min-height:30px;height:auto}
+}
+@container (max-width:460px) {
+  .rig .rigToolbar .rigSwitch button{padding-inline:5px;min-height:30px;font-size:11.5px}
+}
+@container (max-width:378px) {
+  .rig .rigToolbar .rigSwitch.casePanels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+  .rig .rigToolbar .rigSwitch.casePanels button{padding-inline:2px}
+}
+@container (max-height:380px) and (max-width:460px) {
+  .rig .rigNotes {max-width:calc(100% - 12px);bottom:48px}
+  .rig .rigToolbar .rigBar {display:contents}
+  .rig .rigToolbar .rigSwitch button{height:28px;min-height:28px}
 }
 @media(min-width:540px) and (max-width:880px) and (max-height:520px) {
   .app .fitApp {grid-template-columns:auto minmax(0,1fr);grid-template-rows:46px auto minmax(0,1fr)}
@@ -198,7 +210,7 @@
   .fitApp .fitSub button {padding-inline:2px}
 }
 @container (min-width:530px) and (max-height:380px) {
-  .rig .rigToolbar {overflow-x:auto;white-space:nowrap;flex-wrap:nowrap;scrollbar-width:none;pointer-events:auto}
+  .rig .rigToolbar {justify-content:center;gap:3px}
   .rig .rigToolbar .rigBar {display:contents}
   .rig .rigToolbar .rigSwitch {flex:none;padding:2px}
   .rig .rigToolbar .rigSwitch button {font-size:12px;padding-inline:6px;min-height:32px}

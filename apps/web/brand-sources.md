@@ -43,3 +43,12 @@
 | Phanteks | phanteks.svg | [官网资源](https://phanteks.com/wp-content/uploads/2024/07/Phanteks_Logo_Name.svg) |
 | FormD | formd.png | [官网页眉](https://formdt1.com/cdn/shop/files/formdt1_logo_1_copy.png?v=1710452891&width=600) |
 | Seasonic | seasonic.png | [官网资源](https://seasonic.com/wp-content/uploads/2025/06/Homepage-logo.png) |
+| Cooler Master | coolermaster.webp | [MasterFrame 400 Mesh 产品标识](https://www.coolermaster.com/) |
+| FSP | fsp.webp | [全汉产品标识](https://www.fsplifestyle.com/) |
+| Great Wall | greatwall.webp | [Cybenetics 品牌目录](https://www.cybenetics.com/photos/brands/37.png) |
+| SilverStone | silverstone.webp | [官网资源](https://www.silverstonetek.com/images/all/logo.png) |
+| ICY DOCK | icydock.webp | [官网资源](https://global.icydock.com/vancheerfile/Images/2020/4/logo.png) |
+| Chenbro | chenbro.webp | [官网资源](https://www.chenbro.com/_nuxt/logo.0f24011e.svg) |
+| Origin Code | origincode.webp | Vortex DDR5 模组上的字标，按产品外观复绘 |
+| Antec | antec.webp | [安钛克官网标识](https://www.antec.com/) |
+| DAN Cases | dancases.svg | [LIAN LI A4-H2O 机械图的机尾联名铭牌轮廓](https://lian-li.com/product/a4h2o/) |

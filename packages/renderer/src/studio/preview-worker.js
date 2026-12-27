@@ -48,6 +48,7 @@ renderServer((send) => {
       decoded.release()
       throw Error('WebGL2 初始化失败')
     }
+    send('visibilityGroups', viewer.visibilityGroups)
     const update = ({ state: next, tipHeight }) => {
       remote.tipHeight = tipHeight
       for (const [key, value] of Object.entries(next)) {

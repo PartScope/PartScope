@@ -4,7 +4,7 @@ Copyright PartScope contributors. Original application code and tools use [GNU A
 
 Original models in the separate [PartScope Models library](https://github.com/PartScope/PartScope-Models) use CC BY-SA 4.0. The software license leaves the terms of models, user imports and third-party dependencies unchanged. Keep the credits and licenses for library parts, fonts and lighting assets.
 
-Product names and trademarks identify compatible hardware and belong to their respective owners. Linked images, manuals and videos remain subject to their own terms.
+Product names and trademarks identify compatible hardware and belong to their respective owners. The vendor marks in `apps/web/src/branding/marks` identify the products shown. See `apps/web/brand-sources.md` in the source tree for provenance. The software license does not grant trademark rights. Linked images, manuals and videos remain subject to their own terms.
 
 The public web build includes the program license (`LICENSE.txt`), web and font credits (`NOTICE.txt`) and compiled dependency notices (`THIRD-PARTY.md`). Choose **Open source & community** for the source corresponding to the running build. For workshop-only materials see `apps/workshop/licenses/`, `apps/workshop/lib/type/` and `apps/workshop/parts/kicad/LICENSE.md`.
 

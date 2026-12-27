@@ -72,6 +72,7 @@ export const catalogSchema = z.looseObject({
     .max(categories.length - 1),
   name: short,
   brand: short,
+  coBrands: z.array(short).optional(),
   tags: z.array(z.string()).min(1),
   parts: z.array(z.tuple([z.string(), z.string(), z.string()])).min(1),
   specs: z

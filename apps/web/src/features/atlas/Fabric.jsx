@@ -1,3 +1,4 @@
+import {PartEye} from './PartVisibility.jsx'
 import { $t } from '@partscope/i18n'
 import React,{useState,useRef,useEffect} from 'react'
 import {Network,X,Maximize,Minimize,ZoomIn,ArrowRight,Layers,Minus,Plus,Focus,ChevronLeft,ChevronRight,ExternalLink,BookOpen} from 'lucide-react'
@@ -146,6 +147,7 @@ export function RouteControl(props){
    {single&&<button className="allDisks" onClick={()=>select(indexFor(def,'m2all'))}>{$t("全部插座")}</button>}
    <strong>{$t(title)}{$t(single?(edge?.off?' · 停用':edge?.lanes?' ×'+edge.lanes:edge?.speed==='SATA'?' · SATA':''):'')}</strong>
    {drive&&!single&&<span>{$t(count)} {$t("个匹配")}</span>}
+   <PartEye visibility={props.visibility} index={props.selected} caption/>
    <button className="rcClose" aria-label={$t("关闭标注")} onClick={close}><X/></button>
   </div>
   {!!plan.choices?.length&&!loads&&!mux&&<TracePicker plan={plan} branch={props.branch}/>}
@@ -178,7 +180,7 @@ export function RouteControl(props){
   })}</div>}
   {!!allocations.length&&<div className="rcAllocation">
    {allocations.map(g=><a key={g.id} href={g.source} target="_blank" rel="noreferrer" title={$t(g.note)}>
-    <BookOpen/>{$t(g.title)}<span>{$t(g.lanes)} / {$t(g.width)} Lane</span><ExternalLink/>
+    <BookOpen/>{$t(g.title)}<span>{$t(g.lanes+' / '+g.width+' 条通道')}</span><ExternalLink/>
    </a>)}
    <small>{$t("手册确认通道分配。切换芯片位置待核，板上仅示意端点间的连接。")}</small>
   </div>}

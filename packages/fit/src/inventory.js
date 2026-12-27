@@ -1,6 +1,7 @@
 import { caseProfile, caseProfiles, selectCaseProfile } from './case-profiles.js'
 import { productFinish } from './finishes.js'
 import { cardInterface } from './pcie.js'
+import { cardSummary } from './expansion.js'
 import { portMeasurements } from './installed-ports.js'
 import { bindRotorTrials } from './cooling-fans.js'
 import { registeredCase } from './riser.js'
@@ -596,13 +597,7 @@ function describe(row) {
         .filter(Boolean)
         .join(' · ')
     case 'aic':
-      return [
-        v.mechanical && 'PCIe ×' + v.mechanical + ' 机械',
-        v.slots + ' 挡',
-        v.length && '长 ' + v.length + ' mm',
-      ]
-        .filter(Boolean)
-        .join(' · ')
+      return cardSummary(v)
     case 'fan':
       return (
         v.diameter +

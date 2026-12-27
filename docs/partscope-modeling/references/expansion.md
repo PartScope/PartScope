@@ -15,3 +15,10 @@ Record lane count, edge length, required physical slot length, bracket height, P
 Verify the component grid and resolve missing packages. Distinguish prototype housings from production parts. Keep restricted CAD and PCB files local. Flag unverified manufacturing assumptions.
 
 Test direct and riser mounts, sandwich layouts, a neighboring GPU, a short slot, a tight fit and closed panels. Check screws, power and signal routes. Report unknown electrical support separately.
+
+## Removable housings
+
+1. Start with the complete card. Measure both trailing edges from the same bracket plane along `edge.along`. Keep the PCB, edge fingers, fixed connectors, chip contact stack and mounting bracket in place. Record the overall length including the flange separately.
+2. In `assembly.json`, put the removed owner IDs, new length, retained owner boxes and a user-facing note in `info.shellOff` (`ids`, `length`, `keepouts`, `note`). Every mesh owner belongs to exactly one group. Remove complete rotors. Use `disabledDrives` for positions that lose their carrier. In `viewer.json`, mirror only `ids`, `length`, `stockLength` and `note` in `scene.shellOff`. Check both the full and fit meshes.
+3. Sweep each housing and plate combination independently. Store full-height trials in `boardChecks` and half-height trials in `lowProfileChecks`, on `info` for the stock card and `info.shellOff` for the exposed card. Key each by `board-id@version` and socket ID. An empty `windows` array means blocked. Omit untested pairs. Check the plate return lip against the PCB edge, the retention strip against the flange and the insertion path with the strip removed.
+4. Test stock, removed, restored, undo, share and two separate copies of the card. Verify the active rotor count, drive availability, exposed connectors and remaining clearance. Check the first cable bend with the panel shut. List unresolved cooling, power and firmware requirements separately.

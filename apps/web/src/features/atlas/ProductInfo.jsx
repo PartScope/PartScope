@@ -42,11 +42,12 @@ function EvidenceCard({p}){
   {gaps.length>0&&<p className="proofWarning">{$t(gaps[0].note)}<strong> {$t("偏差")} {$t(gaps[0].overlap)} mm</strong></p>}
  </section>
 }
-export function ProductInfo({caseLayout,chooseProfile,visibility,finish,products=[],bayPicker,plate,choosePlate,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def,standalone=false,variants,select,children}){
+export function ProductInfo({caseLayout,chooseProfile,shellLayout,visibility,finish,products=[],bayPicker,plate,choosePlate,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def,standalone=false,variants,select,children}){
  const needle=partQuery.trim().toLowerCase()
- const matches=tab===1?p.parts.flatMap((row,i)=>caseLayout?.blocked(i)?[]:!needle||row.some(v=>typeof v==='string'&&(v.toLowerCase().includes(needle)||$t(v).toLowerCase().includes(needle)))?[i]:[]):[]
+ const layout=caseLayout||shellLayout
+ const matches=tab===1?p.parts.flatMap((row,i)=>layout?.blocked(i)?[]:!needle||row.some(v=>typeof v==='string'&&(v.toLowerCase().includes(needle)||$t(v).toLowerCase().includes(needle)))?[i]:[]):[]
  const chassis=caseLayout?.spec||p.chassis
- const specs=caseLayout?p.specs.map(([title,rows])=>[title,rows.filter(([,,part])=>!caseLayout.blocked(part))]).filter(([,rows])=>rows.length):p.specs
+ const specs=layout?p.specs.map(([title,rows])=>[title,rows.filter(([,,part])=>!layout.blocked(part))]).filter(([,rows])=>rows.length):p.specs
  const demo=React.useMemo(()=>!standalone && installedDemos(products).find(d=>[d.demo,d.config.chassis,d.config.gpu].includes(p.id)),[standalone,products,p.id])
  return (   <section className="inspector" aria-label={$t("配件详情")}>
     <div className="headInfo">
@@ -62,6 +63,10 @@ export function ProductInfo({caseLayout,chooseProfile,visibility,finish,products
     <div className="tabbody">
     {tab===0&&<>
      {caseLayout&&<CaseProfilePicker profile={caseLayout} choose={chooseProfile}/>}
+     {shellLayout&&<div className="shellInfo" aria-live="polite">
+       <div><strong>{$t(shellLayout.bare?'拆壳后卡尾深度':'原装卡尾深度')}</strong><b>{shellLayout.currentLength.toFixed(2)} mm</b></div>
+       <p>{$t(shellLayout.bare?'原装':'拆壳后')} {(shellLayout.bare?shellLayout.stockLength:shellLayout.length).toFixed(2)} mm · {$t(shellLayout.note||'拆壳后需另配散热和支架。')}</p>
+     </div>}
      {bayPicker&&<BayPicker picker={bayPicker}/>}
      {p.rig?.info?.brackets&&choosePlate&&<div className="platePicker">
        <div className="plateTitle"><strong>{$t("PCIe 挡片")}</strong><span>{$t("图鉴试装")}</span></div>
@@ -93,7 +98,7 @@ export function ProductInfo({caseLayout,chooseProfile,visibility,finish,products
      {p.scopeNote&&<div className="note"><Info/><p>{$t(p.scopeNote)}</p></div>}
      {!p.assembly&&<MaterialInsights {...{p,selected,setSelected,variants,select}}/>}
      {specs.map(([title,rows],i)=><section className="specs" key={title}>
-       <h2>{[<Cpu/>,<Network/>,<PanelTop/>][i]}{$t(title)}</h2>
+       <h2>{[<Cpu/>,<Network/>,<PanelTop/>][i]}{shellLayout?.bare&&i===0?$t('原装规格')+' · ':''}{$t(title)}</h2>
        {rows.map(([field,value,part])=>{
         const inside=<><span>{$t(field)}</span><strong>{$t(value)}</strong></>
         return typeof part==='number'?<button key={field+value} title={$t('定位'+p.parts[part][0])} className={'row '+(selected===part?'on':'')} onClick={()=>{setSelected(selected===part?-1:part);if(innerWidth<881)document.querySelector('.workspace').scrollTo(0,0)}}>{$t(inside)}</button>:<div className="row" key={field+value}>{$t(inside)}</div>
@@ -103,7 +108,7 @@ export function ProductInfo({caseLayout,chooseProfile,visibility,finish,products
     </>}
     {tab===1&&<section className="partlist">
      <div className="parthead">
-      <h2><LocateFixed/>{$t("定位部件")} <small>{caseLayout?.count??p.parts.length}</small></h2>
+      <h2><LocateFixed/>{$t("定位部件")} <small>{layout?.count??p.parts.length}</small></h2>
       {(def||p.parts.length>10)&&<div className="input"><Search/><input type="search" aria-label={$t("搜索部件或引脚")} value={partQuery} placeholder={$t("搜索部件或引脚")} onChange={e=>setPartQuery(e.target.value)}/></div>}
      </div>
      {!matches.length&&<p className="note">{$t("没有匹配项，试试 USB 或风扇。")}</p>}

@@ -17,7 +17,7 @@ import { pixelDisplay } from '../studio/pixel-display.js'
 import { conductor, studioPreset } from './sync.js'
 import { caseGauges, projectGauge } from './gauge.js'
 import { routingSpace } from '@partscope/fit/routing'
-import { loom, installLoop, motorSet, visibleBounds } from './flow.js'
+import { loom, installLoop, motorSet, placeVisibility, visibleBounds } from './flow.js'
 import { insertAt } from '@partscope/fit/cooling'
 import { replacedFans } from '@partscope/fit/liquid'
 import { parkedHardware } from '@partscope/fit/case-fit'
@@ -703,19 +703,8 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
             if (o.isPointLight) mirrors.push([lamps.shift(), o])
           })
         }
-        if (place.hide) {
-          const hidden = new Set(place.hide.map((key) => key.toLowerCase()))
-          root.traverse((node) => {
-            if (node.userData.psRemoved) {
-              node.visible = true
-              delete node.userData.psRemoved
-            }
-            if (node.visible && hidden.has((node.userData.partscopeId || node.name || '').toLowerCase())) {
-              node.visible = false
-              node.userData.psRemoved = true
-            }
-          })
-        }
+        const selective = k === 'aic' || k === 'bay' || !!place.hide
+        if (selective) placeVisibility(root, place.hide)
         if (k === 'fan') {
           // Visibility belongs to the mounted copy. Two identical fans
           // can have different pads, guards and orientations.
@@ -829,19 +818,19 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
           if (active) drives[k] = (drives[k] || 0) + active
           countMotors += active
         }
-        const box =
+        const visibleOnly =
+          selective ||
           k === 'cooler' ||
           k === 'fan' ||
           (k === 'gpu' && cardLoop) ||
           (k === 'chassis' && result.v.chassis?.activeProfile)
-            ? visibleBounds(wrap)
-            : new T.Box3().setFromObject(wrap)
+        const box = visibleOnly ? visibleBounds(wrap) : new T.Box3().setFromObject(wrap)
         const trays = trayMoves(wrap, place.trays)
         panelMoves.push(...trays)
         if ((k === 'chassis' || trays.length) && goal) {
           const moving = k === 'chassis' ? panelMoves : trays
           for (const m of moving) m.node.position.copy(m.origin).add(m.delta)
-          if (k === 'chassis' && result.v.chassis?.activeProfile) box.union(visibleBounds(wrap))
+          if (visibleOnly) box.union(visibleBounds(wrap))
           else box.expandByObject(wrap)
           for (const m of moving) m.node.position.copy(m.origin)
         }
@@ -861,6 +850,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
             slot: place.slot,
             position: place.location,
             bracket: place.bracket?.id,
+            ...(k === 'aic' ? { bare: !!place.bare, hidden: place.hide || [] } : {}),
             at: place.center.toArray(),
             trays: trays.length ? [...new Set(trays.map((t) => t.key))] : undefined,
           })

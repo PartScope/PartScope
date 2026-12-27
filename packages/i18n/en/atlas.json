@@ -872,5 +872,11 @@
   "可切换": "switchable",
   "机箱装法": "Case layout",
   "装法依据": "Layout reference",
-  "显卡背面直插": "Direct GPU mount on the back of the motherboard"
+  "显卡背面直插": "Direct GPU mount on the back of the motherboard",
+  "拆壳": "Remove shell",
+  "拆壳后需另配散热和支架。": "Check cooling and support hardware before operating without the shell.",
+  "拆壳后卡尾深度": "Length without shell",
+  "原装卡尾深度": "Length with shell",
+  "拆壳后": "Without shell",
+  "原装规格": "Stock specifications"
 }

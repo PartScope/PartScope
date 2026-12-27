@@ -3,9 +3,35 @@ import assert from 'node:assert/strict'
 import { Group, Vector3 } from 'three'
 import { exampleFor, inventory } from '@partscope/fit/inventory'
 import { caseCandidate, decode, encode } from '@partscope/fit/selection'
-import { atlasProfile, buildPath, buildRoute, catalogProfileId } from '../src/features/atlas/case-profile.js'
+import {
+  atlasProfile,
+  buildPath,
+  buildRoute,
+  catalogProfileId,
+  catalogShellOff,
+} from '../src/features/atlas/case-profile.js'
 import { caseView } from '@partscope/renderer/boards/case-view'
 import { bindCasePose } from '@partscope/renderer/studio/case-pose'
+
+test('shell share links preserve finish and mode without changing the case profile', () => {
+  for (const finish of ['', 'onyx']) {
+    const path = buildPath('add', 'addon', finish, null, true)
+    assert.equal(path, '#build/add/addon/' + finish + '/shell/off')
+    assert.deepEqual(buildRoute(...path.split('/').slice(1)), {
+      area: 'build',
+      id: 'add',
+      tab: 'addon',
+      ...(finish ? { finish } : {}),
+      bare: true,
+    })
+    assert.equal(catalogShellOff('#addon/shell/off' + (finish ? '/finish/' + finish : '')), true)
+  }
+  for (const hash of ['#addon/shell', '#addon/shell/on', '#addon/shell/off/invalid', '#addon'])
+    assert.equal(catalogShellOff(hash), false)
+  assert.equal(buildPath('add', 'addon'), '#build/add/addon')
+  assert.equal(buildRoute('add', 'addon', '', 'shell', 'on').bare, undefined)
+  assert.equal(buildRoute('case', 'tower', '', 'shell', 'off').bare, undefined)
+})
 
 const fixture = () => {
   const parts = new Map(

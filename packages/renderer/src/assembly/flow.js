@@ -71,6 +71,7 @@ export function bindShafts(info, parts, group) {
       pivot.attach(part)
       const axis = V(shaft.axis).transformDirection(parent.matrixWorld.clone().invert())
       pivot.userData.mountedRotor = {
+        owner: id,
         axis: axis.toArray(),
         rate: rotScale * (shaft.sign === 1 ? 1 : -1) * Math.min(3, (shaft.rpm || 2000) / 2000),
         key: i,
@@ -80,11 +81,37 @@ export function bindShafts(info, parts, group) {
   return true
 }
 
+// A reused root or its clone can still carry another slot's selection.
+// Undo only placement overrides, leaving normally hidden geometry alone.
+export function placeVisibility(root, hide = []) {
+  const hidden = new Set(hide.map((id) => id.toLowerCase()))
+  root.traverse((node) => {
+    const data = node.userData
+    if (data.psPlacementHidden) {
+      node.visible = true
+      delete data.psPlacementHidden
+    }
+    const owner = data.mountedRotor?.owner || data.partscopeId || node.name
+    if (node.visible && owner && hidden.has(owner.toLowerCase())) {
+      node.visible = false
+      data.psPlacementHidden = true
+    }
+  })
+}
+
+function drawable(node) {
+  return node.isMesh && node.material?.visible !== false && !(node.isInstancedMesh && !node.count)
+}
+
+function hasVisibleMesh(node) {
+  return node.visible && (drawable(node) || node.children.some(hasVisibleMesh))
+}
+
 export function motorSet(root, rotors, rpmOffset = 0) {
   const groups = new Set()
   root.traverseVisible((node) => {
     const motion = node.userData.mountedRotor
-    if (!motion) return
+    if (!motion || !hasVisibleMesh(node)) return
     groups.add(motion.key)
     rotors.push({
       node,
@@ -100,8 +127,8 @@ export function visibleBounds(group) {
     part = new T.Box3()
   group.updateMatrixWorld(true)
   group.traverseVisible((node) => {
-    if (!node.isMesh) return
-    const g = node.isInstancedMesh ? node : node.geometry
+    if (!drawable(node)) return
+    const g = node.isInstancedMesh || node.isBatchedMesh ? node : node.geometry
     if (!g.boundingBox) g.computeBoundingBox()
     if (g.boundingBox) box.union(part.copy(g.boundingBox).applyMatrix4(node.matrixWorld))
   })

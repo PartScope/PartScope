@@ -40,6 +40,23 @@ export function disposeTree(object) {
 const v = () => new T.Vector3()
 const box = (obj) => new T.Box3().setFromObject(obj, true)
 const idOf = (o) => o.userData.partscopeId || o.name
+// A compact export can retain empty transform nodes while baking their
+// geometry into the PCB. The same cached card must support either shell.
+function hasCardParts(scene, info, axes) {
+  const drives = Array.isArray(info.drives) ? info.drives.map((drive) => drive?.hide) : []
+  const ids = [axes, info.shellOff?.ids, info.fitHidden, ...drives]
+    .filter(Array.isArray)
+    .flat()
+    .filter((id) => typeof id === 'string')
+  if (!ids.length) return true
+  const missing = new Set(ids.map((id) => id.toLowerCase()))
+  const hasMesh = (node) => node.isMesh || node.children.some(hasMesh)
+  scene.traverse((node) => {
+    const id = idOf(node)?.toLowerCase()
+    if (missing.has(id) && hasMesh(node)) missing.delete(id)
+  })
+  return missing.size === 0
+}
 export async function readModel(p, signal, draw, { compact = false, aniso = 8, base, storage } = {}) {
   const address = (url) => (base ? new URL(url, base).href : url)
   // In a module worker, relative paths start at the worker chunk. Resolve
@@ -61,6 +78,9 @@ export async function readModel(p, signal, draw, { compact = false, aniso = 8, b
       components: assembly.components,
     })
   globalThis.__partscopeLoad?.(p.id, 'metadata')
+  const card = p.type === 10 ? p.rig?.info : undefined
+  const motion =
+    Array.isArray(card?.rotors) && !data?.rotors?.length ? { ...data, rotors: card.rotors } : data
   const profile = details.profile || profileFor(p)
   const url =
     assembly?.print?.url ||
@@ -88,7 +108,8 @@ export async function readModel(p, signal, draw, { compact = false, aniso = 8, b
       ? [...memory.modules, memory.bridge, ...(memory.bridge?.fasteners || [])].flatMap((q) => q?.ids || [])
       : []
     const axes = [
-      ...(data?.spin || data?.rotors?.flatMap((r) => r.ids) || []),
+      ...(motion?.spin || []),
+      ...(motion?.rotors?.flatMap((r) => r.ids) || []),
       ...owners,
       ...Object.values(data?.brackets || {}).flatMap((b) => b.hide),
       ...riserOwners(p.chassis),
@@ -107,11 +128,11 @@ export async function readModel(p, signal, draw, { compact = false, aniso = 8, b
       try {
         model = await load(packed)
         reduced = true
-        // Pre-motion exports merged fans into the enclosure. Keep the old
-        // packages usable, fetching the full asset only if a pivot is lost.
-        if (axes.length) {
+        // Some older exports merged fans and removable parts into the body.
+        // Fetch the full asset only when a required part has been lost.
+        if (axes.length || card) {
           const names = new Set(model.parser.json.nodes.map((n) => n.extras?.partscopeId || n.name))
-          if (axes.some((id) => !names.has(id))) {
+          if (axes.some((id) => !names.has(id)) || (card && !hasCardParts(model.scene, card, axes))) {
             disposeTree(model.scene)
             reduced = false
             model = null
@@ -324,7 +345,7 @@ export async function readModel(p, signal, draw, { compact = false, aniso = 8, b
         if (!fingers.isEmpty()) anchors.plug.z = fingers.getCenter(v()).z
       }
     }
-    const rotating = bindShafts(data, parts, group)
+    const rotating = bindShafts(motion, parts, group)
     const fitLoop = p.type === 2 ? radiatorKit(parts, anchors.peg) : null
     return { p, data, profile, rotating, group, kit, parts, size, anchors, fitLoop, light, reduced, dispose }
   } catch (e) {

@@ -131,10 +131,97 @@ const finishSchema = z
       v.options.every((o) => (o.id === v.default) === (Object.keys(o.materials).length === 0)),
     '配色标识或原色材质无效',
   )
+// A housing option has its own measured installation envelope. Versioned
+// insertion trials refer to that envelope and to a particular board revision.
+const partId = z
+  .string()
+  .regex(/^[a-z0-9_.-]{1,60}$/i)
+  .refine((id) => !['.', '..', '__proto__', 'prototype', 'constructor'].includes(id.toLowerCase()))
+const boardRevision = z.string().refine((key) => {
+  const [id, version, ...extra] = key.split('@')
+  return !extra.length && idSchema.safeParse(id).success && versionSchema.safeParse(version).success
+}, '必须注明主板型号和版本')
+const millimetres = z.number().min(-5000).max(5000)
+const corner = z.tuple([millimetres, millimetres, millimetres])
+const interval = z.tuple([millimetres, millimetres]).refine(([a, b]) => a < b, '无效的插入区间')
+const trial = z.strictObject({
+  windows: z.array(interval),
+  obstacles: z.array(partId),
+  interference: z
+    .array(z.strictObject({ key: partId, id: partId, ranges: z.array(interval).min(1) }))
+    .optional(),
+})
+const insertionChecks = z.record(boardRevision, z.record(partId, trial))
+const shellOffSchema = z
+  .strictObject({
+    ids: z.array(partId).min(1),
+    length: millimetres.positive(),
+    disabledDrives: z.array(partId).max(32).optional(),
+    note: z
+      .string()
+      .max(2048)
+      .refine((s) => s.trim().length > 0),
+    keepouts: z
+      .array(
+        z
+          .strictObject({
+            id: partId,
+            min: corner,
+            max: corner,
+            kind: short.optional(),
+            label: short.optional(),
+          })
+          .refine((k) => k.min.every((v, i) => v < k.max[i]!), '保留分件包围盒无效'),
+      )
+      .min(1),
+    boardChecks: insertionChecks.optional(),
+    lowProfileChecks: insertionChecks.optional(),
+  })
+  .superRefine((off, ctx) => {
+    const seen = new Set<string>()
+    const check = (id: string, path: PropertyKey[]) => {
+      const key = id.toLowerCase()
+      if (seen.has(key)) ctx.addIssue({ code: 'custom', path, message: '拆除和保留的分件不得重复 · ' + id })
+      seen.add(key)
+    }
+    off.ids.forEach((id, i) => check(id, ['ids', i]))
+    off.keepouts.forEach(({ id }, i) => check(id, ['keepouts', i, 'id']))
+  })
+export type ShellOff = z.infer<typeof shellOffSchema>
+
 export const assemblySchema = z.strictObject({
   finishes: finishSchema.optional(),
   name: short.optional(),
-  info: assemblyInfoSchema,
+  info: assemblyInfoSchema.superRefine((info, ctx) => {
+    if (info.lowProfileChecks !== undefined) {
+      const low = insertionChecks.safeParse(info.lowProfileChecks)
+      if (!low.success)
+        for (const issue of low.error.issues)
+          ctx.addIssue({ code: 'custom', path: ['lowProfileChecks', ...issue.path], message: issue.message })
+    }
+    if (info.shellOff === undefined) return
+    const checked = shellOffSchema.safeParse(info.shellOff)
+    if (!checked.success) {
+      for (const issue of checked.error.issues)
+        ctx.addIssue({ code: 'custom', path: ['shellOff', ...issue.path], message: issue.message })
+    } else if (
+      info.unavailable === true ||
+      typeof info.length !== 'number' ||
+      !Number.isFinite(info.length) ||
+      checked.data.length > info.length
+    ) {
+      ctx.addIssue({ code: 'custom', path: ['shellOff', 'length'], message: '拆壳长度须在原装长度范围内' })
+    } else if (checked.data.disabledDrives) {
+      const drives = new Set(Array.isArray(info.drives) ? info.drives.map((d) => d?.id) : [])
+      for (const [i, id] of checked.data.disabledDrives.entries())
+        if (!drives.delete(id))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['shellOff', 'disabledDrives', i],
+            message: '原盘位不存在或重复 · ' + id,
+          })
+    }
+  }),
   example: exampleSchema.optional(),
 })
 export const commandSchema = z

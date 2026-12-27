@@ -7,7 +7,7 @@ import { inletAway, removedFanKeys, fanContact } from './fan-pose.js'
 import { packagePlanes, seatOffset } from './cpu-seat.js'
 import { gpuLimits, occupiedFan } from './bay-clearance.js'
 import { cardOverlaps, checkRearDirect, checkRiser, rearPowerAxis } from './riser.js'
-import { gpuCoverCount, slotCount } from './expansion.js'
+import { cardTrial, gpuCoverCount, slotCount } from './expansion.js'
 import { reference, plateRegistration, plateRegistrationAt, alternatePlate } from './pcie.js'
 import { bearingDepth, registerStandoffs, postInstructions } from './board-posts.js'
 import { checkRearConnectors } from './rear-connectors.js'
@@ -870,7 +870,7 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
         slot.seat,
         edge.atBySlot?.[slot.mechanical] || edge.at,
         alternatePlate(card.bracket) || info.rearPlate,
-        info.boardChecks?.[fit.expansion.boardKey]?.[slot.id],
+        cardTrial(slot, info, fit.expansion),
       )
     }
   if (powerKnown(p)) {

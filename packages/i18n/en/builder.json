@@ -792,5 +792,19 @@
   "侧面": "Side",
   "背侧": "Back",
   "条未接通": "unrouted",
-  "条待核实": "to verify"
+  "条待核实": "to verify",
+  "扩展卡外壳": "Add-in card shell",
+  "外壳": "Shell",
+  "已拆壳": "Shell removed",
+  "安装位限长": "Slot limit",
+  "带壳": "With shell",
+  "已拆下外壳": "Shell removed",
+  "已装回外壳": "Shell reattached",
+  "正面扩展位": "Front slots",
+  "已拆下盘架，装回外壳后可用": "Refit the shell to restore the drive mounts.",
+  "添加扩展卡": "Add an expansion card",
+  "添加光驱扩展": "Add a bay adapter",
+  "1 件": "1 item",
+  "1 款": "1 model",
+  "1 挡": "1 slot"
 }

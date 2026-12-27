@@ -120,7 +120,7 @@ export async function inspect(dir: string): Promise<Validated> {
   const e = m.entries
   let nodes = new Set<string>(),
     owners = new Set<string>()
-  const physical = m.category === 'board' || m.category === 'chassis'
+  const physical = m.category === 'board' || m.category === 'chassis' || m.category === 'aic'
   let fitNodes: Set<string> | undefined
   const parts = new Map<string, unknown>()
   for (const [role, path] of Object.entries(e)) {

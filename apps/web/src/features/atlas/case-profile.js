@@ -60,18 +60,24 @@ export function catalogProfileId(hash) {
   return validProfileId(id) ? id : undefined
 }
 
-// Preserve the optional finish slot, including when the case has no finishes.
-export function buildPath(action, id, finish, profile) {
+export function catalogShellOff(hash) {
+  return /\/shell\/off(?:\/finish\/[a-z][a-z0-9_-]*)?$/.test(hash)
+}
+
+// Keep the finish field in its original position on shared build links.
+export function buildPath(action, id, finish, profile, bare = false) {
   const base = '#build/' + action + '/' + id
+  if (bare && action === 'add') return base + '/' + (finish || '') + '/shell/off'
   if (profile) return base + '/' + (finish || '') + '/' + profile.active.id
   return base + (finish ? '/' + finish : '')
 }
 
-export function buildRoute(id, tab, finish, caseProfile) {
+export function buildRoute(id, tab, finish, caseProfile, modifier) {
   const route = { area: 'build', id, tab }
   if (id === 'case' || id === 'add') {
     if (finish) route.finish = finish
-    if (validProfileId(caseProfile)) route.caseProfile = caseProfile
+    if (id === 'add' && caseProfile === 'shell' && modifier === 'off') route.bare = true
+    else if (validProfileId(caseProfile)) route.caseProfile = caseProfile
   }
   return route
 }

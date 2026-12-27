@@ -26,7 +26,17 @@ Write `board.json` to the `PartScope/BoardUX/1` contract. For every interface re
 
 For SlimSAS, populate `edges`, `wires` and `routes.slim` per printed number. Point `targets.slim` to the group. Include direct endpoints in CPU routes. Describe supported protocols with `controls` and `variants`. In SATA mode clear the PCIe width and give each SATA channel a path.
 
+For upright, stacked or rotated SATA connectors, check the actual keyed opening. When the insertion axis alone leaves the long edge ambiguous, specify one `sataAcross` unit vector per entry in `sataNames`, perpendicular to its insertion axis. Select each port separately in the atlas and check the plug and cable in the builder.
+
 In the [ROMED4ID-2T example](https://download.asrock.com/Manual/ROMED4ID-2T.pdf#page=18), G3, G2 and G1 reach ports 1/4, 2/3 and 5/6 respectively. Each PCIe endpoint is Gen 4 ×8. Only SLIM1 and SLIM2 independently switch to eight SATA channels each. The group selects six connectors. M.2, X550 and BMC remain separate. Recheck every mapping for other boards.
+
+## Rear PCIe graphics slots
+
+For a board such as the MS-Terminator B850BKB WIFI, use matching photos of both faces, the manual and installation footage to establish insertion direction, finger tip, bracket plane and locks. Keep separate owners for sockets and covers. Identify each measured or inferred dimension.
+
+- In `rig.json`, an example `info.pegMount` is `{"kind":"rear-direct","along":[1,0,0],"up":[0,-1,0]}`. Point `info.peg`, `board.json`’s `targets.peg` and the single `primary` entry in `expansionSlots` at the same owner. The rear primary and first front slot both use `position: 1` with distinct IDs.
+- Measure `info.rules.frame.seats[id].at` in millimeters from the upper left of the PCB component face. X goes right, Y goes down and rear Z is negative. For an upright board, use `board origin + [x,-y,z]`. Direction vectors already use Y up. Keep them perpendicular and derive thickness from `along × up`.
+- Seat the GPU on the bare board, then add a front card in a [rear-direct case](chassis.md). Remove each card separately and check both covers. Try the rear board in a conventional case and a front-slot board in the rear layout. Both mismatches must explain why the affected parts remain unplaced.
 
 ## Builder and review
 

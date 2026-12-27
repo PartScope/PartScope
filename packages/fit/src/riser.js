@@ -2,6 +2,7 @@
 // ribbon follow a chassis setting, including when the card has been removed.
 import { Box3, Matrix3, Vector3 } from 'three'
 import { OBB } from 'three/addons/math/OBB.js'
+import { x16Size } from './pcie.js'
 const point = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)
 const axis = (p) => point(p) && Math.abs(Math.hypot(...p) - 1) < 1e-4
 const owner = (k) => typeof k === 'string' && /^[a-z0-9_.:-]{1,96}$/i.test(k)
@@ -15,9 +16,46 @@ const round = (x) => +x.toFixed(3)
 const zero = [0, 0, 0]
 const mapAxis = (axes, p) => zero.map((_, i) => axes.reduce((v, a, j) => v + a[i] * p[j], 0))
 
+// Both card-end sockets and rear board connectors declare the card's
+// positive length and extraction directions. Never reflect a GPU mesh.
+function cardAxes(mount) {
+  if (!axis(mount?.along) || !axis(mount.up) || Math.abs(dot(mount.along, mount.up)) > 1e-4) return
+  const x = unit(mount.along),
+    z = unit(cross(x, mount.up))
+  return [x, cross(z, x), z]
+}
+
+const coversMatch = (a, n) =>
+  a == null || (Array.isArray(a) && a.length === n && a.every((ids) => Array.isArray(ids) && group(ids)))
+
+export function rearDirectIssue(gpu) {
+  const rear = gpu?.rearDirect
+  if (!rear || gpu.riser || !point(gpu.at) || !point(rear.at) || !cardAxes(rear))
+    return '背面直插需要独立的金手指定位点和正交的显卡安装轴'
+  if (
+    !Number.isInteger(gpu.slots) ||
+    gpu.slots < 1 ||
+    gpu.slots > 16 ||
+    !Number.isInteger(rear.frontSlots) ||
+    rear.frontSlots < 0 ||
+    rear.frontSlots > 16 ||
+    !coversMatch(gpu.covers, gpu.slots) ||
+    !coversMatch(rear.frontCovers, rear.frontSlots)
+  )
+    return '背面与正面挡片组需要分别对应各自的开口数量'
+  const covers = [...(gpu.covers || []), ...(rear.frontCovers || [])].flat()
+  if (new Set(covers).size !== covers.length) return '背面与正面挡片不能共用同一实体'
+  if (
+    (rear.frontLowProfile != null && typeof rear.frontLowProfile !== 'boolean') ||
+    (rear.frontMaxLength != null && (!Number.isFinite(rear.frontMaxLength) || rear.frontMaxLength <= 0))
+  )
+    return '正面扩展卡尺寸限制无效'
+}
+
 // Also guard already-installed packages that did not pass through the current
 // workshop parser. A bare 'riser' flag must not enable direct insertion.
 export function riserIssue(gpu) {
+  if (gpu?.rearDirect) return '背面直插与显卡转接座不能共用同一安装布局'
   const r = gpu?.riser
   if (
     !r ||
@@ -29,8 +67,7 @@ export function riserIssue(gpu) {
     r.owner === r.host.owner
   )
     return '显卡转接线需要主板端和卡端各自的定位点与实体'
-  if (!axis(r.along) || !axis(r.up) || Math.abs(dot(r.along, r.up)) > 1e-4)
-    return '转接座的长度轴与插拔轴需要相互正交的单位向量'
+  if (!cardAxes(r)) return '转接座的长度轴与插拔轴需要相互正交的单位向量'
   if (
     (r.face ?? 'pegTip') !== 'pegTip' ||
     !Number.isInteger(r.gen) ||
@@ -46,13 +83,7 @@ export function riserIssue(gpu) {
     r.positions.length > 16
   )
     return '转接座缺少安装档位'
-  if (
-    gpu.covers != null &&
-    (!Array.isArray(gpu.covers) ||
-      gpu.covers.length !== gpu.slots ||
-      gpu.covers.some((cover) => !Array.isArray(cover) || !group(cover)))
-  )
-    return '转接座的挡片组与机箱槽位不一致'
+  if (!coversMatch(gpu.covers, gpu.slots)) return '转接座的挡片组与机箱槽位不一致'
   const ids = new Set()
   for (const p of r.positions) {
     if (
@@ -94,7 +125,12 @@ export function riserIssue(gpu) {
 }
 
 export function registeredCase(h) {
-  return !!h?.mounts && (h.layout === 'direct' || (h.layout === 'riser' && !riserIssue(h.mounts.gpu)))
+  if (!h?.mounts) return false
+  const gpu = h.mounts.gpu
+  if (h.layout === 'bkb') return !rearDirectIssue(gpu)
+  if (gpu?.rearDirect) return false
+  if (h.layout === 'riser') return !riserIssue(gpu)
+  return h.layout === 'direct' && !gpu?.riser
 }
 
 // A merged, lightweight chassis cannot move its socket independently.
@@ -139,8 +175,8 @@ function envelope({ corner, axes }, size) {
 
 // The broad-phase world box also contains air at an oblique installation.
 // Keep a single oriented body for checks against the PSU and fan frames.
-export function riserOverlaps(c, other, tolerance = 0) {
-  const { axes, size } = c.riser
+export function cardOverlaps(c, other, tolerance = 0) {
+  const { axes, size } = c.rearDirect || c.riser
   const center = new Vector3(...c.gpu.min).lerp(new Vector3(...c.gpu.max), 0.5)
   const card = new OBB(center, new Vector3(...size).multiplyScalar(0.5), new Matrix3().fromArray(axes.flat()))
   const half = other.size && other.axes && new Vector3(...other.size).multiplyScalar(0.5).subScalar(tolerance)
@@ -151,6 +187,7 @@ export function riserOverlaps(c, other, tolerance = 0) {
   const bounds = new Box3(new Vector3(...other.min), new Vector3(...other.max)).expandByScalar(-tolerance)
   return !bounds.isEmpty() && card.intersectsBox3(bounds)
 }
+export { cardOverlaps as riserOverlaps }
 
 function boardTip(b, origin) {
   const f = b?.rules?.frame
@@ -167,15 +204,197 @@ function boardTip(b, origin) {
   return add(origin, [b.w / 2 + dx * c - dy * s, -b.h / 2 + dx * s + dy * c, z])
 }
 
+// A right-angle slot has its own insertion direction. The point is a
+// drawing coordinate (+Y down), the two directions are physical (+Y up).
+export function rearPeg(b, origin = zero) {
+  if (b?.pegMount?.kind !== 'rear-direct') return
+  const axes = cardAxes(b.pegMount),
+    at = boardTip(b, origin)
+  if (!axes || !point(at) || at[2] >= origin[2]) return
+  const f = b.rules.frame
+  if (f.turns && f.pciSpace !== 'installed') {
+    const t = (f.turns * Math.PI) / 2
+    for (const a of axes) {
+      const [x, y] = a
+      a[0] = x * Math.cos(t) - y * Math.sin(t)
+      a[1] = x * Math.sin(t) + y * Math.cos(t)
+    }
+  }
+  return { at, axes, face: 'pegTip' }
+}
+
+// Run even without a registered chassis. A rear board still has a real
+// connector on the bench, but a conventional tray cannot receive it.
+export function checkPegMount({ v, rows, fit, add: report, unplaced }) {
+  const { chassis: h, board: b, gpu: g } = v
+  const rear = b?.pegMount?.kind === 'rear-direct'
+  const bkb = h?.layout === 'bkb'
+  const primary = fit.expansion?.slots?.find((s) => s.primary || s.id === b?.peg)
+  if (g && b && fit.pegWidth)
+    fit.pegWidth = Math.min(
+      ...[fit.pegWidth, g.lanes, primary?.lanes].filter((n) => Number.isInteger(n) && n > 0),
+    )
+  if (!rear && !bkb) return
+  if (b && h && (rear !== bkb || !registeredCase(h))) {
+    unplaced.add('board')
+    if (g) unplaced.add('gpu')
+    report(
+      'bad',
+      ['board', 'chassis', ...(g ? ['gpu'] : [])],
+      '显卡插槽与机箱布局不匹配',
+      rear
+        ? '主板的显卡插槽位于背面，请选择已登记背面直插的机箱布局。'
+        : '此布局要求主板背面有直插显卡的插槽，请切换机箱布局或更换主板。',
+      h.manual || rows.chassis?.url,
+      'chassis',
+    )
+    return
+  }
+  if (!g) return
+  const stop = (label, reason) => {
+    unplaced.add('gpu')
+    report('check', ['gpu', 'board'], label, reason, rows.board?.url || h?.manual, 'board')
+  }
+  if (!rearPeg(b)) stop('背面显卡插槽待定位', '请选择已登记背面插槽位置和插拔方向的主板。')
+  else if (primary && !primary.open && primary.mechanical < (g.mechanical || 16))
+    stop('显卡金手指过长', '背面插槽仅容纳 ×' + primary.mechanical + ' 金手指。')
+  else if (!point(g.size) || g.size.some((s) => s <= 0))
+    stop('缺少显卡外廓', '无法核对背面安装空间，暂不装入。')
+  else if (rows.gpu?.product && !point(g.edge?.tip))
+    stop('显卡金手指末端待定位', '此显卡缺少金手指末端基准，暂不装入背面插槽。')
+}
+
+function seatEnvelope(h, c, seat, size) {
+  seat.size = size
+  c.gpu = envelope(seat, size)
+  const { corner, axes } = seat
+  const [x, y, z] = axes
+  if (h.sideInnerZ && Math.abs(z[2]) > 1e-6) {
+    // For oblique cards the closest point on the thickness-zero face
+    // need not be the registered bracket corner.
+    const plane = z[2] > 0 ? h.sideInnerZ.positive : h.sideInnerZ.negative
+    const extreme = z[2] > 0 ? Math.max : Math.min
+    const start = corner[2] + extreme(0, x[2] * size[0]) + extreme(0, y[2] * size[1])
+    if (Number.isFinite(plane)) seat.depth = Math.max(0, Math.min(h.gpuD ?? Infinity, (plane - start) / z[2]))
+  }
+}
+function crossesPanel(h, box) {
+  return box.max[2] > h.sideInnerZ?.positive + 0.0001 || box.min[2] < h.sideInnerZ?.negative - 0.0001
+}
+
+// Follow the actual outlet ray. A rear-facing card can exhaust through
+// either Z wall or towards a roof/floor for which only outer dimensions
+// are known. Keep estimates separate from measured panel clearances.
+export function rearPowerAxis(h, g, seat) {
+  const socket = g.powerSocket
+  if (!axis(socket?.out)) return
+  let offset
+  if (point(socket.offset) && socket.datum === 'pegTip') offset = socket.offset
+  else if (point(socket.offset) && socket.datum === 'peg') offset = add(socket.offset, [0, x16Size[1] / 2, 0])
+  else if (point(socket.at) && point(g.edge?.tip)) offset = diff(socket.at, g.edge.tip)
+  if (!offset) return
+  const at = add(seat.at, mapAxis(seat.axes, offset))
+  const out = mapAxis(seat.axes, socket.out)
+  const up = axis(socket.up) ? mapAxis(seat.axes, socket.up) : undefined
+  const limit = gpuOutletLimit(h, at, out)
+  if (!limit) return
+  const { distance, boundary } = limit
+  const end = at.map((v, i) => v + distance * out[i])
+  return { at, end, up, grade: socket.grade, distance: round(distance), boundary }
+}
+export function gpuOutletLimit(h, at, out) {
+  if (!h || !point(at) || !axis(out)) return
+  let distance = Infinity,
+    boundary
+  for (const [i, d] of out.entries()) {
+    if (Math.abs(d) < 1e-6) continue
+    const wall = i === 2 ? h.sideInnerZ?.[d > 0 ? 'positive' : 'negative'] : undefined
+    const plane = wall ?? (h.center?.[i] ?? 0) + (Math.sign(d) * h.size?.[i]) / 2
+    const t = (plane - at[i]) / d
+    if (Number.isFinite(t) && t < distance) {
+      distance = t
+      boundary = Number.isFinite(wall) ? 'panel' : 'extent'
+    }
+  }
+  if (Number.isFinite(distance)) return { distance, boundary }
+}
+
+export function checkRearDirect({ v, fit, add: report, unplaced }) {
+  const { chassis: h, board: b, gpu: g } = v
+  const c = fit.case,
+    m = h.mounts.gpu,
+    r = m?.rearDirect
+  const host = rearPeg(b, c.origin)
+  if (!host || unplaced.has('board') || rearDirectIssue(m)) {
+    if (g) unplaced.add('gpu')
+    return
+  }
+  const expected = cardAxes(r)
+  const delta = diff(host.at, r.at)
+  const error = Math.hypot(...delta)
+  const rotated = expected.some((a, i) => dot(a, host.axes[i]) < 0.99999)
+  if (rotated || error > 0.5) {
+    if (g) unplaced.add('gpu')
+    report(
+      'bad',
+      ['board', 'chassis', 'gpu'],
+      '背面插槽与挡片未对齐',
+      (rotated ? '主板与机箱登记的显卡安装方向不同。' : '金手指基准相差 ' + round(error) + ' mm。') +
+        '请核对主板版本或切换机箱布局。',
+      h.manual,
+      'chassis',
+    )
+    return
+  }
+  // The opening is a check on the actual board seat, never a second
+  // socket. Move the envelope by the same measured offset as the card.
+  c.firstSlot = 0
+  const seat = (c.rearDirect = {
+    ...host,
+    corner: add(m.at, delta),
+    hostError: round(error),
+    capacity: m.slots,
+    depth: h.gpuD,
+  })
+  report(
+    'note',
+    ['board', 'chassis'],
+    '背面直插 · 无转接线',
+    '显卡插入主板背面的 PCIe 插槽。背面有 ' + m.slots + ' 个挡片位，正面另有 ' + r.frontSlots + ' 个。',
+    h.manual,
+  )
+  if (!point(g?.size)) return
+  seatEnvelope(h, c, seat, g.size)
+  if (!unplaced.has('gpu') && (g.size[2] > seat.depth + 0.0001 || crossesPanel(h, c.gpu))) {
+    unplaced.add('gpu')
+    report(
+      'bad',
+      ['gpu', 'chassis'],
+      '背面显卡超出侧板内平面',
+      '沿显卡厚度方向可用约 ' +
+        round(seat.depth) +
+        ' mm，当前卡厚 ' +
+        g.size[2] +
+        ' mm。请核对背板和挡片位置。',
+      h.manual,
+      'gpu',
+    )
+  }
+}
+
 export function checkRiser({ v, rows, fit, config, add: report, unplaced }) {
   const { chassis: h, board: b, gpu: g } = v
+  const issue = riserIssue(h.mounts?.gpu)
+  if (issue) {
+    if (g) unplaced.add('gpu')
+    report('bad', ['gpu', 'chassis'], '转接座未登记完整', issue + '。请切换机箱布局。', h.manual, 'chassis')
+    return
+  }
   const c = fit.case,
     m = h.mounts.gpu,
     r = m.riser
   const position = riserPosition(h, config)
-  const x = unit(r.along),
-    z = unit(cross(x, r.up))
-  const axes = [x, cross(z, x), z]
+  const axes = cardAxes(r)
   const corner = add(m.at, position.offset)
   const at = add(r.at, position.offset)
   const capacity = m.slots - position.firstSlot
@@ -237,16 +456,7 @@ export function checkRiser({ v, rows, fit, config, add: report, unplaced }) {
     stop('缺少显卡外廓', '无法核对转接座与机箱挡片，暂不装入。')
     return
   }
-  seat.size = g.size
-  c.gpu = envelope(seat, g.size)
-  if (h.sideInnerZ && Math.abs(z[2]) > 1e-6) {
-    // The nearest point on the thickness-zero face may be a different
-    // corner from the registered rear datum on a sloping graphics card.
-    const plane = z[2] > 0 ? h.sideInnerZ.positive : h.sideInnerZ.negative
-    const extreme = z[2] > 0 ? Math.max : Math.min
-    const start = corner[2] + extreme(0, x[2] * g.size[0]) + extreme(0, axes[1][2] * g.size[1])
-    if (Number.isFinite(plane)) seat.depth = Math.max(0, Math.min(h.gpuD, (plane - start) / z[2]))
-  }
+  seatEnvelope(h, c, seat, g.size)
   if (rows.gpu.product && !point(g.edge?.tip) && !unplaced.has('gpu'))
     stop('显卡金手指末端待定位', '当前模型缺少卡边末端基准，无法与转接座配准。请换用已登记该基准的显卡。')
   if (g.size[2] <= h.gpuD && g.size[2] > seat.depth + 0.0001) {
@@ -261,11 +471,7 @@ export function checkRiser({ v, rows, fit, config, add: report, unplaced }) {
         ' mm。请调整档位或更换显卡。',
     )
     unplaced.add('gpu')
-  } else if (
-    !unplaced.has('gpu') &&
-    h.sideInnerZ &&
-    (c.gpu.max[2] > h.sideInnerZ.positive + 0.0001 || c.gpu.min[2] < h.sideInnerZ.negative - 0.0001)
-  ) {
+  } else if (!unplaced.has('gpu') && crossesPanel(h, c.gpu)) {
     show('bad', '转接显卡超出侧板内平面', '显卡旋转后的外廓越过侧板内面，请核对支架或改用更小的显卡。')
     unplaced.add('gpu')
   }

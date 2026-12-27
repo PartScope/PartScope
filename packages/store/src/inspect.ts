@@ -1,4 +1,4 @@
-import { checkComponents, standardView, validateFit } from './view.ts'
+import { checkComponents, standardView, validateFit, validateRegistration } from './view.ts'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { join } from 'node:path'
@@ -35,28 +35,30 @@ export function projectLinks(
   isPrivate = false,
   allowed = new Set(manifest.files.map((f) => f.path)),
   depth = 0,
+  path = '',
 ): unknown {
   requireValid(depth < 90, '资料嵌套过深')
-  if (Array.isArray(value)) return value.map((x) => projectLinks(x, manifest, isPrivate, allowed, depth + 1))
+  if (Array.isArray(value))
+    return value.map((x, i) => projectLinks(x, manifest, isPrivate, allowed, depth + 1, path + '.' + i))
   if (isObject(value)) {
     const result: Product = {}
     for (const [key, v] of Object.entries(value)) {
-      requireValid(!['__proto__', 'constructor', 'prototype'].includes(key), '模型包属性名无效')
-      result[key] = projectLinks(v, manifest, isPrivate, allowed, depth + 1)
+      requireValid(!['__proto__', 'constructor', 'prototype'].includes(key), path + ' · 模型包属性名无效')
+      result[key] = projectLinks(v, manifest, isPrivate, allowed, depth + 1, path + '.' + key)
     }
     return result
   }
   if (typeof value !== 'string') return value
   if (value.startsWith('pkg:/')) {
-    const path = value.slice(5)
-    requireValid(allowed.has(path), '未声明的包内引用 · ' + path)
-    requireValid(isPrivate || !path.startsWith('private/'), '公共数据不能依赖私有资源')
-    return packageBase(manifest.id, manifest.version) + path
+    const link = value.slice(5)
+    requireValid(allowed.has(link), path + ' · 未声明的包内引用 · ' + link)
+    requireValid(isPrivate || !link.startsWith('private/'), path + ' · 公共数据不能依赖私有资源')
+    return packageBase(manifest.id, manifest.version) + link
   }
   requireValid(
     !/^\s*(?:javascript|file|vbscript|data|blob):/i.test(value) &&
       !/^\.?\/(assets|api|models)\//i.test(value),
-    '发现未封装或危险的资源地址 · ' + value.slice(0, 110),
+    path + ' · 发现未封装或危险的资源地址',
   )
   return value
 }
@@ -116,7 +118,10 @@ export async function inspect(dir: string): Promise<Validated> {
     '清单与包内文件数不匹配',
   )
   const e = m.entries
-  let nodes = new Set<string>()
+  let nodes = new Set<string>(),
+    owners = new Set<string>()
+  const physical = m.category === 'board' || m.category === 'chassis'
+  let fitNodes: Set<string> | undefined
   const parts = new Map<string, unknown>()
   for (const [role, path] of Object.entries(e)) {
     requireValid(declared.has(path) && !path.startsWith('private/'), '缺少 ' + role + ' 对应文件')
@@ -126,13 +131,31 @@ export async function inspect(dir: string): Promise<Validated> {
     const name = file.path
     requireValid(sizes.get(name) === file.bytes, '缺少文件或大小不一致 · ' + name)
     if (name.endsWith('.json')) {
-      const data = projectLinks(await jsonFile(join(dir, name)), m, name.startsWith('private/'), declared)
+      const data = projectLinks(
+        await jsonFile(join(dir, name)),
+        m,
+        name.startsWith('private/'),
+        declared,
+        0,
+        name,
+      )
       if (Object.values(e).includes(name) || name === 'private/studio.json') parts.set(name, data)
     }
-    if (name.endsWith('.glb.gz')) await gzipModel(join(dir, name))
+    if (name.endsWith('.glb.gz')) {
+      const scene = await gzipModel(join(dir, name), physical && name === e.fit)
+      if (name === e.fit) fitNodes = scene.owners
+    }
     if (name.endsWith('.glb')) {
-      const names = await glbHeader(join(dir, name), file.bytes)
-      if (name === e.geometry) nodes = names
+      const scene = await glbHeader(
+        join(dir, name),
+        file.bytes,
+        physical && (name === e.fit || name === e.geometry),
+      )
+      if (name === e.geometry) {
+        nodes = scene.names
+        owners = scene.owners
+      }
+      if (name === e.fit) fitNodes = scene.owners
     }
   }
   await picture(join(dir, e.cover))
@@ -247,12 +270,20 @@ export async function inspect(dir: string): Promise<Validated> {
     product.id === m.id && product.type === card.type && product.cover === url(e.cover),
     '配方不能替换产品信息',
   )
-  if (product.chassis) {
-    const body = shape(product.chassis, '机箱')
-    requireValid(
-      m.category === 'chassis' && ['direct', 'riser'].includes(String(body.layout)),
-      '机箱结构未登记',
-    )
+  const registered = await validateRegistration(
+    m.category,
+    product,
+    assembly.info,
+    assembly.example,
+    owners,
+    fitNodes,
+    m.adapter === 'workbench' && e.viewer ? shape(parts.get(e.viewer), '分件说明') : undefined,
+  )
+  // External authors can omit legacy defaults (riser offset, first slot,
+  // panel groups). Use the same parsed values as the workshop in the index.
+  if (registered) {
+    product.chassis = registered
+    product.rig = { ...assembly, info: { ...assembly.info, ...registered } }
   }
   const privateExtras = parts.has('private/studio.json')
     ? shape(parts.get('private/studio.json'), '本机研究资料')

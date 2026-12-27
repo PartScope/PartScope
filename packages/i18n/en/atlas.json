@@ -869,5 +869,8 @@
   "选择模型上的部件并点击「隐藏」，也可以在分件列表里点击眼睛图标。": "Select a part and choose Hide, or use the eye icon in the parts list.",
   "套装": "kit",
   "第二条长槽停用": "Second full-length slot disabled",
-  "可切换": "switchable"
+  "可切换": "switchable",
+  "机箱装法": "Case layout",
+  "装法依据": "Layout reference",
+  "显卡背面直插": "Direct GPU mount on the back of the motherboard"
 }

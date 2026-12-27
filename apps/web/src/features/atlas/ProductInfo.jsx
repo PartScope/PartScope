@@ -1,5 +1,7 @@
 import { $t, getLocale } from '@partscope/i18n'
 import './plate-picker.css'
+import {CaseProfilePicker} from './CaseProfile.jsx'
+import {buildPath} from './case-profile.js'
 import {encode} from '@partscope/fit/selection'
 import {withFans} from '@partscope/fit/fan-bank'
 import {BayPicker} from './BayPicker.jsx'
@@ -40,9 +42,11 @@ function EvidenceCard({p}){
   {gaps.length>0&&<p className="proofWarning">{$t(gaps[0].note)}<strong> {$t("偏差")} {$t(gaps[0].overlap)} mm</strong></p>}
  </section>
 }
-export function ProductInfo({visibility,finish,products=[],bayPicker,plate,choosePlate,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def,standalone=false,variants,select,children}){
+export function ProductInfo({caseLayout,chooseProfile,visibility,finish,products=[],bayPicker,plate,choosePlate,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def,standalone=false,variants,select,children}){
  const needle=partQuery.trim().toLowerCase()
- const matches=tab===1?p.parts.flatMap((row,i)=>!needle||row.some(v=>typeof v==='string'&&(v.toLowerCase().includes(needle)||$t(v).toLowerCase().includes(needle)))?[i]:[]):[]
+ const matches=tab===1?p.parts.flatMap((row,i)=>caseLayout?.blocked(i)?[]:!needle||row.some(v=>typeof v==='string'&&(v.toLowerCase().includes(needle)||$t(v).toLowerCase().includes(needle)))?[i]:[]):[]
+ const chassis=caseLayout?.spec||p.chassis
+ const specs=caseLayout?p.specs.map(([title,rows])=>[title,rows.filter(([,,part])=>!caseLayout.blocked(part))]).filter(([,rows])=>rows.length):p.specs
  const demo=React.useMemo(()=>!standalone && installedDemos(products).find(d=>[d.demo,d.config.chassis,d.config.gpu].includes(p.id)),[standalone,products,p.id])
  return (   <section className="inspector" aria-label={$t("配件详情")}>
     <div className="headInfo">
@@ -57,6 +61,7 @@ export function ProductInfo({visibility,finish,products=[],bayPicker,plate,choos
     <div className="tabs">{['规格参数','部件分区','数据来源'].map((t,i)=><button key={i} aria-pressed={tab===i} onClick={()=>{setTab(i);document.querySelector('.tabbody').scrollTop=0}}>{$t(t)}</button>)}</div>
     <div className="tabbody">
     {tab===0&&<>
+     {caseLayout&&<CaseProfilePicker profile={caseLayout} choose={chooseProfile}/>}
      {bayPicker&&<BayPicker picker={bayPicker}/>}
      {p.rig?.info?.brackets&&choosePlate&&<div className="platePicker">
        <div className="plateTitle"><strong>{$t("PCIe 挡片")}</strong><span>{$t("图鉴试装")}</span></div>
@@ -76,18 +81,18 @@ export function ProductInfo({visibility,finish,products=[],bayPicker,plate,choos
      {demo&&<a className="caseEntry caseDemo" href={'#build/demo/'+demo.demo}>
       <PcCase size={23}/><span><strong>{$t(demo.name)} {$t("· 整机演示")}</strong><small>{$t(demo.label)}</small></span><ChevronRight size={16}/>
      </a>}
-     {p.chassis&&!p.draft&&!p.trial&&<a className="caseEntry" href={'#build/case/'+p.id+(finish?'/'+finish:'')}>
-      <PcCase size={23}/><span><strong>{$t("试装一套整机")}</strong><small>{$t(p.chassis.layout==='direct'?'显卡直插':'显卡转接')} {$t("· 检查侧板与风扇净空")}</small></span><ChevronRight size={16}/>
+     {p.chassis&&!p.draft&&!p.trial&&<a className="caseEntry" href={buildPath('case',p.id,finish,caseLayout)}>
+      <PcCase size={23}/><span><strong>{$t("试装一套整机")}</strong><small>{$t(chassis.layout==='bkb'?'显卡背面直插':chassis.layout==='direct'?'显卡直插':'显卡转接')} {$t("· 检查侧板与风扇净空")}</small></span><ChevronRight size={16}/>
      </a>}
      {!standalone&&!p.draft&&!p.trial&&p.rig?.info?.fanKits?.filter(kit=>kit.items.every(o=>products.some(x=>x.id===o.id&&!x.draft&&!x.trial))).map(kit=>
-       <a className="caseEntry" key={kit.id} href={encode(withFans({chassis:p.id,...(finish&&finish!==p.rig.finishes.default?{finishes:{chassis:finish}}:{})},kit.items))}>
+       <a className="caseEntry" key={kit.id} href={encode(withFans({chassis:p.id,...(caseLayout?{caseProfile:caseLayout.active.id}:{}),...(finish&&finish!==p.rig.finishes.default?{finishes:{chassis:finish}}:{})},kit.items))}>
         <Fan size={23}/><span><strong>{$t(kit.label)}</strong><small>{$t("在装机台预览随箱")} {kit.items.length} {$t("把风扇，可逐位更换")}</small></span><ChevronRight size={16}/>
        </a>)}
      <ReviewScope p={p}/>
      {((p.assembly&&!p.scene&&(!p.scripted||p.assembly.dies.length>0))||p.optics)&&<EvidenceCard key={p.id} p={p}/>}
      {p.scopeNote&&<div className="note"><Info/><p>{$t(p.scopeNote)}</p></div>}
      {!p.assembly&&<MaterialInsights {...{p,selected,setSelected,variants,select}}/>}
-     {p.specs.map(([title,rows],i)=><section className="specs" key={title}>
+     {specs.map(([title,rows],i)=><section className="specs" key={title}>
        <h2>{[<Cpu/>,<Network/>,<PanelTop/>][i]}{$t(title)}</h2>
        {rows.map(([field,value,part])=>{
         const inside=<><span>{$t(field)}</span><strong>{$t(value)}</strong></>
@@ -98,7 +103,7 @@ export function ProductInfo({visibility,finish,products=[],bayPicker,plate,choos
     </>}
     {tab===1&&<section className="partlist">
      <div className="parthead">
-      <h2><LocateFixed/>{$t("定位部件")} <small>{p.parts.length}</small></h2>
+      <h2><LocateFixed/>{$t("定位部件")} <small>{caseLayout?.count??p.parts.length}</small></h2>
       {(def||p.parts.length>10)&&<div className="input"><Search/><input type="search" aria-label={$t("搜索部件或引脚")} value={partQuery} placeholder={$t("搜索部件或引脚")} onChange={e=>setPartQuery(e.target.value)}/></div>}
      </div>
      {!matches.length&&<p className="note">{$t("没有匹配项，试试 USB 或风扇。")}</p>}

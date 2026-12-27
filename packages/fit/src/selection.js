@@ -1,4 +1,6 @@
 import { arrangeRotors, packRotors, rotorList } from './cooling-fans.js'
+import { caseProfiles, changeCaseProfile, selectCaseProfile, validProfileId } from './case-profiles.js'
+import { checkPegMount } from './riser.js'
 import { adjustChassis, chassisSettings } from './case-adjustments.js'
 import { finishId } from './finishes.js'
 import { expansionLayout, packCards, withCards, reconcileExpansion } from './expansion.js'
@@ -14,7 +16,7 @@ import {
 } from './storage.js'
 import { fanInstances, fanVariant, finishFans, packFans, withFans } from './fan-bank.js'
 import { insertAt, selectMountKit } from './cooling.js'
-import { checkLoop, registerStackSteps } from './liquid.js'
+import { checkLoop, registerStackSteps, replacedFans } from './liquid.js'
 import { checkRigid } from './rigid-guard.js'
 import { finishBayClearance } from './bay-clearance.js'
 import { roles } from './inventory.js'
@@ -23,8 +25,10 @@ import {
   swappedRamMargin,
   boardOrigin,
   checkCase,
+  checkStockGpu,
   checkCoolerMating,
   expansionChoice,
+  powerKnown,
   topOffset,
 } from './case-fit.js'
 import { checkStack, sideSamples } from './side-stack.js'
@@ -75,6 +79,7 @@ export function sanitize(value) {
     out.psuMount = value.psuMount
   if (out.chassis && typeof value.riserMount === 'string' && slotName.test(value.riserMount))
     out.riserMount = value.riserMount
+  if (out.chassis && validProfileId(value.caseProfile)) out.caseProfile = value.caseProfile
   if (out.chassis) Object.assign(out, chassisSettings(value))
   if (out.chassis && Array.isArray(value.removedFans)) {
     const seats = [
@@ -173,6 +178,7 @@ export function replace(value, k, id) {
     delete next.removedFans
     delete next.psuMount
     delete next.riserMount
+    delete next.caseProfile
     delete next.rearMount
   }
   if (k === 'chassis' || k === 'fan') {
@@ -427,6 +433,29 @@ function mountDisks(ctx) {
   }
   reconcileExpansion(fit, used, add)
 }
+// A multi-layout chassis in the picker is compatible if *any* of its
+// assemblies accepts this parts list. Rank by missing hardware first, then
+// confirmed case conflicts. Preserve declaration order for equivalent fits.
+// Never reinterpret a saved list or an explicit choice from the atlas.
+export function caseCandidate(index, config, id, profileId) {
+  const base = config.chassis === id ? config : replace(config, 'chassis', id)
+  const chassis = index.lookup.get(id)?.info
+  if (profileId && validProfileId(profileId)) return { choice: changeCaseProfile(base, chassis, profileId) }
+  const modes = caseProfiles(chassis)
+  if (config.chassis === id || !modes.length) return { choice: base }
+  let best
+  for (const option of modes) {
+    const choice = { ...base, caseProfile: option.id }
+    const test = evaluate(index, choice)
+    const missing = test.unplaced.size
+    const bad = test.issues.filter((i) => i.level === 'bad' && i.keys.includes('chassis')).length
+    if (!best || missing < best.missing || (missing === best.missing && bad < best.bad))
+      best = { choice, test, missing, bad }
+    if (!missing && !bad) break
+  }
+  return best
+}
+
 export function evaluate(index, config, memorySeats) {
   return evaluateLayout(index, config, memorySeats)
 }
@@ -448,6 +477,16 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
     }
     rows[k] = row
     v[k] = row.info
+  }
+  if (v.chassis) {
+    v.chassis = selectCaseProfile(v.chassis, config.caseProfile)
+    if (config.caseProfile && v.chassis.activeProfile?.id !== config.caseProfile)
+      add(
+        'check',
+        ['chassis'],
+        '安装模式已失效',
+        '当前模型不含此模式，已按默认布局复核。请重新选择安装方式。',
+      )
   }
   if (v.chassis?.removable?.length || v.chassis?.fanHub?.adjustment) {
     const occupied = new Set(
@@ -522,8 +561,13 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
   }
   if (v.fan) v.fan = fanVariant(v.fan, config.bareFan)
   const { cpu: c, board: b, memory: r, psu: p, gpu: g, cooler: t, chassis: h, fan: f } = v
+  if (p && !powerKnown(p)) {
+    add('check', ['psu'], '电源规格或尺寸待核对', '缺少完整的电源规格或尺寸，暂不装入。', rows.psu.url)
+    unplaced.add('psu')
+  }
   fit.expansion = expansionLayout({ index, config, v, rows, add })
   mountDisks({ v, b, rows, index, fit, config, add, unplaced })
+  checkPegMount({ v, rows, fit, config, add, unplaced })
   fit.extension = expansionChoice(v, config, fit, rows)
   if (fit.coolerTurn != null && !t?.radiator && fit.extension) {
     const alt = { ...v, cooler: { ...t, turns: 2 - fit.coolerTurn } }
@@ -925,6 +969,18 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
           unplaced.add('gpu')
         }
       }
+      if (!unplaced.has('gpu') && g.recommendedDepth && g.recommendedCableSpace)
+        add(
+          'check',
+          ['gpu', 'chassis'],
+          '复核显卡进风与出线空间',
+          '厂商建议留出 ' +
+            g.recommendedDepth +
+            ' mm 厚度和 ' +
+            g.recommendedCableSpace +
+            ' mm 出线空间。双槽外廓只用于核对卡身。',
+          rows.gpu.url,
+        )
       if (!h.mounts && g.rad > h.topRad && !h.sideRad?.includes(g.rad)) {
         add(
           'bad',
@@ -958,7 +1014,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
           ref,
         )
     }
-    if (p) {
+    if (powerKnown(p)) {
       if (!h.power.includes(p.factor) || p.size[0] > h.maxPsu) {
         if (h.power.includes(p.factor) && h.psuLengthBasis === 'reference')
           add(
@@ -968,7 +1024,12 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
             '请实测支架至出线面的可用长度，厂商仅列明电源规格。',
             ref,
           )
-        else if (h.power.includes('ATX') && p.factor.startsWith('SFX'))
+        else if (
+          !h.power.includes(p.factor) &&
+          h.power.includes('ATX') &&
+          ['SFX', 'SFX-L'].includes(p.factor) &&
+          (h.psuLengthBasis === 'reference' || p.size[0] <= h.maxPsu)
+        )
           add('check', ['psu', 'chassis'], '需 ATX 转接框', '请确认转换框与延长线是否齐全。', rows.psu.url)
         else {
           add(
@@ -1037,6 +1098,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
   checkRigid({ v, fit, unplaced, add })
   if (fit.memoryBridge?.active) checkMemoryCase({ v, rows, fit, unplaced, add })
   finishFans(fit, unplaced)
+  checkStockGpu({ v, fit, unplaced, add }, replacedFans)
   if (g && b?.peg && fit.pegWidth && fit.case?.riser) {
     const riser = fit.case.riser
     const gen = Math.min(...[b.gen, g.gen, riser.gen].filter(Number.isFinite))
@@ -1048,7 +1110,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
         '按主板、延长线和显卡的共同上限估算。实际速率还需检查固件设置及信号质量。',
         h.manual,
       )
-  } else if (g && b?.peg && fit.pegWidth)
+  } else if (g && b?.peg && fit.pegWidth && !unplaced.has('gpu'))
     add(
       'note',
       ['gpu', 'board'],

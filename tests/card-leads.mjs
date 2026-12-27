@@ -304,7 +304,11 @@ test('the routing panel explains optional USB power on solved, pending and faile
     'Routing.jsx',
     { jsx: { runtime: 'automatic' } },
   )
-  const source = code.replace(/from "([^"]+)"/g, (_, m) => 'from ' + JSON.stringify(import.meta.resolve(m)))
+  const source = code.replace(
+    /from "([^"]+)"/g,
+    (_, m) =>
+      'from ' + JSON.stringify(m.startsWith('.') ? new URL(m, filename).href : import.meta.resolve(m)),
+  )
   const { default: Routing } = await import(
     'data:text/javascript;base64,' + Buffer.from(source).toString('base64')
   )

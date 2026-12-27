@@ -1,4 +1,5 @@
 import { mountedBay } from './mount-moves.js'
+import { matchesPowerPosition, powerKnown, powerPosition } from './case-fit.js'
 import { backplaneBudget, carrierOf, frontGap, frontSeat, stackAt, stackCheck, trayLink } from './optical.js'
 // Storage has independent resources: a seat, (optional) carrier, host link
 // and power plug. A tray with both hole patterns is still just ONE seat.
@@ -341,7 +342,11 @@ export function mismatch(bay, d, replacing) {
   const fastener = fastening(bay, d)
   if (fastener) return fastener
   const depth = d.dock && ['E1.S', 'E3.S'].includes(d.form) ? d.length : d.size?.[1]
-  if (bay.tray && (!Number.isFinite(d.height) || d.height <= 0)) return '缺少盘厚，无法核对托架限高'
+  const width = d.size?.[0]
+  if (bay.maxWidth && (!Number.isFinite(width) || width <= 0)) return '缺少盘宽，无法核对限宽'
+  if (bay.maxWidth && width > bay.maxWidth) return '盘宽 ' + width + ' mm，限宽 ' + bay.maxWidth + ' mm'
+  if ((bay.tray || (bay.donor && bay.maxHeight)) && (!Number.isFinite(d.height) || d.height <= 0))
+    return '缺少盘厚，无法核对托架限高'
   if (bay.heights?.length && d.height && !bay.heights.includes(d.height))
     return '托架仅支持 ' + bay.heights.join(' / ') + ' mm 厚度'
   if (
@@ -351,7 +356,8 @@ export function mismatch(bay, d, replacing) {
     )
   )
     return '缺少盘端定位基准'
-  if (bay.tray && bay.maxDepth && (!Number.isFinite(depth) || depth <= 0)) return '缺少盘深，无法核对托架限深'
+  if ((bay.tray || bay.donor) && bay.maxDepth && (!Number.isFinite(depth) || depth <= 0))
+    return '缺少盘深，无法核对托架限深'
   if (bay.maxDepth && depth > bay.maxDepth) return '盘深 ' + depth + ' mm，限深 ' + bay.maxDepth + ' mm'
   if (d.height > bay.maxHeight) return '盘厚 ' + d.height + ' mm，限高 ' + bay.maxHeight + ' mm'
   if (bay.bus && !bay.bus.includes(d.form)) return bay.bus.join(' / ') + ' 转接位不能直连 ' + d.form
@@ -399,6 +405,20 @@ function childFixtures(state) {
     .map((u) => u.place)
     .filter(Boolean)
 }
+// A donor records which PSU mount releases this bracket. The drive width
+// is local X; the unrelated PSU X dimension measures its enclosure depth.
+const unknownSupply = '电源规格或尺寸待核对'
+function donorMismatch(donor, position, h, p, requested) {
+  if (!donor) return '当前电源架占用所需支架'
+  if (!p && !requested) return
+  if (!powerKnown(p)) return unknownSupply
+  if (donor.factors?.length && !donor.factors.includes(p.factor))
+    return '此盘位要求 ' + donor.factors.join(' / ') + ' 电源，当前为 ' + p.factor
+  if (p.size[0] > donor.maxPsuDepth)
+    return '电源长 ' + p.size[0] + ' mm，此盘位允许最长 ' + donor.maxPsuDepth + ' mm'
+  if (!matchesPowerPosition(position, p) || (h.psuLengthBasis !== 'reference' && p.size[0] > h.maxPsu))
+    return '当前电源与所选挂位不匹配'
+}
 export function storageLayout({ v, config, index, add, rows, fit }) {
   const board = v.board,
     h = v.chassis
@@ -441,6 +461,7 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
   }
   const attached = config.fans?.map((s) => s.slot) || (config.fan ? [config.fanSlot] : [])
   const bays = h?.storage?.version === 1 && Array.isArray(h.storage.bays) ? h.storage.bays : []
+  const selected = powerPosition(h, config, v.psu)
   for (const bay of bays.slice(0, 64)) {
     if (
       !diskSlot('case/' + bay?.id) ||
@@ -449,17 +470,19 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
       typeof bay.label !== 'string'
     )
       continue
-    const mounts = h?.mounts?.psu?.positions || []
-    const selected = mounts.find((m) => m.id === config.psuMount) || mounts[0]
     const currentBay = mountedBay(bay, selected)
-    const donor = bay.donors?.find((q) => q.psuMount?.includes(selected?.id))
+    const source = bay.donors?.find((q) => q.psuMount?.includes(selected?.id))
+    const unavailable = bay.donors?.length ? donorMismatch(source, selected, h, v.psu, config.psu) : undefined
+    const donor = unavailable ? undefined : source
     const fans = [...(bay.fanSlots || []), ...(donor?.fanSlots || [])]
     // Front-mounted modules must retain every tray when a conflicting fan
     // is chosen later. Resolve these only after checking the physical fan.
-    const conflicts = bay.external && h.mounts ? [] : fans.filter((id) => attached.includes(id))
+    const conflicts =
+      unavailable || (bay.external && h.mounts) ? [] : fans.filter((id) => attached.includes(id))
     const blocked = conflicts[0]
     positions.push({
       ...currentBay,
+      ...(donor?.maxHeight ? { maxHeight: donor.maxHeight } : {}),
       id: 'case/' + bay.id,
       alternatives: bays
         .filter((p) => p !== bay && (bay.excludes?.includes(p.id) || p.excludes?.includes(bay.id)))
@@ -471,11 +494,8 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
       disabled:
         (bay.detached ? '盘托已取下，可在机箱选项中装回' : undefined) ||
         currentBay.disabled ||
-        (bay.donors?.length && !donor
-          ? '当前电源架占用所需支架'
-          : blocked
-            ? '已选风扇占用同一安装面'
-            : undefined),
+        unavailable ||
+        (blocked ? '已选风扇占用同一安装面' : undefined),
     })
   }
   const adapters = [],
@@ -605,10 +625,21 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
     const location = seat ? [seat.location, seat.label].filter(Boolean).join(' · ') : null
     const issue = (level, label, text, url) =>
       add(level, [u.role, 'chassis', 'board'], label, text, url, u.role)
-    const alternate =
+    // Explain one shared cause when all otherwise relevant bays reject an
+    // automatic placement. Brackets from other PSU mounts cannot help.
+    const candidates =
       !base && !seat
-        ? positions.find((b) => !b.taken && !b.m2 && b.formats.includes(formatOf(d)) && fastening(b, d))
-        : undefined
+        ? positions.filter(
+            (b) =>
+              !b.taken &&
+              !b.m2 &&
+              b.formats.includes(formatOf(d)) &&
+              (!b.donors?.length || b.donors.some((o) => o.psuMount?.includes(selected?.id))),
+          )
+        : []
+    const alternate = candidates.find((b) => !b.disabled && fastening(b, d))
+    const causes = new Set(candidates.map((b) => mismatch(b, d)))
+    const shared = causes.size === 1 ? causes.values().next().value : undefined
     const reason =
       u.reason ||
       (!seat
@@ -616,7 +647,7 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
           ? '原盘位在当前配置不可用'
           : alternate
             ? fastening(alternate, d)
-            : '没有空闲的 ' + textFormat(formatOf(d)) + ' 位'
+            : shared || '没有空闲的 ' + textFormat(formatOf(d)) + ' 位'
         : seat.taken
           ? '已占用 · ' + seat.by
           : mismatch(seat, d))
@@ -638,11 +669,11 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
           rows.chassis?.url,
           'second',
         )
-      else if (alternate || (seat && fastening(seat, d)))
+      else if (alternate || (seat && !seat.disabled && fastening(seat, d)))
         issue('bad', '盘底紧固件不适配', reason, d.bottom?.url)
       else
         issue(
-          base && base !== 'pending' ? 'bad' : 'check',
+          base && base !== 'pending' && reason !== unknownSupply ? 'bad' : 'check',
           u.row.name + ' · 未安装',
           reason + '。仅保留在清单，重新选位或补全盘架。',
           rows.chassis?.url,
@@ -722,6 +753,18 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
       )
       return { label, used, max: known ? max : null, level }
     })
+  if (
+    !v.psu &&
+    !config.psu &&
+    positions.some((p) => p.taken && (p.donor?.factors?.length || p.donor?.maxPsuDepth))
+  )
+    add(
+      'check',
+      ['drive', 'second', 'chassis', 'psu'],
+      '盘位需核对电源',
+      '暂按当前挂位预览盘位，选择电源后将复核规格和长度。',
+      rows.chassis?.url,
+    )
   const feeds = backplaneBudget(adapters, units, v, rows, add)
   return {
     units,

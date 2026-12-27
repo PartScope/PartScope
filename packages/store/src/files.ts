@@ -158,7 +158,48 @@ function glbLength(head: Buffer) {
   requireValid(length > 0 && length + 20 <= head.readUInt32LE(8) && length <= MAX_JSON, 'GLB 场景头无效')
   return length
 }
-function checkScene(head: Buffer, json: Buffer, bytes: number) {
+type SceneNode = { name?: string; extras?: { partscopeId?: string }; mesh?: number; children?: number[] }
+type SceneIndex = {
+  nodes: SceneNode[]
+  scene?: number
+  scenes: { nodes?: number[] }[]
+  meshes: { primitives?: unknown[] }[]
+}
+const nameOf = (n?: SceneNode) => n?.extras?.partscopeId || n?.name
+// A name left on an empty transform, or on a node outside the active
+// scene, cannot stand in for a physical plate. Walk iteratively so even
+// cyclic or deeply nested input cannot exhaust the JS stack.
+function sceneOwners(doc: SceneIndex) {
+  const roots = doc.scenes[doc.scene ?? 0]?.nodes
+  const pending = Array.isArray(roots) ? [...roots] : []
+  const seen = new Set<number>(),
+    live = new Set<number>(),
+    parents = new Map<number, number[]>()
+  while (pending.length) {
+    const index = pending.pop()!
+    if (!Number.isInteger(index)) continue
+    const node = doc.nodes[index]
+    if (!node || seen.has(index)) continue
+    seen.add(index)
+    const primitives = node.mesh === undefined ? undefined : doc.meshes[node.mesh]?.primitives
+    if (Array.isArray(primitives) && primitives.length) live.add(index)
+    if (Array.isArray(node.children))
+      for (const child of node.children) {
+        const list = parents.get(child)
+        if (list) list.push(index)
+        else parents.set(child, [index])
+        pending.push(child)
+      }
+  }
+  const ids = new Set<string>()
+  for (const index of live) {
+    const name = nameOf(doc.nodes[index])
+    if (name) ids.add(name)
+    for (const parent of parents.get(index) || []) live.add(parent)
+  }
+  return ids
+}
+function checkScene(head: Buffer, json: Buffer, bytes: number, physical: boolean) {
   requireValid(head.readUInt32LE(8) === bytes, 'GLB 模型长度不匹配')
   let doc
   try {
@@ -180,16 +221,10 @@ function checkScene(head: Buffer, json: Buffer, bytes: number) {
     requireValid(group === undefined || Array.isArray(group), 'GLB 资源集合无效')
     for (const asset of group || []) requireValid(asset && asset.uri === undefined, '请将 GLB 的外部资源内嵌')
   }
-  return new Set<string>(
-    doc.nodes
-      .map(
-        (node: { name?: string; extras?: { partscopeId?: string } }) =>
-          node?.extras?.partscopeId || node?.name,
-      )
-      .filter(Boolean),
-  )
+  const names = new Set<string>(doc.nodes.map(nameOf).filter(Boolean))
+  return { names, owners: physical ? sceneOwners(doc) : names }
 }
-export async function glbHeader(file: string, bytes: number) {
+export async function glbHeader(file: string, bytes: number, physical = false) {
   const fd = await open(file, 'r')
   try {
     const head = Buffer.alloc(20)
@@ -197,12 +232,12 @@ export async function glbHeader(file: string, bytes: number) {
     const length = glbLength(head)
     const json = Buffer.alloc(length)
     await fd.read(json, 0, length, 20)
-    return checkScene(head, json, bytes)
+    return checkScene(head, json, bytes, physical)
   } finally {
     await fd.close()
   }
 }
-export async function gzipModel(file: string) {
+export async function gzipModel(file: string, physical = false) {
   // Read only the JSON header into memory. Stream the rest to check the
   // gzip footer, actual GLB length and the expanded size limit.
   const header = Buffer.alloc(20)
@@ -230,7 +265,7 @@ export async function gzipModel(file: string) {
       }),
     )
     requireValid(scene, '缺少试装模型')
-    checkScene(header, scene, count)
+    return checkScene(header, scene, count, physical)
   } catch (e) {
     throw e instanceof PackageError ? e : new PackageError('试装文件 gzip 无法解压')
   }

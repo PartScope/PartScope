@@ -13,7 +13,7 @@ import {socketCovers} from '@partscope/fit/cpu-seat'
 import {reference,x16Size} from '@partscope/fit/pcie'
 
 import {reduceFitPrimitive,keepFrame,assertFitSurface} from './fit-surface.mjs'
-export const version='fit-8'
+export const version='fit-9'
 
 // join() changes the destination coordinate frame. In glTF-Transform 4.x
 // its tangent multiply can read the just-written x component when computing
@@ -129,11 +129,35 @@ async function validateFit(bytes){
 }
 // Exporters must retain the owner IDs that the installed view can hide.
 export function removableOwners(info){
- return [...new Set([
-  ...(info?.mounts?.board?.posts||[]).map(p=>p.id),
+ const owners=new Set([
   ...(info?.extension?.members||[]),...(info?.coolerClips||[]),
   ...(info?.expansionSlots||[]).flatMap(s=>s.coverParts||[])
- ])]
+ ])
+ // Different faces may use the same slot number. Keep the physical IDs.
+ if(info?.pegMount?.kind==='rear-direct')for(const slot of info.expansionSlots||[])owners.add(slot.id)
+ const add=ids=>{for(const id of ids||[])owners.add(id)}
+ const register=spec=>{
+  const m=spec?.mounts
+  for(const p of m?.board?.posts||[])owners.add(p.id)
+  if(!m?.gpu)return
+  const {covers,rearDirect,riser,receiver}=m.gpu
+  add(Object.values(spec.groups||{}).flat())
+  add(covers?.flat())
+  add(rearDirect?.frontCovers?.flat())
+  for(const w of receiver?.windows||[])add(w.lock?.screws)
+  if(riser)add([riser.owner,riser.host.owner])
+  for(const part of [...riser?.positions||[],...m.psu?.positions||[],...m.fans||[],...m.radiators||[]]){
+   add(part.hide);add(part.show);add(part.retain);add(part.move);add(part.installed)
+   for(const move of part.moves||[])add(move.ids)
+  }
+ }
+ register(info)
+ for(const option of info?.profiles?.options||[]){
+  add(option.hide)
+  for(const move of option.moves||[])add(move.ids)
+  register(option.spec)
+ }
+ return [...owners]
 }
 
 export async function buildFitAsset(bytes,kind,profile,removable=[],data){
@@ -147,7 +171,10 @@ export async function buildFitAsset(bytes,kind,profile,removable=[],data){
  // Preserve each declared substrate owner before joining static surfaces.
  if(kind==='board')for(const c of data?.components||[])
   if(c.id&&c.material==='pcb'&&(c.kind==='base'||c.kind==='pcb'))accurate.add(c.id)
- const separate=new Set([...accurate,...removable,...(data?.spin||[]),...(data?.rotors||[]).flatMap(r=>r.ids),...socketCovers(data,profile),'x16','X16','pcie-adapter-edge','edge','EDGE','contacts','interface',...(profile?.drives||[]).flatMap(d=>[d.cover,...(d.coverParts||[])]).filter(Boolean)])
+ const rearBoard=kind==='board'&&removable.includes(profile?.targets?.peg)
+ if(rearBoard)for(const owner of removable)accurate.add(owner)
+ const rotating=new Set([...(data?.spin||[]),...(data?.rotors||[]).flatMap(r=>r.ids||[])])
+ const separate=new Set([...accurate,...removable,...rotating,...socketCovers(data,profile),'x16','X16','pcie-adapter-edge','edge','EDGE','contacts','interface',...(profile?.drives||[]).flatMap(d=>[d.cover,...(d.coverParts||[])]).filter(Boolean)])
  // A complete DIMM kit has several edge datums. Retain their owners,
  // including the fasteners whose separation follows the selected sockets.
  const memoryOwners=kind==='ram'&&Array.isArray(profile?.modules)?
@@ -160,18 +187,28 @@ export async function buildFitAsset(bytes,kind,profile,removable=[],data){
   const ids=new Set()
   let triangles=0,primitives=0
   scene.traverse(node=>{
-   ids.add(node.getExtras()?.partscopeId||node.getName())
-   for(const p of node.getMesh()?.listPrimitives()||[]){
+   const meshes=node.getMesh()?.listPrimitives()||[]
+   if(meshes.length)for(let owner=node;owner;owner=owner.getParentNode())
+     ids.add(owner.getExtras()?.partscopeId||owner.getName())
+   for(const p of meshes){
     triangles+=(p.getIndices()?.getCount()||p.getAttribute('POSITION').getCount())/3
     primitives++
    }
   })
-  const mounted=kind==='chassis'?[...Object.values(profile?.groups||{}).flat(),...(profile?.mounts?.board?.posts||[]).map(p=>p.id)]:[...(profile?.fixedParts||[]),...(profile?.fanParts||[]),...(profile?.clipParts||[]),...(profile?.fitHidden||[]),...(profile?.trays||[]).flatMap(tray=>tray.hide||[]),...(profile?.radiator?.parts||[]),...(profile?.rotors||[]).flatMap(q=>q.ids)]
+  const mounted=kind==='chassis'?removableOwners(profile):[...(profile?.fixedParts||[]),...(profile?.fanParts||[]),...(profile?.clipParts||[]),...(profile?.fitHidden||[]),...(profile?.trays||[]).flatMap(tray=>tray.hide||[]),...(profile?.radiator?.parts||[]),...(profile?.rotors||[]).flatMap(q=>q.ids)]
   for(const key of mounted)if(!ids.has(key))throw Error('Missing removable part '+key)
+  for(const key of rotating)if(!ids.has(key))throw Error('Missing rotating part '+key)
+  if(kind==='chassis'&&(profile?.profiles||profile?.layout==='bkb')){
+   const {inspectChassis}=await import('@partscope/contract/chassis')
+   const {issues}=inspectChassis(profile,{components:[...ids].map(id=>({id}))})
+   if(issues.length)throw Error(issues.join(' · '))
+  }
   await validateFit(bytes)
-  assertFitSurface(doc)
+  // The audit counts the unique meshes, while rendering counts each
+  // instance. This branch never rewrites the source geometry.
+  const {triangles:uniqueTriangles}=assertFitSurface(doc,'source')
   const asset=gzipSync(bytes,{level:5})
-  return {asset,stats:{bytes:asset.length,triangles:Math.round(triangles),primitives}}
+  return {asset,stats:{bytes:asset.length,triangles:Math.round(triangles),uniqueTriangles,primitives}}
  }
  const groups=new Map(),batch=[]
  const interfaces=kind==='gpu'?cardInterfaces(scene,profile,data):null
@@ -204,7 +241,8 @@ export async function buildFitAsset(bytes,kind,profile,removable=[],data){
   }
   groups.get(key).addChild(doc.createNode().setMesh(stageTangents(doc,source,matrix)).setMatrix(matrix))
  }
- for(const child of [...scene.listChildren()])if(![...groups.values()].includes(child))scene.removeChild(child)
+ const keepGroups=new Set(groups.values())
+ for(const child of scene.listChildren())if(!keepGroups.has(child))scene.removeChild(child)
  for(const ext of root.listExtensionsUsed())if(['KHR_materials_variants'].includes(ext.extensionName))ext.dispose()
  // Whole-machine images are viewed at a fraction of the package inspector's
  // resolution. Normal and roughness textures stay in their original encoding.
@@ -247,9 +285,11 @@ export async function buildFitAsset(bytes,kind,profile,removable=[],data){
  const asset=await io.writeBinary(doc)
  await validateFit(asset)
  const check=await io.readBinary(asset)
- assertFitSurface(check)
+ assertFitSurface(check,'encoded')
  const set=new Set(check.getRoot().listNodes().map(n=>n.getExtras()?.partscopeId))
  for(const key of groups.keys())if(key!=='static'&&!set.has(key))throw Error('Missing mounting reference '+key)
+ for(const key of rotating)if(!set.has(key))throw Error('Missing rotating part '+key)
+ if(rearBoard)for(const key of removable)if(!set.has(key))throw Error('Missing rear board owner '+key)
  for(const key of memoryOwners)if(!set.has(key))throw Error('Missing DIMM kit owner '+key)
  const faces=check.getRoot().listMeshes().flatMap(m=>m.listPrimitives())
  if(!faces.length||faces.some(p=>!p.getAttribute('POSITION')?.getCount()))throw Error('Fit mesh is empty')

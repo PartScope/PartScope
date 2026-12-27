@@ -222,6 +222,8 @@ export async function projectProduct({dir,p,model,modelUrl,cover,save,trial=fals
   const {body}=chassisFor(dir,p)
   if(body){
    item.chassis=body
+   // The compact catalogue resolves part links before it fetches the full viewer.
+   if(body.profiles&&model.inserts)assembly.inserts=model.inserts
    item.keywords.push(...body.formats,...body.power,body.revision)
   }
  }

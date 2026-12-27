@@ -1,4 +1,5 @@
-import { requireValid } from '@partscope/contract'
+import { isDeepStrictEqual } from 'node:util'
+import { requireValid, checkBoardRegistration, PackageError } from '@partscope/contract'
 import type { Category } from '@partscope/contract'
 import type { Product } from './inspect.ts'
 const obj = (v: unknown): v is Product => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -147,6 +148,79 @@ export function validateFit(info: Product, category: Category, card: Product) {
     if (v.mounts)
       requireValid(obj(v.mounts) && obj(v.mounts.gpu) && positive(v.mounts.gpu.slots), '显卡安装基准无效')
   }
+}
+// Declared moving parts must survive both mesh exports and the public
+// component index. A missing fit file is fine: the full GLB is the fallback.
+export async function validateRegistration(
+  category: Category,
+  card: Product,
+  info: Product,
+  example: Product | undefined,
+  nodes: ReadonlySet<string>,
+  fitNodes?: ReadonlySet<string>,
+  viewer?: Product,
+) {
+  const owners = () => {
+    const data = viewer?.data ?? card.data
+    const entries = obj(data) && Array.isArray(data.components) ? data.components : undefined
+    const indexed = entries && new Set(entries.filter(obj).map((c) => c.id))
+    return new Set(
+      [...nodes].filter((id) => (!indexed || indexed.has(id)) && (!fitNodes || fitNodes.has(id))),
+    )
+  }
+  const target = (value: unknown) => (obj(value) && obj(value.targets) ? value.targets.peg : undefined)
+  if (info.pegMount !== undefined) {
+    requireValid(category === 'board', 'rig.info.pegMount · 仅用于主板')
+    const peg = target(card.profile) ?? target(viewer?.profile)
+    const issues = checkBoardRegistration(info, peg, owners())
+    if (issues.length) throw new PackageError(issues[0]!)
+    if (viewer?.profile)
+      requireValid(target(viewer.profile) === peg, 'viewer.profile.targets.peg · 与主板登记不符')
+    if (obj(info.mount) && obj(info.mount.peg))
+      requireValid(info.mount.peg.id === peg, 'rig.info.mount.peg.id · 与主插槽不符')
+  }
+  const h = card.chassis
+  if (h !== undefined)
+    requireValid(
+      category === 'chassis' && obj(h) && ['direct', 'riser', 'bkb'].includes(String(h.layout)),
+      'chassis.layout · 机箱结构未登记',
+    )
+  if (category !== 'chassis') return
+  const selected = example?.caseProfile
+  const modern = (v: unknown) =>
+    obj(v) &&
+    (v.profiles !== undefined ||
+      v.layout === 'bkb' ||
+      v.activeProfile !== undefined ||
+      (obj(v.mounts) && obj(v.mounts.gpu) && v.mounts.gpu.rearDirect !== undefined))
+  // Earlier packages used reduced nominal dimensions in assembly.info.
+  if (!modern(h) && !modern(info) && !modern(viewer?.chassis)) {
+    requireValid(selected === undefined, 'example.caseProfile · 此机箱未提供布局')
+    return
+  }
+  requireValid(obj(h) && modern(h) && info.unavailable !== true, 'chassis · 缺少机箱布局登记')
+  const { inspectChassis } = await import('@partscope/contract/chassis')
+  const checked = inspectChassis(h, { components: [...owners()].map((id) => ({ id })) })
+  if (!checked.body) throw new PackageError('chassis · ' + checked.issues[0])
+  if (selected !== undefined)
+    requireValid(
+      obj(h.profiles) &&
+        Array.isArray(h.profiles.options) &&
+        h.profiles.options.some((o) => obj(o) && o.id === selected),
+      'example.caseProfile · 示例布局未登记',
+    )
+  // The catalog is used before the viewer loads. Do not let a second,
+  // inconsistent copy replace it after geometry or assembly data arrives.
+  for (const [name, copy] of [
+    ['rig.info', info],
+    ['viewer.chassis', viewer?.chassis],
+  ] as const) {
+    if (name === 'viewer.chassis' && copy === undefined) continue
+    requireValid(obj(copy), name + ' · 缺少机箱布局')
+    for (const key of new Set([...Object.keys(h), 'profiles', 'activeProfile']))
+      requireValid(isDeepStrictEqual(copy[key], h[key]), name + '.' + key + ' · 与机箱登记不符')
+  }
+  return checked.body
 }
 type Component = Product & { id: string; center: number[]; size: number[] }
 export function checkComponents(value: unknown, id: string) {

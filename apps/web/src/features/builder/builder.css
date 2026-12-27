@@ -226,3 +226,8 @@
  .fitMetrics small{font-size:11px}
 }
 @media(max-width:374px){.fitHead{padding-inline:7px;gap:3px}.fitHead h1{font-size:14px}.fitPreset,.fitHeadBtn,.fitApp .fitShare{padding-inline:6px}.rigSwitch button{padding-inline:5px}}
+.fitFixed .caseProfilePicker{margin:0;min-width:0}
+.fitFixed .caseProfilePicker [role=group]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr))}
+.fitFixed .caseProfilePicker [role=group] button{padding:6px;min-height:35px;text-wrap:balance}
+.fitFixed .caseProfilePicker button:focus-visible{outline:2px solid var(--t);outline-offset:2px}
+.fitFixed .caseProfileNote{margin:0}

@@ -36,7 +36,7 @@ export function fitting(n, p) {
     return { count, pitch, cavities: grid(count === 6 ? [3, 3] : [count], pitch), boot: count !== 5 }
   }
   const count = n === 6 && p.pins === 8 ? 8 : n
-  const pitch = n === 6 && p.pitch > 0 ? p.pitch : 4.2
+  const pitch = [6, 8, 10, 18].includes(n) && p.pitch > 0 ? p.pitch : 4.2
   const cavities = n === 16 ? gpuPlugPins : grid([count / 2, count / 2], pitch)
   return { count, pitch, cavities, boot: count !== n }
 }
@@ -45,7 +45,7 @@ function entries(n, p, sharedEnd) {
     if (p.tether || p.pins === 6) return grid([2, 3], 1.89)
     return grid([5], p.sata ? 3.6 : p.pitch || 4.2)
   }
-  if (n !== 6) return pins(n, sharedEnd)
+  if (sharedEnd || ![6, 8, 10, 18].includes(n)) return pins(n, sharedEnd)
   const { cavities, boot } = fitting(n, p)
   return boot ? grid([3, 3], 2.12) : cavities
 }
@@ -53,6 +53,7 @@ function entries(n, p, sharedEnd) {
 // the first part is a moulding. Exposed body length is an estimate based
 // on the 15 mm loose plug with the nose seated inside the header.
 export const gpuShell = (d) => Math.min(d, 8.9)
+export const gpuWireRadius = (i) => (i >= 12 ? 0.54 : 0.95)
 
 function pack(n) {
   if (n === 16) return [...grid([4, 4, 4], 2.18, 2.18, 0.39), ...grid([4], 1.52, 0, -3.67)]
@@ -160,7 +161,7 @@ export function conductorPaths(path, h, insideShell = true) {
     layout,
     entries(n, plug, !!h.commonPlug).map(([x, y]) => [-x, y]),
   )
-  const radii = layout.map((_, i) => (n === 16 ? (i >= 12 ? 0.54 : 0.95) : n === 18 ? 0.81 : 0.852))
+  const radii = layout.map((_, i) => (n === 16 ? gpuWireRadius(i) : n === 18 ? 0.81 : 0.852))
   const scale = Math.min(1, h.radius / Math.max(...layout.map(([x, y], i) => Math.hypot(x, y) + radii[i])))
   const tracks = layout.map((_, i) => ({ radius: radii[i] * scale, points: [] }))
   for (const { s, p, x, y } of frames) {

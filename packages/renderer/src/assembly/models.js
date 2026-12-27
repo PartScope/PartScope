@@ -2,6 +2,7 @@ import { modelBuffer, modelJSON } from '../remote.js'
 import { resourceQueue } from './resource-queue.js'
 import { point3, tongueSize } from '@partscope/fit/pcie'
 import { measuredFan } from '@partscope/fit/installed-ports'
+import { caseProfiles } from '@partscope/fit/case-profiles'
 import { riserOwners } from '@partscope/fit/riser'
 import { recipeImages } from '../studio/recipe-images.js'
 import * as T from 'three'
@@ -91,6 +92,13 @@ export async function readModel(p, signal, draw, { compact = false, aniso = 8, b
       ...owners,
       ...Object.values(data?.brackets || {}).flatMap((b) => b.hide),
       ...riserOwners(p.chassis),
+      ...caseProfiles(p.chassis).flatMap(({ spec, hide, moves }) => [
+        ...(hide || []),
+        ...(moves || []).flatMap((m) => m.ids),
+        ...riserOwners(spec),
+        ...((spec || p.chassis).mounts?.gpu.covers?.flat() || []),
+        ...((spec || p.chassis).mounts?.gpu.rearDirect?.frontCovers?.flat() || []),
+      ]),
     ]
     // Fitted proxies can merge optically distinct primitives. Never simplify
     // registered light paths, even at the compact quality setting.

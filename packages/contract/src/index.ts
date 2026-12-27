@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { assemblyInfoSchema, exampleSchema } from './registration.ts'
 import { categories, variants, actions } from './client.ts'
+export { caseProfileId, checkBoardRegistration } from './registration.ts'
 export * from './client.ts'
 const segment =
   /^(?!con(?:\.|$)|nul(?:\.|$)|prn(?:\.|$)|aux(?:\.|$)|(?:com|lpt)[0-9](?:\.|$))[a-z0-9_-][a-z0-9_.-]{0,110}(?<!\.)$/i
@@ -132,8 +134,8 @@ const finishSchema = z
 export const assemblySchema = z.strictObject({
   finishes: finishSchema.optional(),
   name: short.optional(),
-  info: z.record(z.string(), z.unknown()),
-  example: z.record(z.string(), z.unknown()).optional(),
+  info: assemblyInfoSchema,
+  example: exampleSchema.optional(),
 })
 export const commandSchema = z
   .strictObject({

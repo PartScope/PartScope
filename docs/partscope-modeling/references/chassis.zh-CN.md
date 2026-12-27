@@ -41,20 +41,35 @@
 
 | 字段 | 约定 |
 | --- | --- |
-| `version`、`revision`、`layout` | 数据版本为数字 1。另写厂商修订和 `direct` 或 `riser`。自动放置目前支持有登记基准的直插结构。转接结构保留图鉴，需先有两端座标与转接卡安装规则再启用试装。 |
-| `size`、`center` | `[长,高,宽]` 与标称机身中心在最终 GLB 内的三维位置，均为 mm。两项不要用最大外廓替代。BOM 的左上角坐标要转换为机身世界坐标。 |
+| `version`、`revision`、`layout` | 数据版本为数字 1。按修订登记正面直插 `direct`、转接 `riser` 或背面直插 `bkb`。转接结构需登记两端座标与安装档位。 |
+| `size`、`center` | `[长,高,宽]` 与标称机身中心坐标，均为 mm。先由图纸左上角转换至最终 GLB 中心，再按布局变换到装机坐标。两项都用标称机身，另记最大外廓。 |
 | `formats`、`maxW`、`maxH`、`maxAir` | 板型数组、可选基板最大宽和高、CPU 风冷限高。孔型符合还须核对超出基板的部分与板背。 |
 | `maxGpu`、`gpuH`、`gpuD`、`gpuSupport` | 显卡限长、限高、限厚与原厂明确列出的型号数组。厚度按真实零件外廓核查，只有槽数时写明包络估算。不要把装了选配件才成立的值用于原装机身。 |
 | `power`、`maxPsu`、`psuLengthBasis` | 电源版型数组、长度值和依据。取 `published`、`measured` 或 `reference`。厂商只列 SFX-L 等版型时，长度用 reference 并提示实测。 |
 | `fanSizes`、`fanPos`、`topRad`、`sideRad` | 风扇外框规格数组、文字说明、顶排最大规格和侧排规格数组。没有顶排时为 0。冷排名义规格和带水室的长宽厚分别建档。 |
 | `mounts.board` | `at` 为 PCB 元件面左上角。每个 `holes[]` 为支柱承托面中心，装机时用承托面加实际板厚修正 Z。`trayZ` 为托盘内表面，`io.min/max` 为后窗边界，`owner` 指向托盘实体。 |
-| `mounts.gpu` | `at` 为卡体机尾端、靠主板侧、厚度起点，沿 +X 延伸、−Y 增厚、+Z 增高。登记 `slots` 和压条 `owner`，另核主板的 PEG 位置。 |
+| `mounts.gpu` | `at` 为卡体机尾端、靠主板侧、厚度起点。普通正面直插沿 +X 延伸、−Y 增厚、+Z 增高。登记 `slots` 和压条 `owner`，另核主板的 PEG 位置。 |
 | `mounts.psu` | `at` 为 AC 面中心。`into` 是从交流面进入机身的单位向量，`across` 是与之正交的宽度轴，`owner` 指向悬架。 |
 | `mounts.fans[]` | 每个物理位置分别写 `id,label,owner,size,pitch,at,into`。外框、孔距和安装厚度分开核验。同支架多组孔互斥，用四孔中心确定安装面。风扇裸框、双面防振垫、线束不能混为同一尺寸。 |
 | `groups` | 按实体 ID 定义 `open,frame,top,front,back,bottom,sideBracket,rearBracket,power,looseCable`。每组主体在前，固定件和子件随后。open 和 frame 是两个状态各自完整的隐藏清单。装入电源后停用仅适用于空箱的线和插头。侧扇跟所属支架一起拆。 |
 | `manual`、`desc`、`notes` | 手册链接、布局说明和限制数组。所有推定的风扇位、隐藏五金、线缆路径和未证实的开孔单独列出。 |
 
 图鉴、预览、复核页和装机台必须引用相同版次。确有缺项时，外观样件可预览，未建立基准的配置不参与自动放置。试装结果单独标注图鉴实模、规格轮廓和试尺。更换产品修订后重新核对配合关系。
+
+### 电源挂位与共用盘架
+
+在 `mounts.psu.positions[]` 按默认顺序登记挂位、精确规格 `factors` 和允许的电源深度范围 `depth`。显式选择的 `psuMount` 优先。自动选位时，电源和盘架共用首个同时满足规格和深度的挂位。未选电源时，按指定挂位或首个挂位预览，电源条件仍待核对。
+
+每个 `storage.bays[]` 的 `donors[]` 用 `psuMount` 数组指定能提供该盘架的挂位，并登记关联的 `hide` 和 `fanSlots`。同一盘位中，一个挂位只能出现一次。可用 `factors` 区分 SFX 和 SFX-L，用 `maxPsuDepth` 限制电源长度（电源 `size[0]`），用 `maxHeight` 覆盖该档的盘厚上限。盘位的 `maxWidth` 和 `maxDepth` 分别约束硬盘本地宽度和深度。普通硬盘对应 `size[0]` 和 `size[1]`。上限含等值，单位均为毫米。
+
+验收时换用不同规格和长度的电源，再逐档切换挂位。确认失效盘位上的硬盘回到待安装状态，互斥位与支架随之释放。
+
+### 多布局机箱与显卡背面直插
+
+1. 同一机身使用一份 GLB。以 V99 为例，按手册页码和同版装机视频时间点逐项核对换向支架、转接线、挡片和锁紧件。每个已证实的组合在 `chassis.json` 的 `profiles` 中登记。写入 `version: 1`、`default` 和最多 16 项 `options`。每项含唯一的 `id`、`label`、`rotation`、`hide`。默认项直接用顶层安装数据，其他项各自提供完整 `spec`，禁止嵌套 `profiles`。用 `rig.json` 的 `example.caseProfile` 选择示例布局。
+2. 图鉴保留机身实际朝向。把 GLB 米换成毫米，从原位对 `moves[].ids` 先施加 XYZ 欧拉旋转，再加 `translation`，按 `hide` 隐藏闲置件。装机时再按布局 `rotation` 转到主板正立的坐标系，三轴角度均为 90° 的整数倍。安装点、开窗、限位和走线直接写装机坐标。显示整机时仅对布局旋转取逆。前扇确实侵占卡长时，填空位下的 `maxGpu`，对应扇位标 `reducesGpuLength: true`。
+3. `layout: "bkb"` 与[背面显卡槽主板](board.zh-CN.md)配对，无转接线。`mounts.gpu` 的 `at/slots/covers` 对应背面显卡区。`rearDirect.at` 登记装好后金手指末端的预期位置，`along/up` 为显卡长度轴与拔出轴。正面扩展区独立登记 `frontSlots`、`frontCovers` 和可选的 `frontLowProfile/frontMaxLength`。挡片实体不可跨面复用。后窗上轴偏离 +Z 时，用 `receiver.windows[].lock.bearingAt` 记录三维承压点。
+4. 在装机清单中指定 `caseProfile`，从 `apps/workshop` 逐项运行 `node tools/ps-rig.mjs <product.json> --config <build.json> --out <report.json>`，保存后窗、供电插头和合盖余量。试一次超长卡或过厚前扇，再切回原布局，核对轻量模型和整模中螺钉、支柱与挡片都能复位。
 
 ## 3. 实物对照和实装复核
 

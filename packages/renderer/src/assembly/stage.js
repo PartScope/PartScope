@@ -6,7 +6,7 @@ import { fanInstallation } from '@partscope/fit/fan-bank'
 import { productFinish } from '@partscope/fit/finishes'
 import { instanceOptions } from '../studio/finish-options.js'
 import { radiatorFasteners } from './radiator-fasteners.js'
-import { slotCount } from '@partscope/fit/expansion'
+import { profileBasis } from '@partscope/fit/case-profiles'
 import { storageHidden } from '@partscope/fit/storage'
 import { trayMoves, trayTarget } from './trays.js'
 import * as T from 'three'
@@ -96,7 +96,7 @@ function toggleParts(asset, hidden) {
     }
   }
 }
-function guide(size, frame, color) {
+function guide(size, frame, color, accent) {
   const group = new T.Group(),
     geo = new T.BoxGeometry(...size)
   const edge = new T.EdgesGeometry(geo)
@@ -127,12 +127,32 @@ function guide(size, frame, color) {
       new T.MeshBasicMaterial({
         color,
         transparent: true,
-        opacity: 0.094,
+        opacity: accent ? 0.17 : 0.094,
         depthWrite: false,
         side: T.FrontSide,
       }),
     )
     group.add(proxy)
+    // Light trays can wash out a single-pixel outline. Mark the corners
+    // inside the measured volume, so the ruler and fit bounds never grow.
+    if (accent) {
+      const width = Math.min(0.95, Math.min(...size) / 20)
+      const corners = new T.InstancedMesh(
+        new T.BoxGeometry(1, 1, 1),
+        new T.MeshBasicMaterial({ color: 0x009f99, toneMapped: false }),
+        24,
+      )
+      let index = 0
+      for (let vertex = 0; vertex < 8; vertex++) {
+        for (let axis = 0; axis < 3; axis++) {
+          const span = size.map((d, a) => (a === axis ? Math.min(10, d / 4) : width))
+          const pos = size.map((d, a) => ((vertex >> a) & 1 ? 1 : -1) * ((d - span[a]) / 2))
+          const matrix = new T.Matrix4().makeScale(...span).setPosition(...pos)
+          corners.setMatrixAt(index++, matrix)
+        }
+      }
+      group.add(corners)
+    }
   }
   return group
 }
@@ -278,7 +298,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       last = 0
     for (const m of bounds) {
       if (!m.node.visible || m.box.isEmpty()) continue
-      m.box.getCenter(clipCenter).addScaledVector(m.shift, fold).multiplyScalar(mm).sub(cam.position)
+      m.box.getCenter(clipCenter).addScaledVector(m.displayShift, fold).multiplyScalar(mm).sub(cam.position)
       m.box.getSize(halfBox).multiplyScalar(0.5 * mm)
       const d = clipCenter.dot(eyeAxis)
       const radius =
@@ -326,7 +346,8 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     globalThis.__partscopeLoad?.('stage', 'draw', r.info.render.calls)
     presented()
     if (active.play || moving) draw()
-    if (ruler && measures[ruler]) projectGauge(callbacks.scale?.current, measures[ruler], cam, W, H, mm)
+    if (ruler && measures[ruler])
+      projectGauge(callbacks.scale?.current, measures[ruler], cam, W, H, mm, world.quaternion)
   }
   function slide() {
     if (wiring) wiring.visible = fold < 0.003 && !wiring.userData.isolated
@@ -349,7 +370,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     const group = bounds.filter((m) => m.node.visible && (!only || m.id === only))
     if (!group.length && only) return
     const all = new T.Box3()
-    for (const m of group) all.union(m.box.clone().translate(m.shift.clone().multiplyScalar(goal)))
+    for (const m of group) all.union(m.box.clone().translate(m.displayShift.clone().multiplyScalar(goal)))
     if (all.isEmpty()) all.setFromCenterAndSize(V(), V(380, 360, 120))
     const middle = all.getCenter(V()),
       normal = result?.fit.case?.powerMount?.viewAxis,
@@ -366,6 +387,13 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
               .add(V(0.19, 0.09, 0.24))
               .normalize()
           : V(...(mounted ? normal : directions[direction] || directions.back)).normalize()
+    if (mounted || (direction === 'rail' && plate)) dir.applyQuaternion(world.quaternion)
+    else if (result?.v.chassis?.activeProfile && ['front', 'back', 'under', 'iso'].includes(direction)) {
+      // 'Open' and 'Back' identify the component and solder sides of the
+      // tray. Keep gravity vertical even when the board is upside down.
+      const face = V(0, 0, 1).applyQuaternion(world.quaternion)
+      if (Math.abs(face.y) < 0.5) dir.applyAxisAngle(V(0, 1, 0), Math.atan2(face.x, face.z))
+    }
     // Keep lateral tracks square to the eye. Tip front and roof mounts
     // so both faces of the return flanges and straps remain identifiable.
     if (mounted && Math.abs(dir.z) < 0.98) dir.add(V(0.34, 0.21, -0.39)).normalize()
@@ -391,7 +419,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     for (const m of group) {
       const a = m.box.min,
         b = m.box.max,
-        delta = m.shift.clone().multiplyScalar(goal)
+        delta = m.displayShift.clone().multiplyScalar(goal)
       for (const i of [a.x, b.x])
         for (const j of [a.y, b.y])
           for (const k of [a.z, b.z]) {
@@ -491,7 +519,11 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     },
   )
   function mount(node, id, at, shift, box) {
-    const m = { id, node, center: at, shift: shift || V(), box }
+    // Explode in assembly coordinates. Culling, aiming, picking and gauges
+    // must all see the same upright physical shell, including inverted trays.
+    const displayShift = (shift || V()).clone().applyQuaternion(world.quaternion)
+    const displayBox = box.clone().applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(world.quaternion))
+    const m = { id, node, center: at, shift: shift || V(), box: displayBox, displayShift }
     node.userData.role = id
     world.add(node)
     node.position.copy(at)
@@ -511,6 +543,10 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
   function rebuild() {
     if (disposed || !result) return
     empty()
+    const toFit = profileBasis(result.v.chassis)
+    const physical = toFit.clone().invert()
+    world.quaternion.setFromRotationMatrix(physical)
+    world.updateMatrixWorld(true)
     const assets = {},
       bad = [],
       waiting = []
@@ -589,22 +625,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     if (enclosure && groups) {
       for (const id of storageHidden(result.fit)) hide.add(id)
       for (const id of replacedFans(result.v.chassis, result.fit, result.unplaced)) hide.add(id)
-      const covers = result.v.chassis.mounts?.gpu.covers
-      const removeCovers = (key, first, span) => {
-        const locks = result.fit.case?.rearLocks?.[key]?.locks || []
-        const retain = new Set(locks.filter((l) => l.seated).flatMap((l) => l.screws))
-        for (const lock of locks) if (!lock.seated) for (const id of lock.screws) hide.add(id)
-        for (const id of (covers || []).slice(first, first + span).flat()) if (!retain.has(id)) hide.add(id)
-      }
-      for (const card of layout.plan.aic || [])
-        if (covers && assets[card.assetKey]) removeCovers(card.slot, card.first, card.span)
-      if (layout.plan.gpu && assets.gpu) {
-        const usedSlots = result.v.gpu.removeSlots || result.v.gpu.bracketSlots || slotCount(result.v.gpu)
-        const start =
-          result.fit.case?.firstSlot ??
-          (result.fit.expansion?.occupied.find((o) => o.key === 'gpu')?.position || 1) - 1
-        removeCovers('gpu', start, usedSlots)
-      }
+      for (const key of layout.expansionParts || []) hide.add(key)
     }
     if (enclosure && groups) {
       enclosure.group.removeFromParent()
@@ -612,26 +633,29 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       const posts = layout.plan.board && result.fit.case?.posts
       for (const id of posts?.hidden || []) hide.add(id)
       toggleParts(enclosure, hide)
-      sparePosts = installSparePosts(enclosure, posts)
       // Convert the millimetre move to the node's parent frame. Always start
       // from the original GLB transform when switching panels or hardware.
       for (const [id, move] of caseMatrices(result.fit.case, result.unplaced)) {
         const node = enclosure.parts.get(id.toLowerCase())
         if (!node?.parent) continue
         rearUndo.push({ node, base: node.matrix.clone() })
-        node.matrix.copy(node.parent.matrixWorld).invert().multiply(move).multiply(node.matrixWorld)
+        const localMove = physical.clone().multiply(move).multiply(toFit)
+        node.matrix.copy(node.parent.matrixWorld).invert().multiply(localMove).multiply(node.matrixWorld)
         node.matrix.decompose(node.position, node.quaternion, node.scale)
         node.matrixWorldNeedsUpdate = true
       }
       if (rearUndo.length) enclosure.group.updateMatrixWorld(true)
+      sparePosts = installSparePosts(enclosure, posts, physical)
       // Whole-PC disassembly is distinct from the fastener-level product view.
       // Keep the tray intact, draw the cover and its screws off together, and
       // carry installed fans with the side bracket using the same displacement.
       const moving = new Set()
       for (const [members, off] of [
-        [groups.open, V(0, 0, 432)],
-        ...(result.fit.case?.riser ? [[groups.back, V(0, 0, -432)]] : []),
-        [groups.sideBracket, V(0, 0, 365)],
+        [groups.open, V(0, 0, 432).applyMatrix4(physical)],
+        ...(result.fit.case?.riser || result.fit.case?.rearDirect || result.v.chassis?.activeProfile
+          ? [[groups.back, V(0, 0, -432).applyMatrix4(physical)]]
+          : []),
+        [groups.sideBracket, V(0, 0, 365).applyMatrix4(physical)],
         [groups.top, V(0, 136, 0)],
       ]) {
         for (const key of members || []) {
@@ -806,7 +830,10 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
           countMotors += active
         }
         const box =
-          k === 'cooler' || k === 'fan' || (k === 'gpu' && cardLoop)
+          k === 'cooler' ||
+          k === 'fan' ||
+          (k === 'gpu' && cardLoop) ||
+          (k === 'chassis' && result.v.chassis?.activeProfile)
             ? visibleBounds(wrap)
             : new T.Box3().setFromObject(wrap)
         const trays = trayMoves(wrap, place.trays)
@@ -814,7 +841,8 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
         if ((k === 'chassis' || trays.length) && goal) {
           const moving = k === 'chassis' ? panelMoves : trays
           for (const m of moving) m.node.position.copy(m.origin).add(m.delta)
-          box.expandByObject(wrap)
+          if (k === 'chassis' && result.v.chassis?.activeProfile) box.union(visibleBounds(wrap))
+          else box.expandByObject(wrap)
           for (const m of moving) m.node.position.copy(m.origin)
         }
         if (k === 'cooler' && result.fit.useBackplate && asset.kit) {
@@ -874,7 +902,8 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     const dims = layout.dims.filter((d) => !d.owner || !hide.has(d.owner))
     if (refs)
       for (const { id, center, rot, shift, size, frame, slot } of dims) {
-        const proxy = guide(size, frame, id === 'cooler' ? 0x81c9fd : 0x78b6bc)
+        const accent = id === 'gpu' && !!result.v.chassis?.mounts
+        const proxy = guide(size, frame, accent ? 0x06aaa7 : id === 'cooler' ? 0x81c9fd : 0x78b6bc, accent)
         if (rot) proxy.quaternion.copy(rot)
         proxy.position.copy(center)
         if (slot) proxy.userData.seat = slot
@@ -985,6 +1014,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       limits,
       panels,
       hidden: [...hide],
+      caseProfile: result.v.chassis?.activeProfile?.id,
       fans,
       motors: countMotors,
       drives,
@@ -1011,7 +1041,12 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     } else callbacks.status(snapshot)
   }
   function sync(next, data) {
-    if (config?.chassis !== data.chassis || config?.board !== data.board) sticky = false
+    if (
+      config?.chassis !== data.chassis ||
+      config?.board !== data.board ||
+      config?.caseProfile !== data.caseProfile
+    )
+      sticky = false
     if (view === 'mount' && config?.psuMount !== data.psuMount) sticky = false
     result = next
     config = data
@@ -1131,7 +1166,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     for (const m of mounts) {
       if (
         (m.id === 'chassis' && aux.includes(m.node)) ||
-        !hitRay.intersectsBox(m.box.clone().translate(m.shift.clone().multiplyScalar(fold)))
+        !hitRay.intersectsBox(m.box.clone().translate(m.displayShift.clone().multiplyScalar(fold)))
       )
         continue
       const nodes = []

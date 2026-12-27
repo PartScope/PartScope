@@ -5,8 +5,26 @@ export function channelLabel(memory) {
   const n = memory.channels?.length || 0
   return (['全部', '单', '双', '三', '四', '五', '六', '七', '八'][n] || n) + '通道'
 }
+const unit3 = (a) =>
+  Array.isArray(a) && a.length === 3 && a.every(Number.isFinite) && Math.abs(Math.hypot(...a) - 1) < 1e-4
+
+function sataAxes(def, n) {
+  return def.sataAxes?.[n] || def.sataAxis || [1, 0, 0]
+}
+
+function validAcross(normal, across) {
+  return unit3(normal) && unit3(across) && Math.abs(normal.reduce((d, v, i) => d + v * across[i], 0)) < 1e-4
+}
+
 export function sataFace(def, n) {
-  const [x = 1, y = 0, z = 0] = def.sataAxes?.[n] || def.sataAxis || []
+  const axis = sataAxes(def, n)
+  const [x = 1, y = 0, z = 0] = Array.isArray(axis) ? axis : []
+  const across = def.sataAcross?.[n]
+  if (validAcross(axis, across)) {
+    const [a, b, c] = across
+    const up = [y * c - z * b, z * a - x * c, x * b - y * a].map((v) => v || 0)
+    return { normal: [x, y, z], across, up }
+  }
   return { normal: [x, y, z], across: z ? [1, 0, 0] : [y, x, 0], up: z ? [0, 1, 0] : [0, 0, 1] }
 }
 export function sataLabel(def) {
@@ -677,6 +695,15 @@ export function validateProfile(def, product) {
         'axis',
         'sata',
         'SATA 端口坐标缺失',
+      )
+    if (def.sataAcross !== undefined)
+      check(
+        Array.isArray(def.sataAcross) &&
+          def.sataAcross.length === def.sataNames.length &&
+          def.sataAcross.every((axis, n) => validAcross(sataAxes(def, n), axis)),
+        'axis',
+        'sata',
+        '各 SATA 接口需要与插入轴垂直的长边单位向量',
       )
     for (const q of def.drives) {
       check(

@@ -8,17 +8,19 @@ const intersects=(a,b)=>a.some(i=>b.includes(i))
 
 // User choices belong to the current model revision, not the camera pose,
 // the URL or the builder. Keep view presets and temporary cutaways out of the list.
-export function usePartVisibility(p,selected,setSelected){
+export function usePartVisibility(p,selected,setSelected,caseLayout){
  const scope=JSON.stringify([p.id,p._bundle?.version,p.viewerUrl])
  const [state,set]=useState(null)
  const groups=state?.scope===scope?state.groups:null
- const hidden=groups?state.hidden:empty
+ const saved=groups?state.hidden:empty
+ // Restoring user-hidden parts must never reveal an alternative assembly.
+ const hidden=useMemo(()=>caseLayout?saved.filter(i=>!caseLayout.blocked(i)):saved,[saved,caseLayout])
  const hiddenSet=useMemo(()=>new Set(hidden),[hidden])
  const bind=useCallback(groups=>{
   set(old=>({scope,groups,hidden:old?.scope===scope?old.hidden:[]}))
  },[scope])
  const members=i=>groups?.[i]||empty
- const canHide=i=>!!members(i).length
+ const canHide=i=>!caseLayout?.blocked(i)&&!!members(i).length
  const isHidden=i=>canHide(i)&&members(i).every(j=>hiddenSet.has(j))
  const restore=indices=>set(s=>s?.scope===scope?{...s,hidden:s.hidden.filter(j=>!indices.includes(j))}:s)
  const toggle=i=>{
@@ -35,7 +37,7 @@ export function usePartVisibility(p,selected,setSelected){
  const step=(index,delta)=>{
   for(let n=1;n<=p.parts.length;n++){
    const next=(index+p.parts.length+n*delta)%p.parts.length
-   if(!isHidden(next))return next
+   if(!caseLayout?.blocked(next)&&!isHidden(next))return next
   }
   return -1
  }

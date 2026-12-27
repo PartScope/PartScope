@@ -4,6 +4,7 @@ import {readJSON} from './common.mjs'
 import {readHeader,inspectModel} from '../../engine/glb.mjs'
 import {safeId} from '../../engine/util.mjs'
 import {chassisFor} from './chassis.mjs'
+import {checkBoardRegistration,caseProfileId} from '@partscope/contract'
 import {auditSurfaces,surfaceReport} from './surface-audit.mjs'
 import {checkTravel} from './clearance.mjs'
 import {validExplodeWindow} from '../../lib/motion-space.js'
@@ -109,10 +110,28 @@ export async function inspect(file){
  }else if(p.category==='ram'||p.category==='ssd'){
   warnings.push('缺少封装裁图与上模微距对照，颗粒字标待复核')
  }
+ const rigFile=resolve(dir,'rig.json')
+ const rig=existsSync(rigFile)?readJSON(rigFile):undefined
+ const selected=rig?.example?.caseProfile
+ if(selected!==undefined&&!caseProfileId.safeParse(selected).success)result.errors.push('rig.example.caseProfile · 布局标识无效')
+ if(rig?.info?.pegMount!==undefined){
+  if(p.category!=='board')result.errors.push('rig.info.pegMount · 仅用于主板')
+  else{
+   const boardFile=resolve(dir,'board.json')
+   const peg=existsSync(boardFile)?readJSON(boardFile).targets?.peg:undefined
+   result.errors.push(...checkBoardRegistration(rig.info,peg,actualIds))
+  }
+ }
  if(p.category==='chassis'){
   const {body,issues}=chassisFor(dir,p)
-  result.warnings.push(...issues)
-  if(body)result.chassis={layout:body.layout,revision:body.revision,boardHoles:body.mounts.board.holes.length,fanMounts:body.mounts.fans.length,groups:Object.fromEntries(Object.entries(body.groups).map(([id,v])=>[id,v.length]))}
+  // An absent file remains a preview-only model. A broken declared layout
+  // must never be published as an apparently valid single-layout product.
+  if(issues.length&&existsSync(resolve(dir,'chassis.json')))result.errors.push(...issues)
+  else result.warnings.push(...issues)
+  if(selected!==undefined&&!body?.profiles?.options.some(o=>o.id===selected))
+    result.errors.push('rig.example.caseProfile · 未登记的机箱布局')
+  if(body)result.chassis={layout:body.layout,revision:body.revision,boardHoles:body.mounts.board.holes.length,fanMounts:body.mounts.fans.length,groups:Object.fromEntries(Object.entries(body.groups).map(([id,v])=>[id,v.length])),
+    ...(body.profiles?{profiles:body.profiles.options.map(o=>({id:o.id,layout:o.spec?.layout??body.layout}))}:{})}
  }
  let sockets
  if(p.category==='board'&&!errors.length){

@@ -33,7 +33,7 @@ export default function ExpansionPicker({active,index,result,config,change,choos
  const parent=board?'board':'chassis'
  const host=board?'主板':'机箱'
  const row=result.rows[parent]
- const available=seats.filter(s=>board?!expansion.occupied.some(o=>o.position===s.position)&&!s.disabled:!s.taken&&!s.disabled)
+ const available=seats.filter(s=>board?!expansion.occupied.some(o=>o.side===s.side&&o.position===s.position)&&!s.disabled:!s.taken&&!s.disabled)
  useEffect(()=>{if(editing&&!instance)reset()},[editing,instance])
  return <section className="diskDesk xDevices" aria-label={$t(label+'管理')} onKeyDown={e=>{if(e.key==='Escape')reset()}}>
  <header className="diskHead">
@@ -55,8 +55,8 @@ export default function ExpansionPicker({active,index,result,config,change,choos
    {!board&&[...new Set(seats.map(s=>s.blockedBy).filter(Boolean))].map(k=>
      <button key={k} className="diskLink" onClick={()=>choose(k)}>{$t("调整")}{$t(k==='gpu'?'显卡':'CPU 散热器')}{$t("位置")}<ChevronRight/></button>)}
    {board&&!!seats.length&&<div className="xStack">{seats.map(s=>{
-      const claim=expansion.occupied.find(e=>e.position===s.position)
-      return <div key={s.id} data-filled={!!claim||!!s.disabled}><span>{$t(s.position)}</span><b>{s.id}</b><small>{$t(s.disabled||claim?.name||('×'+s.mechanical+' · '+(s.lanes?'接线 ×'+s.lanes:'通道待核')))}</small></div>
+      const claim=expansion.occupied.find(e=>e.side===s.side&&e.position===s.position)
+      return <div key={s.id} data-side={s.side||'front'} data-filled={!!claim||!!s.disabled}><span>{$t(s.position)}</span><b>{s.side==='rear'&&$t('背面')+' · '}{s.id}</b><small>{$t(s.disabled||claim?.name||('×'+s.mechanical+' · '+(s.lanes?'接线 ×'+s.lanes:'通道待核')))}</small></div>
    })}</div>}
    {!instance&&!selected?<>{!!parts.length&&<>
     <div className="bayTitle"><b>{$t("已选清单")}</b><span>{$t("点击调整")}</span></div>
@@ -93,7 +93,7 @@ export default function ExpansionPicker({active,index,result,config,change,choos
         const warning=board&&!reason&&slotWarning(s,selected.info,expansion)
         const specLine=board?'机械 ×'+s.mechanical+(s.open?' 开放式':'')+' · '+(s.lanes?(s.gen?'PCIe '+s.gen+'.0 ':'')+'×'+s.lanes:'通道待核'):'从正面装入'
         const stack=board?null:stackAt(storage.positions,s,spec?.span||1)
-        const text=board?s.id+' · 第 '+s.position+' 挡':stack?.map(x=>x.label).join(' + ')||s.label
+        const text=board?(s.side==='rear'?'背面 · ':'')+s.id+' · 第 '+s.position+' 挡':stack?.map(x=>x.label).join(' + ')||s.label
         return <button key={s.id} className="bayRow" data-target={s.id} disabled={current||!!reason} onClick={()=>mount(s)}>
            <span className="bayRowMain"><b>{$t(text)}</b><small>{$t(current?'当前安装位 · ':'')}{$t(specLine)}</small>
              {(reason||warning||s.laneNote)&&<small className="slotNote">{$t(reason||warning||s.laneNote)}</small>}

@@ -42,7 +42,7 @@ const mark=msg=>{events.push(msg);console.log('✓',msg)}
 const findText=(p,t)=>p.getByText(t,{exact:true}).first()
 try{
  browser=await chromium.launch({channel:process.env.PS_BROWSER||'chrome',args:['--enable-gpu','--use-angle=d3d11','--force_high_performance_gpu']})
- page=await browser.newPage({viewport:{width:1520,height:900},reducedMotion:'reduce',acceptDownloads:true})
+ page=await browser.newPage({ locale: 'zh-CN', viewport:{width:1520,height:900},reducedMotion:'reduce',acceptDownloads:true})
  observe(page)
  await go('model')
  await page.locator('button[aria-label="导出 PNG"]:enabled').waitFor()

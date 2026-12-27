@@ -23,7 +23,7 @@ for(const [name,bytes] of Object.entries(files)){
 }
 const br=await chromium.launch({channel:'chrome'})
 try{
- const ctx=await br.newContext({offline:true,viewport:{width:1350,height:970},reducedMotion:'reduce'})
+ const ctx=await br.newContext({ locale: 'zh-CN', offline:true,viewport:{width:1350,height:970},reducedMotion:'reduce'})
  const page=await ctx.newPage(),errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  const entry=pathToFileURL(join(home,'index.html')).href

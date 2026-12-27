@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import { CoverSource } from './covers'
 import React,{useEffect,useState,useLayoutEffect,useRef} from 'react'
 import {Visibility} from './visibility'
@@ -31,7 +32,7 @@ export default function Embedded({active=true,queueProject,products,revision}){
  },[])
  const connect=()=>{error('');boot().then(init).catch(e=>error(e.message))}
  useEffect(()=>{connect()},[])
- return <div className="ps-native" ref={el}>{shadow&&createPortal(<><style>{css}</style>
-  <Failure>{base?<Visibility.Provider value={active}><CoverSource products={products} revision={revision}><Workshop base={base} queueProject={queueProject}/></CoverSource></Visibility.Provider>:<div className="fatal">{fault?<><h2>连接工坊失败</h2><p role="alert">{fault}</p><button className="btn primary" onClick={connect}>重新连接</button></>:<Spinner>正在打开工坊</Spinner>}</div>}</Failure>
- </>,shadow)}</div>
+ return <div className="ps-native" ref={el}>{$t(shadow&&createPortal(<><style>{css}</style>
+  <Failure>{base?<Visibility.Provider value={active}><CoverSource products={products} revision={revision}><Workshop base={base} queueProject={queueProject}/></CoverSource></Visibility.Provider>:<div className="fatal">{fault?<><h2>{$t("连接工坊失败")}</h2><p role="alert">{$t(fault)}</p><button className="btn primary" onClick={connect}>{$t("重新连接")}</button></>:<Spinner>{$t("正在打开工坊")}</Spinner>}</div>}</Failure>
+ </>,shadow))}</div>
 }

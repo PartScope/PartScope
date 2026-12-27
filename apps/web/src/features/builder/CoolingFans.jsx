@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React,{useState} from 'react'
 import {ChevronLeft, Check, Fan, RotateCcw, RotateCw, ArrowLeftRight, Layers, MinusCircle} from 'lucide-react'
 import {evaluate} from '@partscope/fit/selection'
@@ -50,61 +51,61 @@ export default function CoolingFans({sites,index,owner,result,config,change,back
  const instructions=active.note||(active.radiator?'更换风扇保留冷排与水管，按新厚度重新检查机箱净空。':
    clips?.length?'原装 '+active.size+' mm 风扇使用随附扣夹。'+clips.map(m=>'改装 '+m.size+' mm 风扇需另配 '+m.clip+' 固定夹。').join(''):
    '请核对风扇的固定方式、安装厚度和出线方向。')
- return <section className="rotorPane" aria-label={target+'换扇'}>
+ return <section className="rotorPane" aria-label={$t(target+'换扇')}>
   <div className="rotorHeader">
-    <button onClick={back} aria-label="返回散热选项"><ChevronLeft/></button>
-    <div><b>{target}换扇</b><small>{result.rows[owner].name}</small></div>
-    {(legacy||sitesOf.length>0)&&<button onClick={()=>edit(null,all)}><RotateCcw/>全部还原</button>}
+    <button onClick={back} aria-label={$t("返回散热选项")}><ChevronLeft/></button>
+    <div><b>{$t(target)}{$t("换扇")}</b><small>{$t(result.rows[owner].name)}</small></div>
+    {(legacy||sitesOf.length>0)&&<button onClick={()=>edit(null,all)}><RotateCcw/>{$t("全部还原")}</button>}
   </div>
-  <div className="rotorSeats" role="group" aria-label="风扇安装位">
+  <div className="rotorSeats" role="group" aria-label={$t("风扇安装位")}>
    {sites.map(s=>{
     const u=find(sitesOf,s.id)
     const name=legacy?'旧方案 · 已换扇':tag(u)
-    return <button key={s.id} onClick={()=>{select(s.id);reveal()}} aria-pressed={active===s} data-rotor={s.id} title={s.label+' · '+name}>
-     <span>{s.label}</span><small>{name}</small>
+    return <button key={s.id} onClick={()=>{select(s.id);reveal()}} aria-pressed={active===s} data-rotor={s.id} title={$t(s.label+' · '+name)}>
+     <span>{$t(s.label)}</span><small>{$t(name)}</small>
     </button>
    })}
   </div>
   <div className="rotorContent" ref={content}>
     <div className="rotorSummary">
-      <div><b>{active.label}</b>{loop&&<span>总厚 {mm(loop.stackDepth)}</span>}</div>
-      <small>{[active,...active.mounts||[]].map(s=>mm(s.size)+' · 孔距 '+mm(s.pitch)).join(' ／ ')}</small>
+      <div><b>{$t(active.label)}</b>{loop&&<span>{$t("总厚")} {$t(mm(loop.stackDepth))}</span>}</div>
+      <small>{$t([active,...active.mounts||[]].map(s=>mm(s.size)+' · 孔距 '+mm(s.pitch)).join(' ／ '))}</small>
       <div className="fitOptions">
-        <button aria-pressed={!choice&&!legacy} onClick={()=>edit(null)}>原装扇</button>
-        <button aria-pressed={!!unit?.off} onClick={()=>edit({id:'off'})}><MinusCircle/>拆下</button>
-        {sites.length>1&&<button disabled={!canBatch||same} title={batchIssue} onClick={()=>edit(choice,all)}><Layers/>应用到全部</button>}
+        <button aria-pressed={!choice&&!legacy} onClick={()=>edit(null)}>{$t("原装扇")}</button>
+        <button aria-pressed={!!unit?.off} onClick={()=>edit({id:'off'})}><MinusCircle/>{$t("拆下")}</button>
+        {sites.length>1&&<button disabled={!canBatch||same} title={$t(batchIssue)} onClick={()=>edit(choice,all)}><Layers/>{$t("应用到全部")}</button>}
       </div>
       {rotor&&<>
-       <strong>{row.name}</strong>
-       <FinishPicker spec={row.product?.rig?.finishes} value={choice.finish} change={finish=>edit({...choice,finish})} title="扇框配色"/>
+       <strong>{$t(row.name)}</strong>
+       <FinishPicker spec={row.product?.rig?.finishes} value={choice.finish} change={finish=>edit({...choice,finish})} title={$t("扇框配色")}/>
        <div className="fitOptions">
-        <button aria-pressed={!!choice.reverse} onClick={()=>edit({...choice,reverse:!choice.reverse})}><ArrowLeftRight/>{choice.reverse?'反向送风':'原风向'}</button>
-        <button onClick={()=>edit({...choice,quarter:((choice.quarter||0)+1)%4})}><RotateCw/>线位 {(choice.quarter||0)*90}°</button>
-        {!!row.info.removableKeys?.length&&<button aria-pressed={!!choice.detachKeys} onClick={()=>edit({...choice,detachKeys:!choice.detachKeys})}>{choice.detachKeys?'装回锁键':'拆下锁键'}</button>}
-        {accessory&&<button disabled={!!other.reason&&!unit.reason} title={other.reason} aria-pressed={!choice.bare}
-         onClick={()=>edit({...choice,bare:!choice.bare})}>{choice.bare?'已拆':'保留'}{accessory.label}</button>}
+        <button aria-pressed={!!choice.reverse} onClick={()=>edit({...choice,reverse:!choice.reverse})}><ArrowLeftRight/>{$t(choice.reverse?'反向送风':'原风向')}</button>
+        <button onClick={()=>edit({...choice,quarter:((choice.quarter||0)+1)%4})}><RotateCw/>{$t("线位")} {(choice.quarter||0)*90}°</button>
+        {!!row.info.removableKeys?.length&&<button aria-pressed={!!choice.detachKeys} onClick={()=>edit({...choice,detachKeys:!choice.detachKeys})}>{$t(choice.detachKeys?'装回锁键':'拆下锁键')}</button>}
+        {accessory&&<button disabled={!!other.reason&&!unit.reason} title={$t(other.reason)} aria-pressed={!choice.bare}
+         onClick={()=>edit({...choice,bare:!choice.bare})}>{$t(choice.bare?'已拆':'保留')}{$t(accessory.label)}</button>}
        </div>
-       {batchIssue&&!same&&!unit.reason&&<small>全部换装受限 · {batchIssue}</small>}
-       {other?.reason&&!unit.reason&&<small>{other.reason}</small>}
+       {batchIssue&&!same&&!unit.reason&&<small>{$t("全部换装受限 ·")} {$t(batchIssue)}</small>}
+       {other?.reason&&!unit.reason&&<small>{$t(other.reason)}</small>}
       </>}
-      {unit?.off?<p>风扇及随扇紧固件已取下。请在使用前确认散热能力。</p>:
-       note?<p role="status" className={unit.reason?'rotorError':''}>{unit.reason?note+'。仍显示原装扇。':note}</p>
-       :<p>{legacy?'选择新风扇会替换旧方案的下置风扇。':instructions}</p>}
+      {unit?.off?<p>{$t("风扇及随扇紧固件已取下。请在使用前确认散热能力。")}</p>:
+       note?<p role="status" className={unit.reason?'rotorError':''}>{$t(unit.reason?note+'。仍显示原装扇。':note)}</p>
+       :<p>{$t(legacy?'选择新风扇会替换旧方案的下置风扇。':instructions)}</p>}
     </div>
-    <div className="rotorCount">同尺寸风扇 <span>{any} 款可试装</span></div>
+    <div className="rotorCount">{$t("同尺寸风扇")} <span>{$t(any)} {$t("款可试装")}</span></div>
     {compatible.map(({row:r,fit})=>{
      const selected=choice?.id===r.id
      const f=selected&&!unit.reason?unit:fit
      return <button key={r.id} className="fitChoice" data-rotor-fan={r.id} aria-pressed={selected}
        disabled={!!fit.reason} onClick={()=>{if(!selected||unit.reason)edit({id:r.id,bare:fit.bare})}}>
        <Photo row={r} Icon={Fan}/>
-       <span className="fitMeta"><small>{r.brand}{r.product.assembly?.hash?' · 实体模型':r.product.recipe?' · 参数模型':''}</small><strong>{r.name}</strong>
-       <span>{r.info.diameter} × {mm(f.depth||r.info.thickness)}{f.mount?.clip?' · '+f.mount.clip:''}
-       {(selected?choice.bare:fit.bare)?' · 拆'+fanAccessory(r.info)?.label:''}</span>
-       {fit.reason&&<span>{fit.reason}</span>}</span>{selected&&<Check/>}
+       <span className="fitMeta"><small>{$t(r.brand)}{$t(r.product.assembly?.hash?' · 实体模型':r.product.recipe?' · 参数模型':'')}</small><strong>{$t(r.name)}</strong>
+       <span>{$t(r.info.diameter)} × {$t(mm(f.depth||r.info.thickness))}{$t(f.mount?.clip?' · '+f.mount.clip:'')}
+       {$t((selected?choice.bare:fit.bare)?' · 拆'+fanAccessory(r.info)?.label:'')}</span>
+       {fit.reason&&<span>{$t(fit.reason)}</span>}</span>{selected&&<Check/>}
      </button>
     })}
-    {!compatible.length&&<div className="nothingFit">未安装此尺寸的风扇模型包</div>}
+    {!compatible.length&&<div className="nothingFit">{$t("未安装此尺寸的风扇模型包")}</div>}
   </div>
  </section>
 }

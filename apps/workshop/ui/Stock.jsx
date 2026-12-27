@@ -1,3 +1,4 @@
+import { $t, getLocale } from '@partscope/i18n'
 import {Billing} from './Billing'
 import React,{useEffect,useState,useRef} from 'react'
 import {Bot,Boxes,Search,ZoomIn,Cpu,CornerDownLeft,ChevronLeft,ChevronRight,ArrowRight,Check,AlertTriangle,BookOpen,Link2,RefreshCcw,Send,RotateCcw,Layers,Download,ScanLine,LibraryBig,LoaderCircle} from 'lucide-react'
@@ -9,8 +10,8 @@ const dims=r=>r?.size?.map(v=>fmt(v,3)).join(' × ')+' mm'
 const names={model_search:'检索',model_match:'候选匹配',model_preview:'预览',model_info:'查阅器件',model_add:'加入公共库',model_bind:'绑定到项目',model_generate:'参数化建模',model_download:'下载 STEP',model_extract:'提取本机模型',model_refresh_index:'刷新 KiCad 目录',model_staged:'查看候选'}
 const modeName={finished:'已完成',running:'正在执行',failed:'失败',archived:'历史操作'}
 const asset=r=>'/api/models/asset?key='+encodeURIComponent(r.key)
-const time=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
-const nothing=<div className="stkBlank"><Boxes size={36}/><b>尚未选择器件</b></div>
+const time=t=>new Date(t).toLocaleTimeString(getLocale(),{hour12:false})
+const nothing=<div className="stkBlank"><Boxes size={36}/><b>{$t("尚未选择器件")}</b></div>
 function Package({row}){
  const visible=useVisible()
  const el=useRef(),stage=useRef()
@@ -31,30 +32,30 @@ function Package({row}){
  },[mode])
  return <figure className="stkRender">
   <div className="stkScene" style={{visibility:mode==='model'?'visible':'hidden'}} ref={el}/>
-  {mode==='sheet'?(image?<img src={image} alt={row.footprint+' 四视图'}/>:<Spinner>正在生成四视图</Spinner>):error?<p>{error}</p>:null}
-  <div><button aria-pressed={mode==='model'} onClick={()=>setMode('model')}>3D</button><button aria-pressed={mode==='sheet'} onClick={()=>setMode('sheet')}>四视图</button></div>
-  {mode==='model'&&<button className="stkReset" title="复位视角" onClick={()=>stage.current?.act('view','angle')}><RotateCcw size={15}/></button>}
+  {mode==='sheet'?(image?<img src={image} alt={$t(row.footprint+' 四视图')}/>:<Spinner>{$t("正在生成四视图")}</Spinner>):error?<p>{$t(error)}</p>:null}
+  <div><button aria-pressed={mode==='model'} onClick={()=>setMode('model')}>3D</button><button aria-pressed={mode==='sheet'} onClick={()=>setMode('sheet')}>{$t("四视图")}</button></div>
+  {mode==='model'&&<button className="stkReset" title={$t("复位视角")} onClick={()=>stage.current?.act('view','angle')}><RotateCcw size={15}/></button>}
  </figure>
 }
 function Explainer({row,request,refs}){
  const {go}=useDesk()
  if(!row)return nothing
  return <aside className="stkInfo">
-  {row.key?<Package key={row.key} row={row}/>:<div className="stkPending"><Download size={29}/><strong>KiCad 上游候选</strong><p>Agent 下载 STEP 后，会按真实几何核对尺寸和安装方向。</p></div>}
+  {row.key?<Package key={row.key} row={row}/>:<div className="stkPending"><Download size={29}/><strong>{$t("KiCad 上游候选")}</strong><p>{$t("Agent 下载 STEP 后，会按真实几何核对尺寸和安装方向。")}</p></div>}
   <div className="stkMeta">
-   <h3>{row.title||row.footprint}</h3>
-   <code>{row.key||row.footprint}</code>
+   <h3>{$t(row.title||row.footprint)}</h3>
+   <code>{$t(row.key||row.footprint)}</code>
    <dl>
-    <dt>来源</dt><dd>{row.source==='kicad'||row.candidate?'KiCad':'工坊'} · {row.origin?.toUpperCase()||'STEP'}</dd>
-    {row.size&&<><dt>尺寸</dt><dd>{dims(row)}</dd></>}
-    {!!row.pins&&<><dt>触点</dt><dd>{row.pins} 位{row.pitch?' · '+row.pitch+' mm 节距':''}</dd></>}
-    {row.mount&&<><dt>安装</dt><dd>{row.mount.toUpperCase()}</dd></>}
-    {row.license&&<><dt>许可</dt><dd>{row.license}</dd></>}
-    {!!refs?.length&&<><dt>本项目</dt><dd>{refs.length} 处</dd></>}
+    <dt>{$t("来源")}</dt><dd>{$t(row.source==='kicad'||row.candidate?'KiCad':'工坊')} · {row.origin?.toUpperCase()||'STEP'}</dd>
+    {row.size&&<><dt>{$t("尺寸")}</dt><dd>{$t(dims(row))}</dd></>}
+    {!!row.pins&&<><dt>{$t("触点")}</dt><dd>{$t(row.pins)} {$t("位")}{$t(row.pitch?' · '+row.pitch+' mm 节距':'')}</dd></>}
+    {row.mount&&<><dt>{$t("安装")}</dt><dd>{row.mount.toUpperCase()}</dd></>}
+    {row.license&&<><dt>{$t("许可")}</dt><dd>{$t(row.license)}</dd></>}
+    {!!refs?.length&&<><dt>{$t("本项目")}</dt><dd>{refs.length} {$t("处")}</dd></>}
    </dl>
-   <div className="actions wrap"><Button icon={Bot} kind="primary" onClick={()=>request(row)}>{row.key?'请 Agent 核对':'交给 Agent 预览与入库'}</Button>
+   <div className="actions wrap"><Button icon={Bot} kind="primary" onClick={()=>request(row)}>{$t(row.key?'请 Agent 核对':'交给 Agent 预览与入库')}</Button>
     {row.key&&<DownloadBtn name={row.key+'.glb'} url={asset(row)}>GLB</DownloadBtn>}</div>
-   {!!refs?.length&&<div className="stkRefs">{Array.from(new Set(refs.map(r=>r.owner))).map(id=><button key={id} onClick={()=>go('model',id)} title="在检入模型中查看">{id}<ArrowRight size={12}/></button>)}</div>}
+   {!!refs?.length&&<div className="stkRefs">{Array.from(new Set(refs.map(r=>r.owner))).map(id=><button key={id} onClick={()=>go('model',id)} title={$t("在检入模型中查看")}>{id}<ArrowRight size={12}/></button>)}</div>}
   </div>
  </aside>
 }
@@ -79,23 +80,23 @@ function Catalog({bindings,request,focus}){
  return <section className="stockPane stkBrowse">
   <div className="stkSearch">
    <div className="stkFilters">
-    <SearchBox value={query} onChange={v=>{search(v);paginate(1)}} placeholder="封装名、料号、尺寸或类别"/>
-    <select value={origin} onChange={e=>{source(e.target.value);paginate(1)}} aria-label="范围">
-     <option value="all">全部来源</option><option value="library">已入库</option><option value="kicad">KiCad 索引</option><option value="local">自建模型</option></select>
-    <select value={mount} onChange={e=>{filter(e.target.value);paginate(1)}} aria-label="安装方式">
-     <option value="">安装方式</option><option value="smd">SMT</option><option value="tht">插件</option></select>
+    <SearchBox value={query} onChange={v=>{search(v);paginate(1)}} placeholder={$t("封装名、料号、尺寸或类别")}/>
+    <select value={origin} onChange={e=>{source(e.target.value);paginate(1)}} aria-label={$t("范围")}>
+     <option value="all">{$t("全部来源")}</option><option value="library">{$t("已入库")}</option><option value="kicad">{$t("KiCad 索引")}</option><option value="local">{$t("自建模型")}</option></select>
+    <select value={mount} onChange={e=>{filter(e.target.value);paginate(1)}} aria-label={$t("安装方式")}>
+     <option value="">{$t("安装方式")}</option><option value="smd">SMT</option><option value="tht">{$t("插件")}</option></select>
    </div>
    <div className="stkList" key={page+'-'+query} aria-busy={busy}>
     {data?.results.map(v=><button key={v.key||v.candidate} aria-pressed={row===v} onClick={()=>{select(v);if(innerWidth<850)inspector.current.scrollIntoView({block:'nearest'})}}>
-     <span className={'stkTag'+(v.key?' resident':'')}>{v.key?'在库':'KiCad'}</span>
-     <span><b>{v.footprint}</b><small>{v.key?v.title:v.category} {v.pins?' · '+v.pins+' 位':''}</small></span>
+     <span className={'stkTag'+(v.key?' resident':'')}>{$t(v.key?'在库':'KiCad')}</span>
+     <span><b>{$t(v.footprint)}</b><small>{$t(v.key?v.title:v.category)} {$t(v.pins?' · '+v.pins+' 位':'')}</small></span>
      <ChevronRight size={15}/>
     </button>)}
-    {data&&!data.total&&<div className="stkBlank"><Search/><strong>库中没有匹配结果</strong>
-     <Button icon={Bot} onClick={()=>request({missing:true,footprint:query})}>让 Agent 查找或建模</Button></div>}
+    {data&&!data.total&&<div className="stkBlank"><Search/><strong>{$t("库中没有匹配结果")}</strong>
+     <Button icon={Bot} onClick={()=>request({missing:true,footprint:query})}>{$t("让 Agent 查找或建模")}</Button></div>}
    </div>
-   <div className="stkPage"><span>{busy?'查询中…':(nfmt(data?.total||0)+' 条结果')}</span>
-    <IconBtn icon={ChevronLeft} label="上一页" disabled={page===1||busy} onClick={()=>paginate(page-1)}/><b>{page}</b><IconBtn icon={ChevronRight} label="下一页" disabled={!data?.hasMore||busy} onClick={()=>paginate(page+1)}/></div>
+   <div className="stkPage"><span>{$t(busy?'查询中…':(nfmt(data?.total||0)+' 条结果'))}</span>
+    <IconBtn icon={ChevronLeft} label="上一页" disabled={page===1||busy} onClick={()=>paginate(page-1)}/><b>{$t(page)}</b><IconBtn icon={ChevronRight} label="下一页" disabled={!data?.hasMore||busy} onClick={()=>paginate(page+1)}/></div>
   </div>
   <div ref={inspector} className="stkFocus"><Explainer row={row} request={request} refs={bindings.entries.filter(o=>o.key===row?.key)}/></div>
  </section>
@@ -104,24 +105,24 @@ function Locks({bindings,visit}){
  const {doc,go}=useDesk()
  const [pick,select]=useState(''),[q,find]=useState('')
  const rows=bindings.entries.filter(r=>(!pick||r.key===pick)&&searchKey([r.owner,r.instance,r.key].join(' ')).includes(searchKey(q)))
- if(!bindings.entries.length)return <div className="stkBlank"><Link2 size={31}/><b>这个项目还未装配公共器件</b><Button onClick={()=>go('bom')}>查看零件清单</Button></div>
+ if(!bindings.entries.length)return <div className="stkBlank"><Link2 size={31}/><b>{$t("这个项目还未装配公共器件")}</b><Button onClick={()=>go('bom')}>{$t("查看零件清单")}</Button></div>
  return <section className="stockPane stkLocks">
   <div className="stkLockHead">
-   <SearchBox value={q} onChange={find} placeholder="位号、实例编号、模型版本"/>
-   <select value={pick} aria-label="按模型版本筛选" onChange={e=>select(e.target.value)}>
-    <option value="">全部 {bindings.locks.length} 种版本</option>
-    {bindings.locks.map(m=><option key={m.key} value={m.key}>{m.key}</option>)}
+   <SearchBox value={q} onChange={find} placeholder={$t("位号、实例编号、模型版本")}/>
+   <select value={pick} aria-label={$t("按模型版本筛选")} onChange={e=>select(e.target.value)}>
+    <option value="">{$t("全部")} {bindings.locks.length} {$t("种版本")}</option>
+    {bindings.locks.map(m=><option key={m.key} value={m.key}>{$t(m.key)}</option>)}
    </select>
-   <span>{nfmt(rows.length)} 处 · mm</span>
+   <span>{$t(nfmt(rows.length))} {$t("处 · mm")}</span>
   </div>
   <div className="stkTable">
-  <table><thead><tr><th>所属分件</th><th>实例</th><th>锁定版本</th><th>安装面</th><th>X</th><th>Y</th><th>Z</th><th>角度</th></tr></thead><tbody>
-   {rows.map(x=><tr key={x.instance} title={x.note}><td><button onClick={()=>go('bom',x.owner)}>{x.owner}</button></td><td>{x.instance}</td>
-    <td><button onClick={()=>visit(x.key)}>{x.key}</button></td><td>{x.side==='back'?'背':'正'}</td>
-    {[x.x,x.y,x.z].map((a,i)=><td key={i}>{fmt(a,3)}</td>)}<td>{fmt(x.angle)}°</td></tr>)}
+  <table><thead><tr><th>{$t("所属分件")}</th><th>{$t("实例")}</th><th>{$t("锁定版本")}</th><th>{$t("安装面")}</th><th>X</th><th>Y</th><th>Z</th><th>{$t("角度")}</th></tr></thead><tbody>
+   {rows.map(x=><tr key={x.instance} title={$t(x.note)}><td><button onClick={()=>go('bom',x.owner)}>{$t(x.owner)}</button></td><td>{$t(x.instance)}</td>
+    <td><button onClick={()=>visit(x.key)}>{$t(x.key)}</button></td><td>{$t(x.side==='back'?'背':'正')}</td>
+    {[x.x,x.y,x.z].map((a,i)=><td key={i}>{$t(fmt(a,3))}</td>)}<td>{$t(fmt(x.angle))}°</td></tr>)}
   </tbody></table>
   </div>
-  <div className="stkFoot">{doc.model?.stock?.digest===bindings.digest?<><Check size={15}/>已按材料抽查 {nfmt(doc.model.stock.samples)} 个顶点，检入模型与锁定版本一致。</>:<>装配清单已更新，等待在下次检入时核对实体。</>}</div>
+  <div className="stkFoot">{doc.model?.stock?.digest===bindings.digest?<><Check size={15}/>{$t("已按材料抽查")} {$t(nfmt(doc.model.stock.samples))} {$t("个顶点，检入模型与锁定版本一致。")}</>:<>{$t("装配清单已更新，等待在下次检入时核对实体。")}</>}</div>
  </section>
 }
 const samples=[
@@ -131,23 +132,23 @@ const samples=[
 ]
 function Steps({item,visit}){
  const logs=item?.log||[]
- if(!item)return <div className="stkBlank"><ScanLine/><strong>尚无执行记录</strong><p>执行后可查看检索结果、工具操作和模型预览。</p></div>
+ if(!item)return <div className="stkBlank"><ScanLine/><strong>{$t("尚无执行记录")}</strong><p>{$t("执行后可查看检索结果、工具操作和模型预览。")}</p></div>
  const hero=logs.findLast(a=>a.preview),added=logs.findLast(a=>a.success&&a.name==='model_add')
  return <>
-  {hero&&<a className="stkProof" href={'/api/models/proof/'+item.job+'?key='+hero.preview} target="_blank" rel="noreferrer"><img src={'/api/models/proof/'+item.job+'?key='+hero.preview} alt={'Agent 核验的 '+hero.footprint}/><ZoomIn size={15}/></a>}
-  {added&&<button className="stkAdded" onClick={()=>visit(added.key)}><Check size={16}/><span>{added.key}</span><ArrowRight size={15}/></button>}
+  {hero&&<a className="stkProof" href={'/api/models/proof/'+item.job+'?key='+hero.preview} target="_blank" rel="noreferrer"><img src={'/api/models/proof/'+item.job+'?key='+hero.preview} alt={$t('Agent 核验的 '+hero.footprint)}/><ZoomIn size={15}/></a>}
+  {added&&<button className="stkAdded" onClick={()=>visit(added.key)}><Check size={16}/><span>{$t(added.key)}</span><ArrowRight size={15}/></button>}
   <ol className="stkSteps">{logs.map((r,i)=><li className={r.success?'':'stkFail'} key={i}>
    {r.success?<Check size={14}/>:<AlertTriangle size={14}/>}
-   <b>{names[r.name]||r.name}</b><time>{time(r.at)}</time>
-   <span>{r.error||r.footprint||r.query||r.key||r.code||''}{r.found!=null?' · '+r.found+' 项':''}{r.size?' · '+dims(r):''}</span>
+   <b>{$t(names[r.name]||r.name)}</b><time>{$t(time(r.at))}</time>
+   <span>{$t(r.error||r.footprint||r.query||r.key||r.code||'')}{$t(r.found!=null?' · '+r.found+' 项':'')}{$t(r.size?' · '+dims(r):'')}</span>
   </li>)}</ol>
-  {item.status==='running'&&<Spinner>Agent 正在执行</Spinner>}
-  {item.error&&<Note type="error">{item.error}</Note>}
+  {item.status==='running'&&<Spinner>{$t("Agent 正在执行")}</Spinner>}
+  {item.error&&<Note type="error">{$t(item.error)}</Note>}
   {item.message&&<div className="stkResult">{item.message.split('\n').map((s,i)=>{
    if(/^\s*\|[\s:|-]+\|\s*$/.test(s)||!s.trim())return null
    const clean=t=>t.replaceAll('**','').replaceAll(String.fromCharCode(96),'').replace(/^#+ /,'')
-   if(s.trim().startsWith('|'))return <div className="stkKv" key={i}>{s.trim().slice(1,-1).split('|').map((v,j)=><span key={j}>{clean(v.trim())}</span>)}</div>
-   return s.startsWith('#')?<h4 key={i}>{clean(s)}</h4>:<p key={i}>{clean(s)}</p>
+   if(s.trim().startsWith('|'))return <div className="stkKv" key={i}>{s.trim().slice(1,-1).split('|').map((v,j)=><span key={j}>{$t(clean(v.trim()))}</span>)}</div>
+   return s.startsWith('#')?<h4 key={i}>{$t(clean(s))}</h4>:<p key={i}>{$t(clean(s))}</p>
   })}</div>}
  </>
 }
@@ -196,31 +197,31 @@ function Agent({request,change,home,visit,refresh}){
  if(job)jobs.unshift(home.recent.find(v=>v.job===job)||{job,at:status?.at||Date.now()})
  return <section className="stockPane stkAgent">
   <form onSubmit={start}>
-   <header><Bot size={21}/><h2>{assembling?'实物装配任务':'器件任务'}</h2><span>{base.requested}</span></header>
-   <p>{assembling?'仅使用当前工程。先取证和核对型号，再检索公共库、复核候选和装配。可生成实时预览，不能检入或签核。':'描述要找的封装和结构。Agent 优先复用本机版本，缺件时可下载公开模型或按尺寸创建。'}</p>
+   <header><Bot size={21}/><h2>{$t(assembling?'实物装配任务':'器件任务')}</h2><span>{$t(base.requested)}</span></header>
+   <p>{$t(assembling?'仅使用当前工程。先取证和核对型号，再检索公共库、复核候选和装配。可生成实时预览，不能检入或签核。':'描述要找的封装和结构。Agent 优先复用本机版本，缺件时可下载公开模型或按尺寸创建。')}</p>
    <Billing probe/>
-   <label>应用到<select aria-label="任务零件" value={assembling?'@assembly':owner} onChange={e=>{const a=e.target.value==='@assembly';change({owner:a?'':e.target.value,assembly:a,extract:false,references:false,...(a||!e.target.value&&permission==='bind'?{permission:'read'}:{})})}}>
-    <option value="">跨项目公共库</option>{!doc.sandbox&&<option value="@assembly">实物装配 · {doc.identity.name} · r{snap.rev}</option>}{parts.map(p=><option key={p.id} value={p.id}>{p.id}　{p.name}</option>)}
+   <label>{$t("应用到")}<select aria-label={$t("任务零件")} value={assembling?'@assembly':owner} onChange={e=>{const a=e.target.value==='@assembly';change({owner:a?'':e.target.value,assembly:a,extract:false,references:false,...(a||!e.target.value&&permission==='bind'?{permission:'read'}:{})})}}>
+    <option value="">{$t("跨项目公共库")}</option>{!doc.sandbox&&<option value="@assembly">{$t("实物装配 ·")} {$t(doc.identity.name)} · r{$t(snap.rev)}</option>}{parts.map(p=><option key={p.id} value={p.id}>{p.id}　{$t(p.name)}</option>)}
    </select></label>
-   {picked&&<div className="stkPicked"><Cpu size={16}/><b>{picked.name}</b> {[picked.w,picked.h,picked.d].map(v=>fmt(v)).join(' × ')} mm</div>}
-   <label>任务描述<textarea value={prompt} maxLength={2200} required rows={5} placeholder="例如找 2 × 6 直立排针，间距 2 mm，无护框。核对针数、安装方向和尺寸后入库。" onChange={e=>change({prompt:e.target.value})}/></label>
-   {assembling?<div className="stkChips"><button type="button" onClick={()=>change({permission:'read',prompt:'核对本修订的取证、装配锁、实物点位、触点数与保留偏差。请给出能由工具复现的检查结果。'})}>复核型号与接口</button><button type="button" onClick={()=>change({prompt:'检查当前工单。缺件先检索并预览，再按授权范围处理。重新匹配后如只有一个精确解就锁定并生成实时装配预览，逐视图复核。'})}>检查并装配</button></div>:<div className="stkChips">{samples.map(([title,prompt],i)=><button type="button" key={i} onClick={()=>change({prompt,permission:i?'add':'read',owner:'',extract:false})}>{title}</button>)}</div>}
-   <label>允许操作<select aria-label="操作范围" value={permission} onChange={e=>change({permission:e.target.value})}>
-    <option value="read">检索与预览</option>
-    <option value="draft">{assembling?'允许提交清单、锁定与预览':'下载、建模与预览'}</option>
-    <option value="add">{assembling?'允许装配及核对后加库':'核对后允许加库'}</option>
-    {picked&&<option value="bind">允许加库并绑定到 {picked.id}</option>}
+   {picked&&<div className="stkPicked"><Cpu size={16}/><b>{$t(picked.name)}</b> {$t([picked.w,picked.h,picked.d].map(v=>fmt(v)).join(' × '))} mm</div>}
+   <label>{$t("任务描述")}<textarea value={prompt} maxLength={2200} required rows={5} placeholder={$t("例如找 2 × 6 直立排针，间距 2 mm，无护框。核对针数、安装方向和尺寸后入库。")} onChange={e=>change({prompt:e.target.value})}/></label>
+   {assembling?<div className="stkChips"><button type="button" onClick={()=>change({permission:'read',prompt:'核对本修订的取证、装配锁、实物点位、触点数与保留偏差。请给出能由工具复现的检查结果。'})}>{$t("复核型号与接口")}</button><button type="button" onClick={()=>change({prompt:'检查当前工单。缺件先检索并预览，再按授权范围处理。重新匹配后如只有一个精确解就锁定并生成实时装配预览，逐视图复核。'})}>{$t("检查并装配")}</button></div>:<div className="stkChips">{samples.map(([title,prompt],i)=><button type="button" key={i} onClick={()=>change({prompt,permission:i?'add':'read',owner:'',extract:false})}>{$t(title)}</button>)}</div>}
+   <label>{$t("允许操作")}<select aria-label={$t("操作范围")} value={permission} onChange={e=>change({permission:e.target.value})}>
+    <option value="read">{$t("检索与预览")}</option>
+    <option value="draft">{$t(assembling?'允许提交清单、锁定与预览':'下载、建模与预览')}</option>
+    <option value="add">{$t(assembling?'允许装配及核对后加库':'核对后允许加库')}</option>
+    {picked&&<option value="bind">{$t("允许加库并绑定到")} {picked.id}</option>}
    </select></label>
-   {assembling&&<label className="stkOption"><input type="checkbox" checked={!!request.references} onChange={e=>change({references:e.target.checked})}/>允许读取本批次已归档的公开实物原图</label>}
-   {permission!=='read'&&<label className="stkOption"><input type="checkbox" checked={online} onChange={e=>change({online:e.target.checked})}/>{assembling?'允许获取公开图纸、原件和 KiCad 模型':'允许从 KiCad 官方库获取 STEP'}</label>}
-   {permission!=='read'&&!!owner&&doc.model&&<label className="stkOption"><input type="checkbox" checked={extract} onChange={e=>change({extract:e.target.checked})}/>允许从已检入 GLB 提取指定分件，保留在本机</label>}
-   <footer><small>每次独立会话。任务文本、所选件信息和预览会交给模型处理。发布需另行验收。</small>
-    <Button icon={Send} kind="primary" type="submit" disabled={running||!prompt.trim()}>{running?'执行中':'执行任务'}</Button></footer>
+   {assembling&&<label className="stkOption"><input type="checkbox" checked={!!request.references} onChange={e=>change({references:e.target.checked})}/>{$t("允许读取本批次已归档的公开实物原图")}</label>}
+   {permission!=='read'&&<label className="stkOption"><input type="checkbox" checked={online} onChange={e=>change({online:e.target.checked})}/>{$t(assembling?'允许获取公开图纸、原件和 KiCad 模型':'允许从 KiCad 官方库获取 STEP')}</label>}
+   {permission!=='read'&&!!owner&&doc.model&&<label className="stkOption"><input type="checkbox" checked={extract} onChange={e=>change({extract:e.target.checked})}/>{$t("允许从已检入 GLB 提取指定分件，保留在本机")}</label>}
+   <footer><small>{$t("每次独立会话。任务文本、所选件信息和预览会交给模型处理。发布需另行验收。")}</small>
+    <Button icon={Send} kind="primary" type="submit" disabled={running||!prompt.trim()}>{$t(running?'执行中':'执行任务')}</Button></footer>
   </form>
   <aside ref={panel} className="stkActivity">
-   <header><h3>工具记录</h3>{job&&<select value={job} aria-label="查看器件任务" onChange={e=>change({job:e.target.value})}>
-    {jobs.map(v=><option key={v.job} value={v.job}>{when(v.at)} · {v.job.slice(-5)}</option>)}</select>}
-    {status&&<span className={'stkState '+status.status}>{modeName[status.status]}</span>}
+   <header><h3>{$t("工具记录")}</h3>{job&&<select value={job} aria-label={$t("查看器件任务")} onChange={e=>change({job:e.target.value})}>
+    {jobs.map(v=><option key={v.job} value={v.job}>{$t(when(v.at))} · {$t(v.job.slice(-5))}</option>)}</select>}
+    {status&&<span className={'stkState '+status.status}>{$t(modeName[status.status])}</span>}
    </header>
    <div className="stkLog" aria-live="polite"><Steps item={status} visit={visit}/></div>
   </aside>
@@ -250,13 +251,13 @@ export default function Stock(){
  }
  return <section className="stock">
   <div className="stkTitle">
-   <LibraryBig size={24}/><h1>公共器件库</h1>
-   {home&&<span title={'KiCad '+home.revision}>已入库 {nfmt(home.assets.length)} 件　·　KiCad 索引 {nfmt(home.total)}</span>}
-   <button onClick={()=>target==='assembly'?go('model','proof'):go('bom',target)}><ChevronLeft size={14}/>{target==='assembly'?'回到实物装配':'回到零件'}</button>
+   <LibraryBig size={24}/><h1>{$t("公共器件库")}</h1>
+   {home&&<span title={$t('KiCad '+home.revision)}>{$t("已入库")} {$t(nfmt(home.assets.length))} {$t("件　·　KiCad 索引")} {$t(nfmt(home.total))}</span>}
+   <button onClick={()=>target==='assembly'?go('model','proof'):go('bom',target)}><ChevronLeft size={14}/>{$t(target==='assembly'?'回到实物装配':'回到零件')}</button>
   </div>
-  <nav className="stockNav">{[['agent','器件 Agent'],['catalog','模型检索'],['locks','项目装配']].map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>{open(null);set(id)}}>{label}{id==='locks'&&!!bindings?.count&&<small>{nfmt(bindings.count)}</small>}</button>)}
+  <nav className="stockNav">{[['agent','器件 Agent'],['catalog','模型检索'],['locks','项目装配']].map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>{open(null);set(id)}}>{$t(label)}{id==='locks'&&!!bindings?.count&&<small>{$t(nfmt(bindings.count))}</small>}</button>)}
    <IconBtn label="刷新器件库" icon={RefreshCcw} onClick={refresh}/></nav>
-  {err?<Note type="error">{err}</Note>:!home?<Spinner/>:tab==='locks'?<Locks bindings={bindings} visit={visit}/>:tab==='catalog'?<Catalog bindings={bindings} request={assign} focus={focus}/>:<Agent request={task} change={change} home={home} refresh={refresh} visit={visit}/>}
+  {err?<Note type="error">{$t(err)}</Note>:!home?<Spinner/>:tab==='locks'?<Locks bindings={bindings} visit={visit}/>:tab==='catalog'?<Catalog bindings={bindings} request={assign} focus={focus}/>:<Agent request={task} change={change} home={home} refresh={refresh} visit={visit}/>}
  </section>
 }
 

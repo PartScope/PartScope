@@ -36,7 +36,7 @@ export async function preview({doc,data,image,visit,route='bom',supplement}){
    try{browser=await chromium.launch({headless:true,...(channel?{channel}:{})});break}catch{}
   }
   if(!browser)throw Error('Chrome, Edge or Chromium is required for the independent UI test')
-  const ctx=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'})
+  const ctx=await browser.newContext({ locale: 'zh-CN', viewport:{width:1440,height:900},serviceWorkers:'block'})
   const project={id,name:doc.identity.name,category:doc.category,manufacturer:doc.identity.manufacturer,photos:2}
   const audit={stages:policy.stages.map(([id,label,help])=>({id,label,help,count:0})),issues:[],warnings:[],ready:false}
   const state={data,errors:[],refused:[],requests:[],photos:[]}

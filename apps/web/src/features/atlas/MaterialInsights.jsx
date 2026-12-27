@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React from 'react'
 import {paired} from './silicon-index.js'
 import {pairPath} from '@partscope/renderer/recipes/relations'
@@ -12,7 +13,7 @@ export function MaterialInsights({p,selected,setSelected,variants=[],select}){
   if(innerWidth<881)document.querySelector('.workspace')?.scrollTo(0,0)
  }
  const card=(i,title,line,sub,Icon)=>i>=0&&<button key={i} data-inspect={i} onClick={()=>open(i)} aria-pressed={selected===i}>
-  <Icon/><span><small>{title}</small><b>{line}</b>{sub&&<em>{sub}</em>}</span><ChevronRight/></button>
+  <Icon/><span><small>{$t(title)}</small><b>{$t(line)}</b>{sub&&<em>{$t(sub)}</em>}</span><ChevronRight/></button>
  const stack=d?.dies,where=p.targets
  const chips=d?.hybrid?[card(3,'QLC 主控',p.ctl,d.channels+' 通道',Microchip),card(1,'闪存',p.flash,'单颗封装',Boxes),
   card(8,'傲腾主控','Intel '+d.aux,'独立端点',Microchip),card(9,'加速介质','3D XPoint','32 GB',Boxes),
@@ -21,16 +22,16 @@ export function MaterialInsights({p,selected,setSelected,variants=[],select}){
   card(1,d.cell==='3D XPoint'?'介质':'闪存',p.flash,d.packages?d.packages+' 颗封装':d.visiblePackages?'单面可见 '+d.visiblePackages+' 颗':null,Boxes),
   card(p.stack,'封装剖解',stack+' 片裸片',p.density?p.density+' / 片':null,Layers3)]
   :p.insights?.map(([i,role,value,note],idx)=>card(i,role,value,note,idx?Boxes:Microchip))
- return <section className="sampleInfo" aria-label="样品用料">
-  <div className="sampleSource"><span><Inspect/>{d?.inferred?'功能分区':'用料样品'}</span><small>{p.sample}</small></div>
-  {variants.length>1&&<div className="variants" role="group" aria-label="样品版本">
+ return <section className="sampleInfo" aria-label={$t("样品用料")}>
+  <div className="sampleSource"><span><Inspect/>{$t(d?.inferred?'功能分区':'用料样品')}</span><small>{$t(p.sample)}</small></div>
+  {variants.length>1&&<div className="variants" role="group" aria-label={$t("样品版本")}>
    {variants.map(v=><button aria-pressed={p.id===v.id} key={v.id} onClick={()=>{
     if(v.id!==p.id)select(v,null,selected===p.stack?v.stack:selected===p.rear?v.rear:selected)
-   }}>{v.variant}</button>)}
+   }}>{$t(v.variant)}</button>)}
   </div>}
-  <div className="chipLinks">{chips}</div>
-  {matches.length>0&&<a className="pairLink" href={pairPath(p,matches[0].b)} aria-label="查看用料对照">
-   <Columns2/><span>{[...new Set(matches.flatMap(({facts})=>facts.map(t=>t.label)))].slice(0,2).join(' · ')}</span><small>{matches.length} 组对照</small><ChevronRight/>
+  <div className="chipLinks">{$t(chips)}</div>
+  {matches.length>0&&<a className="pairLink" href={pairPath(p,matches[0].b)} aria-label={$t("查看用料对照")}>
+   <Columns2/><span>{$t([...new Set(matches.flatMap(({facts})=>facts.map(t=>t.label)))].slice(0,2).join(' · '))}</span><small>{matches.length} {$t("组对照")}</small><ChevronRight/>
   </a>}
  </section>
 }

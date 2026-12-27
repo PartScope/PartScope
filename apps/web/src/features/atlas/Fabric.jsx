@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React,{useState,useRef,useEffect} from 'react'
 import {Network,X,Maximize,Minimize,ZoomIn,ArrowRight,Layers,Minus,Plus,Focus,ChevronLeft,ChevronRight,ExternalLink,BookOpen} from 'lucide-react'
 import {palette,rates,labels,reachable,driveOptions,sizeText,accepts,routeChain,hasPhysicalGate} from '@partscope/renderer/boards/board'
@@ -8,11 +9,11 @@ import {cpuOverview,slotInfo} from '@partscope/renderer/boards/overview'
 import {chainLabels,nameOf} from '@partscope/renderer/boards/trace-layout'
 
 export function MapButton({onClick}){
- return <button className="mapBtn" onClick={onClick} aria-haspopup="dialog"><Network/>I/O 视图</button>
+ return <button className="mapBtn" onClick={onClick} aria-haspopup="dialog"><Network/>{$t("I/O 视图")}</button>
 }
 
 export function LaneDrawing({plan,mux,inspect,trace}){
- return <svg className="laneDrawing" role={plan.tags.some(t=>t.connector)?'group':'img'} aria-label="按主板坐标投影的链路示意">
+ return <svg className="laneDrawing" role={plan.tags.some(t=>t.connector)?'group':'img'} aria-label={$t("按主板坐标投影的链路示意")}>
   {plan.links.map(({speed,id,paths,pcie,junction,muted,key,hops},i)=><g key={id+'-'+i} className={'laneBundle'+(muted?' dim':'')} data-i={i} data-key={key} data-link={id} data-speed={speed} style={{color:palette[speed]}}>
    {paths.map((path,j)=>{
     const hop=hops?.find(h=>h.lane===j)
@@ -31,16 +32,16 @@ export function LaneDrawing({plan,mux,inspect,trace}){
    return <g key={label+i} {...button} className="routeTag" data-index={i} data-anchor={key} style={{color:palette[speed]}}>
     {leader&&<path className="routeLeader"/>}
     <rect width={width} height="23" x={-width/2} y="-11.5" rx="5" strokeDasharray={inferred?'4 2':undefined}/>
-    <text y="4" textAnchor="middle">{label}</text>
+    <text y="4" textAnchor="middle">{$t(label)}</text>
    </g>
   })}
   {plan.gates.map((g,i)=>!g.muted&&(!mux||mux.id===g.id)&&<g key={g.id} data-mux={g.id} data-gate={i} className={'viaMux '+g.side} style={{color:palette[g.speed]}}>
-   <title>{g.note}</title>
+   <title>{$t(g.note)}</title>
    {g.packages.map((_,j)=><polygon key={j} data-package={j} opacity={g.slots.includes(j)?1:.25}/>)}
    {!mux&&<g className="gateFlag">
     <path/><g className="gateLabel" data-interactive={!!g.part} onClick={g.part?e=>{e.stopPropagation();inspect(g.id)}:undefined}>
      <rect x="-33" y="-10" width="66" height="20" rx="4"/>
-     <text textAnchor="middle" y="3.75">{g.side==='back'?'背面 ':g.side==='logic'?'推定 ':''}MUX{g.side==='front'&&g.width>1?' ×'+g.lanes:''}</text>
+     <text textAnchor="middle" y="3.75">{$t(g.side==='back'?'背面 ':g.side==='logic'?'推定 ':'')}MUX{$t(g.side==='front'&&g.width>1?' ×'+g.lanes:'')}</text>
     </g>
    </g>}
   </g>)}
@@ -50,13 +51,13 @@ export function LaneDrawing({plan,mux,inspect,trace}){
 function Options({session,update,controls,mini=false}){
  const {def,values}=session
  const switches=controls.filter(c=>c.style==='switch')
- const pick=c=><select value={values[c.key]} aria-label={c.label} title={c.label} key={c.key} onChange={e=>update(c.key,e.target.value)}>
-   {c.options.map(([v,t])=><option key={v} value={v} disabled={!reachable(def,values,c.key,v)}>{t}</option>)}
+ const pick=c=><select value={values[c.key]} aria-label={$t(c.label)} title={$t(c.label)} key={c.key} onChange={e=>update(c.key,e.target.value)}>
+   {c.options.map(([v,t])=><option key={v} value={v} disabled={!reachable(def,values,c.key,v)}>{$t(t)}</option>)}
   </select>
  return <>
   {controls.filter(c=>c.style!=='switch').map(c=>c.style==='segments'?
-   <label key={c.key} className={'controlField'+(mini?' smallField':'')}><span>{c.label}</span>{pick(c)}</label>:pick(c))}
-  {!!switches.length&&<div className="driveSwitch">{switches.map(c=><button key={c.key} role="switch" aria-label={'模拟安装 '+c.label} aria-checked={values[c.key]==='on'} disabled={!reachable(def,values,c.key,'on')} onClick={()=>update(c.key,values[c.key]==='on'?'off':'on')}>{c.label}<i className="switchDot"/></button>)}</div>}
+   <label key={c.key} className={'controlField'+(mini?' smallField':'')}><span>{$t(c.label)}</span>{$t(pick(c))}</label>:pick(c))}
+  {!!switches.length&&<div className="driveSwitch">{switches.map(c=><button key={c.key} role="switch" aria-label={$t('模拟安装 '+c.label)} aria-checked={values[c.key]==='on'} disabled={!reachable(def,values,c.key,'on')} onClick={()=>update(c.key,values[c.key]==='on'?'off':'on')}>{$t(c.label)}<i className="switchDot"/></button>)}</div>}
  </>
 }
 function TracePicker({plan,branch}){
@@ -64,12 +65,12 @@ function TracePicker({plan,branch}){
  const move=step=>branch(options[(active+options.length+step)%options.length].value)
  const groups=Array.from(new Set(options.map(o=>o.group||'')))
  return <div className="tracePicker">
-  <button aria-label="上一条链路" onClick={()=>move(-1)}><ChevronLeft/></button>
-  <select aria-label="追踪目标" value={plan.branch.value} onChange={event=>branch(event.target.value)}>
+  <button aria-label={$t("上一条链路")} onClick={()=>move(-1)}><ChevronLeft/></button>
+  <select aria-label={$t("追踪目标")} value={plan.branch.value} onChange={event=>branch(event.target.value)}>
    {groups.map(name=><optgroup key={name} label={name||'概览'}>{options.filter(o=>(o.group||'')===name).map(o=>
-    <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>)}
+    <option key={o.value} value={o.value}>{$t(o.label)}</option>)}</optgroup>)}
   </select>
-  <button aria-label="下一条链路" onClick={()=>move(1)}><ChevronRight/></button>
+  <button aria-label={$t("下一条链路")} onClick={()=>move(1)}><ChevronRight/></button>
  </div>
 }
 function SlimPicker({bank,session,kind,plan,follow,branch}){
@@ -80,28 +81,28 @@ function SlimPicker({bank,session,kind,plan,follow,branch}){
   else if(kind==='cpu'&&plan.choices.some(c=>c.value===k))branch(k)
   else follow(indexFor(def,k==='slim'?'slim':session.edges[k].part),k)
  }
- return <section className="slimPicker" aria-label="SlimSAS 接口追踪">
+ return <section className="slimPicker" aria-label={$t("SlimSAS 接口追踪")}>
   <button className="slimAll" data-connector="slim" onClick={()=>choose('slim')} aria-pressed={current==='slim'}>
-   <b>SlimSAS · {bank.keys.length} 口</b><span>{bank.summary}</span>
+   <b>SlimSAS · {bank.keys.length} {$t("口")}</b><span>{$t(bank.summary)}</span>
   </button>
   <div className="slimPorts">
    {bank.ports.map(e=><button key={e.key} data-connector={e.key} aria-pressed={current===e.key}
-    onClick={()=>choose(e.key)} style={{'--wire':e.color}} title={e.title+' · '+e.sub+' · '+(bank.dual.includes(e.key)?'可切换 SATA':'仅 PCIe')}>
-    <b>{connectorName(e)}</b><span>{portCaption(def,e)}</span>
+    onClick={()=>choose(e.key)} style={{'--wire':e.color}} title={$t(e.title+' · '+e.sub+' · '+(bank.dual.includes(e.key)?'可切换 SATA':'仅 PCIe'))}>
+    <b>{$t(connectorName(e))}</b><span>{$t(portCaption(def,e))}</span>
    </button>)}
   </div>
-  {current!=='expansion'&&<button className="expansionBack" onClick={()=>choose('expansion')}>扩展与存储总览<ArrowRight/></button>}
+  {current!=='expansion'&&<button className="expansionBack" onClick={()=>choose('expansion')}>{$t("扩展与存储总览")}<ArrowRight/></button>}
  </section>
 }
 function Chain({session,plan}){
- return <ol className="routeChain" aria-label="信号路径">{plan.chain.map(k=>{
+ return <ol className="routeChain" aria-label={$t("信号路径")}>{plan.chain.map(k=>{
   const node=session.edges[k]||session.def.hubs.find(h=>h.key===k)
   const m=node?.mux
   return <li key={k} data-step={k} style={{'--wire':node.color||palette[node.speed]}}>
-   {m&&<span className="traceHop">{m.direct?'直连 ×'+m.direct+' + ':''}{hasPhysicalGate(m)?'MUX':'共享'} ×{m.sw}</span>}
-   {node.logicalVia&&<span className="traceHop">{node.logicalVia} · 逻辑节点</span>}
-   <div><b>{nameOf(session,k)}</b>
-   {node.parent&&<span>{node.lanes?node.sub:rates[node.speed]||node.sub}</span>}</div>
+   {m&&<span className="traceHop">{$t(m.direct?'直连 ×'+m.direct+' + ':'')}{$t(hasPhysicalGate(m)?'MUX':'共享')} ×{$t(m.sw)}</span>}
+   {node.logicalVia&&<span className="traceHop">{$t(node.logicalVia)} {$t("· 逻辑节点")}</span>}
+   <div><b>{$t(nameOf(session,k))}</b>
+   {node.parent&&<span>{$t(node.lanes?node.sub:rates[node.speed]||node.sub)}</span>}</div>
   </li>
  })}</ol>
 }
@@ -110,9 +111,9 @@ function RouteSources({def,plan,mux}){
  if(!proof&&!plan.gates.some(g=>g.proof?.macro?.url))return null
  const bank=mux||plan.gates.find(g=>g.proof&&!g.muted)
  return <div className="routeSources">
-  {proof?.manual&&<a target="_blank" rel="noreferrer" href={proof.manual}><BookOpen/>{proof.diagram?.source||'官方框图'}</a>}
-  {bank?.proof?.macro?.url&&<a target="_blank" rel="noreferrer" href={bank.proof.macro.url}>封装微距<ExternalLink/></a>}
-  {proof?.scan?.url&&<a target="_blank" rel="noreferrer" href={proof.scan.url}>板背实拍<ExternalLink/></a>}
+  {proof?.manual&&<a target="_blank" rel="noreferrer" href={proof.manual}><BookOpen/>{$t(proof.diagram?.source||'官方框图')}</a>}
+  {bank?.proof?.macro?.url&&<a target="_blank" rel="noreferrer" href={bank.proof.macro.url}>{$t("封装微距")}<ExternalLink/></a>}
+  {proof?.scan?.url&&<a target="_blank" rel="noreferrer" href={proof.scan.url}>{$t("板背实拍")}<ExternalLink/></a>}
  </div>
 }
 export function RouteControl(props){
@@ -140,57 +141,57 @@ export function RouteControl(props){
   kind==='usb4'?[edge.off?edge.info:def.notes?.usb4,edge.off||def.usbLabels?'':edge.info,!session.video?'模拟无核显的处理器，视频模式不可用。':usb.includes('display')?'显示输出需要核显支持。':''].filter(Boolean).join(''):
   kind==='peg'&&edges.peg2?slotInfo(session):
   kind==='cpu'||kind==='peg'||kind==='m2all'?def.notes?.[kind]||cpuOverview(session).note:def.notes?.[kind]||edge?.info
- return <section className={'routeControl frosted'+(def.ioProof||def.traceLayout?' tracePanel':'')+(showBank?' connectorPanel':'')} inert={diagram} aria-label="通道追踪">
+ return <section className={'routeControl frosted'+(def.ioProof||def.traceLayout?' tracePanel':'')+(showBank?' connectorPanel':'')} inert={diagram} aria-label={$t("通道追踪")}>
   <div className="rcTop">
-   {single&&<button className="allDisks" onClick={()=>select(indexFor(def,'m2all'))}>全部插座</button>}
-   <strong>{title}{single?(edge?.off?' · 停用':edge?.lanes?' ×'+edge.lanes:edge?.speed==='SATA'?' · SATA':''):''}</strong>
-   {drive&&!single&&<span>{count} 个匹配</span>}
-   <button className="rcClose" aria-label="关闭标注" onClick={close}><X/></button>
+   {single&&<button className="allDisks" onClick={()=>select(indexFor(def,'m2all'))}>{$t("全部插座")}</button>}
+   <strong>{$t(title)}{$t(single?(edge?.off?' · 停用':edge?.lanes?' ×'+edge.lanes:edge?.speed==='SATA'?' · SATA':''):'')}</strong>
+   {drive&&!single&&<span>{$t(count)} {$t("个匹配")}</span>}
+   <button className="rcClose" aria-label={$t("关闭标注")} onClick={close}><X/></button>
   </div>
   {!!plan.choices?.length&&!loads&&!mux&&<TracePicker plan={plan} branch={props.branch}/>}
   {showBank&&<SlimPicker {...{bank,session,kind,plan}} follow={props.follow} branch={props.branch}/>}
   {knownChain&&<Chain session={session} plan={plan}/>}
   {ram&&<>
-   {allMemory.length>1&&<div className="rcOptions">{allMemory.map(v=><button key={v} aria-pressed={memoryMode===v} onClick={()=>setMemoryMode(v)}>{v==='tee'?'T 型':v==='chain'?'菊花链':'1DPC'}</button>)}</div>}
-   <div className="rcOptions">{['',...def.memory.channels].map(v=><button key={v} aria-pressed={channel===v} onClick={()=>setChannel(v)}>{v?'通道 '+v:channelLabel(def.memory)}</button>)}</div>
+   {allMemory.length>1&&<div className="rcOptions">{allMemory.map(v=><button key={v} aria-pressed={memoryMode===v} onClick={()=>setMemoryMode(v)}>{$t(v==='tee'?'T 型':v==='chain'?'菊花链':'1DPC')}</button>)}</div>}
+   <div className="rcOptions">{['',...def.memory.channels].map(v=><button key={v} aria-pressed={channel===v} onClick={()=>setChannel(v)}>{$t(v?'通道 '+v:channelLabel(def.memory))}</button>)}</div>
   </>}
-  {drive&&<div className="sizes">{[0,...driveOptions(def,single)].map(mm=><button key={mm} aria-pressed={length===mm} onClick={()=>setLength(mm)}>{sizeText(mm)}</button>)}</div>}
+  {drive&&<div className="sizes">{[0,...driveOptions(def,single)].map(mm=><button key={mm} aria-pressed={length===mm} onClick={()=>setLength(mm)}>{$t(sizeText(mm))}</button>)}</div>}
   <Options session={session} update={props.update} controls={options} mini/>
-  {kind==='pch'&&!!loads&&<button className="allDisks" onClick={()=>setLoads(0)}>结束并发模拟，显示全部链路</button>}
-  {edge?.control&&<div className="driveSwitch"><button role="switch" aria-checked={!edge.off} disabled={!!mode.allocation[kind]?.off} onClick={()=>switchDevice(kind)}>{kind==='usb4'?def.usbController?def.usbController+' ':'USB4 ':''}控制器<i className="switchDot"/></button></div>}
+  {kind==='pch'&&!!loads&&<button className="allDisks" onClick={()=>setLoads(0)}>{$t("结束并发模拟，显示全部链路")}</button>}
+  {edge?.control&&<div className="driveSwitch"><button role="switch" aria-checked={!edge.off} disabled={!!mode.allocation[kind]?.off} onClick={()=>switchDevice(kind)}>{$t(kind==='usb4'?def.usbController?def.usbController+' ':'USB4 ':'')}{$t("控制器")}<i className="switchDot"/></button></div>}
   {kind==='usb4'&&usb.map((mode,i)=>{
    const spec=def.usbLabels?.[i],label=spec?.short||'EC'+(i+1)
    if(edge?.off&&!spec?.independent)return null
    return <div className="usbChoice" key={i} data-port={def.usb[i]}>
-    <button title={spec?.locate||'定位到后置 Type-C'} onClick={()=>select(indexFor(def,def.usb[i]))}>{label}</button>
-    {['off','data','display'].map((v,j)=><button key={v} disabled={v==='display'&&!session.video} aria-pressed={mode===v} aria-label={label+[' 断开',' 数据',' 视频'][j]} onClick={()=>configureUSB(usb.map((old,k)=>k===i?v:old))}>{['断开','数据','视频'][j]}</button>)}
+    <button title={$t(spec?.locate||'定位到后置 Type-C')} onClick={()=>select(indexFor(def,def.usb[i]))}>{$t(label)}</button>
+    {['off','data','display'].map((v,j)=><button key={v} disabled={v==='display'&&!session.video} aria-pressed={mode===v} aria-label={$t(label+[' 断开',' 数据',' 视频'][j])} onClick={()=>configureUSB(usb.map((old,k)=>k===i?v:old))}>{$t(['断开','数据','视频'][j])}</button>)}
    </div>
   })}
-  {colors.length>0&&<div className="rcLegend">{colors.map(speed=><span key={speed} style={{color:palette[speed]}}><i/>{rates[speed]}</span>)}</div>}
+  {colors.length>0&&<div className="rcLegend">{colors.map(speed=><span key={speed} style={{color:palette[speed]}}><i/>{$t(rates[speed])}</span>)}</div>}
   {!!visibleGates.length&&<div className="passThrough">{visibleGates.map(g=>{
    const to=Object.entries(g.outputs).map(([k,n])=>edges[k].title+(edges[k].speed==='SATA'?' · SATA':g.width>1?' ×'+n:'')).join(' / ')
    const root=def.hubs.find(h=>h.key===g.root)?.label
-   return g.part?<button key={g.id} data-focus-mux={g.id} aria-pressed={!!mux} aria-label={mux?'返回完整走线':'定位 '+g.title} title={g.note} onClick={()=>inspect(g.id)}>
-    {mux?<ArrowRight className="backToTrace"/>:<ZoomIn/>}<span>{mux?'返回完整走线':g.title+(g.side==='back'?' · 背面':'')}</span>
-    <small>{root} → MUX → {to}</small>
-   </button>:<a key={g.id} title={g.note} target="_blank" rel="noreferrer" href={g.source}>经 {g.title} · 位置推定</a>
+   return g.part?<button key={g.id} data-focus-mux={g.id} aria-pressed={!!mux} aria-label={$t(mux?'返回完整走线':'定位 '+g.title)} title={$t(g.note)} onClick={()=>inspect(g.id)}>
+    {mux?<ArrowRight className="backToTrace"/>:<ZoomIn/>}<span>{$t(mux?'返回完整走线':g.title+(g.side==='back'?' · 背面':''))}</span>
+    <small>{$t(root)} → MUX → {$t(to)}</small>
+   </button>:<a key={g.id} title={$t(g.note)} target="_blank" rel="noreferrer" href={g.source}>{$t("经")} {$t(g.title)} {$t("· 位置推定")}</a>
   })}</div>}
   {!!allocations.length&&<div className="rcAllocation">
-   {allocations.map(g=><a key={g.id} href={g.source} target="_blank" rel="noreferrer" title={g.note}>
-    <BookOpen/>{g.title}<span>{g.lanes} / {g.width} Lane</span><ExternalLink/>
+   {allocations.map(g=><a key={g.id} href={g.source} target="_blank" rel="noreferrer" title={$t(g.note)}>
+    <BookOpen/>{$t(g.title)}<span>{$t(g.lanes)} / {$t(g.width)} Lane</span><ExternalLink/>
    </a>)}
-   <small>手册确认通道分配。切换芯片位置待核，板上仅示意端点间的连接。</small>
+   <small>{$t("手册确认通道分配。切换芯片位置待核，板上仅示意端点间的连接。")}</small>
   </div>}
-  <p className="rcInfo" aria-live="polite">{mux?mux.note:<>{(terminal||edge)?.inferred?'推定 · ':''}{isOverview?cpuOverview(session).note:inBank?bank.description:showBank&&terminal?.off?terminal.title+' 当前空置，可在上方恢复连接。':(plan.scoped&&terminal?.info)||info}{!knownChain&&edge?.mux?.direct>0?' 其中 ×'+edge.mux.direct+' 直连，另 ×'+edge.mux.sw+(hasPhysicalGate(edge.mux)?' 经 MUX。':' 可切换。'):''}</>}</p>
+  <p className="rcInfo" aria-live="polite">{$t(mux?mux.note:<>{$t((terminal||edge)?.inferred?'推定 · ':'')}{$t(isOverview?cpuOverview(session).note:inBank?bank.description:showBank&&terminal?.off?terminal.title+' 当前空置，可在上方恢复连接。':(plan.scoped&&terminal?.info)||info)}{$t(!knownChain&&edge?.mux?.direct>0?' 其中 ×'+edge.mux.direct+' 直连，另 ×'+edge.mux.sw+(hasPhysicalGate(edge.mux)?' 经 MUX。':' 可切换。'):'')}</>)}</p>
   {!mux&&(def.ioProof||def.traceLayout)&&<div className="rcLimits">
-   {logical&&<small>{def.ioProof?.diagram?.missing}</small>}
-   {positionUnknown&&plan.scoped&&terminal&&<small>虚框表示芯片与板上位置的对应待核。</small>}
-   {visibleGates.some(g=>g.verifiedBank)&&<small>切换阵列按实拍定位，逐条通道对应为示意。</small>}
+   {logical&&<small>{$t(def.ioProof?.diagram?.missing)}</small>}
+   {positionUnknown&&plan.scoped&&terminal&&<small>{$t("虚框表示芯片与板上位置的对应待核。")}</small>}
+   {visibleGates.some(g=>g.verifiedBank)&&<small>{$t("切换阵列按实拍定位，逐条通道对应为示意。")}</small>}
   </div>}
-  <small>{showBank?'逻辑连接示意 · 每线代表 1 条 PCIe 通道或 1 路 SATA。':ram?'按通道示意，未公开 PCB 内层布线':kind==='usb4'?'控制器上联按 PCIe 通道显示，端口按信号显示。':'逻辑走线示意 · PCIe 每线 1 条通道'}</small>
-  {showBank&&bank.source&&<div className="routeSources"><a href={bank.source[1]} target="_blank" rel="noreferrer"><BookOpen/>官方{bank.source[0]}<ExternalLink/></a></div>}
+  <small>{$t(showBank?'逻辑连接示意 · 每线代表 1 条 PCIe 通道或 1 路 SATA。':ram?'按通道示意，未公开 PCB 内层布线':kind==='usb4'?'控制器上联按 PCIe 通道显示，端口按信号显示。':'逻辑走线示意 · PCIe 每线 1 条通道')}</small>
+  {showBank&&bank.source&&<div className="routeSources"><a href={bank.source[1]} target="_blank" rel="noreferrer"><BookOpen/>{$t("官方")}{$t(bank.source[0])}<ExternalLink/></a></div>}
   <RouteSources {...{def,plan,mux}}/>
-  <div className="rcFoot"><MapButton onClick={open}/><button className="rcMacro" onClick={macro}><ZoomIn/>特写</button></div>
+  <div className="rcFoot"><MapButton onClick={open}/><button className="rcMacro" onClick={macro}><ZoomIn/>{$t("特写")}</button></div>
  </section>
 }
 
@@ -240,7 +241,7 @@ function network({def,edges}){
  return {hubs,rows,height:y-45}
 }
 function Wires({def,hubs,rows,height,active,highlighted,tandem}){
- return <svg className="networkWires" viewBox={'0 0 900 '+height} preserveAspectRatio="none" aria-label={hubs.length===1?'处理器直连链路':hubs.length===2?'处理器与芯片组链路':'处理器与级联芯片组链路'}>
+ return <svg className="networkWires" viewBox={'0 0 900 '+height} preserveAspectRatio="none" aria-label={$t(hubs.length===1?'处理器直连链路':hubs.length===2?'处理器与芯片组链路':'处理器与级联芯片组链路')}>
   {hubs.slice(1).map((h,i)=><g key={h.key} className={highlighted.has(h.key)?'netOn':''} data-trunk={i?'cascade':'uplink'} data-node={h.key} style={{color:palette[h.speed]}}>
    {Array.from({length:h.lanes||1},(_,j)=>{
     const offset=(j-((h.lanes||1)-1)/2)*5
@@ -258,13 +259,13 @@ function Wires({def,hubs,rows,height,active,highlighted,tandem}){
      return <path key={i} d={'M'+start+' '+y+' H'+end} data-line={r.lanes&&!r.off?i+1:undefined} data-sata={!r.off&&r.speed==='SATA'?i+1:undefined}/>
     })}
     {r.mux&&<g className="netMux" transform={'translate('+((start+end)/2)+' '+(r.cy+(tandem?r.mux.direct*step*.5:0))+')'} data-via={r.gate}>
-     <title>{r.mux.title+' · '+r.mux.note}</title>
+     <title>{$t(r.mux.title+' · '+r.mux.note)}</title>
      <rect x="-22" y={tandem&&r.mux.direct?-6:-9.5} width="44" height={tandem&&r.mux.direct?12:19} rx="3"/>
-     <text textAnchor="middle" y="3.5">{hasPhysicalGate(r.mux)?'MUX':'分配'}{r.lanes?' ×'+r.mux.sw:''}</text>
+     <text textAnchor="middle" y="3.5">{$t(hasPhysicalGate(r.mux)?'MUX':'分配')}{$t(r.lanes?' ×'+r.mux.sw:'')}</text>
     </g>}
     {r.logicalVia&&!r.mux&&!r.off&&<g className="netMux" transform={'translate('+((start+end)/2)+' '+r.cy+')'} data-logic={r.logicalVia}>
      <rect x="-21" y="-10" width="42" height="20" rx="3"/>
-     <text textAnchor="middle" y="3.5">{r.logicalVia}</text>
+     <text textAnchor="middle" y="3.5">{$t(r.logicalVia)}</text>
     </g>}
    </g>
   })}
@@ -272,15 +273,15 @@ function Wires({def,hubs,rows,height,active,highlighted,tandem}){
 }
 
 function DiagramSources({def}){
- if(def.references.length<=4)return def.references.map(([text,url])=><a key={text} href={url} target="_blank" rel="noreferrer">{text}</a>)
+ if(def.references.length<=4)return def.references.map(([text,url])=><a key={text} href={url} target="_blank" rel="noreferrer">{$t(text)}</a>)
  const source=def.ioProof
  return <>
-  {source?.manual&&<a target="_blank" href={source.manual} rel="noreferrer">官方框图 · {source.diagram?.source||'PDF'} ↗</a>}
+  {source?.manual&&<a target="_blank" href={source.manual} rel="noreferrer">{$t("官方框图 ·")} {$t(source.diagram?.source||'PDF')} ↗</a>}
   <details className="networkRefs" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}>
-   <summary>查阅资料</summary><div>
-    {def.references.map(([text,url])=><a key={text} href={url} target="_blank" rel="noreferrer">{text}</a>)}
-    {source&&<><a href={source.scan.url} target="_blank" rel="noreferrer">板背扫描 ↗</a>
-     {source.groups.map(g=><a key={g.key} href={g.macro.url} target="_blank" rel="noreferrer">{g.signal} 微距 ↗</a>)}</>}
+   <summary>{$t("查阅资料")}</summary><div>
+    {def.references.map(([text,url])=><a key={text} href={url} target="_blank" rel="noreferrer">{$t(text)}</a>)}
+    {source&&<><a href={source.scan.url} target="_blank" rel="noreferrer">{$t("板背扫描 ↗")}</a>
+     {source.groups.map(g=><a key={g.key} href={g.macro.url} target="_blank" rel="noreferrer">{$t(g.signal)} {$t("微距 ↗")}</a>)}</>}
    </div>
   </details>
  </>
@@ -329,20 +330,20 @@ export function Fabric(props){
   return ()=>el.removeEventListener('wheel',wheel)
  },[zoom])
  const pct=v=>v*100/height+'%'
- return <section className="fabric" role="dialog" aria-label="交互式 I/O 分配图">
+ return <section className="fabric" role="dialog" aria-label={$t("交互式 I/O 分配图")}>
   <div className="netTop">
-   <h2><Network/>全板 I/O</h2>
+   <h2><Network/>{$t("全板 I/O")}</h2>
    <Options session={session} update={update} controls={allControls.filter(c=>c.style!=='segments')}/>
-   <div className="netZoom"><button aria-label="缩小分配图" onClick={()=>adjust(-.25)} disabled={zoom<=1}><Minus/></button><button aria-label="重置分配图" onClick={reset}><Focus/></button><button aria-label="放大分配图" onClick={()=>adjust(.25)}><Plus/></button></div>
-   {selected>=0&&<button className="fabMacro" onClick={macro}><ZoomIn/>特写</button>}
-   <button aria-label={full?'退出分配图全屏':'分配图全屏'} onClick={()=>setFull(!full)}>{full?<Minimize/>:<Maximize/>}</button>
-   <button aria-label="关闭分配图" title="返回原视角 (Esc)" autoFocus onClick={close}><X/></button>
+   <div className="netZoom"><button aria-label={$t("缩小分配图")} onClick={()=>adjust(-.25)} disabled={zoom<=1}><Minus/></button><button aria-label={$t("重置分配图")} onClick={reset}><Focus/></button><button aria-label={$t("放大分配图")} onClick={()=>adjust(.25)}><Plus/></button></div>
+   {selected>=0&&<button className="fabMacro" onClick={macro}><ZoomIn/>{$t("特写")}</button>}
+   <button aria-label={$t(full?'退出分配图全屏':'分配图全屏')} onClick={()=>setFull(!full)}>{full?<Minimize/>:<Maximize/>}</button>
+   <button aria-label={$t("关闭分配图")} title={$t("返回原视角 (Esc)")} autoFocus onClick={close}><X/></button>
   </div>
   <div className="netLegend">
-   <span className="known">规格确认</span><span className="estimate">虚线为推定</span>
-   {bank&&<button className="netSlim" data-bank="slim" onClick={()=>focus('slim')} aria-pressed={!!group}>SlimSAS ×{bank.keys.length}<b>{bank.summary}</b></button>}
+   <span className="known">{$t("规格确认")}</span><span className="estimate">{$t("虚线为推定")}</span>
+   {bank&&<button className="netSlim" data-bank="slim" onClick={()=>focus('slim')} aria-pressed={!!group}>SlimSAS ×{bank.keys.length}<b>{$t(bank.summary)}</b></button>}
    <DiagramSources def={def}/>
-   {!!def.loads.length&&<button onClick={()=>setLoads(loads?0:(1<<def.loads.length)-1)}>{loads?'停止模拟':'模拟并发'}</button>}
+   {!!def.loads.length&&<button onClick={()=>setLoads(loads?0:(1<<def.loads.length)-1)}>{$t(loads?'停止模拟':'模拟并发')}</button>}
   </div>
   <div className="netBody">
    {allControls.some(c=>c.style==='segments')&&<div className="netAllocation"><Options session={session} update={update} controls={allControls.filter(c=>c.style==='segments')}/></div>}
@@ -354,21 +355,21 @@ export function Fabric(props){
      <Wires {...{def,hubs,rows,height,active,tandem,highlighted:routes}}/>
      {hubs.map(({key,label,x,w,y,h,parent},i)=><button key={key} data-hub={key} className={'netHub h'+i+(routes.has(key)?' active':'')} aria-pressed={key===active} onClick={()=>focus(key)}
        style={{top:pct(y),height:pct(h),...(tandem?{left:x/9+'%',width:w/9+'%'}:{})}}>
-       <b>{label}</b>
-       {!i?<><span>{bank?'扩展与存储':summary.cpu}</span>
-        <div className="countBar">{summary.bars.flatMap(([k,n])=>Array.from({length:n},(_,j)=><i key={k+j} title={title(k)||'空闲'} style={{background:edges[k]?.color||'#506070'}}/>))}</div>
-        <span>{summary.line}</span>
-        <small>{summary.caption}</small>{bank&&<span className="hubBank">SlimSAS ×{bank.keys.length}<small>{bank.summary}</small></span>}</>:<><span>{hubs.length===2?'平台控制器中枢':def.platform+' · '+(i===1?'上游':'下游')}</span><small>接 {i===1?'CPU':title(parent)}</small></>}
+       <b>{$t(label)}</b>
+       {!i?<><span>{$t(bank?'扩展与存储':summary.cpu)}</span>
+        <div className="countBar">{summary.bars.flatMap(([k,n])=>Array.from({length:n},(_,j)=><i key={k+j} title={$t(title(k)||'空闲')} style={{background:edges[k]?.color||'#506070'}}/>))}</div>
+        <span>{$t(summary.line)}</span>
+        <small>{$t(summary.caption)}</small>{bank&&<span className="hubBank">SlimSAS ×{bank.keys.length}<small>{$t(bank.summary)}</small></span>}</>:<><span>{$t(hubs.length===2?'平台控制器中枢':def.platform+' · '+(i===1?'上游':'下游'))}</span><small>{$t("接")} {$t(i===1?'CPU':title(parent))}</small></>}
      </button>)}
-     {hubs.slice(1).map((h,i)=><span key={h.key} style={tandem?{top:pct(i?h.y+h.h/2-44:h.y-36),height:pct(34),left:i?'50%':'44%'}:{top:pct(h.y-47),height:pct(46)}} className={'trunkLabel'+(tandem&&i?' across':'')}>{h.sub}</span>)}
+     {hubs.slice(1).map((h,i)=><span key={h.key} style={tandem?{top:pct(i?h.y+h.h/2-44:h.y-36),height:pct(34),left:i?'50%':'44%'}:{top:pct(h.y-47),height:pct(46)}} className={'trunkLabel'+(tandem&&i?' across':'')}>{$t(h.sub)}</span>)}
      {rows.map(r=>{
       const bit=def.loads.indexOf(r.key),reading=picked.includes(r.key)
       const sw=r.switch||r.control||!!loads&&bit>=0
       const locked=r.switch?!reachable(def,values,r.switch.key,r.switch.on):!!mode.allocation[r.key]?.off
       const hasChildren=Object.values(edges).some(c=>c.parent===r.key)
       return <div key={r.key} data-node={r.key} className={'netEnd '+(r.side?'right':'left')+(r.off?' idle':'')+(routes.has(r.key)?' picked':'')} style={{top:pct(r.cy-(tandem?14:15)),height:pct(tandem?28:30),'--wire':r.color,...(tandem?{width:(r.side?900-r.end:r.end)/9+'%'}:{})}}>
-       <button className="netChoose" aria-pressed={chain.includes(r.key)||!!group&&bank.keys.includes(r.key)} onClick={()=>focus(r.key)} title={[r.title,r.sub,r.detail].filter(Boolean).join(' · ')}><b>{r.title}{hasChildren&&<i className="netFanout" aria-hidden="true"> ›</i>}</b><span>{r.sub}</span></button>
-       {sw&&<button className="netFlip" role="switch" disabled={locked} aria-label={r.switch?.label||(r.control?'启用 ':'并发读取 ')+r.title} aria-checked={r.switch?!!r.lanes:r.control?!r.off:reading}
+       <button className="netChoose" aria-pressed={chain.includes(r.key)||!!group&&bank.keys.includes(r.key)} onClick={()=>focus(r.key)} title={$t([r.title,r.sub,r.detail].filter(Boolean).join(' · '))}><b>{$t(r.title)}{hasChildren&&<i className="netFanout" aria-hidden="true"> ›</i>}</b><span>{$t(r.sub)}</span></button>
+       {sw&&<button className="netFlip" role="switch" disabled={locked} aria-label={$t(r.switch?.label||(r.control?'启用 ':'并发读取 ')+r.title)} aria-checked={r.switch?!!r.lanes:r.control?!r.off:reading}
         onClick={()=>{focus(r.key);if(r.switch)update(r.switch.key,r.lanes?r.switch.off:r.switch.on);else if(r.control)switchDevice(r.key);else setLoads(loads^(1<<bit))}}>
         <i className="switchDot"/></button>}
       </div>
@@ -377,14 +378,14 @@ export function Fabric(props){
    </div>
   </div>
   <div className="netFooter">
-   <div className="netReadout" aria-live="polite"><strong>{chainLabels(session,chain).join(' → ')}{group?' → SlimSAS · '+bank.summary:''}{node?.inferred?' · 推定':''}</strong>
-    <p>{info}{node?.logicalVia&&def.ioProof?.diagram?.missing&&' '+def.ioProof.diagram.missing}{node?.mux&&!hasPhysicalGate(node.mux)&&' 共享关系按手册标示，尚未确认切换芯片位置。'}</p>
-    {leaves.length>0&&<div className="subBranches">{leaves.map(r=><button data-leaf={r.key} key={r.key} aria-pressed={r.key===active} onClick={()=>focus(r.key)}>{r.title} · {r.sub}</button>)}</div>}
+   <div className="netReadout" aria-live="polite"><strong>{$t(chainLabels(session,chain).join(' → '))}{$t(group?' → SlimSAS · '+bank.summary:'')}{$t(node?.inferred?' · 推定':'')}</strong>
+    <p>{$t(info)}{$t(node?.logicalVia&&def.ioProof?.diagram?.missing&&' '+def.ioProof.diagram.missing)}{$t(node?.mux&&!hasPhysicalGate(node.mux)&&' 共享关系按手册标示，尚未确认切换芯片位置。')}</p>
+    {leaves.length>0&&<div className="subBranches">{leaves.map(r=><button data-leaf={r.key} key={r.key} aria-pressed={r.key===active} onClick={()=>focus(r.key)}>{$t(r.title)} · {$t(r.sub)}</button>)}</div>}
    </div>
    <div className="netActions">
-    {hasPhysicalGate(node?.mux)&&<button className="netMuxLook" onClick={()=>props.locate(indexFor(def,node.mux.part))}>看切换器</button>}
-    <button onClick={locate}>{active==='usb4'?(def.usbLabels?'配置端口':'配置双口'):node||group?'定位接口':'查看芯片'}<ArrowRight/></button>
-    {!!hasTrace&&active!=='bt'&&<button onClick={()=>props.follow(target,active)}><Layers/>在主板上追踪</button>}
+    {hasPhysicalGate(node?.mux)&&<button className="netMuxLook" onClick={()=>props.locate(indexFor(def,node.mux.part))}>{$t("看切换器")}</button>}
+    <button onClick={locate}>{$t(active==='usb4'?(def.usbLabels?'配置端口':'配置双口'):node||group?'定位接口':'查看芯片')}<ArrowRight/></button>
+    {!!hasTrace&&active!=='bt'&&<button onClick={()=>props.follow(target,active)}><Layers/>{$t("在主板上追踪")}</button>}
    </div>
   </div>
  </section>

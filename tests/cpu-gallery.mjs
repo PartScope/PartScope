@@ -9,7 +9,11 @@ const dir = process.env.PS_QA || 'storage/checks/processors'
 await mkdir(dir, { recursive: true })
 const { products } = await (await fetch(base + 'models/catalog.json')).json()
 const br = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--use-angle=d3d11'] })
-const page = await br.newPage({ viewport: { width: 1710, height: 1050 }, reducedMotion: 'reduce' })
+const page = await br.newPage({
+  locale: 'zh-CN',
+  viewport: { width: 1710, height: 1050 },
+  reducedMotion: 'reduce',
+})
 page.setDefaultTimeout(10000)
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))

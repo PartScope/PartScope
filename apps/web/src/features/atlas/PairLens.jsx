@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React,{useState,useEffect,useRef} from 'react'
 import {Grid2x2,Check,ArrowUpRight,ExternalLink,Link,ArrowLeftRight,ChevronRight,Search} from 'lucide-react'
 import {pairs,samples} from './silicon-index.js'
@@ -66,44 +67,44 @@ function PairPanel({pair,select,asset}){
  useEffect(()=>{base.current?.scrollTo(0,0);mark('')},[a,b])
  const item=p=>samples.find(x=>x.product===p&&!x.aux)
  const detail=(p,label,v)=>{
-  if(!v.value)return <em className="noReading">未核实</em>
+  if(!v.value)return <em className="noReading">{$t("未核实")}</em>
   const {index,value,color}=v
-  if(!Number.isInteger(index)||index<0)return <span>{value}</span>
-  return <button aria-label={p.name+' · '+label+' '+value} onClick={()=>open(p,index)}
+  if(!Number.isInteger(index)||index<0)return <span>{$t(value)}</span>
+  return <button aria-label={$t(p.name+' · '+label+' '+value)} onClick={()=>open(p,index)}
    data-side={p.id} data-to={index} onMouseEnter={()=>mark(color)} onFocus={()=>mark(color)} onBlur={()=>mark('')}>
-   <span>{value}</span><ArrowUpRight/></button>
+   <span>{$t(value)}</span><ArrowUpRight/></button>
  }
  return <section className="pairMain" data-left={a.id} data-right={b.id} ref={base}>
   <div className="pairIntro">
-   <div><span>{first.label}</span><h3>{first.value}</h3></div>
-   <p>{pairSummary(pair)}</p>
+   <div><span>{$t(first.label)}</span><h3>{$t(first.value)}</h3></div>
+   <p>{$t(pairSummary(pair))}</p>
   </div>
   <div className="boardPair">
    {[a,b].map(p=><section key={p.id} data-board-compare={p.id}>
-    <header><button onClick={()=>open(p,-1)} title={sampleName(p)}>
-     <small>{p.brand}　{p.form||p.generation}　 {p.variant||p.capacity}</small>
-     <b>{p.name}<ArrowUpRight/></b>
+    <header><button onClick={()=>open(p,-1)} title={$t(sampleName(p))}>
+     <small>{$t(p.brand)}　{$t(p.form||p.generation)}　 {$t(p.variant||p.capacity)}</small>
+     <b>{$t(p.name)}<ArrowUpRight/></b>
     </button></header>
-    {item(p)?<ChipDrawing item={item(p)} launch={open} asset={asset} highlight={highlight} onHighlight={mark}/>:<button type="button" className="pairPreview" onClick={()=>open(p,-1)} aria-label={p.name+' · 3D 特写'}><img src={p.cover} alt={p.name}/></button>}
+    {item(p)?<ChipDrawing item={item(p)} launch={open} asset={asset} highlight={highlight} onHighlight={mark}/>:<button type="button" className="pairPreview" onClick={()=>open(p,-1)} aria-label={$t(p.name+' · 3D 特写')}><img src={p.cover} alt={$t(p.name)}/></button>}
    </section>)}
   </div>
   <div className="pairTools">
    {item(a)&&item(b)?<div className="keyLayer">{[[a.module?'PMIC':'主控','ctl'],[mediaTitle(a),'media'],[a.module?'SPD / CKD':'缓存',a.module?'spd':'dram']].map(([label,role])=>
-     <span key={role} className={role} onMouseEnter={()=>mark(role)} onMouseLeave={()=>mark('')}>{label}</span>)}</div>:<span>按各型号已核实的规格对照</span>}
-   <button aria-pressed={diff} onClick={()=>changes(!diff)}><i>{diff&&<Check/>}</i>隐藏相同项</button>
+     <span key={role} className={role} onMouseEnter={()=>mark(role)} onMouseLeave={()=>mark('')}>{$t(label)}</span>)}</div>:<span>{$t("按各型号已核实的规格对照")}</span>}
+   <button aria-pressed={diff} onClick={()=>changes(!diff)}><i>{diff&&<Check/>}</i>{$t("隐藏相同项")}</button>
   </div>
   <div className="comparePoints">
    {list.filter(x=>!diff||x.diff||x.unknown).map(({label,l,r,diff,unknown})=><div className={'pairLine'+(unknown?' certainUnknown':diff?' changed':' same')} key={label} onMouseLeave={()=>mark('')}>
-    <div>{detail(a,label,l)}</div><small>{label}</small><div>{detail(b,label,r)}</div>
+    <div>{$t(detail(a,label,l))}</div><small>{$t(label)}</small><div>{$t(detail(b,label,r))}</div>
    </div>)}
   </div>
   <div className="pairFootnotes">
    {[a,b].map(p=><div key={p.id}>
-    <small>{p.sample}</small>
-    <a target="_blank" rel="noreferrer" href={p.evidence?.[0]?.[1]||p.url}>{p.evidence?.[0]?.[0]||p.brand}<ExternalLink/></a>
+    <small>{$t(p.sample)}</small>
+    <a target="_blank" rel="noreferrer" href={p.evidence?.[0]?.[1]||p.url}>{$t(p.evidence?.[0]?.[0]||p.brand)}<ExternalLink/></a>
    </div>)}
   </div>
-  <p className="pairFine">布局按各自的 PCB 缩放。未核实的项目不用于判断用料相同或不同。样品记录仅适用于所列版本。</p>
+  <p className="pairFine">{$t("布局按各自的 PCB 缩放。未核实的项目不用于判断用料相同或不同。样品记录仅适用于所列版本。")}</p>
  </section>
 }
 
@@ -125,35 +126,35 @@ export function PairLens({p,mate,select,asset,setModal}){
  return <>
   <div className="pairShell">
    <aside className="pairRail">
-    <div className="pairQuery"><Search/><input type="search" value={query} onChange={e=>filter(e.target.value)} aria-label="检索对照" placeholder="搜主控、颗粒或型号"/></div>
+    <div className="pairQuery"><Search/><input type="search" value={query} onChange={e=>filter(e.target.value)} aria-label={$t("检索对照")} placeholder={$t("搜主控、颗粒或型号")}/></div>
     <div className="pairItems" ref={rail}>
      {choices.map(([name,items])=><section key={name}>
-      <h3>{name}<small>{items.length} 组</small></h3>
+      <h3>{$t(name)}<small>{items.length} {$t("组")}</small></h3>
       {items.map(q=>{
        const [a,b]=otherName(q.a,q.b)
        return <a href={pairPath(q.a,q.b)} key={q.key} data-pair-link={q.key} aria-current={q.key===pair.key}>
-        <span>{groupName(q)}</span><strong>{a}</strong><em>{b}</em><ChevronRight/>
+        <span>{$t(groupName(q))}</span><strong>{$t(a)}</strong><em>{$t(b)}</em><ChevronRight/>
        </a>
       })}
      </section>)}
-     {!rows.length&&<button onClick={()=>filter('')}>无匹配项，清空搜索</button>}
+     {!rows.length&&<button onClick={()=>filter('')}>{$t("无匹配项，清空搜索")}</button>}
     </div>
    </aside>
-   <select className="pairChoice" aria-label="切换对照组" value={pair.key} onChange={e=>{
+   <select className="pairChoice" aria-label={$t("切换对照组")} value={pair.key} onChange={e=>{
     const q=pairs.find(a=>a.key===e.target.value)
     if(q)location.hash=pairPath(q.a,q.b)
    }}>
     {[4,3].map(t=><optgroup key={t} label={t===4?'固态硬盘':'内存'}>
-     {pairs.filter(e=>e.a.type===t).map(q=><option key={q.key} value={q.key}>{q.facts[0].label} · {otherName(q.a,q.b).join(' / ')}</option>)}
+     {pairs.filter(e=>e.a.type===t).map(q=><option key={q.key} value={q.key}>{$t(q.facts[0].label)} · {$t(otherName(q.a,q.b).join(' / '))}</option>)}
     </optgroup>)}
    </select>
    <PairPanel {...{pair,select,asset}}/>
   </div>
   <footer className="pairBar">
-   <button onClick={()=>setModal('atlas')}><Grid2x2/>用料图谱</button>
-   {copy&&copy!=='ok'?<input aria-label="对照链接" readOnly onFocus={e=>e.target.select()} value={copy}/>:<span>点击器件或参数，打开对应的 3D 特写</span>}
-   <a href={pairPath(pair.b,pair.a)}><ArrowLeftRight/>交换位置</a>
-   <button onClick={share}>{copy==='ok'?<Check/>:<Link/>}{copy==='ok'?'已复制':'分享对照'}</button>
+   <button onClick={()=>setModal('atlas')}><Grid2x2/>{$t("用料图谱")}</button>
+   {copy&&copy!=='ok'?<input aria-label={$t("对照链接")} readOnly onFocus={e=>e.target.select()} value={copy}/>:<span>{$t("点击器件或参数，打开对应的 3D 特写")}</span>}
+   <a href={pairPath(pair.b,pair.a)}><ArrowLeftRight/>{$t("交换位置")}</a>
+   <button onClick={share}>{copy==='ok'?<Check/>:<Link/>}{$t(copy==='ok'?'已复制':'分享对照')}</button>
   </footer>
  </>
 }

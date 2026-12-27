@@ -1,3 +1,4 @@
+import { $t, getLocale } from '@partscope/i18n'
 import React,{useEffect,useRef,useState} from 'react'
 import {Pin,Activity,ArrowLeft,ArrowRight,ArrowUpRight,Box,Boxes,Check,ChevronDown,ChevronRight,CircleAlert,ClipboardCheck,FileSearch,Focus,Image,Layers3,LibraryBig,LoaderCircle,MessagesSquare,MessageSquareText,Pause,Play,Radio,RotateCw,ScanLine,Search,Send,ShieldCheck,SlidersHorizontal,Square,Workflow,X} from 'lucide-react'
 import {SeatPicker} from './SeatPicker'
@@ -76,8 +77,8 @@ const queueFilter={
  blocked:['待补证或返修',q=>q.state==='blocked'||q.blockers?.length],
  published:['已上图鉴',q=>!!q.atlas],
 }
-const clock=t=>t?new Date(t).toLocaleTimeString('zh-CN',{hour12:false}):''
-function ErrorBar({error}){return error?<div role="alert" className="cw-error"><CircleAlert/>{error}</div>:null}
+const clock=t=>t?new Date(t).toLocaleTimeString(getLocale(),{hour12:false}):''
+function ErrorBar({error}){return error?<div role="alert" className="cw-error"><CircleAlert/>{$t(error)}</div>:null}
 function Stage({info,role,task,ticket,phases,jump,feedback}){
  const [opened,open]=useState(false)
  const toggle=useRef()
@@ -96,22 +97,22 @@ function Stage({info,role,task,ticket,phases,jump,feedback}){
  const desc=active?(display(task.activity)||info.work):problem?reason:task.state==='done'?m.inherited?'沿用已登记资料':m.parts?m.parts+' 个实体记录':info.work:wait
  const page=captions[role]
  return <>
-  {headings[role]&&<h4>{headings[role]}</h4>}
+  {headings[role]&&<h4>{$t(headings[role])}</h4>}
   <article className="cw-step" data-state={task.state} data-role={role}>
    <button type="button" ref={toggle} aria-expanded={opened} onClick={()=>open(!opened)}>
     <i>{active?<LoaderCircle className="cw-spin"/>:problem?<CircleAlert/>:task.state==='done'?<Check/>:null}</i>
-    <b>{info.label}</b><span title={desc}>{desc}</span>
-    <small>{active?task.calls+' 次操作':problem?'阻塞':task.state==='done'?m.inherited?'沿用':'完成':'待处理'}</small><ChevronDown/>
+    <b>{$t(info.label)}</b><span title={$t(desc)}>{$t(desc)}</span>
+    <small>{$t(active?task.calls+' 次操作':problem?'阻塞':task.state==='done'?m.inherited?'沿用':'完成':'待处理')}</small><ChevronDown/>
    </button>
    {opened&&<div className="cw-stepBody">
-    {task.thread&&<code>{ticket.model}　·　{task.thread}　·　第 {task.attempts} 轮</code>}
-    {task.message&&<p>{display(task.message)}</p>}
-    {task.issues?.map((v,i)=><p className="cw-issue" key={i}>{readable(v)}</p>)}
-    {m.limits?.map((v,i)=><p key={i}>{readable(v)}</p>)}
-    {task.lastError&&task.state!=='done'&&<p>{readable(task.lastError)}</p>}
-    {!task.message&&!task.issues?.length&&<p>{info.work}</p>}
-    {ticket.id&&page&&<a href={project(ticket.id,page)}>查看{viewLabels[page]}<ArrowUpRight/></a>}
-    {fourStep(ticket)&&!['cancelled','signed'].includes(ticket.state)&&<button type="button" className="wf-return" onClick={()=>feedback(role)}><MessageSquareText/>向这一步反馈</button>}
+    {task.thread&&<code>{$t(ticket.model)}　·　{$t(task.thread)}　{$t("·　第")} {$t(task.attempts)} {$t("轮")}</code>}
+    {task.message&&<p>{$t(display(task.message))}</p>}
+    {task.issues?.map((v,i)=><p className="cw-issue" key={i}>{$t(readable(v))}</p>)}
+    {m.limits?.map((v,i)=><p key={i}>{$t(readable(v))}</p>)}
+    {task.lastError&&task.state!=='done'&&<p>{$t(readable(task.lastError))}</p>}
+    {!task.message&&!task.issues?.length&&<p>{$t(info.work)}</p>}
+    {ticket.id&&page&&<a href={project(ticket.id,page)}>{$t("查看")}{$t(viewLabels[page])}<ArrowUpRight/></a>}
+    {fourStep(ticket)&&!['cancelled','signed'].includes(ticket.state)&&<button type="button" className="wf-return" onClick={()=>feedback(role)}><MessageSquareText/>{$t("向这一步反馈")}</button>}
    </div>}
   </article>
  </>
@@ -119,12 +120,12 @@ function Stage({info,role,task,ticket,phases,jump,feedback}){
 function Reference({p}){
  if(!p.donor)return null
  const data=p.donor.evidence
- return <details className="cc-reference"><summary><Layers3/>授权参照 · 银色裸板<span>{data?.registrations||0} / 2 已配准</span></summary>
-  <p>{p.donor.scope}</p>
+ return <details className="cc-reference"><summary><Layers3/>{$t("授权参照 · 银色裸板")}<span>{$t(data?.registrations||0)} {$t("/ 2 已配准")}</span></summary>
+  <p>{$t(p.donor.scope)}</p>
   {data?.available?.map(s=><div key={s.id}>
    <a className="cc-refimg" href={'/api/crew/'+p.key+'/donor-image?source='+s.id+'&hash='+s.hash} target="_blank" rel="noreferrer">
     <img src={'/api/crew/'+p.key+'/donor-image?source='+s.id+'&hash='+s.hash} alt={s.sku} loading="lazy"/>
-   </a><div><strong>{s.role==='layout'?'8200 · 拆盖布局':'8000 · 板边轮廓'}</strong><small>{s.width} × {s.height}{s.transform&&' · 已校准'}</small><a href={s.page.url} target="_blank" rel="noreferrer">评测原文<ArrowUpRight/></a></div>
+   </a><div><strong>{$t(s.role==='layout'?'8200 · 拆盖布局':'8000 · 板边轮廓')}</strong><small>{$t(s.width)} × {$t(s.height)}{$t(s.transform&&' · 已校准')}</small><a href={s.page.url} target="_blank" rel="noreferrer">{$t("评测原文")}<ArrowUpRight/></a></div>
   </div>)}
  </details>
 }
@@ -154,18 +155,18 @@ function Detail({ticket:p,phases,action,busy,usage,refresh}){
  const fold=hasPreview(p)&&four&&tasks.some(t=>t.state==='blocked')
  const inspect=role=>{setJump({role});show(true)}
  return <div className="cc-desk" data-open={side} data-flow={four?'4':'legacy'}>
-  <section className="cc-room" aria-label="与 Agent 对话">
+  <section className="cc-room" aria-label={$t("与 Agent 对话")}>
    <header className="cc-head">
-    <div className="cc-name"><h2 title={p.name}>{p.seat&&<span className="cc-slot" title="跨工序固定">{p.seat.slot} 号工位</span>}{p.name}</h2>
-     <div className="cw-line"><small data-status={p.state}><i/>{work||(p.state==='running'?'等工位':status[p.state])}</small><span>{p.model}</span>{p.rev>0&&<span>r{p.rev}</span>}</div>
+    <div className="cc-name"><h2 title={$t(p.name)}>{p.seat&&<span className="cc-slot" title={$t("跨工序固定")}>{$t(p.seat.slot)} {$t("号工位")}</span>}{$t(p.name)}</h2>
+     <div className="cw-line"><small data-status={p.state}><i/>{$t(work||(p.state==='running'?'等工位':status[p.state]))}</small><span>{$t(p.model)}</span>{p.rev>0&&<span>r{$t(p.rev)}</span>}</div>
     </div>
     <div className="cw-actions">
-     {p.id&&<a href={project(p.id,'bom')} title="打开工坊的零件标注" className="cc-wide"><ScanLine/>零件标注</a>}
-     {!single&&p.atlas&&<a href={'#'+p.id} title={'已收录图鉴 r'+p.atlas.revision+'，独立计量状态见工序'}><ArrowUpRight/>看图鉴</a>}
+     {p.id&&<a href={project(p.id,'bom')} title={$t("打开工坊的零件标注")} className="cc-wide"><ScanLine/>{$t("零件标注")}</a>}
+     {!single&&p.atlas&&<a href={'#'+p.id} title={$t('已收录图鉴 r'+p.atlas.revision+'，独立计量状态见工序')}><ArrowUpRight/>{$t("看图鉴")}</a>}
      {!hasPreview(p)&&<StageButton {...{p,action,busy}}/>}
-     {live&&<a className="cw-primary" href={live} aria-label="实时预览"><Radio/><span>实时预览</span></a>}
-     {p.state==='review'&&<a href={project(p.id,'review')} className="wf-inspect" aria-label="验收对照" title="验收对照"><ShieldCheck/><span>验收对照</span></a>}
-     <button type="button" onClick={()=>{setJump(null);show(!side)}} aria-expanded={side} title="工序、进度与执行记录" className="cc-show"><SlidersHorizontal/>工序{four&&<span>{done}/4</span>}</button>
+     {live&&<a className="cw-primary" href={live} aria-label={$t("实时预览")}><Radio/><span>{$t("实时预览")}</span></a>}
+     {p.state==='review'&&<a href={project(p.id,'review')} className="wf-inspect" aria-label={$t("验收对照")} title={$t("验收对照")}><ShieldCheck/><span>{$t("验收对照")}</span></a>}
+     <button type="button" onClick={()=>{setJump(null);show(!side)}} aria-expanded={side} title={$t("工序、进度与执行记录")} className="cc-show"><SlidersHorizontal/>{$t("工序")}{four&&<span>{$t(done)}/4</span>}</button>
     </div>
    </header>
    {four&&<Steps p={p} phases={phases} jump={inspect}/>}
@@ -174,37 +175,37 @@ function Detail({ticket:p,phases,action,busy,usage,refresh}){
    {!four&&<Inspection key={p.key} {...{p,phases,live,project}}/>}
    {!four&&<AssemblyEvidence key={'assembly-'+p.key} {...{p,live,project}}/>}
    <Chat p={p} replyTo={replyTo} phases={phases} busy={busy} action={action} live={live} refresh={refresh}
-    notice={<>{repair&&fold?<details className="wf-repair" onToggle={e=>{if(e.currentTarget.open)e.currentTarget.scrollIntoView({block:'nearest'})}}>
-     <summary><ChevronRight/><b>补充线索或重试</b><span>{tasks.filter(t=>t.state==='blocked').map(t=>phases[t.role]?.label).filter(Boolean).join('、')}</span></summary>
-     {repair}</details>:repair}
+    notice={<>{$t(repair&&fold?<details className="wf-repair" onToggle={e=>{if(e.currentTarget.open)e.currentTarget.scrollIntoView({block:'nearest'})}}>
+     <summary><ChevronRight/><b>{$t("补充线索或重试")}</b><span>{$t(tasks.filter(t=>t.state==='blocked').map(t=>phases[t.role]?.label).filter(Boolean).join('、'))}</span></summary>
+     {$t(repair)}</details>:repair)}
     {!four&&p.donor&&<Reference p={p}/>}</>}
     activity={<div className="cc-current" data-state={p.state}>
      {running.length>0?<LoaderCircle className="cw-spin"/>:open?<CircleAlert/>:<Activity/>}
-     <span title={notice}>{open&&!four&&p.donor?reasonFor(p,phases,usage):notice}</span>
-     {active?<button type="button" disabled={busy} onClick={()=>action('pause')} title="暂停当前工单"><Pause/>暂停</button>:open?<button disabled={busy} onClick={()=>action('resume')}><Play/>{p.state==='blocked'?'重验':'继续'}</button>:null}
+     <span title={$t(notice)}>{$t(open&&!four&&p.donor?reasonFor(p,phases,usage):notice)}</span>
+     {active?<button type="button" disabled={busy} onClick={()=>action('pause')} title={$t("暂停当前工单")}><Pause/>{$t("暂停")}</button>:open?<button disabled={busy} onClick={()=>action('resume')}><Play/>{$t(p.state==='blocked'?'重验':'继续')}</button>:null}
     </div>}
    />
   </section>
-  {side&&<><button className="cc-shade" aria-label="收起工序抽屉" onClick={()=>show(false)}/>
-  <aside className="cc-side" aria-label="制作工序">
-   <header><h3>工单详情</h3><button type="button" onClick={()=>show(false)} aria-label="收起工序"><X/></button></header>
+  {side&&<><button className="cc-shade" aria-label={$t("收起工序抽屉")} onClick={()=>show(false)}/>
+  <aside className="cc-side" aria-label={$t("制作工序")}>
+   <header><h3>{$t("工单详情")}</h3><button type="button" onClick={()=>show(false)} aria-label={$t("收起工序")}><X/></button></header>
    <div className="cc-information">
     <div className="cw-actions">
-     {p.id&&<><a href={project(p.id,'sources')}><FileSearch/>证据库</a><a href={project(p.id,'bom')}><ScanLine/>零件标注</a>
-      <a href={project(p.id,'model')}><Box/>模型</a></>}
-     {p.state==='review'&&<a href={project(p.id,'release')}><ShieldCheck/>签核</a>}
-     {active?<button disabled={busy} onClick={()=>action('pause')}><Pause/>暂停</button>:open&&<button disabled={busy} onClick={()=>action('resume')}><Play/>{p.state==='blocked'?'重验整单':'继续制作'}</button>}
-     {p.state==='paused'&&<button disabled={busy} onClick={()=>armed?action('cancel'):arm(true)}><Square/>{armed?'确认取消':'取消任务'}</button>}
+     {p.id&&<><a href={project(p.id,'sources')}><FileSearch/>{$t("证据库")}</a><a href={project(p.id,'bom')}><ScanLine/>{$t("零件标注")}</a>
+      <a href={project(p.id,'model')}><Box/>{$t("模型")}</a></>}
+     {p.state==='review'&&<a href={project(p.id,'release')}><ShieldCheck/>{$t("签核")}</a>}
+     {active?<button disabled={busy} onClick={()=>action('pause')}><Pause/>{$t("暂停")}</button>:open&&<button disabled={busy} onClick={()=>action('resume')}><Play/>{$t(p.state==='blocked'?'重验整单':'继续制作')}</button>}
+     {p.state==='paused'&&<button disabled={busy} onClick={()=>armed?action('cancel'):arm(true)}><Square/>{$t(armed?'确认取消':'取消任务')}</button>}
     </div>
     <StageHistory p={p}/>
     <div className="cw-steps">{(!open||holdGold)&&<Repair ticket={p} phases={phases} readable={readable} project={project} action={action} busy={busy} feedback={feedback}/>}
      {[...special,...standard].filter(t=>phases[t.role]).map(t=><Stage key={t.role} phases={phases} task={t} role={t.role} info={phases[t.role]} ticket={p} jump={jump} feedback={feedback}/>)}
     </div>
-    <details className="cc-records"><summary>执行记录 · {p.workers??running.length} 个线程运行中</summary>
-     {log.map(e=><div key={e.seq}><time>{clock(e.at)}</time>{readable(e.note)}</div>)}
+    <details className="cc-records"><summary>{$t("执行记录 ·")} {$t(p.workers??running.length)} {$t("个线程运行中")}</summary>
+     {log.map(e=><div key={e.seq}><time>{$t(clock(e.at))}</time>{$t(readable(e.note))}</div>)}
     </details>
-    <details className="cc-records"><summary>运行与用量</summary>
-     <p>{p.model} · ChatGPT 登录<br/>工位已启动 {tasks.reduce((x,t)=>x+t.attempts,0)} 轮，累计输出 {(p.usage.output||0).toLocaleString()} tokens。对话、输入及缓存另计，实际额度以 Codex 为准。</p>
+    <details className="cc-records"><summary>{$t("运行与用量")}</summary>
+     <p>{$t(p.model)} {$t("· ChatGPT 登录")}<br/>{$t("工位已启动")} {$t(tasks.reduce((x,t)=>x+t.attempts,0))} {$t("轮，累计输出")} {(p.usage.output||0).toLocaleString()} {$t("tokens。对话、输入及缓存另计，实际额度以 Codex 为准。")}</p>
     </details>
    </div>
   </aside></>}
@@ -269,42 +270,42 @@ export default function Crew({selected,notifyProjects,back}){
  const used=rows.reduce((v,r)=>v+(r.workers??r.running.length),0)
  const usage={count:used,max:catalog?.capacity,fixed:catalog?.seatCapacity}
  if(!catalog)return <div className="fatal">
-  {loadIssue?<><CircleAlert/><h2>建模队列加载失败</h2><p role="alert">{loadIssue}</p><Button kind="primary" icon={RotateCw} onClick={retry}>重新加载</Button></>:<Spinner>正在读取建模队列</Spinner>}
-  <Button kind="plain" icon={ArrowLeft} onClick={back}>项目目录</Button>
+  {loadIssue?<><CircleAlert/><h2>{$t("建模队列加载失败")}</h2><p role="alert">{$t(loadIssue)}</p><Button kind="primary" icon={RotateCw} onClick={retry}>{$t("重新加载")}</Button></>:<Spinner>{$t("正在读取建模队列")}</Spinner>}
+  <Button kind="plain" icon={ArrowLeft} onClick={back}>{$t("项目目录")}</Button>
  </div>
  if(catalog.skillOnly&&catalog.team)return <SkillDesk team={catalog.team} back={back} error={loadIssue||err} retry={retry} selected={selected} link={crewLink} project={project} single={single}/>
  return <div className="crew cc-layout" data-nav={nav} data-new={draft||!rows.length}>
   <header className="cw-top">
-   <button className="cc-navButton" aria-label="打开工单列表" onClick={()=>toggle(!nav)}><Workflow/>工单</button>
-   <button type="button" className="cw-back" onClick={back}><ArrowLeft/>项目目录</button>
-   <div className="cw-main"><h1>自动建模</h1><button className="cc-new" onClick={()=>{newItem(!draft);requestAnimationFrame(()=>input.current?.focus())}}>{draft?<X/>:<Boxes/>}{draft?'取消':'新建'}</button>
+   <button className="cc-navButton" aria-label={$t("打开工单列表")} onClick={()=>toggle(!nav)}><Workflow/>{$t("工单")}</button>
+   <button type="button" className="cw-back" onClick={back}><ArrowLeft/>{$t("项目目录")}</button>
+   <div className="cw-main"><h1>{$t("自动建模")}</h1><button className="cc-new" onClick={()=>{newItem(!draft);requestAnimationFrame(()=>input.current?.focus())}}>{draft?<X/>:<Boxes/>}{$t(draft?'取消':'新建')}</button>
     <form onSubmit={e=>{e.preventDefault();if(query.trim())send('',{query:query.trim()})}}>
-     <Search/><input type="text" name="product" aria-label="产品名称" ref={input} minLength={2} maxLength={210} value={query} onChange={e=>edit(e.target.value)} placeholder="输入产品名，如 ROG CROSSHAIR X870E EDITION 20" autoComplete="off"/>
-     <button className="cw-primary" disabled={busy||query.trim().length<2}>开始制作<ArrowRight/></button>
+     <Search/><input type="text" name="product" aria-label={$t("产品名称")} ref={input} minLength={2} maxLength={210} value={query} onChange={e=>edit(e.target.value)} placeholder={$t("输入产品名，如 ROG CROSSHAIR X870E EDITION 20")} autoComplete="off"/>
+     <button className="cw-primary" disabled={busy||query.trim().length<2}>{$t("开始制作")}<ArrowRight/></button>
     </form>
    </div>
-   <div className="cw-meter"><SeatPicker {...{catalog,rows,used}} refresh={()=>update(n=>n+1)}/><small>使用当前 ChatGPT 额度，交付前由你签核</small></div>
+   <div className="cw-meter"><SeatPicker {...{catalog,rows,used}} refresh={()=>update(n=>n+1)}/><small>{$t("使用当前 ChatGPT 额度，交付前由你签核")}</small></div>
   </header>
   <ErrorBar error={loadIssue||err}/>
   <div className="cw-grid">
-   {nav&&<button className="cc-navShade" aria-label="关闭工单列表" onClick={()=>toggle(false)}/>} 
-   <nav className="cw-list" aria-label="建模工单">
-    <h3><MessagesSquare/>工单对话 <SeatPicker {...{catalog,rows,used}} compact refresh={()=>update(n=>n+1)}/><span>{subset.length===rows.length?rows.length:subset.length+' / '+rows.length}</span></h3>
+   {nav&&<button className="cc-navShade" aria-label={$t("关闭工单列表")} onClick={()=>toggle(false)}/>}
+   <nav className="cw-list" aria-label={$t("建模工单")}>
+    <h3><MessagesSquare/>{$t("工单对话")} <SeatPicker {...{catalog,rows,used}} compact refresh={()=>update(n=>n+1)}/><span>{subset.length===rows.length?rows.length:subset.length+' / '+rows.length}</span></h3>
     <div className="cc-find">
-     <label><Search/><input type="search" aria-label="查找工单" value={term} onChange={e=>find(e.target.value)} placeholder="查找型号或编号"/></label>
-     <select aria-label="筛选建模工单" value={filter} onChange={e=>filterBy(e.target.value)}>{Object.entries(queueFilter).map(([k,[label,match]])=><option key={k} value={k}>{label} · {rows.filter(match).length}</option>)}</select>
+     <label><Search/><input type="search" aria-label={$t("查找工单")} value={term} onChange={e=>find(e.target.value)} placeholder={$t("查找型号或编号")}/></label>
+     <select aria-label={$t("筛选建模工单")} value={filter} onChange={e=>filterBy(e.target.value)}>{Object.entries(queueFilter).map(([k,[label,match]])=><option key={k} value={k}>{$t(label)} · {rows.filter(match).length}</option>)}</select>
     </div>
-    {!!rows.length&&!subset.length&&<button className="cc-clear" onClick={()=>{find('');filterBy('all')}}>没有匹配的工单，清除筛选</button>}
+    {!!rows.length&&!subset.length&&<button className="cc-clear" onClick={()=>{find('');filterBy('all')}}>{$t("没有匹配的工单，清除筛选")}</button>}
     {subset.map(row=><a onClick={()=>toggle(false)} href={crewLink(row.key)} key={row.key} aria-current={row.key===(selected||ticket?.key)?'page':undefined}>
-     <b>{row.reserved?<span className="cc-slot" title={row.pending?'待交接':'已指定，补证期间保留工位'} aria-label={'已指定 '+row.reserved+' 号工位'}>{String(row.reserved).padStart(2,'0')}<Pin size={10} strokeWidth={2}/></span>:row.seat&&!row.draining&&<span className="cc-slot" title={'自 '+clock(row.seat.since)+' 保留此工位'} aria-label={row.seat.slot+' 号工位'}>{String(row.seat.slot).padStart(2,'0')}</span>}{row.name}</b>
-     <div className="cw-line"><small data-status={row.state}><i/>{['running','queued'].includes(row.state)&&!row.running.length?(row.pending?'等交接':row.seat?'保留中':'待补位'):status[row.state]}</small>{queueProgress(row)&&<span>{queueProgress(row)}</span>}{tier(row)?<span className="cc-available" title={row.delivery.scope}>{tier(row)} · {needsReview(row)?'待复检':'可预览'}</span>:row.atlas?<span className="cc-available" title={'照片重建 r'+row.atlas.revision}>已上图鉴</span>:row.delivery&&<span className="cc-available">{row.delivery.hash?'有阶段模型':'已存资料'}</span>}</div>
-     {row.standard?.open&&row.state==='review'?<small className="wf-missing" title={row.standard.priority.join('、')}>结构待核 {row.standard.open} 项 · {row.standard.priority.slice(0,2).join('、')}</small>:<small title={reasonFor(row,catalog.phases,usage)}>{reasonFor(row,catalog.phases,usage)}</small>}
+     <b>{row.reserved?<span className="cc-slot" title={$t(row.pending?'待交接':'已指定，补证期间保留工位')} aria-label={$t('已指定 '+row.reserved+' 号工位')}>{$t(String(row.reserved).padStart(2,'0'))}<Pin size={10} strokeWidth={2}/></span>:row.seat&&!row.draining&&<span className="cc-slot" title={$t('自 '+clock(row.seat.since)+' 保留此工位')} aria-label={$t(row.seat.slot+' 号工位')}>{$t(String(row.seat.slot).padStart(2,'0'))}</span>}{$t(row.name)}</b>
+     <div className="cw-line"><small data-status={row.state}><i/>{$t(['running','queued'].includes(row.state)&&!row.running.length?(row.pending?'等交接':row.seat?'保留中':'待补位'):status[row.state])}</small>{queueProgress(row)&&<span>{$t(queueProgress(row))}</span>}{tier(row)?<span className="cc-available" title={$t(row.delivery.scope)}>{$t(tier(row))} · {$t(needsReview(row)?'待复检':'可预览')}</span>:row.atlas?<span className="cc-available" title={$t('照片重建 r'+row.atlas.revision)}>{$t("已上图鉴")}</span>:row.delivery&&<span className="cc-available">{$t(row.delivery.hash?'有阶段模型':'已存资料')}</span>}</div>
+     {row.standard?.open&&row.state==='review'?<small className="wf-missing" title={$t(row.standard.priority.join('、'))}>{$t("结构待核")} {$t(row.standard.open)} {$t("项 ·")} {$t(row.standard.priority.slice(0,2).join('、'))}</small>:<small title={$t(reasonFor(row,catalog.phases,usage))}>{$t(reasonFor(row,catalog.phases,usage))}</small>}
     </a>)}
-    {!rows.length&&<p>输入名称后，工单会出现在这里。</p>}
+    {!rows.length&&<p>{$t("输入名称后，工单会出现在这里。")}</p>}
    </nav>
    {ticket&&(!selected||ticket.key===selected)?<Detail refresh={()=>update(n=>n+1)} key={ticket.key} usage={usage} ticket={ticket} phases={catalog.phases} action={send} busy={busy}/>:<div className="cw-empty">
-    <Boxes/><h2>{catalog&&!rows.length?'从一个产品名开始':'正在读取工单'}</h2>
-    {catalog&&!rows.length&&<><p>工坊会采集资料和尺寸，配准照片、标注零件，用公共件建模，再复核交付。你可以随时查看预览，或把补充资料发给相应工位。</p><button className="cw-primary" onClick={()=>input.current.focus()}>输入产品名称</button></>}
+    <Boxes/><h2>{$t(catalog&&!rows.length?'从一个产品名开始':'正在读取工单')}</h2>
+    {catalog&&!rows.length&&<><p>{$t("工坊会采集资料和尺寸，配准照片、标注零件，用公共件建模，再复核交付。你可以随时查看预览，或把补充资料发给相应工位。")}</p><button className="cw-primary" onClick={()=>input.current.focus()}>{$t("输入产品名称")}</button></>}
    </div>}
   </div>
  </div>

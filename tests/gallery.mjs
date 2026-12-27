@@ -6,7 +6,11 @@ const target = process.env.PS_QA || 'storage/checks/gallery'
 mkdirSync(target, { recursive: true })
 const { products } = await (await fetch(base + 'models/catalog.json')).json()
 const br = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--use-angle=d3d11'] })
-const page = await br.newPage({ viewport: { width: 1430, height: 880 }, reducedMotion: 'reduce' })
+const page = await br.newPage({
+  locale: 'zh-CN',
+  viewport: { width: 1430, height: 880 },
+  reducedMotion: 'reduce',
+})
 const results = [],
   errors = []
 let id = ''

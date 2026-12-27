@@ -13,6 +13,7 @@ try {
   for (const id of ids.length ? ids : ['waterforce']) {
     const target = path.join(out, tag + '-' + id)
     const page = await browser.newPage({
+      locale: 'zh-CN',
       viewport: { width: 1512, height: 940 },
       reducedMotion: 'reduce',
       serviceWorkers: 'block',

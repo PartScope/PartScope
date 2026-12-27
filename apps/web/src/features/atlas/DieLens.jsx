@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ChevronRight,ChevronLeft,ExternalLink,Focus,Maximize,Minus,Plus,Scan,Layers,Eye,EyeOff} from 'lucide-react'
 import {chipName} from '@partscope/renderer/microscopy'
@@ -22,16 +23,16 @@ export default function DieLens({p,dieId,close,onDie}){
   return()=>{ctl.abort();el.close()}
  },[p,attempt])
  const die=record?.microscopy.find(d=>d.id===dieId)
- return <dialog className="dieScope" ref={dialog} onCancel={e=>{e.preventDefault();close()}} aria-label="芯片结构观察">
-  <header><button className="returnLens" onClick={close}><ArrowLeft size={17}/><span>返回模型</span></button>
-   <span>{p.name}</span><ChevronRight size={14}/>
-   {onDie&&record?.microscopy.length>1?<select className="lensChoose" value={dieId} aria-label="选择芯片" onChange={e=>onDie(e.target.value)}>
-    {record.microscopy.map((d,i)=><option key={d.id} value={d.id}>{String(i+1).padStart(2,'0')}　{chipName(p,d)}</option>)}
-   </select>:<strong>{die?.name||'显微图'}</strong>}
-   <small>PartScope　/　芯片结构</small>
+ return <dialog className="dieScope" ref={dialog} onCancel={e=>{e.preventDefault();close()}} aria-label={$t("芯片结构观察")}>
+  <header><button className="returnLens" onClick={close}><ArrowLeft size={17}/><span>{$t("返回模型")}</span></button>
+   <span>{$t(p.name)}</span><ChevronRight size={14}/>
+   {onDie&&record?.microscopy.length>1?<select className="lensChoose" value={dieId} aria-label={$t("选择芯片")} onChange={e=>onDie(e.target.value)}>
+    {record.microscopy.map((d,i)=><option key={d.id} value={d.id}>{$t(String(i+1).padStart(2,'0'))}　{$t(chipName(p,d))}</option>)}
+   </select>:<strong>{$t(die?.name||'显微图')}</strong>}
+   <small>{$t("PartScope　/　芯片结构")}</small>
   </header>
-  {problem||record&&!die?.layers?.length?<p role="alert">{problem||'本版没有对应芯片的显微图。'} <button onClick={()=>retry(attempt+1)}>重新加载</button></p>
-   :!record?<p role="status">正在读取原始图像和分区…</p>:<Optics key={dieId} {...{die,record}}/>}
+  {problem||record&&!die?.layers?.length?<p role="alert">{$t(problem||'本版没有对应芯片的显微图。')} <button onClick={()=>retry(attempt+1)}>{$t("重新加载")}</button></p>
+   :!record?<p role="status">{$t("正在读取原始图像和分区…")}</p>:<Optics key={dieId} {...{die,record}}/>}
  </dialog>
 }
 function DetailWindow({source,box,zoom}){
@@ -134,12 +135,12 @@ function Optics({die,record}){
  }
  return <div className="optics" onKeyDown={keys}>
   <div className="microCanvas">
-   <div className="microLayers" role="group" aria-label="图像层次"><Layers size={16}/>{die.layers.map((v,i)=><button key={v.id} aria-pressed={i===layer} onClick={()=>switchLayer(i)}>{v.name}</button>)}</div>
+   <div className="microLayers" role="group" aria-label={$t("图像层次")}><Layers size={16}/>{die.layers.map((v,i)=><button key={v.id} aria-pressed={i===layer} onClick={()=>switchLayer(i)}>{$t(v.name)}</button>)}</div>
    <div className="opticalPlate">
     <svg ref={svg} tabIndex="0" viewBox={box.join(' ')} width="100%" height="100%" preserveAspectRatio="xMidYMid meet"
      onPointerDown={begin} onPointerMove={pan} onPointerUp={end} onPointerCancel={()=>{drag.current=null}} onLostPointerCapture={()=>{drag.current=null}}
      onDoubleClick={()=>z>1?move(initial):zoomTo(index)}
-     role="img" aria-label={die.name+' '+view.name+'。使用左右方向键切换分区，加减缩放。'}>
+     role="img" aria-label={$t(die.name+' '+view.name+'。使用左右方向键切换分区，加减缩放。')}>
      <defs><clipPath id="dieCrop"><rect x={x} y={y} width={w} height={h}/></clipPath></defs>
      <g clipPath="url(#dieCrop)">
       {source.image&&<image href={source.image} key={source.image+'-'+layer+'-'+attempt} x="0" y="0" width={source.width} height={source.height} preserveAspectRatio="none"
@@ -147,37 +148,37 @@ function Optics({die,record}){
       {source.detail&&<DetailWindow source={source} box={box} zoom={z}/>}
       {shown&&regions.map((v,i)=><polygon key={v.id} data-point={i} className={(index===i?'selected ':hover===i?'hovered ':'')+v.grade} vectorEffect="non-scaling-stroke"
        onPointerEnter={()=>point(i)} onPointerLeave={()=>point(-1)}
-       points={v.points.map(t=>[x+t[0]*w,y+t[1]*h].join(',')).join(' ')}><title>{v.label}</title></polygon>)}
+       points={v.points.map(t=>[x+t[0]*w,y+t[1]*h].join(',')).join(' ')}><title>{$t(v.label)}</title></polygon>)}
      </g>
     </svg>
     {!source.image||broken===source.image?<div className="lensIssue" role="alert">
-      <strong>{!source.image?'此版本只附分区轮廓':'没有读到'+imageName}</strong>
-      <span>{!source.image&&source.localRef?'原片保存在本机工坊，请从已收录该图的工坊打开。':!source.image?source.url?'可前往原始出处查看图像。':'原图未随此版本分发，请在原工坊核对。':'请确认该页面连接到收录原片的工坊。'}</span>
-      <div>{source.image&&<button onClick={()=>{error('');ready('');retry(n=>n+1)}}>重试</button>}
-      {available>=0&&available!==layer&&<button onClick={()=>switchLayer(available)}>查看{die.layers[available].name}</button>}
-      {source.url&&<a target="_blank" rel="noreferrer" href={source.url}>打开原始出处 <ExternalLink size={13}/></a>}</div>
-    </div>:loaded!==source.image&&<span role="status">正在打开{imageName}…</span>}
+      <strong>{$t(!source.image?'此版本只附分区轮廓':'没有读到'+imageName)}</strong>
+      <span>{$t(!source.image&&source.localRef?'原片保存在本机工坊，请从已收录该图的工坊打开。':!source.image?source.url?'可前往原始出处查看图像。':'原图未随此版本分发，请在原工坊核对。':'请确认该页面连接到收录原片的工坊。')}</span>
+      <div>{source.image&&<button onClick={()=>{error('');ready('');retry(n=>n+1)}}>{$t("重试")}</button>}
+      {available>=0&&available!==layer&&<button onClick={()=>switchLayer(available)}>{$t("查看")}{$t(die.layers[available].name)}</button>}
+      {source.url&&<a target="_blank" rel="noreferrer" href={source.url}>{$t("打开原始出处")} <ExternalLink size={13}/></a>}</div>
+    </div>:loaded!==source.image&&<span role="status">{$t("正在打开")}{$t(imageName)}…</span>}
    </div>
    <div className="scopeTools">
-    <button className="scopeSwitch" aria-pressed={shown} onClick={()=>outline(!shown)}>{shown?<Eye size={16}/>:<EyeOff size={16}/>}分区</button>
-    <button aria-label={'缩小'+imageName} disabled={z<=1} onClick={()=>zoom(.72)}><Minus size={16}/></button>
+    <button className="scopeSwitch" aria-pressed={shown} onClick={()=>outline(!shown)}>{shown?<Eye size={16}/>:<EyeOff size={16}/>}{$t("分区")}</button>
+    <button aria-label={$t('缩小'+imageName)} disabled={z<=1} onClick={()=>zoom(.72)}><Minus size={16}/></button>
     <output>{Math.round(z*100)}%</output>
-    <button aria-label={'放大'+imageName} disabled={z>=(source.detail?16:8)} onClick={()=>zoom(1.4)}><Plus size={16}/></button>
-    <button title={graphic?'查看完整架构':'查看整张照片'} aria-label={graphic?'查看完整架构':'查看整张照片'} onClick={()=>move(initial)}><Maximize size={16}/></button>
+    <button aria-label={$t('放大'+imageName)} disabled={z>=(source.detail?16:8)} onClick={()=>zoom(1.4)}><Plus size={16}/></button>
+    <button title={$t(graphic?'查看完整架构':'查看整张照片')} aria-label={$t(graphic?'查看完整架构':'查看整张照片')} onClick={()=>move(initial)}><Maximize size={16}/></button>
    </div>
-   <footer><Scan size={16}/><span><b>{source.owner==='measurement'?'工程投影':view.kind==='package'?'封装微距':view.kind==='architecture'?'架构示意':die.relationship==='comparison'?'同代参考照片':'裸片照片'}</b>　{view.caption}</span>{source.url?<a href={source.url} rel="noreferrer" target="_blank">原始出处 <ExternalLink size={13}/></a>:<small>{source.origin||source.title}</small>}</footer>
+   <footer><Scan size={16}/><span><b>{$t(source.owner==='measurement'?'工程投影':view.kind==='package'?'封装微距':view.kind==='architecture'?'架构示意':die.relationship==='comparison'?'同代参考照片':'裸片照片')}</b>　{$t(view.caption)}</span>{source.url?<a href={source.url} rel="noreferrer" target="_blank">{$t("原始出处")} <ExternalLink size={13}/></a>:<small>{$t(source.origin||source.title)}</small>}</footer>
   </div>
   <aside className="diePanel">
-   <div className="dieName"><span>{die.subtitle}</span><h1>{die.name}</h1><p>{die.description}</p></div>
-   <nav ref={menu} aria-label="芯片功能区">{regions.map((q,i)=><button key={q.id} onPointerEnter={()=>point(i)} onPointerLeave={()=>point(-1)} aria-pressed={index===i} onClick={()=>choose(i)}><small>{String(i+1).padStart(2,'0')}</small>{q.label}<ChevronRight size={15}/></button>)}</nav>
+   <div className="dieName"><span>{$t(die.subtitle)}</span><h1>{$t(die.name)}</h1><p>{$t(die.description)}</p></div>
+   <nav ref={menu} aria-label={$t("芯片功能区")}>{regions.map((q,i)=><button key={q.id} onPointerEnter={()=>point(i)} onPointerLeave={()=>point(-1)} aria-pressed={index===i} onClick={()=>choose(i)}><small>{$t(String(i+1).padStart(2,'0'))}</small>{$t(q.label)}<ChevronRight size={15}/></button>)}</nav>
    <article ref={reader} aria-live="polite">
-    <div className="microGrade"><em data-grade={selected.grade}>{proof?.owner==='measurement'&&selected.grade==='observed'?'工程可见':grades[selected.grade]}</em>
-     <button aria-label="上一分区" onClick={()=>choose((index+regions.length-1)%regions.length)}><ChevronLeft size={17}/></button>
-     <button aria-label="下一分区" onClick={()=>choose((index+1)%regions.length)}><ChevronRight size={17}/></button>
-    </div><h2>{selected.label}</h2><p>{selected.description}</p>
-    <button className="fitRegion" onClick={()=>choose(index,true)}><Focus size={16}/>聚焦这个区域</button>
-    <details><summary>判断依据与图像方向</summary><p>{selected.detail}</p><p>{die.orientation}</p>
-     {proof?.url&&<a href={proof.url} target="_blank" rel="noreferrer">查看资料 <ExternalLink size={13}/></a>}</details>
+    <div className="microGrade"><em data-grade={selected.grade}>{$t(proof?.owner==='measurement'&&selected.grade==='observed'?'工程可见':grades[selected.grade])}</em>
+     <button aria-label={$t("上一分区")} onClick={()=>choose((index+regions.length-1)%regions.length)}><ChevronLeft size={17}/></button>
+     <button aria-label={$t("下一分区")} onClick={()=>choose((index+1)%regions.length)}><ChevronRight size={17}/></button>
+    </div><h2>{$t(selected.label)}</h2><p>{$t(selected.description)}</p>
+    <button className="fitRegion" onClick={()=>choose(index,true)}><Focus size={16}/>{$t("聚焦这个区域")}</button>
+    <details><summary>{$t("判断依据与图像方向")}</summary><p>{$t(selected.detail)}</p><p>{$t(die.orientation)}</p>
+     {proof?.url&&<a href={proof.url} target="_blank" rel="noreferrer">{$t("查看资料")} <ExternalLink size={13}/></a>}</details>
    </article>
   </aside>
  </div>

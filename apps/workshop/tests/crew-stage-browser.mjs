@@ -15,7 +15,7 @@ try{
   assert.equal(Buffer.from(files['model.glb']).toString('ascii',0,4),'glTF')
   const filename=join(out,id+'.html'),info=JSON.parse(Buffer.from(files['record.json']))
   fs.writeFileSync(filename,files['index.html'])
-  const ctx=await br.newContext({offline:true,acceptDownloads:true,viewport:{width:1430,height:860},reducedMotion:'reduce'}),page=await ctx.newPage(),errors=[]
+  const ctx=await br.newContext({ locale: 'zh-CN', offline:true,acceptDownloads:true,viewport:{width:1430,height:860},reducedMotion:'reduce'}),page=await ctx.newPage(),errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,150))})
   page.setDefaultTimeout(30000)

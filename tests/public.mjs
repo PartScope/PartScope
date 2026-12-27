@@ -44,7 +44,11 @@ const br = await chromium.launch({
   channel: process.env.PS_CHROME || 'chrome',
   args: ['--enable-gpu', '--use-angle=d3d11'],
 })
-const ctx = await br.newContext({ viewport: { width: 1540, height: 975 }, reducedMotion: 'reduce' })
+const ctx = await br.newContext({
+  locale: 'zh-CN',
+  viewport: { width: 1540, height: 975 },
+  reducedMotion: 'reduce',
+})
 const p = await ctx.newPage()
 const errors = []
 p.on('pageerror', (e) => errors.push(e.message.slice(0, 160)))

@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React,{useEffect,useRef,useState} from 'react'
 import {Community} from './Community.jsx'
 import {CodeXml,Search,X,Check,Plus,Heart,Columns2,ArrowUpRight,Trash2,ChevronRight,ArrowLeft,Library,Calculator,Download,LayoutGrid,MonitorDown,CircleHelp,Microchip,MoveRight,PackageOpen,ExternalLink,MousePointer2,Keyboard,Rotate3D,ListFilter,ArrowDownUp} from 'lucide-react'
@@ -19,14 +20,14 @@ function Calc({id}){
  const ram=id==='latency',value=ram?cl*2000/rate:2**gen*lanes*128/130/8
  return <section className="calc">
  {ram?<>
-  <label>内存速率（MT/s）<input type="number" min="1" value={rate} onChange={e=>setRate(e.target.value)}/></label>
-  <label>CAS 时序（CL）<input type="number" min="1" value={cl} onChange={e=>setCl(e.target.value)}/></label>
+  <label>{$t("内存速率（MT/s）")}<input type="number" min="1" value={rate} onChange={e=>setRate(e.target.value)}/></label>
+  <label>{$t("CAS 时序（CL）")}<input type="number" min="1" value={cl} onChange={e=>setCl(e.target.value)}/></label>
  </>:<>
-  <label>PCIe 代际<select value={gen} onChange={e=>setGen(e.target.value)}>{[3,4,5].map(i=><option key={i} value={i}>PCIe {i}.0</option>)}</select></label>
-  <label>通道数<select value={lanes} onChange={e=>setLanes(e.target.value)}>{[1,2,4,8,16].map(i=><option key={i} value={i}>×{i}</option>)}</select></label>
+  <label>{$t("PCIe 代际")}<select value={gen} onChange={e=>setGen(e.target.value)}>{[3,4,5].map(i=><option key={i} value={i}>PCIe {i}.0</option>)}</select></label>
+  <label>{$t("通道数")}<select value={lanes} onChange={e=>setLanes(e.target.value)}>{[1,2,4,8,16].map(i=><option key={i} value={i}>×{i}</option>)}</select></label>
  </>}
- <output>{!Number.isFinite(value)||value<=0?'请输入正数':value.toFixed(2)+(ram?' ns':' GB/s')}</output>
- <p>{ram?'理论 CAS 延迟 = 2000 × CL ÷ 内存速率。实际访问延迟还受控制器与其他时序影响。':'按 128b/130b 编码折算，未扣除协议开销。实际可用通道数请查阅主板说明书。'}</p>
+ <output>{$t(!Number.isFinite(value)||value<=0?'请输入正数':value.toFixed(2)+(ram?' ns':' GB/s'))}</output>
+ <p>{$t(ram?'理论 CAS 延迟 = 2000 × CL ÷ 内存速率。实际访问延迟还受控制器与其他时序影响。':'按 128b/130b 编码折算，未扣除协议开销。实际可用通道数请查阅主板说明书。')}</p>
  </section>
 }
 export default function Dialogs(props){
@@ -92,74 +93,74 @@ export default function Dialogs(props){
   toggleCompare(id);warn('')
  }
  const menus=[['compare',<Columns2/>],['favorites',<Heart/>],['apps',<LayoutGrid/>],['install',<MonitorDown/>],['open',<CodeXml/>],['help',<CircleHelp/>]]
- return <dialog ref={dialog} className={'dialog dlg-'+modal} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===dialog.current)close()}} aria-label={titles[modal]}>
+ return <dialog ref={dialog} className={'dialog dlg-'+modal} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===dialog.current)close()}} aria-label={$t(titles[modal])}>
  <div className="inner">
- <div className="dialogTitle">{(tool||adding)&&<IconBtn title="返回" onClick={()=>tool?openTool(null):close()}><ArrowLeft/></IconBtn>}<h2>{tool?.name||titles[modal]}</h2>
- <IconBtn title="关闭窗口" onClick={()=>setModal('')}><X/></IconBtn></div>
+ <div className="dialogTitle">{(tool||adding)&&<IconBtn title={$t("返回")} onClick={()=>tool?openTool(null):close()}><ArrowLeft/></IconBtn>}<h2>{$t(tool?.name||titles[modal])}</h2>
+ <IconBtn title={$t("关闭窗口")} onClick={()=>setModal('')}><X/></IconBtn></div>
  {modal==='pair'&&<PairLens mate={props.mate} {...{p,select,asset,setModal,notify:props.notify}}/>}
  {modal==='atlas'&&<SiliconAtlas {...{p,select,asset,compare,setModal,changeCompare,error}}/>}
  {['catalog','search','filter','favorites','add'].includes(modal)&&<>
- <div className="input"><Search/><input aria-label="输入搜索内容" ref={input} value={q} placeholder="搜索型号、品牌、芯片组或参数…" onChange={e=>search(e.target.value)} onKeyDown={navigateResults} aria-controls="hardware-results"/>{q&&<IconBtn title="清空搜索" onClick={()=>{search('');input.current.focus()}}><X/></IconBtn>}</div>
- {modal!=='filter'&&<div className="pills categoryChoices" onKeyDown={browseButtons} aria-label="筛选分类">{['全部',...cats].map((name,i)=>(i===0||products.some(x=>x.type===i-1))&&<button key={name} aria-pressed={cat===i-1} onClick={()=>{setCat(i-1);filter({})}}>{name}<small aria-hidden="true">{i?(stats[i-1]||0):groups.length}</small></button>)}</div>}
+ <div className="input"><Search/><input aria-label={$t("输入搜索内容")} ref={input} value={q} placeholder={$t("搜索型号、品牌、芯片组或参数…")} onChange={e=>search(e.target.value)} onKeyDown={navigateResults} aria-controls="hardware-results"/>{q&&<IconBtn title={$t("清空搜索")} onClick={()=>{search('');input.current.focus()}}><X/></IconBtn>}</div>
+ {modal!=='filter'&&<div className="pills categoryChoices" onKeyDown={browseButtons} aria-label={$t("筛选分类")}>{['全部',...cats].map((name,i)=>(i===0||products.some(x=>x.type===i-1))&&<button key={name} aria-pressed={cat===i-1} onClick={()=>{setCat(i-1);filter({})}}>{$t(name)}<small aria-hidden="true">{$t(i?(stats[i-1]||0):groups.length)}</small></button>)}</div>}
  {(modal==='filter'||modal==='catalog')&&advanced?<div className="componentFilters">
- {options.filter(o=>o[2].length>1).map(([label,key,values])=><label key={key} className={filters[key]?'active':''}><small>{label}</small>
-  <select aria-label={label} value={filters[key]||''} onChange={e=>filter({...filters,[key]:e.target.value})}>
-   <option value="">全部</option>
-   {values.map(value=><option key={value} value={value}>{value}</option>)}
+ {options.filter(o=>o[2].length>1).map(([label,key,values])=><label key={key} className={filters[key]?'active':''}><small>{$t(label)}</small>
+  <select aria-label={$t(label)} value={filters[key]||''} onChange={e=>filter({...filters,[key]:e.target.value})}>
+   <option value="">{$t("全部")}</option>
+   {values.map(value=><option key={value} value={value}>{$t(value)}</option>)}
   </select>
  </label>)}
  </div>:(modal==='filter'||modal==='catalog')&&<div className="filterGrid">
- {options.filter(o=>o[2].length>1).map(([label,key,values])=><div className="pills" key={key}><span>{label}</span>
- {['',...values].map(x=><button key={x} aria-pressed={(filters[key]||'')===x} onClick={()=>filter({...filters,[key]:x})}>{x||'全部'}</button>)}
+ {options.filter(o=>o[2].length>1).map(([label,key,values])=><div className="pills" key={key}><span>{$t(label)}</span>
+ {['',...values].map(x=><button key={x} aria-pressed={(filters[key]||'')===x} onClick={()=>filter({...filters,[key]:x})}>{$t(x||'全部')}</button>)}
  </div>)}
  </div>}
- <div className="resultSummary"><p className="resultcount" aria-live="polite">{error||('共 '+found.length+' 款硬件')}</p>
-  {found.length>0&&<small aria-hidden="true">↑ ↓ 浏览　Enter 打开</small>}
-  {modal!=='filter'&&(q||cat!==-1||Object.values(filters).some(Boolean))&&<button className="link lit" onClick={()=>{filter({});setCat(-1);search('');input.current.focus()}}>重置</button>}
+ <div className="resultSummary"><p className="resultcount" aria-live="polite">{$t(error||('共 '+found.length+' 款硬件'))}</p>
+  {found.length>0&&<small aria-hidden="true">{$t("↑ ↓ 浏览　Enter 打开")}</small>}
+  {modal!=='filter'&&(q||cat!==-1||Object.values(filters).some(Boolean))&&<button className="link lit" onClick={()=>{filter({});setCat(-1);search('');input.current.focus()}}>{$t("重置")}</button>}
  </div>
  <div className="results" id="hardware-results" ref={results} onKeyDown={navigateResults}>
  {found.map(x=><div key={x.id} className="result">
- <button onClick={()=>choose(x)}><img src={asset(x)} alt="" loading="lazy" decoding="async"/><div><b>{x.name}{x.variant&&' · '+x.variant}</b><small>{cats[x.type]} · {x.cn}　{x.tags.join('  /  ')}</small>
-  {x.drive?<small className="chipSummary">{x.ctl}　·　{x.flash}</small>:x.insights&&<small className="chipSummary">{x.insights.map(a=>a[2]).join('　·　')}</small>}</div>{adding&&<Plus/>}</button>
- {!adding&&<><IconBtn title={favorite.includes(x.id)?'取消收藏':'收藏'} className={favorite.includes(x.id)?'lit':''} onClick={()=>toggleFav(x.id)}><Heart fill={favorite.includes(x.id)?'currentColor':'none'}/></IconBtn>
- <IconBtn title={compare.includes(x.id)?'移出对比':'加入对比'} className={compare.includes(x.id)?'lit':''} onClick={()=>changeCompare(x.id)}>{compare.includes(x.id)?<Check/>:<Columns2/>}</IconBtn></>}
+ <button onClick={()=>choose(x)}><img src={asset(x)} alt="" loading="lazy" decoding="async"/><div><b>{$t(x.name)}{$t(x.variant&&' · '+x.variant)}</b><small>{$t(cats[x.type])} · {$t(x.cn)}　{$t(x.tags.join('  /  '))}</small>
+  {x.drive?<small className="chipSummary">{$t(x.ctl)}　·　{$t(x.flash)}</small>:x.insights&&<small className="chipSummary">{$t(x.insights.map(a=>a[2]).join('　·　'))}</small>}</div>{adding&&<Plus/>}</button>
+ {!adding&&<><IconBtn title={$t(favorite.includes(x.id)?'取消收藏':'收藏')} className={favorite.includes(x.id)?'lit':''} onClick={()=>toggleFav(x.id)}><Heart fill={favorite.includes(x.id)?'currentColor':'none'}/></IconBtn>
+ <IconBtn title={$t(compare.includes(x.id)?'移出对比':'加入对比')} className={compare.includes(x.id)?'lit':''} onClick={()=>changeCompare(x.id)}>{compare.includes(x.id)?<Check/>:<Columns2/>}</IconBtn></>}
  </div>)}
- {!found.length&&<div className="empty"><PackageOpen/><b>{modal==='favorites'&&!favorite.length?'收藏夹里还没有硬件':'没有匹配的硬件'}</b>
- <button className="link lit" onClick={()=>{if(modal==='favorites'&&!favorite.length)setModal('catalog');else {search('');filter({});if(modal!=='filter')setCat(-1)}}}>{modal==='favorites'&&!favorite.length?'浏览全部型号':'重置搜索与筛选'}</button></div>}
+ {!found.length&&<div className="empty"><PackageOpen/><b>{$t(modal==='favorites'&&!favorite.length?'收藏夹里还没有硬件':'没有匹配的硬件')}</b>
+ <button className="link lit" onClick={()=>{if(modal==='favorites'&&!favorite.length)setModal('catalog');else {search('');filter({});if(modal!=='filter')setCat(-1)}}}>{$t(modal==='favorites'&&!favorite.length?'浏览全部型号':'重置搜索与筛选')}</button></div>}
  </div>
- {modal==='filter'&&<div className="bottom"><button className="link" onClick={()=>{filter({});search('')}}>重置条件</button><button className="primary" disabled={!found.length} onClick={()=>choose(found.includes(p)?p:found[0])}>显示 {found.length} 款型号</button></div>}
+ {modal==='filter'&&<div className="bottom"><button className="link" onClick={()=>{filter({});search('')}}>{$t("重置条件")}</button><button className="primary" disabled={!found.length} onClick={()=>choose(found.includes(p)?p:found[0])}>{$t("显示")} {found.length} {$t("款型号")}</button></div>}
  </>}
  {modal==='compare'&&<>
- <div className="compareHead"><button className="labelSwitch" aria-pressed={diff} onClick={()=>differences(!diff)}>只看差异<span className="toggle"/></button>
- {columns.overflow&&<div className="shelfNav" aria-label="翻看对比列"><IconBtn title="上一组对比型号" disabled={!columns.prev} onClick={()=>columns.page(-1)}><ArrowLeft/></IconBtn><IconBtn title="下一组对比型号" disabled={!columns.next} onClick={()=>columns.page(1)}><ChevronRight/></IconBtn></div>}
- <button className="link lit" disabled={compare.length>=4} onClick={()=>setModal('add')}><Plus/>添加型号（{compared.length}/4）</button></div>
+ <div className="compareHead"><button className="labelSwitch" aria-pressed={diff} onClick={()=>differences(!diff)}>{$t("只看差异")}<span className="toggle"/></button>
+ {columns.overflow&&<div className="shelfNav" aria-label={$t("翻看对比列")}><IconBtn title={$t("上一组对比型号")} disabled={!columns.prev} onClick={()=>columns.page(-1)}><ArrowLeft/></IconBtn><IconBtn title={$t("下一组对比型号")} disabled={!columns.next} onClick={()=>columns.page(1)}><ChevronRight/></IconBtn></div>}
+ <button className="link lit" disabled={compare.length>=4} onClick={()=>setModal('add')}><Plus/>{$t("添加型号（")}{compared.length}/4）</button></div>
  {compared.length>0?<div className="tableWrap" ref={columns.ref}>
- <table><thead><tr><th>规格参数</th>{compared.map(x=><th key={x.id}><IconBtn title={'移除 '+x.name+(x.variant?' '+x.variant:'')} onClick={()=>toggleCompare(x.id)}><X/></IconBtn><button onClick={()=>select(x)}><img alt="" src={asset(x)}/>{x.name}{x.variant&&' · '+x.variant}</button></th>)}</tr></thead>
- <tbody>{rows.map(([field,values])=><tr key={field}><td>{field}</td>{values.map((v,i)=>{
+ <table><thead><tr><th>{$t("规格参数")}</th>{compared.map(x=><th key={x.id}><IconBtn title={$t('移除 '+x.name+(x.variant?' '+x.variant:''))} onClick={()=>toggleCompare(x.id)}><X/></IconBtn><button onClick={()=>select(x)}><img alt="" src={asset(x)}/>{$t(x.name)}{$t(x.variant&&' · '+x.variant)}</button></th>)}</tr></thead>
+ <tbody>{rows.map(([field,values])=><tr key={field}><td>{$t(field)}</td>{values.map((v,i)=>{
   const product=compared[i],target=product.specs.flatMap(([,r])=>r).find(r=>r[0]===field)?.[2]
-  return <td key={i} className={v==='—'?'dim':''}>{target!=null?<button className="specLink" onClick={()=>select(product,null,target)} title={'定位 '+product.parts[target][0]}>{v}<ArrowUpRight/></button>:v}</td>
+  return <td key={i} className={v==='—'?'dim':''}>{$t(target!=null?<button className="specLink" onClick={()=>select(product,null,target)} title={$t('定位 '+product.parts[target][0])}>{$t(v)}<ArrowUpRight/></button>:v)}</td>
  })}</tr>)}</tbody></table>
- {!rows.length&&<div className="empty">{compared.length===1?'再添加一款硬件，查看不同的参数。':'所列规格没有差异。'}</div>}
- </div>:<div className="empty"><Columns2/><b>选择要对比的型号</b><p>可同时查看最多 4 款硬件的规格。</p><button className="link lit" onClick={()=>toggleCompare(p.id)}>加入当前型号</button></div>}
+ {!rows.length&&<div className="empty">{$t(compared.length===1?'再添加一款硬件，查看不同的参数。':'所列规格没有差异。')}</div>}
+ </div>:<div className="empty"><Columns2/><b>{$t("选择要对比的型号")}</b><p>{$t("可同时查看最多 4 款硬件的规格。")}</p><button className="link lit" onClick={()=>toggleCompare(p.id)}>{$t("加入当前型号")}</button></div>}
  </>}
  {modal==='apps'&&(tool?<Calc id={tool.id}/>:<div className="utilities">
- <p>安装记录保存在当前浏览器。</p>{import.meta.env.MODE!=='studio'&&<OfflineModels/>}{tools.map(t=>{
+ <p>{$t("安装记录保存在当前浏览器。")}</p>{import.meta.env.MODE!=='studio'&&<OfflineModels/>}{tools.map(t=>{
  const done=installApps.includes(t.id)
- return <section key={t.id}>{t.icon}<div><b>{t.name}</b><p>{t.desc}</p></div>
- {done&&<IconBtn title={'卸载'+t.name} onClick={()=>apps(installApps.filter(a=>a!==t.id))}><Trash2/></IconBtn>}
- <button className="filter lit" onClick={()=>done?openTool(t):apps([...installApps,t.id])}>{done?'打开':'安装'}</button></section>})}
+ return <section key={t.id}>{$t(t.icon)}<div><b>{$t(t.name)}</b><p>{$t(t.desc)}</p></div>
+ {done&&<IconBtn title={$t('卸载'+t.name)} onClick={()=>apps(installApps.filter(a=>a!==t.id))}><Trash2/></IconBtn>}
+ <button className="filter lit" onClick={()=>done?openTool(t):apps([...installApps,t.id])}>{$t(done?'打开':'安装')}</button></section>})}
  </div>)}
  {modal==='help'&&<div className="utilities">
- <section><Rotate3D/><div><b>旋转与缩放</b><p>拖动或用方向键旋转，滚轮或双指缩放。按住 Shift 拖动可平移。点击坐标轴或按 Home 复位。</p></div></section>
- <section><MousePointer2/><div><b>定位部件与特写</b><p>将鼠标移到部件上查看说明，点击标注固定提示。选择“特写”进入细节视角，关闭标注即可复位。切换到爆炸视图可查看被遮挡的层。模型和标注均为结构示意。</p></div></section>
- <section><Keyboard/><div><b>快速查找</b><p>按 Ctrl K 或 / 搜索，回车进入第一项。Esc 关闭窗口或退出全屏。收藏、对比清单和微应用保存在当前浏览器。</p></div></section>
+ <section><Rotate3D/><div><b>{$t("旋转与缩放")}</b><p>{$t("拖动或用方向键旋转，滚轮或双指缩放。按住 Shift 拖动可平移。点击坐标轴或按 Home 复位。")}</p></div></section>
+ <section><MousePointer2/><div><b>{$t("定位部件与特写")}</b><p>{$t("将鼠标移到部件上查看说明，点击标注固定提示。选择“特写”进入细节视角，关闭标注即可复位。切换到爆炸视图可查看被遮挡的层。模型和标注均为结构示意。")}</p></div></section>
+ <section><Keyboard/><div><b>{$t("快速查找")}</b><p>{$t("按 Ctrl K 或 / 搜索，回车进入第一项。Esc 关闭窗口或退出全屏。收藏、对比清单和微应用保存在当前浏览器。")}</p></div></section>
  </div>}
  {modal==='open'&&<Community/>}
- {modal==='more'&&<div className="utilities">{props.manage&&<button onClick={props.manage}><PackageOpen/>模型包管理<ChevronRight/></button>}{menus.map(([k,icon])=><button key={k} onClick={()=>k==='install'?install():setModal(k)}>{icon}{titles[k]}<ChevronRight/></button>)}</div>}
+ {modal==='more'&&<div className="utilities">{props.manage&&<button onClick={props.manage}><PackageOpen/>{$t("模型包管理")}<ChevronRight/></button>}{menus.map(([k,icon])=><button key={k} onClick={()=>k==='install'?install():setModal(k)}>{$t(icon)}{$t(titles[k])}<ChevronRight/></button>)}</div>}
  {modal==='install'&&<div className="utilities">
- <section><MonitorDown/><div><b>{matchMedia('(display-mode: standalone)').matches?'已在独立窗口运行':'安装 PartScope'}</b><p>{location.protocol==='file:'?'当前为单文件预览，请在自托管版本中安装。':''}在 HTTPS 或 localhost 打开网站。使用 Chrome 或 Edge 菜单中的“安装应用”，或在 iPhone 的 Safari 分享菜单中选择“添加到主屏幕”。</p></div></section>
- {import.meta.env.MODE==='studio'?<p>此版本连接本机模型库。使用时请保持 PartScope 服务运行。</p>:<OfflineModels/>}</div>}
- {modal==='share'&&<div className="utilities"><p>选中并复制当前链接</p><input aria-label="分享链接" readOnly value={location.href.includes('#')?location.href:location.href+'#'+p.id} onFocus={e=>e.target.select()}/></div>}
+ <section><MonitorDown/><div><b>{$t(matchMedia('(display-mode: standalone)').matches?'已在独立窗口运行':'安装 PartScope')}</b><p>{$t(location.protocol==='file:'?'当前为单文件预览，请在自托管版本中安装。':'')}{$t("在 HTTPS 或 localhost 打开网站。使用 Chrome 或 Edge 菜单中的“安装应用”，或在 iPhone 的 Safari 分享菜单中选择“添加到主屏幕”。")}</p></div></section>
+ {import.meta.env.MODE==='studio'?<p>{$t("此版本连接本机模型库。使用时请保持 PartScope 服务运行。")}</p>:<OfflineModels/>}</div>}
+ {modal==='share'&&<div className="utilities"><p>{$t("选中并复制当前链接")}</p><input aria-label={$t("分享链接")} readOnly value={location.href.includes('#')?location.href:location.href+'#'+p.id} onFocus={e=>e.target.select()}/></div>}
  </div>
  </dialog>
 }

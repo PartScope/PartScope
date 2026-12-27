@@ -1,35 +1,37 @@
-name: 报告程序问题
-description: 崩溃、性能、渲染或装配错误。
+name: Report a bug · 程序问题
+description: Problems with rendering, performance or assembly. 崩溃、性能、渲染或装配错误。
 title: "[Bug] "
 body:
   - type: markdown
     attributes:
-      value: "内容公开。请去掉真实联系方式、本机路径、账号、设备序列号和无权公开的附件。"
+      value: |
+        English and Chinese are welcome. This issue is public. Remove personal details, serial numbers, local paths and material you cannot share.
+        可用中文或英文填写。内容公开，请去掉个人信息、设备序列号、本机路径和无权公开的附件。
   - type: textarea
     id: field-1
     attributes:
-      label: "运行环境"
-      description: "系统、浏览器、显卡、程序提交或版本，本机或公开站。"
+      label: "Environment · 运行环境"
+      description: "OS, browser, language, GPU, version and hosted or local app. 系统、浏览器、语言、显卡、版本及运行方式。"
     validations:
       required: true
   - type: textarea
     id: field-2
     attributes:
-      label: "如何重现"
-      description: "列出操作步骤。可附只包含公开型号的分享链接。"
+      label: "Steps to reproduce · 如何重现"
+      description: "Include a public build link if helpful. 说明操作步骤，可附只含公开型号的装机链接。"
     validations:
       required: true
   - type: textarea
     id: field-3
     attributes:
-      label: "预期与实际结果"
-      description: "说明差异和发生频率。性能问题请提供硬件数量和帧率。"
+      label: "Expected and actual results · 预期与实际结果"
+      description: "How often does it happen? For performance issues, include part count and FPS. 说明发生频率，性能问题请注明硬件数量和帧率。"
     validations:
       required: true
   - type: textarea
     id: field-4
     attributes:
-      label: "补充信息"
-      description: "可附脱敏后的截图或错误文本。"
+      label: "Supporting details · 补充信息"
+      description: "Use redacted screenshots or error messages. 可附脱敏截图或错误信息。"
     validations:
       required: false

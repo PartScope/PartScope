@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 讨论与求助 · Discussions
+  - name: Community discussions · 讨论与求助
     url: https://github.com/PartScope/PartScope/discussions
-    about: 交流建模方法、安装步骤和装机方案。
-  - name: 模型修正、建模需求或视频合作
+    about: Ask about modeling, installation or a build. 交流建模、安装和装机方案。
+  - name: Hardware model requests and corrections · 模型需求与修正
     url: https://github.com/PartScope/PartScope-Models/issues/new/choose
-    about: 模型问题和创作请求在模型仓库跟踪。
+    about: Request a component or report an inaccurate model. 申请新增硬件或反馈模型问题。

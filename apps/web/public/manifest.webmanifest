@@ -1,8 +1,8 @@
 {
-  "name": "PartScope 硬件图鉴",
+  "name": "PartScope · 3D PC Hardware Atlas",
   "short_name": "PartScope",
-  "description": "三维查看与对比 DIY 硬件规格",
-  "lang": "zh-CN",
+  "description": "Inspect PC hardware in 3D and check fit before you build.",
+  "lang": "en",
   "display": "standalone",
   "id": "./",
   "start_url": "./",

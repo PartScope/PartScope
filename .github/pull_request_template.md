@@ -1,12 +1,13 @@
-## 变更与原因
+## What changed and why · 变更与原因
 
-关联 Issue、影响范围、修改前后的差异和仍待确认的内容。
+<!-- Link the issue, affected versions and remaining uncertainty. 关联 Issue，注明影响版本及待核实项。 -->
 
-## 验证
+## Verification · 验证
 
-列出实际执行的命令、结果和复现步骤。未运行的检查请说明原因。
+<!-- List commands, results and skipped checks. 列出执行命令、结果和未覆盖项。 -->
 
-- [ ] 运行 `npm run verify` 与 `npm run build:cloud`，为行为变更补了回归测试。
-- [ ] 涉及界面时检查桌面与窄屏。涉及装配时附公开的复现清单和前后对照。
-- [ ] 保留本机与公开数据隔离。无工单、账户信息、私有模型或构建输出。
-- [ ] 有权按本项目许可提供改动，保留第三方署名及许可。
+- [ ] `npm run verify` and `npm run build:cloud` pass. 通过验证和公开构建。
+- [ ] Tested changed behavior, including English, Chinese and small screens for UI changes. 补充回归，界面改动检查中英双语和窄屏。
+- [ ] For fit changes, include a public build link and before/after evidence. 装配变更附公开方案和前后对照。
+- [ ] No private data, local inventory or build output. 不含工单、私有模型或生成物。
+- [ ] I can contribute under the project license and retained third-party notices. 授权与第三方声明完整。

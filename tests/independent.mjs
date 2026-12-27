@@ -19,7 +19,7 @@ try {
     args:
       process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : ['--enable-unsafe-swiftshader'],
   })
-  const page = await browser.newPage()
+  const page = await browser.newPage({ locale: 'zh-CN' })
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   page.on('response', (r) => {
@@ -27,6 +27,15 @@ try {
   })
   await page.goto(base + '/')
   await page.getByText('安装模型包', { exact: true }).first().waitFor()
+  const toggle = page.locator('button.psLang:visible').first()
+  await toggle.click()
+  await page.getByRole('heading', { name: 'Model packages', exact: true }).waitFor()
+  await page.getByText('Install model pack', { exact: true }).first().waitFor()
+  await page.reload()
+  await page.locator('html[lang="en"]').waitFor()
+  await page.getByRole('heading', { name: 'Model packages', exact: true }).waitFor()
+  await toggle.click()
+  await page.locator('html[lang="zh-CN"]').waitFor()
   const model = await sample(root, { id: 'independent-fixture' })
   await store.install(model)
   await page
@@ -39,6 +48,16 @@ try {
       .innerText()
       .then((v) => v.includes('Fixture 1.0.0')),
   )
+  const canvas = page.locator('[data-product="independent-fixture"][data-stage="ready"] canvas').first()
+  const identity = await canvas.elementHandle()
+  const url = page.url()
+  await toggle.click()
+  await page.locator('html[lang="en"]').waitFor()
+  await page.getByText('Hardware atlas', { exact: true }).first().waitFor()
+  assert.equal(page.url(), url)
+  assert.equal(await canvas.evaluate((element, initial) => element === initial, identity), true)
+  await toggle.click()
+  await page.getByText('硬件图鉴', { exact: true }).first().waitFor()
   assert.deepEqual(errors, [])
   console.log('Empty library → new generic GLB → WebGL with no source catalog')
 } finally {

@@ -83,6 +83,7 @@ let failed = 0,
 let page
 try {
   const ctx = await browser.newContext({
+    locale: 'zh-CN',
     viewport: desktop,
     serviceWorkers: 'block',
     reducedMotion: 'reduce',

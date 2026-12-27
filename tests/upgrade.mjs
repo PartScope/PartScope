@@ -8,7 +8,11 @@ const browser = await chromium.launch({
   channel: process.env.PS_CHROME || 'chrome',
   args: ['--enable-gpu', '--use-angle=d3d11'],
 })
-const page = await browser.newPage({ viewport: { width: 1536, height: 927 }, reducedMotion: 'reduce' })
+const page = await browser.newPage({
+  locale: 'zh-CN',
+  viewport: { width: 1536, height: 927 },
+  reducedMotion: 'reduce',
+})
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('response', (r) => {
@@ -44,7 +48,7 @@ try {
 
   // A user returning from an even older deployment may have a cached document
   // referencing a chunk that is already gone. Simulate that one failed request.
-  const stale = await browser.newPage({ serviceWorkers: 'block', reducedMotion: 'reduce' })
+  const stale = await browser.newPage({ locale: 'zh-CN', serviceWorkers: 'block', reducedMotion: 'reduce' })
   let missed = 0
   let documents = 0
   stale.on('request', (request) => {

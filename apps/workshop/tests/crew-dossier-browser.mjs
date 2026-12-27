@@ -16,7 +16,7 @@ const lib=new Library(tmp.dir)
 const br=await chromium.launch({channel:'chrome'})
 try{
  new Orders(lib)
- const ctx=await br.newContext({offline:true,acceptDownloads:true,viewport:{width:1180,height:760}})
+ const ctx=await br.newContext({ locale: 'zh-CN', offline:true,acceptDownloads:true,viewport:{width:1180,height:760}})
  const page=await ctx.newPage(),errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  for(const hasEvidence of [false,true]){

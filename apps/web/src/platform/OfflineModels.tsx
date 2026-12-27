@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import { useState, useEffect } from 'react'
 import { DownloadCloud, CheckCircle2, Pause } from 'lucide-react'
 type Snapshot = {
@@ -74,28 +75,34 @@ export default function OfflineModels() {
     report(status)
     wait(false)
   }
-  if (!supported) return <p>此浏览器或站点地址不支持离线缓存。请使用 HTTPS 或 localhost。</p>
+  if (!supported) return <p>{$t('此浏览器或站点地址不支持离线缓存。请使用 HTTPS 或 localhost。')}</p>
   return (
     <section className="offlineModels">
       {state?.total && state.remaining === 0 ? <CheckCircle2 /> : <DownloadCloud />}
       <div>
         <b>
-          {!state
-            ? '正在准备缓存'
-            : !state.total
-              ? '离线缓存不可用'
-              : !state.remaining
-                ? '整库已保存在此浏览器'
-                : state.paused && !state.running
-                  ? '下载已暂停'
-                  : '离线图鉴'}
+          {$t(
+            !state
+              ? '正在准备缓存'
+              : !state.total
+                ? '离线缓存不可用'
+                : !state.remaining
+                  ? '整库已保存在此浏览器'
+                  : state.paused && !state.running
+                    ? '下载已暂停'
+                    : '离线图鉴',
+          )}
         </b>
-        <p>浏览过的资源会自动保存。下载完整图鉴后可离线查看全部公开模型。外部资料链接需要联网。</p>
+        <p>{$t('浏览过的资源会自动保存。下载完整图鉴后可离线查看全部公开模型。外部资料链接需要联网。')}</p>
         {state && state.remaining > 0 && (
           <>
-            <progress aria-label="图鉴文件下载进度" max={state.total} value={state.total - state.remaining} />
+            <progress
+              aria-label={$t('图鉴文件下载进度')}
+              max={state.total}
+              value={state.total - state.remaining}
+            />
             <p>
-              {state.total - state.remaining} / {state.total} 个文件 · 剩余{' '}
+              {state.total - state.remaining} / {$t(state.total)} {$t('个文件 · 剩余')}{' '}
               {(state.bytes / 1048576).toFixed(1)} MiB
             </p>
             <button
@@ -104,22 +111,24 @@ export default function OfflineModels() {
               disabled={pending || (state.running && state.paused)}
               onClick={() => void start()}
             >
-              {state.running ? (
-                <>
-                  <Pause />
-                  {state.paused ? '正在暂停' : '暂停下载'}
-                </>
-              ) : state.error ? (
-                '重试下载'
-              ) : state.paused ? (
-                '继续下载'
-              ) : (
-                '下载完整图鉴'
+              {$t(
+                state.running ? (
+                  <>
+                    <Pause />
+                    {$t(state.paused ? '正在暂停' : '暂停下载')}
+                  </>
+                ) : state.error ? (
+                  '重试下载'
+                ) : state.paused ? (
+                  '继续下载'
+                ) : (
+                  '下载完整图鉴'
+                ),
               )}
             </button>
           </>
         )}
-        {state?.error && <p role="alert">{state.error}</p>}
+        {state?.error && <p role="alert">{$t(state.error)}</p>}
       </div>
     </section>
   )

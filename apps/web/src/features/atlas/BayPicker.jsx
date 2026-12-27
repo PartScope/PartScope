@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import React, { useCallback, useMemo, useState } from 'react'
 import {
   Check,
@@ -130,9 +131,9 @@ function DiskOption({ row, mounted, commit }) {
       className="bayDisk"
       data-bay-drive={row.id}
       aria-pressed={selected}
-      aria-label={label + ' ' + row.brand + ' ' + row.name}
+      aria-label={$t(label + ' ' + row.brand + ' ' + row.name)}
       aria-description={
-        row.info.form + ' · ' + row.info.height + ' mm' + (row.product ? '' : ' · 尺寸参考，无实体模型')
+        $t(row.info.form + ' · ' + row.info.height + ' mm' + (row.product ? '' : ' · 尺寸参考，无实体模型'))
       }
       onClick={() => {
         if (!selected) commit('insert', row.id)
@@ -147,14 +148,14 @@ function DiskOption({ row, mounted, commit }) {
       )}
       <span className="bayDiskText">
         <small>
-          {row.brand} · {row.info.form} · {row.info.height} mm
+          {$t(row.brand)} · {$t(row.info.form)} · {$t(row.info.height)} mm
         </small>
-        <strong>{row.name}</strong>
-        {!row.product && <em>尺寸参考，无实体模型</em>}
+        <strong>{$t(row.name)}</strong>
+        {!row.product && <em>{$t("尺寸参考，无实体模型")}</em>}
       </span>
       <span className="bayChoose">
         {selected && <Check size={13} />}
-        {label}
+        {$t(label)}
       </span>
     </button>
   )
@@ -178,21 +179,21 @@ export function BayPicker({ picker }) {
     }
   }
   return (
-    <section className="bayPicker" aria-label="托盘试装" data-bay-picker={picker.id}>
+    <section className="bayPicker" aria-label={$t("托盘试装")} data-bay-picker={picker.id}>
       <header>
-        <h2>托盘试装</h2>
+        <h2>{$t("托盘试装")}</h2>
         <span role="status">
-          已装 {units.length} · 空位 {seats.length - units.length}
+          {$t("已装")} {units.length} {$t("· 空位")} {seats.length - units.length}
         </span>
-        <button type="button" className="bayOverview" title="单独查看全部托盘和已装硬盘" onClick={overview}>
+        <button type="button" className="bayOverview" title={$t("单独查看全部托盘和已装硬盘")} onClick={overview}>
           <LayoutGrid size={14} />
-          {units.length ? '查看装盘' : '看全部托盘'}
+          {$t(units.length ? '查看装盘' : '看全部托盘')}
         </button>
       </header>
       <div
         className="bayTrays"
         role="group"
-        aria-label="选择托盘"
+        aria-label={$t("选择托盘")}
         style={{ '--bay-cols': Math.min(seats.length, 8) }}
       >
         {seats.map(({ key, seat, index }) => {
@@ -203,8 +204,8 @@ export function BayPicker({ picker }) {
               type="button"
               key={key}
               aria-pressed={key === active}
-              title={desc}
-              aria-label={desc}
+              title={$t(desc)}
+              aria-label={$t(desc)}
               data-bay-tray={key}
               data-loaded={!!drive}
               onClick={() => focus(key)}
@@ -218,31 +219,31 @@ export function BayPicker({ picker }) {
       <div className="bayTarget">
         <button
           type="button"
-          title="定位所选托盘"
-          aria-label={'定位 ' + seat.label}
+          title={$t("定位所选托盘")}
+          aria-label={$t('定位 ' + seat.label)}
           onClick={() => focus(active)}
         >
           <LocateFixed size={14} />
-          {seat.label}
+          {$t(seat.label)}
         </button>
         {mounted ? (
           <button type="button" onClick={() => commit('remove')}>
             <Minus size={13} />
-            取出
+            {$t("取出")}
           </button>
         ) : (
-          <span>空位</span>
+          <span>{$t("空位")}</span>
         )}
       </div>
-      <div className="bayInterface">{[...new Set([bayLabel(seat), ...seat.bus]), height].join(' · ')}</div>
+      <div className="bayInterface">{$t([...new Set([bayLabel(seat), ...seat.bus]), height].join(' · '))}</div>
       {compatible.length > 0 ? (
-        <div className="bayDisks" role="group" aria-label={'为' + seat.label + '选择硬盘'}>
+        <div className="bayDisks" role="group" aria-label={$t('为' + seat.label + '选择硬盘')}>
           {compatible.map((row) => (
             <DiskOption key={row.id} {...{ row, mounted, commit }} />
           ))}
         </div>
       ) : (
-        <p className="bayCaution">库内暂时没有适配此托盘的盘。</p>
+        <p className="bayCaution">{$t("库内暂时没有适配此托盘的盘。")}</p>
       )}
       {(units.length > 0 || canUndo || skipped > 0) && (
         <div className="bayActions">
@@ -252,48 +253,48 @@ export function BayPicker({ picker }) {
               className="bayFill"
               disabled={!open.length}
               onClick={() => commit('fill')}
-              title={'仅在可用空位装入 ' + mounted.row.name + '，保留其他硬盘'}
+              title={$t('仅在可用空位装入 ' + mounted.row.name + '，保留其他硬盘')}
             >
               <Layers size={15} />
-              {open.length
+              {$t(open.length
                 ? '填满空位 · ' + open.length + ' 个'
                 : units.length === seats.length
                   ? '托盘已满'
-                  : '其余空位不适用此盘'}
+                  : '其余空位不适用此盘')}
             </button>
           )}
           <button
             type="button"
-            aria-label="撤销上次试装"
-            title="撤销上次试装"
+            aria-label={$t("撤销上次试装")}
+            title={$t("撤销上次试装")}
             disabled={!canUndo}
             onClick={() => commit('undo')}
           >
             <Undo2 size={15} />
-            撤销
+            {$t("撤销")}
           </button>
           <button
             type="button"
-            aria-label="清空托盘"
+            aria-label={$t("清空托盘")}
             disabled={!units.length && !skipped}
             onClick={() => commit('clear')}
           >
             <Trash2 size={13} />
-            清空
+            {$t("清空")}
           </button>
         </div>
       )}
       {excluded.length > 0 && (
         <details className="bayExcluded">
           <summary>
-            不适配此位 · {excluded.length} 款<ChevronDown size={14} />
+            {$t("不适配此位 ·")} {excluded.length} {$t("款")}<ChevronDown size={14} />
           </summary>
           {excluded.map(({ row, reason }) => (
             <div key={row.id} data-bay-excluded={row.id}>
               <span>
-                {row.brand} · {row.name}
+                {$t(row.brand)} · {$t(row.name)}
               </span>
-              <small>{reason}</small>
+              <small>{$t(reason)}</small>
             </div>
           ))}
         </details>
@@ -301,30 +302,30 @@ export function BayPicker({ picker }) {
       {seat.bank && (
         <details className="bayBus">
           <summary>
-            背板与安装要求
+            {$t("背板与安装要求")}
             <ChevronDown size={14} />
           </summary>
-          <p>{seat.bank.label}</p>
+          <p>{$t(seat.bank.label)}</p>
           {usage?.lanes > 0 && (
             <p>
-              已选 {usage.drives.length} 盘，目标 PCIe ×{usage.lanes}
-              {Number.isFinite(usage.max) && '，背板 ×' + usage.max}。
+              {$t("已选")} {usage.drives.length} {$t("盘，目标 PCIe ×")}{$t(usage.lanes)}
+              {$t(Number.isFinite(usage.max) && '，背板 ×' + usage.max)}。
             </p>
           )}
-          {seat.tray.note && <p>{seat.tray.note}</p>}
+          {seat.tray.note && <p>{$t(seat.tray.note)}</p>}
         </details>
       )}
       {shortage && (
         <p className="bayCaution" role="alert">
-          所选盘需要的 PCIe 通道超过背板容量。
+          {$t("所选盘需要的 PCIe 通道超过背板容量。")}
         </p>
       )}
-      {skipped > 0 && <p className="bayCaution">有 {skipped} 条记录不再匹配当前型号或盘位，已跳过。</p>}
+      {skipped > 0 && <p className="bayCaution">{$t("有")} {$t(skipped)} {$t("条记录不再匹配当前型号或盘位，已跳过。")}</p>}
       <p className="baySave">
-        {picker.saved === false
+        {$t(picker.saved === false
           ? '浏览器未能保存，本次选择仅在当前页面有效。'
-          : '仅保存在本机图鉴，不改动装机清单。'}
-        每位限装一块，主机链路和供电需另核对。
+          : '仅保存在本机图鉴，不改动装机清单。')}
+        {$t("每位限装一块，主机链路和供电需另核对。")}
       </p>
     </section>
   )

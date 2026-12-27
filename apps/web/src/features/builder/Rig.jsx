@@ -1,3 +1,4 @@
+import { $t } from '@partscope/i18n'
 import {routeStatus} from './route-summary.js'
 import {browseButtons} from '../../shared/navigation.js'
 import React,{useEffect,useRef,useState} from 'react'
@@ -71,62 +72,62 @@ export default function Rig({wide,openRoutes,needsReport,onExpand,config,result,
  const zones=new Set(result.fit.intersections?.map(q=>q.host))
  const onlyFrame=panels==='brackets'&&!open
  const canFocus=current&&panels!=='brackets'&&(status.display.includes(active)||guides&&status.proxies.includes(active))
- return <section className={'rig'+(isCase?' registeredCase':'')} aria-busy={busy&&!fail} aria-label="三维试装" data-gauge={ruler} data-bracket={result.fit.case?.powerMount?.id} data-bracket-view={view==='mount'?result.fit.case?.powerMount?.viewAxis?.join(','):undefined} data-screws={current&&status.screws?JSON.stringify(status.screws):undefined} data-fans={current?JSON.stringify(status.fans):undefined} data-plates={current?JSON.stringify(status.plates):undefined} data-storage={current?JSON.stringify(status.storage):undefined} data-drives={current?JSON.stringify(status.drives):undefined} data-motors={current?status.motors:undefined} data-loop={current?status.loop:undefined} data-wires={current&&status.wires?JSON.stringify(status.wires):undefined} data-hoses={current&&status.hoses?JSON.stringify(status.hoses):undefined} data-dimms={result.fit.dimm?.join(' ')} data-insert={result.fit.insert?.id} data-inlet={isCase?result.fit.case.rear?.id||'default':undefined} data-cooler-turn={turn!=null?turn*90:undefined} data-panels={isCase?open?'explode':panels:undefined} data-hidden={isCase?status.hidden?.join(' '):undefined} data-ready={!busy&&!fail} data-installed={status.display.join(' ')} data-failed={status.bad.join(' ')}>
-  <canvas key={retry} ref={surface} aria-label="鼠标左键旋转、右键平移，滚轮缩放，点选零件可换件"/>
+ return <section className={'rig'+(isCase?' registeredCase':'')} aria-busy={busy&&!fail} aria-label={$t("三维试装")} data-gauge={ruler} data-bracket={result.fit.case?.powerMount?.id} data-bracket-view={view==='mount'?result.fit.case?.powerMount?.viewAxis?.join(','):undefined} data-screws={current&&status.screws?JSON.stringify(status.screws):undefined} data-fans={current?JSON.stringify(status.fans):undefined} data-plates={current?JSON.stringify(status.plates):undefined} data-storage={current?JSON.stringify(status.storage):undefined} data-drives={current?JSON.stringify(status.drives):undefined} data-motors={current?status.motors:undefined} data-loop={current?status.loop:undefined} data-wires={current&&status.wires?JSON.stringify(status.wires):undefined} data-hoses={current&&status.hoses?JSON.stringify(status.hoses):undefined} data-dimms={result.fit.dimm?.join(' ')} data-insert={result.fit.insert?.id} data-inlet={isCase?result.fit.case.rear?.id||'default':undefined} data-cooler-turn={turn!=null?turn*90:undefined} data-panels={isCase?open?'explode':panels:undefined} data-hidden={isCase?status.hidden?.join(' '):undefined} data-ready={!busy&&!fail} data-installed={status.display.join(' ')} data-failed={status.bad.join(' ')}>
+  <canvas key={retry} ref={surface} aria-label={$t("鼠标左键旋转、右键平移，滚轮缩放，点选零件可换件")}/>
   <svg className="rigRuler" aria-hidden="true" ref={scale} style={{display:ruler?'block':'none'}}>
    <path className="rulerVolume"/>{[0,1,2,3].map(i=><g key={i}><path/><rect height="24" rx="5"/><text textAnchor="middle" dominantBaseline="central"/></g>)}
    <path className="mountHoles"/><path className="mountSeats"/><path className="rigClash" stroke="#ff8968" strokeWidth="1.6" fill="none"/>
   </svg>
   <div className="rigToolbar">
   <div className="rigBar">
-   <div className="rigSwitch" role="group" aria-label="相机视角" onKeyDown={browseButtons}>{(onlyFrame?[...views,['mount','跟随挂位']]:views).map(([id,label])=><button key={id} aria-pressed={view===id} onClick={()=>selectView(id)}>{label}</button>)}</div>
-   <div className="rigSwitch" role="group" aria-label="视图工具" onKeyDown={browseButtons}>
-    <button aria-pressed={open} title="分解或合拢各个零件" onClick={()=>{lift(!open);controller.current?.explode(!open)}}><Layers/>分解</button>
-    {isCase&&<button disabled={open||panels==='brackets'} aria-pressed={!!ruler} title="测量机箱和已选配件" onClick={()=>inspect(ruler?'':'chassis')}><Ruler/>测量</button>}
-    <button aria-pressed={guides} title={isCase?'显示或隐藏仅有规格的配件轮廓':'显示机箱与无模型配件的尺寸框'} onClick={()=>{guide(!guides);controller.current?.refs(!guides)}}>{!isCase&&<Ruler/>}尺寸框</button>
+   <div className="rigSwitch" role="group" aria-label={$t("相机视角")} onKeyDown={browseButtons}>{(onlyFrame?[...views,['mount','跟随挂位']]:views).map(([id,label])=><button key={id} aria-pressed={view===id} onClick={()=>selectView(id)}>{$t(label)}</button>)}</div>
+   <div className="rigSwitch" role="group" aria-label={$t("视图工具")} onKeyDown={browseButtons}>
+    <button aria-pressed={open} title={$t("分解或合拢各个零件")} onClick={()=>{lift(!open);controller.current?.explode(!open)}}><Layers/>{$t("分解")}</button>
+    {isCase&&<button disabled={open||panels==='brackets'} aria-pressed={!!ruler} title={$t("测量机箱和已选配件")} onClick={()=>inspect(ruler?'':'chassis')}><Ruler/>{$t("测量")}</button>}
+    <button aria-pressed={guides} title={$t(isCase?'显示或隐藏仅有规格的配件轮廓':'显示机箱与无模型配件的尺寸框')} onClick={()=>{guide(!guides);controller.current?.refs(!guides)}}>{!isCase&&<Ruler/>}{$t("尺寸框")}</button>
    </div>
   </div>
-  {isCase&&<div role="group" onKeyDown={browseButtons} className="rigSwitch casePanels" aria-label="机箱拆装">
-   {[['closed','合盖'],['open','开侧板'],...(backPanel?[['back','开背板']]:[]),['frame','看主板'],...(radiatorPanel?[['radiator','看冷排']]:[]),...(bracketPanel?[['brackets','看支架']]:[])].map(([id,label])=><button key={id} aria-pressed={!open&&id===panels} onClick={()=>{if(open){lift(false);controller.current?.explode(false)}panelMode(id);if(id==='radiator'){inspect('');selectView('rail')}else if(id==='back'||id==='brackets'){inspect('');selectView(id==='back'?'back':'mount')}else if(view==='rail'||view==='mount'||(panels==='back'||panels==='brackets')&&view==='back'&&id!=='closed')selectView('iso')}}>{label}</button>)}
+  {isCase&&<div role="group" onKeyDown={browseButtons} className="rigSwitch casePanels" aria-label={$t("机箱拆装")}>
+   {[['closed','合盖'],['open','开侧板'],...(backPanel?[['back','开背板']]:[]),['frame','看主板'],...(radiatorPanel?[['radiator','看冷排']]:[]),...(bracketPanel?[['brackets','看支架']]:[])].map(([id,label])=><button key={id} aria-pressed={!open&&id===panels} onClick={()=>{if(open){lift(false);controller.current?.explode(false)}panelMode(id);if(id==='radiator'){inspect('');selectView('rail')}else if(id==='back'||id==='brackets'){inspect('');selectView(id==='back'?'back':'mount')}else if(view==='rail'||view==='mount'||(panels==='back'||panels==='brackets')&&view==='back'&&id!=='closed')selectView('iso')}}>{$t(label)}</button>)}
   </div>}
-  {ruler&&<div role="group" onKeyDown={browseButtons} className="rigSwitch rulerPicker" aria-label="测量对象">{measurable.map(k=><button key={k} aria-pressed={ruler===k} onClick={()=>inspect(k)}>{k==='fan'?'风扇':k==='cooler'?(liquid?'冷头':'风冷'):k==='radiator'?(liquid?'冷排':'侧排'):title[k]}</button>)}</div>}
+  {ruler&&<div role="group" onKeyDown={browseButtons} className="rigSwitch rulerPicker" aria-label={$t("测量对象")}>{measurable.map(k=><button key={k} aria-pressed={ruler===k} onClick={()=>inspect(k)}>{$t(k==='fan'?'风扇':k==='cooler'?(liquid?'冷头':'风冷'):k==='radiator'?(liquid?'冷排':'侧排'):title[k])}</button>)}</div>}
   </div>
-  {fail?<div className="rigBlank" role="alert"><AlertTriangle/>{fail}<button onClick={()=>{error('');lift(false);setPanels('open');guide(true);look('iso');recreate(n=>n+1)}}>重试预览</button></div>:
-   !config.board&&!isCase&&!busy?<div className="rigBlank"><Box/><strong>从主板开始装机</strong><button onClick={()=>choose('board')}>挑选主板</button></div>:null}
+  {fail?<div className="rigBlank" role="alert"><AlertTriangle/>{$t(fail)}<button onClick={()=>{error('');lift(false);setPanels('open');guide(true);look('iso');recreate(n=>n+1)}}>{$t("重试预览")}</button></div>:
+   !config.board&&!isCase&&!busy?<div className="rigBlank"><Box/><strong>{$t("从主板开始装机")}</strong><button onClick={()=>choose('board')}>{$t("挑选主板")}</button></div>:null}
   <div className="rigTools">
-   {onExpand&&<button className="rigExpand" title={wide?'返回选件 (Esc)':'展开试装视图'} aria-pressed={wide} onClick={onExpand}>{wide?<Minimize/>:<Maximize/>}</button>}
-   <button title="放大整机" onClick={()=>controller.current?.zoom(1.24)}><Plus/></button>
-   <button title="缩小整机" onClick={()=>controller.current?.zoom(1/1.24)}><Minus/></button>
-   <button title={'定位'+title[active]} disabled={!canFocus} onClick={focus}><Focus/></button>
-   <button title="适应窗口" onClick={()=>selectView(view)}><Scan/></button>
-   <button title="还原机位" onClick={()=>selectView('iso')}><RotateCcw/></button>
+   {onExpand&&<button className="rigExpand" title={$t(wide?'返回选件 (Esc)':'展开试装视图')} aria-pressed={wide} onClick={onExpand}>{wide?<Minimize/>:<Maximize/>}</button>}
+   <button title={$t("放大整机")} onClick={()=>controller.current?.zoom(1.24)}><Plus/></button>
+   <button title={$t("缩小整机")} onClick={()=>controller.current?.zoom(1/1.24)}><Minus/></button>
+   <button title={$t('定位'+title[active])} disabled={!canFocus} onClick={focus}><Focus/></button>
+   <button title={$t("适应窗口")} onClick={()=>selectView(view)}><Scan/></button>
+   <button title={$t("还原机位")} onClick={()=>selectView('iso')}><RotateCcw/></button>
   </div>
   <div className="rigNotes">
    <div className="rigActions">
-   {onlyFrame&&<button className="rigProbe" title="打开机箱安装选项" onClick={()=>choose('chassis')}><Box/>{result.fit.case?.powerMount?.label||'机箱支架'}</button>}
-   {!onlyFrame&&current&&!!status.display.length&&!ruler&&<button className="rigLightChip" aria-pressed={lights} onClick={openLights} title="控制整机灯效、影棚布光和画质">
+   {onlyFrame&&<button className="rigProbe" title={$t("打开机箱安装选项")} onClick={()=>choose('chassis')}><Box/>{$t(result.fit.case?.powerMount?.label||'机箱支架')}</button>}
+   {!onlyFrame&&current&&!!status.display.length&&!ruler&&<button className="rigLightChip" aria-pressed={lights} onClick={openLights} title={$t("控制整机灯效、影棚布光和画质")}>
     <i style={{'--ink-a':studio.from,'--ink-b':studio.mode==='solid'?studio.from:studio.to}} data-muted={!studio.power||!linked||!studio.brightness}/>
-    {linked?'神光同步':'影棚灯光'}{linked>0&&<b>{studio.power&&studio.brightness?linked:'关'}</b>}
+    {$t(linked?'神光同步':'影棚灯光')}{linked>0&&<b>{$t(studio.power&&studio.brightness?linked:'关')}</b>}
    </button>}
-   {!onlyFrame&&current&&status.motors>0&&!open&&!ruler&&<button className="rigProbe" aria-label={moving?'停止慢转':'风扇慢转'} title={Object.entries(status.drives||{}).map(([role,n])=>title[role]+' × '+n).join(' · ')} aria-pressed={moving} onClick={()=>spin(!moving)}><Fan/><span className="rigActionFull">{moving?'停止慢转':'风扇慢转'} {status.motors}</span><span className="rigActionShort" aria-hidden="true">{moving?'停转':'慢转'}</span></button>}
-   {!onlyFrame&&turn!=null&&!liquid&&<button className="rigProbe rigTurn" aria-label={turnText+turnNote+'，切换散热器方向'} title={'将散热器切换至'+(turn?'正装':'反装 180°')+turnNote} onClick={()=>change({...config,coolerTurn:turn?0:2})}>
-    <RotateCcw/><span className="rigActionFull">{turnText}{turnNote}</span><span className="rigActionShort" aria-hidden="true">{turn?'反装':'正装'}</span>
+   {!onlyFrame&&current&&status.motors>0&&!open&&!ruler&&<button className="rigProbe" aria-label={$t(moving?'停止慢转':'风扇慢转')} title={$t(Object.entries(status.drives||{}).map(([role,n])=>title[role]+' × '+n).join(' · '))} aria-pressed={moving} onClick={()=>spin(!moving)}><Fan/><span className="rigActionFull">{$t(moving?'停止慢转':'风扇慢转')} {$t(status.motors)}</span><span className="rigActionShort" aria-hidden="true">{$t(moving?'停转':'慢转')}</span></button>}
+   {!onlyFrame&&turn!=null&&!liquid&&<button className="rigProbe rigTurn" aria-label={$t(turnText+turnNote+'，切换散热器方向')} title={$t('将散热器切换至'+(turn?'正装':'反装 180°')+turnNote)} onClick={()=>change({...config,coolerTurn:turn?0:2})}>
+    <RotateCcw/><span className="rigActionFull">{$t(turnText)}{$t(turnNote)}</span><span className="rigActionShort" aria-hidden="true">{$t(turn?'反装':'正装')}</span>
    </button>}
-   {!onlyFrame&&!!zones.size&&!open&&measurable.includes('cooler')&&<button className="rigProbe rigContact" aria-label={contactText+' · '+zones.size+' 个部件'} aria-pressed={ruler==='cooler'} onClick={()=>{if(ruler==='cooler'){inspect('');return}if(panels==='closed')panelMode('open');inspect('cooler')}}>
-    <AlertTriangle/><span className="rigActionFull">{contactText} · {zones.size} 个部件</span><span className="rigActionShort" aria-hidden="true">{ruler==='cooler'?'收起':'交线 '+zones.size}</span></button>}
+   {!onlyFrame&&!!zones.size&&!open&&measurable.includes('cooler')&&<button className="rigProbe rigContact" aria-label={$t(contactText+' · '+zones.size+' 个部件')} aria-pressed={ruler==='cooler'} onClick={()=>{if(ruler==='cooler'){inspect('');return}if(panels==='closed')panelMode('open');inspect('cooler')}}>
+    <AlertTriangle/><span className="rigActionFull">{$t(contactText)} · {$t(zones.size)} {$t("个部件")}</span><span className="rigActionShort" aria-hidden="true">{$t(ruler==='cooler'?'收起':'交线 '+zones.size)}</span></button>}
    </div>
-   {ruler==='board'&&<span className="pegGauge"><i/>主板孔 <i/>支柱 {Number.isFinite(result.fit.case?.error)?'· 孔心最大偏差 '+result.fit.case.error+' mm':''}</span>}
-   {!onlyFrame&&result.fit.case?.stack&&<button className="rigProbe" onClick={()=>choose('chassis')}><Ruler/>侧排试尺 · {result.fit.case.stack.sample.span}{result.fit.case.stack.hits.length?' · 重叠 '+result.fit.case.stack.hits.length+' 处':''}</button>}
-   {busy?<span role="status" className="rigProgress"><LoaderCircle className="rigLoad"/>{progress}{!!total&&!!status.waiting.length&&<span className="rigProgressCount">{total-status.waiting.length-status.bad.length} / {total}</span>}</span>:<>
-    {!onlyFrame&&result.fit.otherSlot&&<span className="rigLimit">仅机械试装 · {result.fit.dimm.length===2
+   {ruler==='board'&&<span className="pegGauge"><i/>{$t("主板孔")} <i/>{$t("支柱")} {$t(Number.isFinite(result.fit.case?.error)?'· 孔心最大偏差 '+result.fit.case.error+' mm':'')}</span>}
+   {!onlyFrame&&result.fit.case?.stack&&<button className="rigProbe" onClick={()=>choose('chassis')}><Ruler/>{$t("侧排试尺 ·")} {$t(result.fit.case.stack.sample.span)}{$t(result.fit.case.stack.hits.length?' · 重叠 '+result.fit.case.stack.hits.length+' 处':'')}</button>}
+   {busy?<span role="status" className="rigProgress"><LoaderCircle className="rigLoad"/>{$t(progress)}{!!total&&!!status.waiting.length&&<span className="rigProgressCount">{total-status.waiting.length-status.bad.length} / {$t(total)}</span>}</span>:<>
+    {!onlyFrame&&result.fit.otherSlot&&<span className="rigLimit">{$t("仅机械试装 ·")} {$t(result.fit.dimm.length===2
       ?result.fit.dimm.join(' + ')+'，主板推荐 '+result.v.board.two.join(' + ')
-      :result.fit.dimm[0]+' 单条，主板手册要求先装 '+result.v.board.one[0]}</span>}
-    {!onlyFrame&&!!routes.issues.length&&<button className="rigRouteJump" onClick={openRoutes} title="查看管线详情">
-      <AlertTriangle/><span>管线 · {routes.summary}</span><ChevronRight/>
+      :result.fit.dimm[0]+' 单条，主板手册要求先装 '+result.v.board.one[0])}</span>}
+    {!onlyFrame&&!!routes.issues.length&&<button className="rigRouteJump" onClick={openRoutes} title={$t("查看管线详情")}>
+      <AlertTriangle/><span>{$t("管线 ·")} {$t(routes.summary)}</span><ChevronRight/>
     </button>}
-    {status.limits.length>0&&<span className="rigLimit">{status.limits.join(' · ')} {status.bad.length>0&&<button onClick={()=>controller.current?.retry()}>重试</button>}</span>}
-    {!onlyFrame&&!!status.display.length&&<span><Move3D/>{status.display.length} 类实模{guides?status.proxies.length?' · 线框为尺寸参考':'':' · 已隐藏尺寸框'}</span>}
-    {!onlyFrame&&guides&&status.proxies.length>0&&<small>{[...new Set(status.proxies.map(k=>title[k]+(k==='gpu'&&result.rows.gpu?.product?'冷排':'')))].join('、')}仅示意占位</small>}
+    {status.limits.length>0&&<span className="rigLimit">{$t(status.limits.join(' · '))} {status.bad.length>0&&<button onClick={()=>controller.current?.retry()}>{$t("重试")}</button>}</span>}
+    {!onlyFrame&&!!status.display.length&&<span><Move3D/>{status.display.length} {$t("类实模")}{$t(guides?status.proxies.length?' · 线框为尺寸参考':'':' · 已隐藏尺寸框')}</span>}
+    {!onlyFrame&&guides&&status.proxies.length>0&&<small>{$t([...new Set(status.proxies.map(k=>title[k]+(k==='gpu'&&result.rows.gpu?.product?'冷排':'')))].join('、'))}{$t("仅示意占位")}</small>}
    </>}
   </div>
  </section>

@@ -35,7 +35,7 @@ export function Community(){
       <Entry title="获取本版本源码" icon={CodeXml} href={source}>
         AGPL-3.0-only{version?' · '+version.slice(0,8):''}
       </Entry>
-      <Entry title="硬件模型库" icon={Box} href={models}>原创模型 · CC BY-SA 4.0</Entry>
+      <Entry title="硬件模型库" icon={Box} href="https://partscope-models.pages.dev/">原创模型 · CC BY-SA 4.0</Entry>
     </section>
     <h3>参与共创</h3>
     <section aria-label="参与共创">

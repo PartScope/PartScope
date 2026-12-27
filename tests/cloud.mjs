@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Run after build:cloud. PS_ALL=1 explicitly downloads the entire public
+// catalog into a disposable browser profile and checks it while disconnected.
+import { strict as assert } from 'node:assert'
+import { readFile, mkdir } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { chromium } from 'playwright-core'
+import { publicServer } from '../tools/static-server.mjs'
+const root = resolve('apps/web/dist-public')
+const { registry, revision } = JSON.parse(await readFile(join(root, 'remote.json'), 'utf8'))
+const result = await fetch(registry, { redirect: 'error' })
+assert.equal(result.status, 200)
+const { entries } = await result.json()
+const start =
+  entries.find((e) => e.id === 'g360-atmos-ii-pro-gold') ||
+  entries.find((e) => e.adapter === 'workbench') ||
+  entries[0]
+assert.ok(start)
+const full = process.env.PS_ALL === '1'
+const dir = resolve(process.env.PS_QA || 'storage/checks/cloud')
+await mkdir(dir, { recursive: true })
+const prefix = '/atlas/'
+const server = await publicServer(root, prefix)
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok))
+const origin = 'http://127.0.0.1:' + server.address().port
+const base = origin + prefix
+let browser
+try {
+  browser = await chromium.launch({
+    channel: process.env.PS_CHROME || 'chrome',
+    args: ['--enable-unsafe-swiftshader'],
+  })
+  const context = await browser.newContext({
+    viewport: { width: 1420, height: 920 },
+    reducedMotion: 'reduce',
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(60000)
+  const requests = [],
+    errors = []
+  let offline = false
+  page.on('request', (req) => {
+    if (req.url().startsWith('http')) requests.push(req.url())
+  })
+  page.on('pageerror', (err) => errors.push(err.message.slice(0, 200)))
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push([r.status(), r.url()])
+  })
+  page.on('requestfailed', (r) => {
+    if (!r.failure().errorText.includes('ABORTED') && !(offline && r.url() === registry))
+      errors.push([r.failure().errorText, r.url()])
+  })
+  async function open(item) {
+    await page.goto(base + '#' + item.id, { waitUntil: 'domcontentloaded' })
+    await page
+      .locator('[data-stage=ready][data-product="' + item.id + '"] canvas')
+      .first()
+      .waitFor()
+    assert.equal(await page.locator('.app').getAttribute('data-version'), item.version)
+  }
+  try {
+    await open(start)
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    const meshes = requests.filter((p) => p.endsWith('.psbr'))
+    const allowed = start.resources.map((r) => new URL(r, registry).href)
+    assert.ok(meshes.every((p) => allowed.includes(p)))
+    if (start.adapter !== 'recipe') assert.ok(meshes.length > 0)
+    assert.equal(await page.getByRole('button', { name: '模型包管理' }).count(), 0)
+    await page.getByRole('button', { name: '开源与共创', exact: true }).click()
+    const anchor = page.getByRole('link', { name: /获取本版本源码/ })
+    const link = await anchor.getAttribute('href')
+    assert.ok(link.startsWith('https://'))
+    const models = page.getByRole('link', { name: /硬件模型库/ })
+    assert.equal(await models.getAttribute('href'), 'https://partscope-models.pages.dev/')
+    if (revision && !process.env.VITE_PARTSCOPE_SOURCE) assert.ok(link.endsWith('/' + revision))
+    await page.keyboard.press('Escape')
+    console.log('On-demand geometry', meshes.length, start.id)
+    if (full) {
+      await page.getByRole('button', { name: '微应用', exact: true }).first().click()
+      const button = page.getByRole('button', { name: '下载完整图鉴' })
+      await button.click()
+      await page.getByRole('button', { name: '暂停下载' }).click()
+      await page.getByText('下载已暂停').waitFor()
+      await page.getByRole('button', { name: '继续下载' }).click()
+      await page.getByText('整库已保存在此浏览器').waitFor({ timeout: 600000 })
+      console.log('Download resumed and complete')
+    }
+    offline = true
+    await context.setOffline(true)
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page
+      .locator('[data-stage=ready][data-product="' + start.id + '"] canvas')
+      .first()
+      .waitFor()
+    await page.screenshot({ path: join(dir, 'offline.png') })
+    if (full) {
+      let count = 0
+      for (const item of entries) {
+        console.log('Checking', ++count, item.id)
+        await open(item)
+      }
+      const chassis = entries.find((e) => e.category === 'chassis')
+      if (chassis) {
+        await page.goto(base + '#build/case/' + chassis.id)
+        await page.locator('.fitApp canvas').first().waitFor()
+        await page.screenshot({ path: join(dir, 'build.png') })
+      }
+    }
+    for (const url of requests) {
+      assert.ok(
+        url.startsWith(base) || url === registry || url.startsWith(new URL('./objects/', registry).href),
+        url,
+      )
+      assert.ok(!url.startsWith(base + 'api/'), url)
+    }
+    assert.deepEqual(errors, [])
+    console.log('Verified offline reload', full ? entries.length : 1, 'products')
+  } catch (e) {
+    await page.screenshot({ path: join(dir, 'error.png') }).catch(() => {})
+    console.error('Current model', page.url(), errors.slice(0, 10))
+    throw e
+  }
+} finally {
+  await browser?.close()
+  server.close()
+}

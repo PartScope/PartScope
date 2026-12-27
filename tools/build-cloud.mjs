@@ -2,7 +2,7 @@
 // An isolated static build. No model library, database, or workshop is opened.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
@@ -28,7 +28,19 @@ const revision = () => {
 }
 process.env.VITE_PARTSCOPE_CATALOG = registry
 process.env.VITE_PARTSCOPE_REVISION = revision()
-await build({ root: web, mode: 'public', envFile: false })
+await build({
+  root: web,
+  mode: 'public',
+  envDir: false,
+  build: { license: { fileName: 'THIRD-PARTY.md' } },
+})
+copyFileSync(new URL('../LICENSE', import.meta.url), join(out, 'LICENSE.txt'))
+writeFileSync(
+  join(out, 'NOTICE.md'),
+  readFileSync(new URL('../NOTICE.md', import.meta.url), 'utf8')
+    .replace('](LICENSE)', '](LICENSE.txt)')
+    .replace('`LICENSE`', '`LICENSE.txt`'),
+)
 writeFileSync(
   join(out, 'remote.json'),
   JSON.stringify({ registry, revision: process.env.VITE_PARTSCOPE_REVISION }) + '\n',
@@ -69,7 +81,7 @@ const worker = fileURLToPath(new URL('cloud-worker.js', import.meta.url))
 await build({
   configFile: false,
   publicDir: false,
-  envFile: false,
+  envDir: false,
   root: web,
   define: {
     __CLOUD__: JSON.stringify({

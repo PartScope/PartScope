@@ -53,6 +53,7 @@ self.addEventListener('fetch', (event) => {
 // request a resumable offline copy of the current catalog from the install UI.
 let active = null
 let lastError = ''
+let paused = false
 async function missing() {
   const cache = await caches.open(registryCache)
   const response = await cache.match(registry)
@@ -71,6 +72,7 @@ async function snapshot() {
       remaining: todo.length,
       bytes: todo.reduce((sum, [, size]) => sum + size, 0),
       running: !!active,
+      paused,
       error: lastError,
     }
   } catch (e) {
@@ -110,9 +112,13 @@ self.addEventListener('message', (event) => {
     return
   }
   if (!event.ports[0] || !['offline-status', 'offline-stop', 'offline-all'].includes(op)) return
-  if (op === 'offline-stop') active?.abort()
+  if (op === 'offline-stop' && active) {
+    paused = true
+    active.abort()
+  }
   if (op === 'offline-all' && !active) {
     lastError = ''
+    paused = false
     active = new AbortController()
     event.waitUntil(download(active))
   }

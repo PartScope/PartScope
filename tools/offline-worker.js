@@ -87,6 +87,8 @@ self.addEventListener('fetch', (event) => {
   )
 })
 let active
+let paused = false
+let lastError = ''
 async function status(cache) {
   const saved = new Set((await cache.keys()).map((k) => k.url))
   const missing = files.filter((path) => !saved.has(url(path)))
@@ -95,6 +97,8 @@ async function status(cache) {
     remaining: missing.length,
     bytes: missing.reduce((n, p) => n + entries[p], 0),
     running: !!active,
+    paused,
+    error: lastError,
   }
 }
 async function cacheAll() {
@@ -106,22 +110,28 @@ async function cacheAll() {
 self.addEventListener('message', (event) => {
   const port = event.ports[0]
   if (!port || !['offline-status', 'offline-all', 'offline-stop'].includes(event.data)) return
-  event.waitUntil(
-    (async () => {
-      const cache = await caches.open(key)
-      if (event.data === 'offline-stop' && active) active.cancelled = true
-      if (event.data === 'offline-all' && !active) {
-        active = { cancelled: false }
-        try {
-          await cacheAll()
-        } catch {
-          port.postMessage({ error: '离线保存未完成，请检查连接和浏览器可用空间。已保存文件可以继续使用。' })
-          return
-        } finally {
+  if (event.data === 'offline-stop' && active) {
+    paused = true
+    active.cancelled = true
+  }
+  if (event.data === 'offline-all' && !active) {
+    paused = false
+    lastError = ''
+    active = { cancelled: false }
+    event.waitUntil(
+      cacheAll()
+        .catch(() => {
+          lastError = '离线保存未完成，请检查连接和浏览器可用空间。已保存文件可以继续使用。'
+        })
+        .finally(() => {
           active = null
-        }
-      }
-      port.postMessage(await status(cache))
-    })(),
+        }),
+    )
+  }
+  event.waitUntil(
+    caches
+      .open(key)
+      .then(status)
+      .then((value) => port.postMessage(value)),
   )
 })

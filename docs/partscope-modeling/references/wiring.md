@@ -1,30 +1,37 @@
-# 机箱建议走线与视频取证
+# Cable routing from build videos
 
-适用范围包括机箱、支架改版，以及接入整机的电源、主板、显卡、水冷和风扇。沿用 [装配推理](mounting.md) 的四步，和机箱同工位交付。机箱给出可以借道的区域和建议顺序。设备给出接头和线材数据。装机台根据当前选件重新求解。
+**English** · [简体中文](wiring.zh-CN.md)
 
-## 1. 先按布局看多台装机
+Follow the [mounting review](mounting.md) when revising a case, bracket, PSU, motherboard, GPU, cooler or fan. The case supplies candidate paths. Each device supplies physical connectors and leads. The builder solves them again for the selected parts.
 
-- 用说明书和拆机图建立可达的布局矩阵。维度含横立、主板、竖卡、PSU 位置与进线朝向、冷排位和水室朝向、侧架、风扇、储存架、线罩及面板。先找最拥挤的组合和安装顺序变化大的组合。每种布局分 AC、EPS、24 pin、GPU 供电、PWM/灯效、前面板、存储线、水管等逐项标出需要看的镜头。
-- 先广搜，再逐镜复看。用型号、别名、地区名和“装机、背线、翻车、拆机、合盖、cable management、behind tray、build log、fitment”等组合跨平台检索。优先多个独立作者和可看清两面的完整装机。首轮可从十余条候选入手，按缺失的布局、线种、冲突继续补搜。统计独立实装数和覆盖空白，片数和播放量不计作几何证据。
-- 浏览器或可用的视频理解工具看原视频。先定位安装动作，再回看接头特写、穿孔前后、束线、翻面及合盖。记录规范网址、作者、实装身份、版本、时间段、镜头朝向、装配状态、可见段和未见段。相同机器的转载、跨站剪辑、分集与多镜头合并，广告插帧、换机、镜像角度和混剪要排除。看不到正文只能列为线索。
-- 工位保留 `evidence/wiring.json`。每条视频有 `id, url, author, build, scope, shots`，同一实装共用 build。scope 取 exact / series / other，区分同版、同系、异款。shots 含 `id, start, end, layout, family, visible, note`，用秒表示，visible 取 direct / partial / hidden / conflict / context。保留负例、改道、拆件和合不上盖的情况。只记实际见到的线段，遮挡不连猜。内部候选另列，公开包仅带必要链接和概述。
-- 同一段出现分歧时先拆分布局，再比版本和坐标。独立同版重复可见才称交叉印证，同版单例、同系参考和工程推定单列。不清楚的区域留白。用可复查的实模和机械图量尺寸，视频像素不直接换算到毫米。
+## Sample independent builds
 
-## 2. 把可见动作变成机箱数据
+1. Map supported layouts from manuals and teardowns. Vary orientation, board, GPU mount, PSU position and inlet, radiator and tank direction, rails, fans, drives, shrouds and panels. Start with crowded layouts or a change in assembly sequence. Track AC, EPS, 24-pin, GPU power, PWM, lighting, front I/O, storage and hoses separately.
+2. Search across platforms for the exact model, regional aliases, build logs, failed fits, teardown, behind-tray routing, cable management and panel closure. Start with a dozen candidates if available. Follow gaps in coverage. Count distinct machines. Reposts, episodes and alternate camera angles of one machine count once.
+3. Watch the original footage. Record the connector, both sides of each pass-through, the bundle, ties and the closed cover. Exclude mirrored, unrelated or spliced shots. Keep inaccessible material as a lead only. Separate layout differences, same-revision observations, same-family clues and estimates. Calibrate dimensions with drawings and registered solids.
+4. Keep `evidence/wiring.json` in the work order. Record `id, url, author, build, scope, shots` for each video. Reuse `build` for the same machine and set `scope` to `exact`, `series` or `other`. Each shot has `id, start, end, layout, family, visible, note`. Use seconds and one of `direct`, `partial`, `hidden`, `conflict` or `context` for visibility. Record failed closures and detours. Leave unseen spans unknown. Publish only necessary links and summaries.
 
-- 用已配准的最终 GLB 毫米坐标。穿线孔量净口和板厚，避开护套、折边和螺钉。背线间隙量到合盖内面。扎带耳、走线桥、储线袋与刚性障碍分开建。给每个区域指定真实 owner，随动件用原位坐标，挂位变换只应用一次。拆走的部件连同附属点停用。先把实壁拆成围住真孔的占位，建议区域没有挖孔权限。
-- 由工位脚本生成 `chassis.json.routing`，版本 1。zones 记录 `id, owner, label, role, at, size`。角色 channel、window、anchor、slack 表示走廊、穿线窗、扎带附近和收余线的候选区域。at 是中心，size 是三轴全宽。候选区域会按外半径收缩，薄板孔另给两侧一段导向空间。不能用一个覆盖主舱的大盒认领所有路径。
-- patterns 记录 `id, family, label, via, when, steps, evidence`。via 是从发线端到收线端依次经过的区域 ID，优先短链。可用条件为 psuMount、rail、flipRail、rearMount、present、absent。方向约定为机尾至电源、电源至用电设备、风扇至主板、冷头至冷排。多条建议按观察区分，写清穿线、接线和盖板复位的相对顺序。每个来源引用可回看的时间段，说明视频只支持哪一段。没有端点支持的线种先保留在工位。
-- 设备包独立提供端点、局部出线方向、硬接头和应力消除段、线束外径、可用长度或定长、最大单位折弯角和已知最小弯曲半径。不要把某台整机的插头坐标、控制点、型号判断或一条静止曲线写进通用引擎。线长未知时仅报告需要的长度。
+## Describe usable space
 
-## 3. 联合求解与反例
+Use the final GLB in millimeters. Model openings in the tray itself, subtracting grommets, screws and hems. Measure rear depth to the closed panel. Separate cable bridges, tie points, slack pockets and rigid obstacles. Transform each moving owner once. Disable its guides when the owner is removed.
 
-1. 在当前挂位、已拆配件和冷排朝向下筛选模式，转换区域，标出失效原因。保留自由寻路。建议路径与自由路径使用同一组长度、直出、折弯、实体避让、侧板和线间距检查。多根一起分配，先保住可接通的定长管线与总接通数，再偏好符合建议的解。
-2. 用圆角后的最终曲线验证是否按顺序穿过收缩区域。未命中记录改道原因。穿过区域不能证明接头穿得过、扎带已锁好或余线已经收完。尤其复查装前先穿大头、先接 EPS 再装冷排、线套折弯、插头拔出和盖板压线，缺装入过程证据就写待核。
-3. 同清单切挂位、翻水室、增减风扇、换短线及长显卡、拆线桥、堵穿线孔、收紧折弯、关闭建议。至少有一例命中、一例改道和一例明确未接通。没有新数据的旧包继续自由寻路。检查模型包独立安装和前端复现。记录配置、每根线的长度、弯曲、净距、采用建议或改道原因及来源。
+Emit `chassis.json.routing` version 1 from the product script.
 
-## 4. 维护者复核
+| Data | Fields | Interpretation |
+| --- | --- | --- |
+| `zones` | `id, owner, label, role, at, size` | Center and full XYZ extents. Use `channel` for corridors, `window` for holes, `anchor` for ties and `slack` for spare length. |
+| `patterns` | `id, family, label, via, when, steps, evidence` | Short ordered zone IDs from source to destination. Filter by `psuMount`, `rail`, `flipRail`, `rearMount`, `present` and `absent`. |
 
-- 复看对应秒数及前后镜头。检查是否混入不同版本、机位、同源转载或尚未束好的临时走法。按布局 × 线种列出已见段、未见段、反例、未建模接头及后续取证方向。
-- 检查 GLB、装配数据和装机台三个结果。正面、背面、合盖和插头近景逐项复核。报告只声明在当前边界与搜索预算内的结果。无解不等于实物必然不兼容。
-- 对照 `apps/workshop/tools/ps-wiring.mjs` 输出和产品工位实例。交付可复现脚本、来源账本、配置及反例，沿用原有复核和发布政策。
+Shrink guides by the outer cable radius. Allow entry space on both faces of thin panels. A guide cannot cut through a solid. Trace rear inlet to PSU, PSU to consumer, fan to board and cold plate to radiator. Cite timestamps for observed spans. Describe when to thread a connector, plug it in and replace a panel. Keep unsupported endpoints in the workshop.
+
+Represent individual power conductors through to their pins. Group them at real tie points where possible. Follow supported rear channels and keep visible runs short. Record bundled signal sleeves separately. Device packages give local endpoints, exit directions, rigid plugs, strain relief, diameter, available or fixed length, bend per unit length and known minimum radius. If length is unknown report only the required run. Avoid SKU branches and fixed display curves.
+
+## Exercise the solver
+
+- Recompute active guides and unavailable reasons for every mount. Compare guided and free routes under identical length, straight exit, bend, panel, obstacle and separation constraints. Include gravity for flexible hoses. Solve runs jointly. Preserve feasible fixed lengths and maximize completed runs before preferring suggested paths.
+- Check the final rounded curve against the ordered, reduced zones. Explain missed zones. Check connector insertion, removal, EPS access before fitting a radiator, sleeves, ties, excess lead and cover pressure separately. Mark unseen installation steps for review.
+- Vary PSU position, tank direction, fan count, cable length and GPU length. Remove a bridge, block a hole, tighten bend limits and disable suggestions. Reproduce a guided route, a detour and a disconnected lead. Older packages without guidance should retain free routing.
+
+## Review
+
+Replay the cited shots. Compare both faces, connector close-ups and the closed case in the GLB, assembly data and builder. Save a reproducible configuration, script, source record and the output of `apps/workshop/tools/ps-wiring.mjs`. Report per-run length, bend, clearance, guide choice and remaining uncertainty. A failed search describes the current bounds and budget only.

@@ -1,74 +1,24 @@
-# 散热风扇（Fan）3D 建模与知识交互蓝图
+# Fans and rotors
 
-同机箱多扇、附件、共享安装位与慢转按 [可调机架与装配推理](mounting.md) 取证、试装并留存反例。
+**English** · [简体中文](fan.zh-CN.md)
 
-> **知识丰富度标杆**：对齐**风向标等专业风扇横评体系**的拆解与气动评测深度——不止画一个能转的塑料框，要把**叶型气动曲面、叶尖间隙（Tip Clearance）、连叶环/LCP 材质、电机定子硅钢片与铜绕组、轴承内部结构（FDB / 双滚珠 / 磁悬浮 / SSO2）、动平衡点胶、静叶整流支臂、无限镜与积木无线拼接触点**全部按真实机械结构立体还原。
+Use the [mounting review](mounting.md) for interchangeable fans. Record the model and suffix, airflow direction, standard or reverse blade, frame depth, hole spacing, pads, lead, interlock and control switches. Compare both faces and the side. Check the blade count, material, rotation, sweep, edge profile and tip clearance. Match the bearing, motor phases, pole count, stator slots and balancing method where known. Record open questions in `scopeNote`.
 
----
+Search local stock for `local.standard-fan-nf-a12x25-*`, `local.standard-fan-p12-max-*`, `local.standard-fan-sl-inf-r120b-*` and `local.standard-fan-sw4-pro-bl099-*`. Verify the exact revision before reuse.
 
-## 一、开工前必查资料清单
+## Build from the mounting face
 
-1. **标准规格与精确机械尺寸（mm）**：
-   * 尺寸与加厚规格：`120×120×25`、`120×120×28/30`（如 T30 / 性能厚扇）、`140×140×25/30`、`92×92×14/25` 等；
-   * 精确安装孔距（120mm 标准 **`105.0 × 105.0 mm`**、140mm 标准 **`124.5 × 124.5 mm`**，孔径 `4.3–4.5 mm`）；
-   * **正叶 vs 反叶（Reverse Blade）**：明确进风面与出风面（支架面），严禁把反叶扇叶旋向画成正叶！
-2. **气动结构与材质特征（风向标级拆解维度）**：
-   * **叶片数量与叶型**：高风压镰刀叶（7 叶/9 叶大弦长小叶距）vs 高风量薄叶 vs 连叶稳压环（Ring Blade）；
-   * **叶尖间隙（Tip Clearance）**：旗舰扇关键指标（如 NF-A12x25 的 `0.5 mm` 极致小间隙），直接影响静压与漏风；
-   * **扇叶材质**：**LCP（液晶聚合物，Sterrox 等）**细微纤维哑光质感 vs **PBT/玻纤增强 PA** 细磨砂 vs **PC 半透明导光扇叶**（RGB 扇）；
-   * **导流与降噪微结构**：框体内壁阶梯进气道、内壁微凹坑（Inner Surface Microstructures）、叶片前缘/尾缘导流通道（Flow Acceleration Channels）、后侧 4 根/多根**弯曲静叶整流支臂**。
-3. **电机、轴承与供电/灯效结构**：
-   * 电机极数与槽数（常见 **4 极 4 槽** vs 旗舰 **6 极三相无刷电机**——硅钢片叠片与铜漆包线绕组必须对齐槽数！）；
-   * 轴承类型（FDB 流体动压轴承人字槽 / 磁悬浮 / 双滚珠轴承 / Noctua SSO2 黄铜轴承座）；
-   * 动平衡工艺（转子内壁绿/白动平衡胶点或金属配重环）；
-   * 供电与扩展：4-Pin PWM 编织短线/公母串联头、**无线积木拼接金属触点与滑扣**（如联力 UNI FAN）、三档硬件调速拨片（如 Silent Wings 4 Pro）、无限镜与 ARGB 灯珠数量（参考 OpenRGB / 厂商配置）。
+- **Frame**. Measure actual depth, ribs, inlet steps and four through holes. Cross-check common square patterns of 105 mm on 120 mm frames and 124.5 mm on 140 mm frames. Some frames use different pitch. Verify bore, bevel, lip and actual corner geometry. Keep the two faces' pads separate. Include interchangeable sealing corners where supplied.
+- **Rear supports**. Model the actual count and airfoil shape, motor base, lead channel, strain clip, molded flow and rotation arrows, interlocks and switches. Verify the assembled width with pads and contacts.
+- **Impeller**. Loft multiple radial sections, varying chord, camber, sweep, twist and edge thickness. Match hub fillet, tip, grooves and flow features. Sweep a full revolution against the inner wall. Keep consistent winding and tangents across the curved faces. Check reverse blades independently.
+- **Materials**. Match fine fiber in LCP, matte PBT or reinforced polyamide and translucent PC. Use radial grain on a brushed hub, reflective layers on an infinity mirror and the actual label on the correct face. Keep the rotor cup, magnet ring and verified balancing weights.
+- **Motor**. Register laminated teeth and enameled copper coils to the actual slot count. For FDB or SSO2 include sleeve, shaft, seal and retaining ring. For dual ball bearings show both races and shields. Include the annular PCB, controller, Hall sensor, passives and pads as supported. Label inferred internals and their evidence.
+- **Lighting and leads**. Separate physical LEDs from guides, mirrors and addressable zones. Use an adjustable emissive channel. Route the sleeve or ribbon along the brace to the correct PWM and optional ARGB plug. Interlocking fans require both mechanical latches and electrical contacts.
 
----
+## Interaction and review
 
-## 二、必建 3D 结构清单（漏任一大项不得交付）
+Separate front pads, impeller, rotor magnet and cup, stator and windings, bearing and shaft, driver PCB, fixed frame, rear label and pads in service order. Keep the frame central. Move the front assembly toward +Z and rear pieces toward −Z. Register the physical axis and mark only rotating owners. Check stopped and slow modes from both sides in the full and reduced meshes. Show airflow from inlet to outlet independently of the camera.
 
-> **优先复用项目已有高精度风扇标杆件**：`local.standard-fan-nf-a12x25-*`、`local.standard-fan-p12-max-*`、`local.standard-fan-sl-inf-r120b-*`、`local.standard-fan-sw4-pro-bl099-*` 均为本库已验证的参考几何，同款或同系直接复用，新款须对齐同等几何精度。
+Compare blade material, bearing, phase and pole count, gap in millimeters, RPM range, CFM, static pressure in mmH₂O, depth, direction and chaining. Distinguish documented values and estimated internals.
 
-### 1. 外框（Frame）、安装孔、减振胶垫与支臂（Brace）
-* 建出真实壁厚与内外加强筋的外框、精确孔距的 4 个贯通螺孔（带倒角与阶梯进气内缘）；
-* 独立建出 **8 块（正反四角）弹性体减振软垫**（`rubber`：`roughness: 0.73`）或可换防振角垫（如水冷密封垫框 vs 机箱角垫）；
-* 背面建出 **4 根（或对应数量）带气动翼型截面的电机支臂** + 中央电机基座 + 沿其中一根支臂内嵌的电源/ARGB 走线槽与防拉卡扣；
-* 框体侧边标明**气流方向箭头与旋转方向箭头**的凹刻几何，以及积木滑轨/金属触点或调速拨码开关（如有）。
-
-### 2. 叶轮（Impeller）与真实三维气动曲面扇叶（**严禁平板假叶片！**）
-* 每片扇叶必须由**多截面三维扭转扫掠/放样（Loft）**生成真实翼型厚度与根部→叶尖螺距渐变（Twist），严格核对**叶片数量、正反叶旋向、曲率、连叶环（若有）及精确叶尖间隙**；
-* 轮毂顶面按实拍建出**金属同心拉丝轴心盖**（`radialHub`）、品牌徽标或**中心无限镜**（多层半透镜 + 环形 LED，如 `sl-inf-r120b-center-mirror`）；
-* 轮毂内壁可建出**环形永磁铁转子 + 金属加固钢碗 + 动平衡点胶细节**。
-
-### 3. 内部无刷电机、定子绕组、轴承与驱动 PCB（爆炸视图必现！）
-* **电机定子（Stator）**：建出真实槽数（4 槽或 6 槽）的叠层硅钢片铁芯 + **缠绕铜漆包线绕组**（`copper`：`metalness: 1.0`）；
-* **轴承核心（Bearing）**：
-  * FDB / SSO2：镀铜/黄铜轴套 + 精密不锈钢主轴 + 底部防漏油密封圈与卡簧；
-  * 双滚珠：独立建出上下两枚微型金属滚珠轴承（内外圈+防尘盖）；
-* **圆形电机驱动 PCB**：建出绿色/黑色环形电机小板，上面贴装 **电机驱动 IC、霍尔传感器（Hall Sensor）、贴片电阻电容与焊盘**；
-* （若无拆解图证实具体电机磁路参数，须按同类型轴承/极数建完整内部结构并标 `grade: "inferred"`，绝不允许轮毂里面空无一物！）
-
-### 4. 灯光模组与出线/接头
-* RGB 风扇必建独立贴片灯珠环（中心轴灯珠 + 框体侧边导光灯条/无限镜层）+ 标准 `emissive` 发光通道支持网页可调 RGB；
-* 出线部分建出从支臂线槽引出的**编织护套线缆（`braid`）或扁平排线** + 标准 4-Pin PWM 接头（及 3-Pin 5V ARGB 接头，如有）；积木风扇建齐两侧卡扣与镀金弹簧针/触点块。
-
----
-
-## 三、风扇专属知识与交互 UX（风向标评测维度）
-
-1. **完整分层爆炸视图**：
-   * `正面减振垫 (+Z)` → `叶轮/扇叶/无限镜 (+Z)` → `环形转子磁铁与钢碗 (+Z)` → `定子硅钢片与铜绕组 (+Z 微升)` → `轴承与主轴` → `圆形驱动 PCB` → `外框与静叶支臂 (居中)` → `背面铭牌贴纸与减振垫 (-Z)`。
-2. **叶轮动态旋转与风道示意（交互加分）**：
-   * 支持交互切换静态观察 / 模拟低速旋转（直观核对正反叶旋向与中心无限镜反光）及**进风→出风气流方向指示**；
-   * 规格卡片突出风向标核心对比参数：**扇叶材质（LCP/PBT/PC）、轴承类型、电机相数/极数、叶尖间隙（mm）、转速区间、最大风量（CFM）与静压（mmH₂O）、框体厚度、正/反叶标识、串联方式**。
-
----
-
-## 四、交付前视觉自查清单（6 视角拼图）
-
-渲染 **进风面（正面）/ 支臂面（背面铭牌与走线槽）/ 框体侧面（厚度、气流箭头、侧无限镜或调速开关）/ 3/4 叶片扭转与叶尖间隙特写 / 完整爆炸内部（定子铜线圈+轴承+驱动 PCB）/ RGB 发光态（若有）** 拼图，逐项核对：
-- [ ] 扇叶数量、三维翼型扭转角度、正反叶旋向与叶尖间隙是否逼真？绝无纸片或平板扇叶？
-- [ ] 爆炸视图中定子硅钢片+铜绕组、转子磁环、轴承与圆形驱动 PCB 是否清晰完整？
-- [ ] 四角孔距（105mm / 124.5mm）、贯通孔、减振垫、支臂走线槽与铭牌是否严丝合缝？
-- [ ] LCP 哑光微纹 / 同心拉丝轮毂 / 无限镜反光 / 发光导光条在网页同款影棚下质感是否到位？
-- [ ] 内部推测电机/轴承结构是否已在 `scopeNote` 明确标示 `inferred`？
+Record the intake, rear brace, depth and side controls, oblique blade-tip detail, exploded motor and lit view where applicable. Check hole pitch, pads, cable groove, readable label, reflections, shaft centering and fixed parts throughout rotation.

@@ -1,10 +1,12 @@
-# 安装与更新模型
+# Install and update models
 
-进入本机 PartScope 的「模型包」管理页，选择「安装模型包」，打开一个 `.psmodel` 文件。核对品类、版本和来源。安装后在硬件图鉴中点击产品，检查部件、视图和装机信息。模型包本身是 ZIP 容器，可以单独分发。不要把整库的 ZIP 文件当成一个产品上传。
+**English** · [简体中文](install-models.zh-CN.md)
 
-## 初次批量安装
+Open **Packages** in the local PartScope app. Choose **Install model pack** and select one `.psmodel` file. Check the category, version and source, then inspect the part in the atlas and builder. Each package is a ZIP container for one product. Extract any outer archive before importing.
 
-从[模型发布页](https://github.com/PartScope/PartScope-Models/releases)下载需要的 .psmodel 文件放入同一目录，然后在程序仓库根目录执行命令。重复安装相同编号和版本会跳过。
+## Install several parts
+
+Download the desired files from [model releases](https://github.com/PartScope/PartScope-Models/releases) to one directory. Run these commands at the application root. The installer skips versions already present.
 
 ```powershell
 .\model.cmd install-all "D:\PartScope-Models"
@@ -12,19 +14,19 @@
 .\model.cmd verify
 ```
 
-使用源码工程时将 `.\model.cmd` 换成 `npm run model --`。可以在命令末尾加 `--root D:\PS-Test\library` 选择独立模型库。批量安装逐包提交，安装期间部分成功的结果会保留，修复错误后可重跑。命令不会删除原模型。
+With a source installation use `npm run model --` in place of `.\model.cmd`. Append `--root D:\PS-Test\library` to select a separate test library. A batch commits one package at a time. Successful imports survive a later failure. Fix the failed items and rerun the command.
 
-## 试装与升级
+## Check a build
 
-先备份原来的模型库和工单。使用同一批[公开模型包](https://github.com/PartScope/PartScope-Models/releases/latest)进行试装，可在对应版本的 `SHA256SUMS` 中核对准确文件名和摘要。在 Windows PowerShell 中可用 `Get-FileHash -Algorithm SHA256 <文件路径>` 检查下载结果。完整型号、版本和来源可通过[模型目录](https://partscope-models.madtom.us/)查看。
+Back up the library and work orders first. Use packages from the [same release](https://github.com/PartScope/PartScope-Models/releases/latest). Compare each download with `SHA256SUMS` using `Get-FileHash -Algorithm SHA256 <path>` in PowerShell. Find IDs and sources in the [model directory](https://partscope-models.madtom.us/?lang=en).
 
-例如试装 NH-C14S 时，可导入 FormD T1 Reference、MPG Z890I EDGE TI WIFI、Core Ultra 5 225F、ValueRAM KVR56U46BS8-16、990 PRO 裸板、GeForce RTX 5070 FE、SF1000 和 NH-C14S。在散热器页打开「整机演示」，或访问 [NH-C14S 在线试装](https://partscope.madtom.us/#build/demo/nh-c14s)。切换方向后检查净距与交流入口。变更机箱或主板版本后，应核对新版几何。缺少对应测量记录时，软件只显示已知条件和待核项目。
+For the [NH-C14S example](https://partscope.madtom.us/?lang=en#build/demo/nh-c14s), use the T1 Reference, MPG Z890I EDGE TI WIFI, Core Ultra 5 225F, ValueRAM KVR56U46BS8-16, bare 990 PRO, GeForce RTX 5070 FE, SF1000 and NH-C14S. Check the AC inlet and clearances after rotating the cooler. Recheck fit if the board or case revision changes. Missing data leaves some checks open.
 
-CPU 背面、开盖与芯粒特写的检查方法见[处理器复核](processors.md)。公开包只包含可分发的内容，部分图像或查看模式取决于型号和来源授权。
+See [CPU inspection](processors.md) for package undersides, lid removal and die views. Some views depend on model availability and source rights.
 
-## 只升级一个型号
+## Update one product
 
-下例假设已装 1.0.1，另有复核后的新版 1.1.0。安装时保留现有版本，验收后切换，需要时可以原路回退。管理界面的「切换版本」提供同一操作。
+This example starts with 1.0.1 installed and stages an already reviewed 1.1.0. Use versions you have. Switch after testing and roll back with the same command or **Switch version** in Packages.
 
 ```powershell
 .\model.cmd check "D:\Models\rocket-2230-1.1.0.psmodel"
@@ -34,7 +36,7 @@ CPU 背面、开盖与芯粒特写的检查方法见[处理器复核](processors
 .\model.cmd history
 ```
 
-停用使模型从图鉴和选件中消失。卸载会保留可恢复记录与文件，因此磁盘占用不会下降。已保存清单会保留原编号并给出缺件提示。重新启用或恢复后，再打开清单即可继续。
+Disabling hides a model from the atlas and picker. Removing preserves files and history for restoration and does not reclaim disk space. Saved builds remember missing IDs. Enable or restore the package and reopen the build.
 
 ```powershell
 .\model.cmd disable rocket-2230
@@ -44,4 +46,4 @@ CPU 背面、开盖与芯粒特写的检查方法见[处理器复核](processors
 .\model.cmd export rocket-2230 --out D:\Exports\rocket.psmodel
 ```
 
-公开导出默认剔除私有文件。本机样品备份使用独立命令 `export 编号 --local --out 路径`，请单独保管。公开包不会包含原操作者工坊的私有历史。
+Public export omits private files and work orders. Store local backups created with `export <id> --local --out <path>` separately.

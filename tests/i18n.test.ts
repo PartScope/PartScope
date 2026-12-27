@@ -27,6 +27,10 @@ test('only translated display text changes when switching languages', (t) => {
   assert.equal($t('PCIe 5.0 ×16 · 120 mm'), 'PCIe 5.0 ×16 · 120 mm')
   assert.equal($t('硬件图鉴'), 'Hardware atlas')
   assert.equal($t('卡高 133 mm，限高 151 mm'), 'Card height 133 mm, limit 151 mm')
+  assert.equal($t('查看交线 · 1 个部件'), 'View intersections · 1 part')
+  assert.equal($t('查看交线 · 2 个部件'), 'View intersections · 2 parts')
+  assert.equal($t('填满空位 · 1 个'), 'Fill 1 empty bay')
+  assert.equal($t('填满空位 · 7 个'), 'Fill 7 empty bays')
   assert.equal($t('安装时取下风扇'), 'Remove Fan for installation')
   setModelText(
     new Map([

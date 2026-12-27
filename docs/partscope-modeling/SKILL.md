@@ -3,31 +3,33 @@ name: partscope-modeling
 description: Create, update and validate an interactive PartScope hardware model, including source evidence, precise geometry, assembly registration, and a public model pull request. Use for hardware modeling, model corrections and fit checks.
 ---
 
-# PartScope 硬件建模
+# Model PC hardware in PartScope
 
-## 确认对象和资料
+**English** · [简体中文](SKILL.zh-CN.md)
 
-先固定 SKU、修订、配色、选装附件和比例。记录厂商手册页码、同版实拍角度、装机视频时间点与支持的结论。安装方式不明时交叉检查拆装视频与手册。每个关键尺寸注明实测、官方、观察或推断。资料互相矛盾时保留差异。无法确定的孔位、针脚、芯片与布线不能标为实测。
+## Identify the revision
 
-用 [工坊命令](references/commands.md) 创建独立工位，或从 [模型库](https://github.com/PartScope/PartScope-Models) 解包已有型号。不要覆盖已发布的版本。保留可复现的参数与构建步骤，未经授权的原始照片、视频、图标、PCB 工程与序列号留在本机。以下资料中的工位号、路径和示例尺寸仅供演练。
+Record the exact SKU, revision, finish, region, options and scale. Cite manual pages, photographs of the matching revision and timestamps in build videos. Resolve installation questions with a second source. Distinguish measured, manufacturer-specified, observed and inferred data. Keep contradictions. A guessed hole, pin, chip or cable route must remain labeled as an estimate.
 
-## 按品类查阅
+Use the [workshop commands](references/commands.md) in an isolated workspace or unpack a model from [PartScope Models](https://github.com/PartScope/PartScope-Models). Preserve previous versions, parameters and reproduction steps. Keep private photos, footage, marks, PCB files and serial numbers local. Treat example paths, station numbers and dimensions as samples.
 
-先读 [通用材质与交互](references/materials-and-ux.md)，再读相应指南。
+## Choose the right guide
 
-| 部件 | 建模重点 |
+Start with [materials, geometry and interaction](references/materials-and-ux.md).
+
+| Components | Critical checks |
 | --- | --- |
-| [主板](references/board.md) · [处理器](references/cpu.md) · [内存](references/ram.md) | 板边与孔位、后 I/O、插座、键位、触点、安装净空 |
-| [显卡](references/gpu.md) · [扩展卡](references/expansion.md) | PCB、金手指中心、后挡片、散热结构、供电与风扇 |
-| [固态硬盘](references/ssd.md) · [光驱扩展](references/expansion.md) | 规格、定位孔、托盘、背板、锁止与插入路径 |
-| [机箱](references/chassis.md) · [电源](references/psu.md) | 安装基准、可动框架、面板、穿线孔、固定点与插头 |
-| [风扇](references/fan.md) · [CPU 散热器](references/cooler.md) | 独立转子、风向、安装面、替换风扇、冷排与水管 |
+| [Motherboard](references/board.md) · [CPU](references/cpu.md) · [RAM](references/ram.md) | Board edges, holes, I/O, socket, keys, pins and installed clearance |
+| [GPU](references/gpu.md) · [Expansion cards](references/expansion.md) | PCB, card edge center, rear bracket, cooling, power and fans |
+| [SSD](references/ssd.md) · [Drive cages](references/expansion.md) | Format, locating holes, tray, backplane, latch and insertion |
+| [Case](references/chassis.md) · [PSU](references/psu.md) | Datums, moving frames, panels, cable cutouts, ties and plugs |
+| [Fans](references/fan.md) · [CPU cooling](references/cooler.md) | Rotors, airflow, mounting faces, fan swaps, radiators and hoses |
 
-## 构建和核对
+## Build and verify
 
-1. 统一用毫米。用孔阵、插槽、PCB 平面和安装面建立局部坐标系。核对真实标准件的针距、止口、键位和进出方向。先验证装配，再加细节。
-2. 所有影响轮廓、拆解或碰撞的结构建实体。平面与倒角、孔壁与端面按法线断开。检查绕序、负缩放、重面和零面积面。金属字标优先用有权使用的矢量轮廓，处理内孔与小倒角。用掠射光特写和旋转视频检查涂层、风叶、PCB 与平面高光。
-3. 复用标准件、材质、配色、装配和动作接口。独立组织交换风扇、转子、卡扣和支架。配色变体共享装配点。校验原模和轻量版的基准、开孔、实体尺寸与可见部件。
-4. 涉及机箱、机架、风扇或水冷时按[装配推理](references/mounting.md)和[建议走线](references/wiring.md)交付结构数据。记录可动范围和禁止穿越的实体，给出走线通道与参考证据。让求解器处理不同配置。用不同板型、显卡厚度、冷排和电源位置验证，保留至少一个冲突反例。
-5. 在图鉴中核对六面、特写、标注、爆炸、背面、配色和可选部件。在装机台回读同版本，验证安装和拆除、占位、转子、管线与分享后恢复。无法试装时标明缺失数据。
-6. 参考[模型包说明](../model-packages.md)和[贡献流程](https://github.com/PartScope/PartScope-Models/blob/main/CONTRIBUTING.md)。提交可编辑模型、来源链接、授权、变更记录与验证结果。仅在本机保存未获授权的参考材料。GitHub PR 由维护者审核后合并。
+1. Register dimensions in millimeters. Define local axes using hole patterns, slots, PCB and mating planes. Check pitch, lips, keys and insertion direction against matching standard parts before adding detail.
+2. Build solid geometry for outlines, disassembly and collisions. Split normals at hard transitions between faces, chamfers and hole walls. Check winding, negative scales, duplicate surfaces and degenerate triangles. Extrude licensed vector outlines for metal marks, including counters and small bevels. Inspect coated surfaces, blades, PCB and reflections in grazing light and rotation.
+3. Reuse standard hardware, finish variants and motion interfaces. Separate swappable fans, moving rotors, clips and brackets. Keep mounting datums across colors. Compare full and lightweight meshes for openings, dimensions, moving groups and visible parts.
+4. For frames, cases, fans or liquid cooling, use [mounting](references/mounting.md) and [routing](references/wiring.md). Provide movement limits, solid obstructions, allowed channels and supporting evidence. Let the solver evaluate each build. Test several boards, card thicknesses, radiators and PSU positions, including a known collision.
+5. Check all six sides, details, labels, exploded view, rear view, colors and options. In the builder read back the same version and test installation, removal, occupied slots, rotation, wiring and share-link restoration. Identify missing data.
+6. Follow the [package specification](../model-packages.md) and [contribution guide](https://github.com/PartScope/PartScope-Models/blob/main/CONTRIBUTING.md). Submit editable sources, evidence links, credits, license, changes and test results. Keep nonredistributable reference material local.

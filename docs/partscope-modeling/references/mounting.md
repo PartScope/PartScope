@@ -1,42 +1,40 @@
-# 可调机架与装配推理
+# Adjustable hardware and mounting
 
-涉及穿线、束线、软管、改道或背板复位时，同步执行 [机箱建议走线与视频取证](wiring.md)。
+**English** · [简体中文](mounting.zh-CN.md)
 
-凡有可拆框架、换向支架、多规格孔位、冷排或柔性连接，沿用总纲四步。让别人仅凭证据、模型包和试装清单就能重现安装动作。遇到错位时先分辨结构、装配数据、求解、显示四处的责任。
+Use the [wiring guide](wiring.md) for leads, hoses and closing the rear panel. When parts do not align, check the source geometry, mounting data, solver and displayed transforms independently.
 
-## 1. 从装机动作识别真实结构
+## Recover the assembly sequence
 
-- 确认型号、修订、面向、基本套件和选配件。按侧板、框架、托盘等固定参照逐段看手册和装机视频。找拆前、取下瞬间、背面、换向和复装后的画面。写下页码或时间、视角、可辨五金、动作、仍被挡住的部分。同平台能解释动作，不能单凭它确认本版配色、孔位、牙规或随附件。
-- 先提出两个可被画面推翻的解释。例如横梁是贯穿件还是两截短架，金属盖是外覆还是嵌入，孔带是否能无级滑动。跟踪同一颗螺钉、重复孔距、接缝、翻边、压痕和两端螺帽，从相反视角核对。单张正面图的遮挡边不能当零件边界。无法区分时保留问题和推定范围。
-- 为每个可拆总成列出「依附哪件 → 从哪面装 → 靠什么定位 → 谁压住谁 → 卸掉什么才可移位 → 会让出或占用哪些空间」。复盘一次拆装顺序。能碰到安装终点还须核对插入路径、工具进入及最后能否合盖。
-- 用已知孔距、板型、标准接口或机械尺寸校正透视。分别标出截面、内外表面、接触面与突出件。检查转角是切角、圆角还是独立角件。分别记录原厂规格、从同版照片配准的点和对模型量得的值。
+Identify the exact revision, orientation, included hardware and options. Record manual pages and timestamps before removal, as the part lifts off, from the rear, after reversing it and after reassembly. A related product may clarify the motion. Verify dimensions, thread, finish and accessories for the actual revision.
 
-## 2. 按真实装配关系组织模型包
+Test competing explanations. Could a pair of short bars be one continuous rail hidden behind a panel? Does a cover sit on top of the lip or inside it? Can a slotted rail move continuously? Track the same fasteners, seams, pitches, folds and end nuts from both sides. Use known pitch and mechanical drawings to correct perspective. Record chamfers, radii, separate corners, contact planes and protrusions. Distinguish specifications, photo registration and model measurements.
 
-| 对象 | 交给机器的信息 | 换装时保持的关系 |
-| --- | --- | --- |
-| 机架与外壳 | 梁截面、端部固定、盖板搭接、支承面、限位、面板拆装分组及实体 ID | 拆盖留下受力梁。两端锁紧件要接到框架。沿梁追到末端，不能停在遮挡物后面。 |
-| 可移动支架 | 固定参照、局部坐标、可选孔组或行程、转轴、移动件和随动紧固件、装配顺序、占位与互斥项 | 换孔、移轨、翻面、换层分别记录。垫片、插座和走线端点随实际父件移动。固定件留在机身。 |
-| 冷头、板卡与冷排 | 冷板贴面或插槽基准、另一个独立的冷排安装面、长轴、朝内法向、每孔坐标、端室与接头外廓、扇框和护网叠厚、两端管口 | 冷头跟插座，板卡跟 PCIe，冷排跟机身。只变换冷排子树及其附件，去掉陈列姿态的管，按新端点重算。缺少可用安装面或子树时清楚显示未落位及原因。 |
-| 机箱风扇 | 每把的安装位置、型号、真实孔距、前后厚度、气流、减振垫、护网、轴心、转向及引线 | 原配、单独选装、冷排自带、散热器换扇分开计数。相同型号可多次挂载。单独改朝向或拆一把不影响其余实例。共享同一空间的另一组孔也要重算。 |
-| 柔性件 | 连接器刚体、起终端位置和出线轴向、允许转动范围、外径、线长、最小直段、弯曲约束和依据 | 接头先定位再求曲线。折弯角必须有对应弧长或节距，按弧长换算最小半径。拿不到厂值就注明推定。刚性水嘴已碰内存时，增大折弯角没有用。 |
+For each removable assembly record its parent, insertion side, locating feature, clamp, release sequence and swept space. Rehearse insertion, tool access and closure.
 
-先写产品工位脚本和相应 `chassis.json`、`rig.json`。标称支持列表供筛选。精确安装位置用最终导出坐标，单位 mm，并验证局部轴正交和旋转正负。求解器只读数据，不在图鉴或装机台按商品名补坐标。当前接口不支持的自由度保存在证据或候选数据里，说明尚未实现。
+## Encode physical relationships
 
-## 3. 逐项证伪
+| Assembly | Model data and behavior |
+| --- | --- |
+| Frame | Record beam section, end locks, overlap, supports, stops, panel groups and solid IDs. Trace both ends. Load-bearing rails stay when covers come off. |
+| Adjustable mount | Store a fixed frame, local axes, hole groups or travel, pivot, moving parts, fasteners, sequence, occupied space and exclusions. Separate sliding, indexing, flipping and swapping layers. Move endpoints and washers with the correct parent. |
+| Block, card and radiator | Attach the block to the socket and the card to PCIe. Register an independent radiator plane, long axis, inward normal, all holes, tanks, fittings, guards and fan stack. Transform its subtree and solve hoses from new endpoints. If a mount or subtree is missing, show the unplaced part and reason. |
+| Fans | Per instance record pitch, front and rear depth, pads, guard, flow, pivot, rotation and lead. Track stock, optional, radiator and replacement fans independently. Recheck alternative holes sharing the same space. |
+| Flexible parts | Seat rigid connectors first. Record allowable swivel, exit axes, diameter, length, straight ends and bend angle per arc length. Derive minimum radius with consistent units. A bend adjustment cannot fix a rigid elbow hitting memory. |
 
-1. **全孔对位**。把被装件每个孔投影到同一安装平面。按实际杆径收缩各孔和长圆槽，先求单孔可用位置的并集，再求所有孔的交集。保留不连续区间，防止多孔占同一固定点。分别检查正反方向、边界档及外廓。计算依据不能只用孔阵包围盒中心。
-2. **支承和穿透**。在导出 GLB 上沿轴线及杆周打射线、切截面，核对每层材料的接触顺序、帽下受力环、支承宽度、螺杆尾端和装回盖板的净空。帽下长减去全部夹持厚度才是插入量。检查穿过薄板后是否撞散热扁管、PCB 或另一颗螺钉。模型可过规不代表已知实际螺纹或选钉长度。不要凭空加垫片抵消错误。
-3. **动态复测**。先用外廓筛选，再对临界部位做实体三角面相交与最近距离检查。分开写设计接触、实际穿透、缺资料和保守包络预警。对可动范围检查沿途和两端，连续旋转用整周扫掠或有依据的角度采样。对照导出与装机简化版，保留名称、孔与独立转轴。共享索引的网格分别建立检测结构，避免重排互相污染。
-4. **联合试装**。冷排换向、支架换孔、风扇增减、内存插槽改变和显卡长度变化后，重算整套刚体、软管、供电线、走线孔及板件复位。线长、最小弯曲半径、管外径、端部方向、线间净距同时满足才画出路径。求解失败时给出失败端点、障碍与可试动作，区分已证实干涉和搜索暂未找到路径。
-5. **对画面验收**。在用户所用入口和画质重放清单。拆盖、看背面、单片隔离、爆炸复位、照明扫过锐边、开启慢转后逐轴比两帧，检查轮毂跟转、外框和定子不动。复核混装、替换、单拆、撤销和分享恢复。同机身至少记录一套可装和一个能解释原因的反例。
+Generate `chassis.json` and `rig.json` from the work order. Use the final millimeter coordinates and validate orthogonal axes and rotation signs. Use nominal compatibility for filtering only. Keep unsupported motion in the evidence record and describe it explicitly.
 
-## 4. 维护者复核时需要的证据
+## Challenge each fit
 
-在已有工位复核记录内附上来源页码或时间、动作与零件 ID 对照、各方向和选择的测量脚本、原图与拆盖/端部/合盖对照图、试装清单、测得的最小间距及其两端零件。指出哪些只是模型测量、哪些还缺同版证据。只改被证据推翻的零件及受其影响的装配关系，保留已核实的部分和上个版本。
+1. Project every mount onto the same plane. Shrink holes and slots by the shank radius. Take the union of candidates for each hole and intersect the results across the entire array. Keep disconnected intervals and require distinct fasteners. Test both directions, limits and outer envelopes.
+2. Probe the exported GLB along and around each shaft. Check layer order, bearing annulus, support width, screw tails and lid clearance. Subtract the clamped stack from under-head length to determine insertion. Check tubes, PCB and opposing screws. Record unknown threads or lengths.
+3. Screen by envelopes, then inspect critical triangles and nearest points. Separate intended contact, penetration, missing evidence and conservative warnings. Test travel and endpoints, including full rotation or justified samples. Preserve names, holes and pivots in the assembly mesh. Isolate shared index buffers before reordering triangles.
+4. Recompute rigid parts and all flexible connections after a rail, radiator, DIMM, fan or GPU change. Compare full and reduced meshes. Test removal, replacement, mixed parts, undo and restoring a share link. Inspect exposed edges under moving light. Compare two slow-spin frames for every axis. Hubs turn with rotors while stators and frames stay fixed.
 
-## 例子 · 用 MF400 检验推理方法
+Save scripts, part IDs, source frames, matched views, the minimum gap and its two owners. Include a fitting build and an explained failure for the same case. Preserve earlier confirmed results and identify remaining estimates.
 
-- 右侧看见半截的两根横梁在拆板和背面镜头中可以追到另一端。核对端部如何锁在铝框，分开表示贯穿梁、短竖架及其前后层序。看截面和翻边确定八边形铝框和三片外覆盖的位置。
-- 同系列安装手册第 21、23 页展示先松顶轨端锁、把轨道固定到冷排、再将总成装回。用同规格不同排向试装，孔列即使全通，水室仍可能撞端锁的杆尾。切换到另一种风扇规格还须检查轨距与盖板避位。
-- 可回看[金版整机](https://www.bilibili.com/video/BV1knjR6NEap/?t=93)、[拆侧板](https://www.bilibili.com/video/BV1DwSyBYETE/?t=188)、[支架内外换位](https://www.bilibili.com/video/BV1DwSyBYETE/?t=387)、[前挂](https://www.bilibili.com/video/BV1DwSyBYETE/?t=423)和[顶吊](https://www.bilibili.com/video/BV1DwSyBYETE/?t=444)。后续型号重新取证，不能继承此机箱的梁形、档位、孔距或适配结论。
+## Worked example · MasterFrame 400
+
+Panel removal reveals the ends of two apparently short horizontal rails. Follow their locks to the octagonal aluminum frame, separate vertical brackets and track all three outer covers. Pages 21 and 23 of the related manual show releasing the upper rails, attaching them to a radiator and reinstalling the unit. Even with every hole aligned, reversing the tank can put it against a lock screw. Recheck rail spacing and cover clearance after a fan-size change.
+
+Replay the [Gold build](https://www.bilibili.com/video/BV1knjR6NEap/?t=93), [panel removal](https://www.bilibili.com/video/BV1DwSyBYETE/?t=188), [bracket reversal](https://www.bilibili.com/video/BV1DwSyBYETE/?t=387), [front mount](https://www.bilibili.com/video/BV1DwSyBYETE/?t=423) and [top mount](https://www.bilibili.com/video/BV1DwSyBYETE/?t=444). Repeat the investigation for each case revision.

@@ -78,7 +78,7 @@ function paths(lines, solved, boxes, minCos = 0.995) {
         const lateral = plugBox({
           ...elbow,
           axis: elbow.axis.map((x) => -x),
-          depth: elbow.stem ?? elbow.reach,
+          depth: elbow.reach,
         })
         if (foot && lateral) boxes.push(foot, lateral)
       }

@@ -5,6 +5,8 @@ const { Vector3 } = await load('three')
 const { solveFlexible, fittedLine } = await load('@partscope/fit/flex')
 const { conductorPaths } = await load('@partscope/fit/conductors')
 const { powerHousing, signalHousing } = await load('../packages/renderer/src/assembly/harness.js')
+const { twinOutlets } = await load('../packages/fit/src/card-leads.js')
+const { elbowOptions } = await load('../packages/fit/src/power-elbows.js')
 const { installedStock } = await load('../packages/fit/src/installed-ports.js')
 const scene = (z: number) => ({ bounds: { min: [-150, -160, -40], max: [150, 160, z] } })
 const base = {
@@ -46,7 +48,7 @@ test('a source-side obstruction can change a registered modular exit without mov
   )
 })
 
-test('an inclined shared connector keeps one seating plane and two distinct exits under a low panel', () => {
+test('a low panel cannot turn an inclined 12+4 into an invented two-sleeve elbow', () => {
   const c = Math.SQRT1_2
   const socket = {
     id: 'shared',
@@ -79,40 +81,94 @@ test('an inclined shared connector keeps one seating plane and two distinct exit
   })
   const before = structuredClone(lines)
   const solved = solveFlexible(lines, scene(13.65))
-  const ends = solved.map(({ report: r, path }: any, i: number) => {
-    assert.ok(r.ok, r.reason)
+  for (const [i, { report: r, path }] of solved.entries()) {
+    assert.equal(r.ok, false)
+    assert.equal(path, undefined)
     assert.equal(r.socketTilt, 45)
     assert.deepEqual(r.matingAxis, socket.axis)
-    const pose = fittedLine(lines[i], structuredClone(r))
-    assert.deepEqual(pose.commonPlug.up, socket.up)
-    assert.notDeepEqual(pose.toAxis, socket.axis)
+    assert.equal(r.axisToWall, 19.304)
+    assert.equal(r.straightDepth, 25)
+    assert.equal(r.noVerifiedElbow, true)
+    assert.equal(r.elbow, undefined)
+    assert.equal(r.sourceElbow, undefined)
+    const e = { shared: true, top: 12.1, side: '+x', roll: 1, axis: [0, 1, 0], at: [0, 5, 1] }
+    assert.equal(fittedLine(lines[i], { elbow: e, sourceElbow: e }), lines[i])
+    const mesh = powerHousing({ ...socket, elbow: e }, 16)
+    assert.equal(mesh.userData.elbow, undefined)
+    mesh.geometry.dispose()
+  }
+  assert.deepEqual(lines, before)
+  // In a roomier case the stock cable still seats at 45 degrees. The two
+  // halves of the pin grid must stay distinct and use one shared case.
+  const clear = lines.map((line, i) => {
+    const y = i ? 4.5 : -4.5
+    const supply = { ...plug, at: [146 * c, y, 146 * c], up: socket.up, axis: [-c, 0, -c] }
+    return { ...line, from: [130 * c, y, 130 * c], fromAxis: supply.axis, plugs: [supply] }
+  })
+  const open = solveFlexible(clear, scene(160))
+  for (const [i, { report: r, path }] of open.entries()) {
+    assert.ok(r.ok, r.reason)
+    assert.equal(r.noVerifiedElbow, undefined)
+    assert.equal(r.elbow, undefined)
+    assert.equal(r.sourceElbow, undefined)
+    const pose = fittedLine(clear[i], structuredClone(r))
+    assert.deepEqual(pose.toAxis, socket.axis)
     assert.ok(path.getPoint(1).distanceTo(new Vector3(...pose.to)) < 0.001)
     assert.equal(conductorPaths(path, pose).length, 8)
-    return pose.commonPlug
-  })
-  assert.notDeepEqual(ends[0].elbow.at, ends[1].elbow.at)
-  assert.equal(ends[0].elbow.side, ends[1].elbow.side)
-  assert.equal(ends[0].elbow.roll, ends[1].elbow.roll)
-  const mesh = powerHousing(
-    ends[0],
-    16,
-    undefined,
-    ends.map((p: any) => p.elbow),
-  )
-  mesh.updateMatrix()
+  }
+  const mesh = powerHousing(socket, 16)
   const normal = new Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)
   assert.ok(normal.distanceTo(new Vector3(...socket.axis)) < 1e-6)
-  const attr = mesh.geometry.attributes.position
-  let min = Infinity
-  for (let i = 0; i < attr.count; i++) {
-    const p = new Vector3().fromBufferAttribute(attr, i).applyMatrix4(mesh.matrix)
-    min = Math.min(min, p.dot(normal))
-    assert.ok(p.z <= 13.651)
-  }
-  assert.ok(Math.abs(min) < 0.001)
-  assert.deepEqual(lines, before)
-  const short = solveFlexible([lines[0], { ...lines[1], length: 16, budget: 16 }], scene(13.65))
+  mesh.geometry.dispose()
+  const short = solveFlexible([clear[0], { ...clear[1], length: 16, budget: 16 }], scene(160))
   assert.ok(short.every(({ report: r }: any) => !r.ok))
+})
+
+test('documented Type 5 options are distinct references, never arbitrary geometry or extra cable length', () => {
+  const data = { id: 'corsair-sf1000', hash: 'v-3a90238a668346' }
+  const dc = [1, 2].map((i) => ({
+    id: 'cpu-pcie-' + i,
+    kind: 'connector',
+    label: 'CPU / PCIe',
+    center: [i * 20, 0, 0],
+    size: [13.09, 15.65, 8.797],
+  }))
+  const outlet = () => ({
+    at: new Vector3(),
+    axis: new Vector3(0, 0, 1),
+    up: new Vector3(0, 1, 0),
+    depth: 16,
+  })
+  assert.equal(twinOutlets({ ...data, hash: 'other' }, dc, outlet), undefined)
+  const pair = twinOutlets(data, dc, outlet)
+  assert.equal(pair.length, 400)
+  assert.deepEqual(
+    pair.angledReferences.map((r: any) => [
+      r.sku,
+      r.style,
+      r.exit,
+      r.length,
+      r.source.endsWith(r.sku.toLowerCase()),
+    ]),
+    [
+      ['CP-8920349', 'A', 'opposite-latch', 650, true],
+      ['CP-8920350', 'B', 'latch', 650, true],
+    ],
+  )
+  const dest = { ...plug, pins: 16, keyed: true, depth: 25, size: [20.85, 11.63] }
+  const twin = {
+    ...base,
+    family: 'gpu',
+    cores: 8,
+    termination: 'gpu-twin',
+    commonPlug: dest,
+    plugs: [plug],
+    angledReferences: pair.angledReferences,
+  }
+  const native = { ...base, family: 'gpu', cores: 16, termination: 'gpu16', plugs: [plug, dest] }
+  for (const line of [twin, native]) {
+    assert.deepEqual(elbowOptions(line, { ...scene(120), obstacles: [] }), [])
+  }
 })
 
 test('front I/O and fan clips turn only at registered ends', () => {

@@ -68,6 +68,23 @@ function contact(p, role, cores, scene) {
   )
 }
 
+// A centreline distance to the internal boundary is an upper bound, not
+// a fit test. The asymmetric shell and the harness still have to clear.
+export function axialSpace(plug, bounds) {
+  if (
+    ![plug?.at, plug?.axis, bounds?.min, bounds?.max].every(triple) ||
+    !plug.at.every((p, i) => p >= bounds.min[i] && p <= bounds.max[i])
+  )
+    return
+  const axis = new Vector3(...plug.axis).normalize().toArray()
+  const limit = Math.min(
+    ...axis.map((d, i) =>
+      Math.abs(d) < 1e-9 ? Infinity : ((d > 0 ? bounds.max : bounds.min)[i] - plug.at[i]) / d,
+    ),
+  )
+  if (Number.isFinite(limit)) return limit
+}
+
 // A device-side elbow never clears an obstruction at the PSU. Both
 // PCIe 6+2 and EPS use the same two-row supply-end envelope check.
 export function supplyBlocked(line, scene) {

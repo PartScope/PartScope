@@ -666,7 +666,7 @@ export function powerLines(result, layout, assets, config) {
           )
           lines.push({
             ...branch,
-            sideCable: pair.sideCable,
+            ...(i === 0 ? { angledReferences: pair.angledReferences } : {}),
             cores: 8,
             bundle: 'gpu-power',
             termination: 'gpu-twin',

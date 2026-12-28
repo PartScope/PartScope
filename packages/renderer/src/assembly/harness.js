@@ -215,7 +215,7 @@ function strainStem(parts, p, e) {
         .translate(0, 0, -d)
         .applyMatrix4(pose),
     )
-  const length = e.stem ?? e.reach
+  const length = e.reach
   add(0.4, length, length / 2)
   for (const d of [0.42, 1.6, 2.8]) if (d + 0.4 < length) add(0, 0.65, d)
 }
@@ -230,24 +230,14 @@ export function powerHousing(p, n, mat, branches) {
   const { count, pitch, cavities, boot } = fitting(n, p)
   const base = new Matrix4().makeBasis(x, y, z)
   const outlet = elbowOutlet(n, p)
-  if (p.elbow && (p.elbow.shared || (n === 16 && outlet))) {
+  if (n === 16) gpuHousing(add, parts, d)
+  else if (p.elbow?.shared) {
     const top = p.elbow.top
-    if (n === 16) {
-      gpuHousing(add, parts, gpuShell(d))
-      // The release tab, shoulder and moulding seam stay in the keyed
-      // socket frame. Only the sleeves after this cap can roll.
-      const neck = top - 7.85
-      add(w, h, neck * 0.65, 0, h / 2 - 5, 7.85 + neck * 0.325, 0.42)
-      add(w - 0.6, h - 0.65, neck * 0.18, 0, h / 2 - 5, 7.85 + neck * 0.7, 0.16)
-      add(w - 0.16, h - 0.15, neck * 0.26, 0, h / 2 - 5, top - neck * 0.13, 0.26)
-    } else {
-      modularBoot(add, cavities, pitch, Math.min(d, top * 0.72), w, h)
-      add(w, h, top * 0.45, 0, 0, top * 0.775, 0.62)
-      add(w - 0.2, h - 0.2, 1, 0, 0, top - 0.55, 0.25)
-    }
+    modularBoot(add, cavities, pitch, Math.min(d, top * 0.72), w, h)
+    add(w, h, top * 0.45, 0, 0, top * 0.775, 0.62)
+    add(w - 0.2, h - 0.2, 1, 0, 0, top - 0.55, 0.25)
     for (const e of branches?.length ? branches : [p.elbow]) strainStem(parts, p, e)
   } else if (outlet) elbowHousing(add, parts, p, outlet, cavities, pitch, base)
-  else if (n === 16) gpuHousing(add, parts, d)
   else if (n === 5 && p.sata) {
     add(w - 1, h - 1, d * 0.4, 0, 0, d * 0.2, 0.32)
     add(w, h, d * 0.35, 0, 0, d * 0.56, 0.36)
@@ -275,7 +265,7 @@ export function powerHousing(p, n, mat, branches) {
   mesh.quaternion.setFromRotationMatrix(base)
   mesh.name = 'connector-' + count
   mesh.userData = { pins: count, cores: n, pitch: n === 16 ? 3 : pitch, boot, unused: count - n }
-  if (outlet || p.elbow?.shared) mesh.userData.elbow = p.elbow.side
+  if (n !== 16 && (outlet || p.elbow?.shared)) mesh.userData.elbow = p.elbow.side
   mesh.castShadow = mesh.receiveShadow = true
   return mesh
 }

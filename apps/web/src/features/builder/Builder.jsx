@@ -18,7 +18,7 @@ import {routesFor} from './Routing.jsx'
 import './builder.css'
 import './workspace.css'
 
-const icons={aic:CircuitBoard,bay:Server,board:Microchip,cpu:Cpu,memory:MemoryStick,drive:HardDrive,second:HardDrive,fan:Fan,gpu:PanelTop,chassis:PcCase,cooler:Snowflake,psu:PlugZap}
+const icons={support:PanelTop,aic:CircuitBoard,bay:Server,board:Microchip,cpu:Cpu,memory:MemoryStick,drive:HardDrive,second:HardDrive,fan:Fan,gpu:PanelTop,chassis:PcCase,cooler:Snowflake,psu:PlugZap}
 function saved(){try{const raw=localStorage.getItem(localKey);if(raw)return sanitize(JSON.parse(raw))}catch{}return null}
 function download(result,config,links){
  const file={application:'PartScope',version:1,link:location.origin+location.pathname+encode(config),configuration:config,
@@ -291,7 +291,7 @@ export default function Builder({products,route,revision,notify,trial=false}){
   <aside className="fitList" aria-label={$t("装机清单")}>
    <div className="fitListTop"><b>{$t("装机清单")}</b><span>{installedRoles.length} {$t("类 ·")} {$t(installedCount)} {$t("件")}</span></div>
    <div className="fitParts" ref={partsRef} onKeyDown={browseButtons}>
-    {[...roles,...collectionRoles].map(k=>{
+    {[...roles,...collectionRoles].filter(k=>k!=='support'||index.groups.support?.length||config.support).map(k=>{
      const instance=extras[k]?.[0]
      const row=rows[k]||instance?.row||instance?.spec?.row,issue=result.issues.find(i=>i.level==='bad'&&i.keys.includes(k))
      const Icon=icons[k]

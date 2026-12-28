@@ -28,6 +28,7 @@ export const policy={
 }
 export const recipes={
  bay:{label:'光驱扩展',facts:['外形尺寸','连续光驱位','盘位数','盘体规格','背板协议','信号与供电'],parts:['base','guard','socket','fastener'],inspect:'核实面板止口、连续 5.25 英寸孔位、托盘导轨与锁止、背板插入深度、接头及维护净空。按每个盘位逐一对应协议、上行端口与供电。',query:'mobile rack 5.25 drive cage backplane dimensions manual wiring host connectors'},
+ support:{label:'显卡支架',facts:['外形尺寸','调节范围','固定方式','承托面','接线'],parts:['base','guard','fastener'],inspect:'核对机箱承重面、托臂行程、屏幕方向及线路。',query:'GPU support bracket dimensions base height USB manual'},
  aic:{label:'扩展卡',facts:['板卡尺寸','上行接口','挡片规格','占槽宽度','下行接口','供电'],parts:['base','ic','contact','socket'],inspect:'以金手指和挡片为装配基准。优先配准板框、孔、铜层、装贴表与丝印，检查背面和相邻槽、散热净空、供电和下行连接。',query:'PCIe add-in card PCB bracket measurements pinout manual chipset downstream slots'},
  cooler:{label:'CPU 散热器',facts:['适用插座','散热器尺寸','安装方向','热管与鳍片','标配风扇','内存净空'],parts:['base','spreader','rotor','fastener'],inspect:'以接触面和扣具中心定位。核对热管曲率、鳍片数量与缺口、风扇方向、卡线、轴承和扣具。按下置/上置模式分别核实内存、VRM、显卡、机箱和模组线避让。',query:'CPU cooler technical drawing mounting manual RAM clearance low profile heatpipe heatsink dimensions'},
  chassis:{label:'机箱',facts:['外形尺寸','主板规格','电源规格','显卡限界','散热限高','风扇与冷排'],parts:['base','guard','fastener'],inspect:'按同版装配手册复核框架、板厚、通风孔、面板扣合、支柱、后置开口和方向。以实装基准复核主板、显卡、电源、风扇冷排、走线及维护空间，选装件单列。',query:'chassis assembly manual dimensions supported GPU PSU fan bracket mounting drawing'},

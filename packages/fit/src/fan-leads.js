@@ -528,6 +528,66 @@ function loopInputs(result, config, frame, removed, data) {
   return list
 }
 
+// A factory PWM harness may join consecutive motors. Replacing a fan
+// breaks that segment. Do not bridge empty sockets or sum unknown currents.
+export function groupFactory(inputs) {
+  const out = [],
+    groups = new Map()
+  for (const input of inputs) {
+    const chain = input.lead?.chain
+    if (
+      input.owner !== 'chassis' ||
+      input.problem ||
+      !chain?.family ||
+      !Number.isSafeInteger(chain.order) ||
+      !Number.isSafeInteger(chain.limit) ||
+      chain.limit < 2
+    ) {
+      out.push(input)
+      continue
+    }
+    if (!groups.has(chain.family)) groups.set(chain.family, [])
+    groups.get(chain.family).push(input)
+  }
+  for (const group of groups.values()) {
+    const order = (s) => s.lead.chain.order
+    group.sort((a, b) => order(a) - order(b))
+    if (new Set(group.map(order)).size !== group.length) {
+      out.push(...group)
+      continue
+    }
+    for (let i = 0; i < group.length;) {
+      const first = group[i++],
+        run = [first]
+      while (
+        i < group.length &&
+        order(group[i]) === order(first) + run.length &&
+        run.every((r) => r.lead.chain.limit > run.length) &&
+        group[i].lead.chain.limit > run.length
+      )
+        run.push(group[i++])
+      if (run.length === 1) {
+        out.push(first)
+        continue
+      }
+      const lead = { ...first.lead }
+      const sum = (fn) =>
+        run.every((s) => positive(fn(s.lead))) ? round(run.reduce((n, s) => n + fn(s.lead), 0)) : undefined
+      for (const k of ['ratedAmps', 'labelAmps', 'startingCurrent']) lead[k] = sum((l) => l[k])
+      lead.amps = sum((l) =>
+        Math.max(0, ...[l.amps, l.ratedAmps, l.labelAmps, l.startingCurrent].filter(positive)),
+      )
+      out.push({
+        ...first,
+        lead,
+        slots: run.map((s) => s.slot),
+        location: run.map((s) => s.location).join(' + '),
+      })
+    }
+  }
+  return out
+}
+
 function installed(result, layout, config) {
   const frame = layout.plan.cooler?.[0]
   const cooler = result.v.cooler
@@ -582,7 +642,7 @@ function installed(result, layout, config) {
     }
   }
   const priority = { cpu: 0, pump: 1, chassis: 2 }
-  return groupSlides(inputs).sort(
+  return groupSlides(groupFactory(inputs)).sort(
     (a, b) => priority[a.usage] - priority[b.usage] || String(a.slot).localeCompare(String(b.slot)),
   )
 }
@@ -827,6 +887,23 @@ function line(row, config) {
 export function fanLeadLines(result, layout, assets = {}, config = {}, headers = []) {
   const ports = portsFor(result, layout, assets, headers)
   const inputs = installed(result, layout, config)
+  for (const p of layout.plan?.aic ?? []) {
+    const lead = p.info?.fanLead
+    if (!lead || !p.rot || !p.datum || !p.center || result.unplaced?.has('aic')) continue
+    const at = xyz(lead.at) ? vec(lead.at).sub(p.datum).applyQuaternion(p.rot).add(p.center) : undefined
+    const axis = xyz(lead.exitAxis) ? vec(lead.exitAxis).applyQuaternion(p.rot).normalize() : undefined
+    inputs.push({
+      owner: 'aic',
+      slot: p.slot,
+      usage: 'chassis',
+      location: '扩展卡 · ' + p.location,
+      device: p.assetKey,
+      lead,
+      source: lead.source,
+      at,
+      axis,
+    })
+  }
   const hub = !result.unplaced?.has('chassis') && result.v.chassis?.fanHub
   const bank = []
   if (hub)

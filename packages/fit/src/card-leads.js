@@ -141,7 +141,7 @@ function outlets(spec, dc, outlet, used) {
       !/PCIe/i.test(part.label || part.name) ||
       !point(part.center) ||
       !point(part.size) ||
-      body.some((d, i) => Math.abs(part.size[i] - d) > 0.05)
+      (!spec.registered && body.some((d, i) => Math.abs(part.size[i] - d) > 0.05))
     )
       continue
     const port = outlet(part)
@@ -149,7 +149,7 @@ function outlets(spec, dc, outlet, used) {
     // outlet() returns the AABB face centre and PSU +Z. Pin row midpoints
     // from the released GLBs differ from the latch-inclusive body centres.
     const at = port.at.clone().addScaledVector(port.up, spec.rowOffset ?? 0.7925)
-    const up = port.up.clone().multiplyScalar(small ? 1 : -1)
+    const up = port.up.clone().multiplyScalar(small || spec.registered ? 1 : -1)
     const tail = at.clone().addScaledVector(port.axis, port.depth)
     if (point(tail.toArray())) choices.push({ id: part.id, source: { ...port, at, up }, tail })
   }
@@ -194,8 +194,31 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
   if (!cards.length && !gpu8) return []
   const used = new Set(occupied)
   const psu = result.rows?.psu
-  const spec = leads[psu?.id]
   const hash = psu?.product?.assembly?.hash
+  const p = psu?.info?.pcieLead,
+    bank = psu?.info?.outlets
+  const spec =
+    leads[psu?.id] ??
+    (hash &&
+    Number.isInteger(p?.singles) &&
+    p.singles > 0 &&
+    Number.isFinite(p.overallLength) &&
+    p.overallLength > 0 &&
+    typeof p.source === 'string' &&
+    p.source.startsWith('https://') &&
+    Array.isArray(p.ports) &&
+    p.ports.every((id) => Object.hasOwn(bank ?? {}, id))
+      ? {
+          registered: true,
+          hash,
+          ports: { test: (id) => p.ports.includes(id) },
+          pitch: 4.2,
+          rowOffset: 0,
+          singles: p.singles,
+          overallLength: p.overallLength,
+          source: p.source,
+        }
+      : undefined)
   const ready =
     !blocked?.has('psu') &&
     plan.psu?.length &&
@@ -255,7 +278,7 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
       sampleSource: spec.sample,
     })
   }
-  if (gpu8) connect(gpu8.row, gpu8.dest, 8)
+  if (gpu8) for (const socket of Array.isArray(gpu8) ? gpu8 : [gpu8]) connect(socket.row, socket.dest, 8)
   for (const p of cards) {
     const card = result.fit.expansion?.cards?.find((c) => c.key === p.slot)
     const data = assets[p.assetKey]?.data

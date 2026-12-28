@@ -114,18 +114,18 @@ export function mountExpansion({ plan, fit, assets, b, pos, standby, registered,
     }
   return function mountChild(unit, i) {
     const rack = unit.place?.rack,
-      card = unit.m2?.slot?.card
+      card = unit.place?.card ?? unit.m2?.slot?.card
     if (!rack && !card) return false
     const parent = rack ? racks.get(rack) : cards.get(card)
     const k = unit.role,
       key = k === 'second' ? 'disk@' + unit.key : k
     const d = unit.row.info,
-      seat = rack ? unit.place.tray : unit.m2.slot
-    if (!parent || !finite(seat.at) || !finite(seat.normal) || !finite(seat.along)) {
+      seat = unit.place?.tray ?? unit.m2?.slot
+    if (!parent || !finite(seat?.at) || !finite(seat.normal) || !finite(seat.along)) {
       standby.push(unit.label + ' · 缺少装配基准')
       return true
     }
-    const local = card
+    const local = unit.m2?.slot?.card
       ? {
           center: V(seat.at),
           rot: xz(seat.along, seat.normal),
@@ -144,7 +144,7 @@ export function mountExpansion({ plan, fit, assets, b, pos, standby, registered,
       shift: local.shift.applyQuaternion(parent.rot).add(parent.shift),
       rot: parent.rot.clone().multiply(local.rot),
     }
-    if (card) p.face = 'plug'
+    if (unit.m2?.slot?.card) p.face = 'plug'
     else if (local.datum) p.datum = local.datum
     if (!assets[parent.assetKey]) return true
     if (rack && seat.id && (assets[key] || (!unit.row.product && d.size?.length === 3 && !seat.dock))) {

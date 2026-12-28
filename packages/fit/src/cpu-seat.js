@@ -53,3 +53,39 @@ export function socketCovers(data, profile) {
   const removable = (socket?.detail?.hidden || []).filter((id) => !covered.has(id))
   return [...new Set(['SOCKET_CAP', 'cpu-cap', 'cpu-warning', 'sp3-cover', 'sp3-label', 'CAP', ...removable])]
 }
+
+// Installed-state profile of the centre ears on the two measured AM5 IHS
+// revisions. Coordinates are from the contact plane, never the pin stops.
+// z is the top of an ear at |x|=17.75, slope is dz/d|x|. Both values
+// come from full-resolution transverse sections, not from the SKU name.
+const measuredEars = new Map([
+  ['v-009bf15a3f524c', { z: 4.2685, slope: -0.01532 }],
+  ['v-29779ca24d0942', { z: 4.38447, slope: -0.01647 }],
+])
+
+export function loadPlateSeat(board, cpu, revision, components) {
+  if (board?.socket !== 'AM5' || cpu?.socket !== 'AM5' || !packagePlanes(cpu)) return
+  const plate = components?.find((c) => ['ILM', 'LOAD_PLATE'].includes(c.id))
+  // Recognise the two released outlines of the shared stamped frame.
+  // Future models with their own tongues should mark them integral.
+  if (
+    !plate ||
+    board.rules?.frame?.integralTabs ||
+    ![
+      [61.9109, 69.78, 8.4342],
+      [60.8945, 68.28, 8.4342],
+    ].some((size) => size.every((v, i) => Math.abs(v - plate.size?.[i]) < 0.002))
+  )
+    return
+  const ear = cpu.ihsShoulder ?? measuredEars.get(revision)
+  if (
+    !ear ||
+    !Number.isFinite(ear.z) ||
+    !Number.isFinite(ear.slope) ||
+    Math.abs(ear.slope) > 0.05 ||
+    ear.z < 4.1 ||
+    ear.z + 0.88 >= packagePlanes(cpu).height
+  )
+    return
+  return { owner: plate.id, z: ear.z, slope: ear.slope, land: 3.27 }
+}

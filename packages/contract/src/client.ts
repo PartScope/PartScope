@@ -11,6 +11,7 @@ export const categories = [
   'cooler',
   'bay',
   'aic',
+  'support',
 ] as const
 export const labels = [
   '主板',
@@ -24,6 +25,7 @@ export const labels = [
   'CPU 散热器',
   '光驱扩展',
   '扩展卡',
+  '显卡支架',
 ] as const
 export const variants = ['workbench', 'assembly', 'glb', 'recipe'] as const
 export type Category = (typeof categories)[number]

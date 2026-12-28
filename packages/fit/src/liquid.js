@@ -1,3 +1,4 @@
+import { railConflict } from './attachment-limits.js'
 import { mountPattern } from './mount-pattern.js'
 import { occupiedRail } from './bay-clearance.js'
 import { blockFan, finishFans } from './fan-bank.js'
@@ -37,7 +38,12 @@ export function portBounds(to, toAxis, sections, owner, label) {
     const size = toAxis.map(
       (v) => row.length * Math.abs(v) + 2 * row.radius * Math.sqrt(Math.max(0, 1 - v * v)),
     )
-    collar.push({ ...bounds(center, size), port: owner, label })
+    collar.push({
+      ...bounds(center, size),
+      port: owner,
+      label,
+      collarPlane: { center, axis: toAxis, half: row.length / 2 },
+    })
   }
   return collar
 }
@@ -107,6 +113,8 @@ export function radiatorPose(r, seat, flip = false, railOffset) {
     moves: seat.moves,
     hide: seat.hide,
     retain: seat.retain,
+    railGroup: seat.railGroup,
+    railFace: seat.railFace,
     inspect: seat.carrier?.inspect,
     steps: seat.carrier?.steps,
     label: seat.label,
@@ -242,7 +250,8 @@ function stockFanGap(rows, role, c, loop, pose, fan) {
   }
 }
 
-const overlapRail = (a, b) => a && b && (a.id === b.id || a.fanIds.some((id) => b.fanIds.includes(id)))
+const overlapRail = (a, b) =>
+  a && b && (railConflict(a, b) || a.id === b.id || a.fanIds.some((id) => b.fanIds.includes(id)))
 function pickRail(seats, id, occupied) {
   return id ? seats.find((a) => a.id === id) : seats.find((a) => !overlapRail(a, occupied)) || seats[0]
 }
@@ -493,6 +502,7 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
     ? []
     : c.fans.filter(
         (s) =>
+          railConflict(s, pose) ||
           pose.fanIds.includes(s.id) ||
           overlaps(s.box) ||
           pose.ports.some((p, i) =>

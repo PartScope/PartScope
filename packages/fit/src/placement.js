@@ -6,7 +6,7 @@ import { profileBasis, profileMatrices } from './case-profiles.js'
 import { powerMoves, hardwareTransform } from './mount-moves.js'
 import { caseFanQuaternion, rotorQuaternion } from './fan-pose.js'
 import { mountExpansion } from './expansion-pose.js'
-import { packagePlanes, packageTurn, seatOffset, socketCovers } from './cpu-seat.js'
+import { packagePlanes, packageTurn, seatOffset, socketCovers, loadPlateSeat } from './cpu-seat.js'
 import { topOffset } from './case-fit.js'
 import { memoryMeasurements, memoryRotation, mountMemoryKit } from './memory-bridge.js'
 import { rearPeg, riserHidden } from './riser.js'
@@ -434,6 +434,10 @@ export function plan(result, assets, config) {
   else if (h) dims.push({ id: 'chassis', size: shell, center: vec(), frame: true })
   if (b) {
     plan.board = [{ ...metric(pos(b.origin), b.q, vec(0, 0, -56)), scale: b.s }]
+    const optional = new Set((v.board.extensions || []).flatMap((e) => e.members))
+    for (const id of assets.board?.data?.skill?.defaultHidden || []) if (!optional.has(id)) hidden.add(id)
+    for (const ex of fit.expansion?.accessories || [])
+      if (ex.omitted) for (const id of ex.members) hidden.add(id)
     if (fit.extension?.omitted ?? config.omitCard)
       for (const id of v.board.extension?.members || []) hidden.add(id)
   }
@@ -446,6 +450,15 @@ export function plan(result, assets, config) {
         v.cpu.socket === 'SP3' ? [75.4, 58.5, 5] : v.cpu.socket === 'LGA1851' ? [37.5, 45, 4] : [58, 78, 5]
       if (v.cpu.socket === 'LGA1851' && v.board?.rules?.rotatePackage) [size[0], size[1]] = [size[1], size[0]]
       dims.push({ id: 'cpu', size, center: added(loc, 0, 0, size[2] / 2), shift: vec(0, 0, 75) })
+    }
+    if (plan.cpu) {
+      const tabs = loadPlateSeat(
+        v.board,
+        v.cpu,
+        rows.cpu?.product?.assembly?.hash,
+        assets.board.data?.components,
+      )
+      if (tabs) plan.board[0].pressureTabs = tabs
     }
     if (plan.cpu || !rows.cpu.product)
       for (const key of socketCovers(assets.board.data, assets.board.profile)) hidden.add(key)
@@ -636,7 +649,18 @@ export function plan(result, assets, config) {
         dims.push({ id: 'gpu', size: [360, 28, 120], center: vec(0, H / 2 - 18, 22), shift: vec(0, 66, 0) })
     }
   }
+  if (allowed('support') && fit.support && assets.support && plan.gpu?.length) {
+    plan.support = [
+      {
+        ...metric(vec(...fit.support.base), new T.Quaternion(), vec(0, -100, 100)),
+        datum: vec(...v.support.base),
+        moving: v.support.moving,
+        lift: fit.support.delta,
+      },
+    ]
+  }
   const boardCards = {
+    accessories: fit.expansion?.accessories,
     gpu: (plan.gpu && assets.gpu) || dims.some((d) => d.id === 'gpu') ? [{}] : [],
     aic: plan.aic?.filter((item) => assets[item.assetKey]),
   }

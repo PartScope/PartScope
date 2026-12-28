@@ -11,6 +11,15 @@ export const inletAway = (seat) => !!seat.exhaust !== !!seat.outside
 export const removedFanKeys = (choice, info) =>
   choice?.detachKeys && Array.isArray(info?.removableKeys) ? [...info.removableKeys] : []
 
+export function fanBounds(seat, info, width, thickness) {
+  const axes = new Matrix4().makeRotationFromQuaternion(caseFanQuaternion(seat, info)).elements
+  return [0, 1, 2].map((i) =>
+    Number(
+      ((Math.abs(axes[i]) + Math.abs(axes[i + 4])) * width + Math.abs(axes[i + 8]) * thickness).toFixed(6),
+    ),
+  )
+}
+
 export function caseFanQuaternion(seat, info) {
   const target = vector(seat.into)
   if (!inletAway(seat)) target.negate()

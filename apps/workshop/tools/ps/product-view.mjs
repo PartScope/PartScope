@@ -12,8 +12,8 @@ import {publicRoutes} from '../../standard/board.js'
 import {shafts,moduleOptions} from '@partscope/fit/cooling'
 import {chassisFor} from './chassis.mjs'
 
-const order=['board','cpu','gpu','ram','ssd','fan','psu','chassis', 'cooler', 'bay', 'aic']
-const names=['主板','处理器','显卡','内存','固态硬盘','散热风扇','电源','机箱', 'CPU 散热器', '光驱扩展', '扩展卡']
+const order=['board','cpu','gpu','ram','ssd','fan','psu','chassis', 'cooler', 'bay', 'aic', 'support']
+const names=['主板','处理器','显卡','内存','固态硬盘','散热风扇','电源','机箱', 'CPU 散热器', '光驱扩展', '扩展卡', '显卡支架']
 const read=(dir,key,alt)=>existsSync(resolve(dir,key+'.json'))?readJSON(resolve(dir,key+'.json')):alt
 const web=s=>{
  if(typeof s!=='string'||!/^https?:\/\//i.test(s))return false

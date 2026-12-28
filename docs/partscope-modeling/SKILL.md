@@ -7,6 +7,16 @@ description: Create, update and validate an interactive PartScope hardware model
 
 **English** · [简体中文](SKILL.zh-CN.md)
 
+## Search completed products before making parts
+
+List included fans, radiators, brackets and daughterboards by exact SKU and aliases. In `apps/workshop`, browse `node tools/ps-products.mjs --category fan`, then narrow down with `node tools/ps-products.mjs Mighty40 --hash`. Set `--library` for another installation or `--repo` for a Models checkout's `models` directory. Try shorter names and check unfinished stations before searching connectors with `node tools/ps-stock.mjs search KEYWORD`.
+
+Check the side elevation as well as the top view for each I/O panel. Measure any rake from a dimensioned view or an orthogonal reference, mark inferred angles as estimates and align cutouts, sockets, buttons, PCB and cable exits to the same plane. Probe each opening along its insertion axis.
+
+For AM5, check a closed, populated socket in section. Verify both pressure tongues land on the lower IHS shoulders while the cooler clears the frame and the contacts remain seated. Use the package contact plane as Z zero. Record a measured shoulder as `info.ihsShoulder = { z, slope }` at |X| = 17.75 mm with slope dZ/d|X|. Mark a board with modeled tongues `info.rules.frame.integralTabs = true` to avoid duplicate installed geometry. Verify both the full and lightweight assemblies.
+
+Record candidates and reuse decisions in `plan.md`. Verify the revision, appearance, mounting holes, leads and rights. Pin the product ID, version, decoded GLB SHA-256, credits and matching assembly and viewer data. Keep draft measurements separate. Coordinate with an active author for pending work. Share the geometry between repeated instances and transform each instance's owners, rotor, lead exit and mounting frame separately. Model only verified differences, preserve replacement options and check spin, clearance and duplicate geometry in the assembly. For example, look up Mighty40 F220 twice in front and V180 once in back for HAF II 500.
+
 ## Identify the revision
 
 Record the exact SKU, revision, finish, region, options and scale. Cite manual pages, photographs of the matching revision and timestamps in build videos. Resolve installation questions with a second source. Distinguish measured, manufacturer-specified, observed and inferred data. Keep contradictions. A guessed hole, pin, chip or cable route must remain labeled as an estimate.

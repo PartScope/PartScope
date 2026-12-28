@@ -351,6 +351,9 @@ export function mismatch(bay, d, replacing) {
   if (bay.maxWidth && width > bay.maxWidth) return '盘宽 ' + width + ' mm，限宽 ' + bay.maxWidth + ' mm'
   if ((bay.tray || (bay.donor && bay.maxHeight)) && (!Number.isFinite(d.height) || d.height <= 0))
     return '缺少盘厚，无法核对托架限高'
+  const choice = bay.tray?.heightsByForm?.[d.form]
+  if (Array.isArray(choice) && !choice.includes(d.height))
+    return d.form + ' 仅支持 ' + choice.join(' / ') + ' mm 厚度'
   if (bay.heights?.length && d.height && !bay.heights.includes(d.height))
     return '托架仅支持 ' + bay.heights.join(' / ') + ' mm 厚度'
   if (
@@ -450,15 +453,20 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
     return { key: choice.key, role, choice, row: row?.role === 'drive' ? row : null }
   })
   const positions = (board?.slots || []).map((s) => {
+    const extra = fit?.expansion?.accessories?.find((ex) => ex.slots.includes(s.name))
     const card = board.extension?.slots?.includes(s.name)
     return {
       id: s.name,
       label: s.name,
-      group: card || s.accessory ? 'rack' : 'board',
+      group: extra || card || s.accessory ? 'rack' : 'board',
       formats: s.formats,
       m2: s,
-      location: card ? board.extension.name : s.accessory,
-      disabled: card && config.omitCard ? '竖卡已取下' : undefined,
+      location: extra?.name ?? (card ? board.extension.name : s.accessory),
+      disabled: extra?.omitted
+        ? extra.reason || extra.name + ' · 未装入'
+        : card && config.omitCard
+          ? '竖卡已取下'
+          : undefined,
     }
   })
   for (const card of fit?.expansion?.cards || []) {
@@ -474,7 +482,15 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
         maxDepth: card.bare ? cardDriveDepth(card.row.info, port, fit.expansion.maxLength) : undefined,
         tailNote: card.bare && port.needsTailSupport ? tailSupportNote : undefined,
         location: card.row.name + ' · ' + (card.socket?.id || '未安装'),
-        m2: { ...port, name: id, card: card.key },
+        ...(port.dock
+          ? {
+              tray: port,
+              bus: port.bus,
+              maxHeight: port.maxHeight,
+              maxWidth: port.maxWidth,
+              maxDepth: port.maxDepth,
+            }
+          : { m2: { ...port, name: id, card: card.key } }),
         disabled: port.disabled || (!card.place ? '请先安装扩展卡' : undefined),
       })
     }
@@ -491,6 +507,10 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
     )
       continue
     const currentBay = mountedBay(bay, selected)
+    const requirement = bay.requiresGpu
+    const gpu = fit.expansion?.occupied?.find((s) => s.key === 'gpu')
+    const gpuBlocks =
+      requirement && v.gpu && (gpu?.position !== requirement.slot || v.gpu.size?.[2] > requirement.maxDepth)
     const source = bay.donors?.find((q) => q.psuMount?.includes(selected?.id))
     const unavailable = bay.donors?.length ? donorMismatch(source, selected, h, v.psu, config.psu) : undefined
     const donor = unavailable ? undefined : source
@@ -513,6 +533,9 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
       conflicts,
       disabled:
         (bay.detached ? '盘托已取下，可在机箱选项中装回' : undefined) ||
+        (gpuBlocks
+          ? '此盘位要求显卡在第 ' + requirement.slot + ' 槽且厚度不超过 ' + requirement.maxDepth + ' mm'
+          : undefined) ||
         currentBay.disabled ||
         unavailable ||
         (blocked ? '已选风扇占用同一安装面' : undefined),
@@ -701,6 +724,23 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
     } else {
       take(seat, u.key, u.row.name, positions)
       u.position = seat.id
+      if (seat.tray && seat.card) {
+        const t = seat.tray
+        u.place = {
+          card: seat.card,
+          part: t.id,
+          tray: {
+            ...t,
+            normal: t.normalByForm?.[d.form] ?? t.normal,
+            along: t.alongByForm?.[d.form] ?? t.along,
+            hide: [...(t.hide || []), ...(t.hideByForm?.[d.form] || [])],
+          },
+        }
+        u.link = d.form + ' · PCIe ' + t.gen + ' ×' + t.width
+        u.install = t.noteByForm?.[d.form] ?? t.note
+        if (t.noteByForm?.[d.form]) issue('check', location + ' · ' + d.form, u.install, t.url)
+        continue
+      }
       if (seat.tray) {
         const cage = adapters.find((a) => a.key === seat.rack)
         if (cage?.place && seat.tray.at && seat.tray.along && seat.tray.normal) {

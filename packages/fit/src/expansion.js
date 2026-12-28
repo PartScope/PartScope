@@ -223,6 +223,8 @@ export function expansionHidden(h, c, plan, assets, gpu, dims = []) {
     for (const id of (covers || []).slice(first, first + span).flat()) if (!retain.has(id)) hidden.add(id)
   }
   const front = h.layout === 'bkb' ? mount.rearDirect?.frontCovers : mount.covers
+  for (const ex of c.accessories || [])
+    if (ex.place && front && assets.board && plan.board?.length) remove(front, ex.id, ex.first, ex.span)
   for (const card of plan.aic || [])
     if (front && assets[card.assetKey]) remove(front, card.slot, card.first, card.span)
   if ((plan.gpu?.length && assets.gpu) || dims.some((item) => item.id === 'gpu'))
@@ -232,6 +234,7 @@ export function expansionHidden(h, c, plan, assets, gpu, dims = []) {
 // One cover may span several sockets. Remove it once, only for a mounted card.
 export function slotCovers(slots, plan) {
   const used = new Set((plan.aic || []).map((p) => p.location))
+  for (const ex of plan.accessories || []) if (ex.place) used.add(ex.location)
   const primary = slots.find((s) => s.primary) || slots.find((s) => s.uses?.includes('gpu')) || slots[0]
   if (plan.gpu?.length && primary) used.add(primary.id)
   return [...new Set(slots.filter((s) => used.has(s.id)).flatMap((s) => s.coverParts || []))]
@@ -258,7 +261,11 @@ function blockerAt(s, info, layout, key) {
   if (s.disabled) return s.disabled
   if (s.mechanical < info.mechanical && !s.open) return '插槽仅容纳 ×' + s.mechanical + ' 金手指'
   const n = slotCount(info)
-  if (s.position + n - 1 > layout.capacity) return '超出机箱挡片位'
+  if (
+    s.position < (layout.firstPosition ?? 1) ||
+    s.position + n - (layout.firstPosition ?? 1) > layout.capacity
+  )
+    return '超出机箱挡片位'
   if (layout.lowProfile && info.profile !== 'low' && !bracketFor(info, 'low')) return '机箱仅支持半高挡板'
   const length = info.length ?? info.size?.[0]
   if (length > layout.maxLength)
@@ -300,6 +307,7 @@ export function expansionLayout({ index, config, v, rows, add }) {
     slots,
     cards: [],
     occupied: [],
+    firstPosition: !rear && !riser ? (mount?.firstPosition ?? 1) : 1,
     capacity: rear ? rear.frontSlots : mount?.slots,
     lowProfile,
     bracketProfile: mount ? (lowProfile ? 'low' : 'full') : undefined,
@@ -321,6 +329,31 @@ export function expansionLayout({ index, config, v, rows, add }) {
             1,
       rearBoard ? gpuCoverCount(v.gpu) : slotCount(v.gpu),
     )
+  state.accessories = (v.board?.extensions || [])
+    .slice(1)
+    .filter((ex) => ex.socket)
+    .map((ex) => {
+      const slot = slots.find((s) => s.id === ex.socket)
+      const requested = config.boardCards?.[ex.id] ?? !ex.defaultOff
+      const span = ex.occupiedSlots ?? 1
+      const key = 'board/' + ex.id
+      const reason =
+        requested &&
+        cardConflict(slot, { slots: span, mechanical: ex.mechanical ?? 16, length: ex.length }, state, key)
+      const place = requested && !reason
+      if (reason) add('bad', ['board', 'chassis', 'gpu'], ex.name + ' · 待安装', reason, ex.url)
+      if (place) claim(key, ex.name, slot.position, span)
+      return {
+        ...ex,
+        requested,
+        omitted: !place,
+        place,
+        reason,
+        location: ex.socket,
+        first: slot?.position - state.firstPosition,
+        span,
+      }
+    })
   const choices = cardList(config)
   for (const item of choices.slice().sort((a, b) => Number(!!b.slot) - Number(!!a.slot))) {
     const found = index.lookup.get(item.id),
@@ -378,9 +411,17 @@ export function expansionLayout({ index, config, v, rows, add }) {
       )
       continue
     }
+    if (Array.isArray(info.bifurcation)) {
+      const required = info.bifurcation.reduce((a, b) => a + b, 0)
+      issue(
+        slot.lanes < required ? 'warn' : 'check',
+        slot.id + ' · PCIe ' + info.bifurcation.map((n) => '×' + n).join(' / '),
+        '请核对处理器、插槽布线和 BIOS 拆分模式，未启用所需的通道拆分时部分硬盘可能无法识别。',
+      )
+    }
     c.socket = slot
     c.insertion = travelAt(slot, info, state)
-    c.first = slot.position - 1
+    c.first = slot.position - state.firstPosition
     c.span = slotCount(info)
     claim(c.key, row.name, slot.position, c.span)
     if (
@@ -416,6 +457,7 @@ export function expansionLayout({ index, config, v, rows, add }) {
   }
   const removed = slotCovers(slots, {
     gpu: v.gpu ? [{}] : [],
+    accessories: state.accessories,
     aic: state.cards.filter((c) => c.place).map((c) => ({ location: c.socket.id })),
   })
   if (removed.length) {

@@ -1,3 +1,4 @@
+import { matchesFanPitch } from './cooling.js'
 import { fanContact, removedFanKeys } from './fan-pose.js'
 import { fanVariant } from './fan-bank.js'
 import { finishDescription, finishId } from './finishes.js'
@@ -343,6 +344,7 @@ export function rotorTrialPose(v) {
     v.inlet,
     v.reverse,
     v.holes,
+    ...(v.mountPatterns ? [v.mountPatterns] : []),
     v.guard?.depth,
     members(v.guard?.ids),
     members(v.padIds),
@@ -450,7 +452,10 @@ export function replacement(site, row, choice = {}) {
   if (!sized.some((m) => positive(m.pitch)) || !positive(info.pitch))
     return { reason: '缺少孔距数据，暂不能定位' }
   const bores = sized.filter(
-    (m) => Math.abs(m.pitch - info.pitch) <= 0.05 && info.pattern === (m.pattern ?? site.pattern),
+    (m) =>
+      positive(m.pitch) &&
+      matchesFanPitch(info, m.pitch, choice.quarter) &&
+      info.pattern === (m.pattern ?? site.pattern),
   )
   if (!bores.length) return { reason: '孔距或孔型不符' }
   // Two kits can share a bore pattern. Select by installed depth after

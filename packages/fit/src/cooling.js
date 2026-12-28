@@ -178,9 +178,58 @@ export function radiatorFit(r) {
   }
 }
 
+const positivePitch = (n) => Number.isFinite(n) && n > 0 && n < 500
+const pitchPair = (p) =>
+  positivePitch(p) ? [p, p] : Array.isArray(p) && p.length === 2 && p.every(positivePitch) ? p : null
+// Each set is measured in local XY about the same shaft, in millimetres.
+// Never combine axes across sets or infer bores from nominal frame size.
+export function fanPitches(f) {
+  if (f.mountPatterns == null) return positivePitch(f.pitch) ? [[f.pitch, f.pitch]] : []
+  if (!vector(f.center) || !Array.isArray(f.mountPatterns) || f.mountPatterns.length > 16) return []
+  const pitches = []
+  for (const set of f.mountPatterns) {
+    const p = pitchPair(set?.pitch),
+      holes = set?.holes
+    if (
+      !p ||
+      !p.every((n) => n < f.diameter) ||
+      !Array.isArray(holes) ||
+      holes.length !== 4 ||
+      !holes.every(vector)
+    )
+      continue
+    const [x, y, z] = f.center
+    const corners = new Set()
+    for (const [a, b, c] of holes) {
+      if (
+        Math.abs(c - holes[0][2]) > 0.05 ||
+        Math.abs(c - z) > f.thickness / 2 + 0.05 ||
+        Math.abs(Math.abs(a - x) * 2 - p[0]) > 0.05 ||
+        Math.abs(Math.abs(b - y) * 2 - p[1]) > 0.05
+      )
+        break
+      corners.add((a > x ? 1 : 0) + (b > y ? 2 : 0))
+    }
+    if (corners.size === 4) pitches.push(p)
+  }
+  return pitches
+}
+export function matchesFanPitch(f, pitch, quarter = 0) {
+  const p = pitchPair(pitch)
+  if (!p) return false
+  const i = quarter & 1
+  return fanPitches(f).some((q) => Math.abs(p[0] - q[i]) <= 0.05 && Math.abs(p[1] - q[1 - i]) <= 0.05)
+}
+export function fanPitchLabel(f) {
+  const labels = fanPitches(f).map(([x, y]) =>
+    x === y ? String(x) : Math.min(x, y) + ' × ' + Math.max(x, y),
+  )
+  return [...new Set(labels)].join(' / ')
+}
+
 export function compatibleSeat(seat, f, psu) {
   return (
-    (!seat?.pitch || !f.pitch || Math.abs(seat.pitch - f.pitch) <= 0.05) &&
+    (!seat?.pitch || (!f.pitch && f.mountPatterns == null) || matchesFanPitch(f, seat.pitch, seat.quarter)) &&
     ((!seat?.pattern && !f.pattern) || seat?.pattern === f.pattern) &&
     !(seat?.maxThickness < fanFitDepth(f)) &&
     !(seat?.requirePsu?.length && psu && !PsuForm.has(seat.requirePsu, psu.factor))

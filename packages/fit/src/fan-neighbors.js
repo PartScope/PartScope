@@ -19,6 +19,7 @@ export function fanPairPose(v) {
     v.inlet,
     v.reverse,
     v.holes,
+    ...(v.mountPatterns ? [v.mountPatterns] : []),
     v.guard?.depth,
     sorted(v.guard?.ids),
     sorted(v.padIds),

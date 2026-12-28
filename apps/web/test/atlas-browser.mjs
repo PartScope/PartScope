@@ -9,6 +9,7 @@ export async function atlasBrowser(source, files, intercept) {
 const web = join(projectRoot, 'apps/web')
 const entry = join(web, 'src/atlas-check.jsx').replaceAll('\\', '/')
 files.set('/assets/studio.hdr',readFileSync(join(web, 'public/assets/studio.hdr')))
+files.set('/mark.svg',readFileSync(join(web, 'public/mark.svg')))
 const bundle = await build({
   configFile: false,
   root: web,

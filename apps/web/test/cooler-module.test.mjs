@@ -99,6 +99,12 @@ test('only an installed fan requests its own PWM header and replaces its coarse 
  assert.equal(boxes[1].port,wire.fromOwner)
  assert.ok(Math.abs(boxes[1].min[0]-wire.from[0])<1e-6)
  assert.ok(fanLeadLines(mounted,layout,{}, {}, [])[0].unavailable)
+ mounted.v.cooler.loopLeads = {version:1,fixed:[{...lead,ratedAmps:.08}]}
+ const [rated]=fanLeadLines(mounted,layout,{}, {}, [header])
+ assert.equal(rated.amps,.08)
+ assert.equal(rated.headerAmps,1)
+ assert.ok(fanLeadLines(mounted,layout,{}, {}, [{...header,amps:.05}])[0].unavailable)
+ assert.ok(fanLeadLines(mounted,layout,{}, {}, [{...header,volts:5}])[0].unavailable)
  mounted.unplaced.add('cooler')
  assert.deepEqual(fanLeadLines(mounted,layout,{}, {}, [header]),[])
 })

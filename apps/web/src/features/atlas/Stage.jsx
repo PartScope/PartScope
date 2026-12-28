@@ -360,7 +360,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
  useEffect(()=>{if(layout&&!rotating)setSpinning(false)},[model.caseProfile,shellLayout?.bare,rotating])
  const focusedInsert=caseLayout&&installed?.ids.includes(p.detail?.[selected]?.id)?installed.id:null
  useEffect(()=>{if(focusedInsert)selectInsert(focusedInsert)},[p.id,focusedInsert])
- useEffect(()=>{setHover(-1);setTimer(-1)},[model.caseProfile,model.caseInsert?.chosen,shellLayout?.bare])
+ useEffect(()=>{setHover(-1);setTimer(-1)},[model.caseProfile,model.caseInsert?.chosen,model.insertId,shellLayout?.bare])
  const step=delta=>visibility?.step(selected,delta)??layout?.step(selected,delta)??(selected+p.parts.length+delta)%p.parts.length
  const current=electrical?-1:selected>=0?selected:labels&&!layout?.blocked(timer)&&!visibility?.isHidden(timer)?timer:-1
  const detail=def?.parts[current]||p.detail?.[current]

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 const fit = (file: string) => import('../packages/fit/src/' + file + '.js')
 const shop = (file: string) => import('../apps/workshop/tools/ps/' + file + '.mjs')
 const { BoardForm, boardFit } = await fit('specs-board')
@@ -167,6 +169,24 @@ test('review table matches the guide and blocks missing, copied, failed and stal
   }
   assert.ok(visualGate(import.meta.dirname, p, bytes, true).length)
   assert.ok(visualIssues(import.meta.dirname, p, bytes, report).length > 21)
+  const absent = structuredClone(report)
+  for (const row of absent.checks) row.status = 'na'
+  assert.ok(visualIssues(import.meta.dirname, p, bytes, absent).includes('No applicable product regions'))
+  const tmp = mkdtempSync(join(tmpdir(), 'ps-evidence-'))
+  try {
+    const copy = structuredClone(report)
+    copy.reviewer = 'test'
+    for (const [i, row] of copy.checks.entries()) {
+      const name = i + '.png'
+      Object.assign(row, { status: 'pass', source: 'measurement', observation: row.key, images: [name] })
+      const bytes = Buffer.alloc(96, i % 2)
+      bytes.writeUInt32BE(0x89504e47)
+      writeFileSync(join(tmp, name), bytes)
+    }
+    assert.match(visualIssues(tmp, p, bytes, copy).join(' '), /distinct regional view/)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
   report.checks.pop()
   report.checks.push({ ...report.checks[0], status: 'fail' })
   const err = visualIssues(import.meta.dirname, p, bytes, report).join(' ')

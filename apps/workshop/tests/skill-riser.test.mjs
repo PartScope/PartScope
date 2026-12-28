@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
+import {removableOwners} from '../engine/stock/fit-asset.mjs'
 import {inspectChassis} from '../tools/ps/chassis.mjs'
 import {inventory} from '@partscope/fit/inventory'
 import {evaluate, sanitize, encode, decode, replace} from '@partscope/fit/selection'
@@ -281,6 +282,7 @@ test('board width drives only registered hardware, keeping routing and rendering
   }
   const {result,c,layout}=run({},setup)
   assert.equal(c.boardSlides[0].offset,33)
+  assert.ok(removableOwners({...result.v.chassis,groups:{}}).includes('side'))
   const moved=caseMatrices(c)
   for(const id of ['side','back'])close(new Vector3().applyMatrix4(moved.get(id)).toArray(),[33,0,0])
   assert.equal(moved.has('tray'),false)
@@ -329,6 +331,7 @@ test('flexible host end travels only within its registered range, GPU end retain
   assert.equal(result.unplaced.has('gpu'),false)
   assert.equal(c.riser.hostError,0)
   close(c.riser.host.at,[-73,-104,10])
+  assert.ok(removableOwners({...result.v.chassis,groups:{}}).includes('back'))
   for(const id of ['host','back'])close(new Vector3().applyMatrix4(caseMatrices(c).get(id)).toArray(),[0,-20.32,0])
   const outer=run({riserMount:'outer'},change)
   assert.equal(outer.result.unplaced.has('gpu'),true)
@@ -344,5 +347,22 @@ test('flexible host end travels only within its registered range, GPU end retain
     change(h)
     h.mounts.gpu.riser.host.follow.ids=ids
     assert.ok(inspectChassis(h,owners).issues.length)
+  }
+})
+
+test('external fan datum requires a measured bracket, available depth and a retained mount',()=>{
+  const h=structuredClone(shell)
+  h.fanSizes=[120]
+  h.groups.accessories=['back']
+  h.mounts.fans=[{id:'extra',label:'External',size:120,owner:'back',at:[-216,0,0],into:unit,
+    maxThickness:25,bracketReach:36,retain:['back']}]
+  const checked=inspectChassis(h,owners)
+  assert.deepEqual(checked.issues,[])
+  close(checked.body.mounts.fans[0].at,[-216,0,0])
+  for(const patch of [{bracketReach:undefined},{bracketReach:35},{maxThickness:40},{at:[-216,140,0]},
+    {into:[-1,0,0]},{retain:[]},{owner:'ghost'}]){
+    const bad=structuredClone(h)
+    Object.assign(bad.mounts.fans[0],patch)
+    assert.ok(inspectChassis(bad,owners).issues.length)
   }
 })

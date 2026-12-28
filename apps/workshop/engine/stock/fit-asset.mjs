@@ -146,7 +146,8 @@ export function removableOwners(info){
   add(covers?.flat())
   add(rearDirect?.frontCovers?.flat())
   for(const w of receiver?.windows||[])add(w.lock?.screws)
-  if(riser)add([riser.owner,riser.host.owner])
+  for(const slide of spec.boardSlides||[])add(slide.owners)
+  if(riser)add([riser.owner,riser.host.owner,...riser.host.follow?.ids||[]])
   for(const part of [...riser?.positions||[],...m.psu?.positions||[],...m.fans||[],...m.radiators||[]]){
    add(part.hide);add(part.show);add(part.retain);add(part.move);add(part.installed)
    for(const move of part.moves||[])add(move.ids)

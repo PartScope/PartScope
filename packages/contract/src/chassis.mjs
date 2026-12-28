@@ -161,6 +161,8 @@ const fanMount = seat.extend({
     .max(16)
     .refine((a) => a.every((x, i) => !i || x.slots > a[i - 1].slots), '显卡槽宽须递增')
     .optional(),
+  // Outer seat to case wall along the fan's mounting normal, in mm.
+  bracketReach: length.optional(),
   installedThickness: length.optional(),
   installed: bracket.optional(),
   lead: fanLead.optional(),
@@ -906,7 +908,22 @@ function inspectSpec(body, ids) {
   if (Math.abs(m.psu.into.reduce((n, v, i) => n + v * m.psu.across[i], 0)) > 1e-4)
     issues.push('电源安装方向与宽度轴不正交')
   const checkSeat = (s, path) => {
-    verify(s.label, s, path)
+    if (s.bracketReach !== undefined) {
+      // A declared external bracket must meet exactly one case wall. Keep
+      // the actual rotor and its wire origin outside the chassis envelope.
+      const i = s.into.findIndex((x) => Math.abs(x) > 0.99999)
+      const wall = s.at.map((x, k) => x + s.into[k] * s.bracketReach)
+      if (
+        i < 0 ||
+        Math.abs(wall[i] - center[i] + (Math.sign(s.into[i]) * size[i]) / 2) > 0.1 ||
+        !(s.maxThickness <= s.bracketReach) ||
+        (s.installedThickness || 0) > s.maxThickness ||
+        s.hide?.includes(s.owner) ||
+        (g.accessories?.includes(s.owner) && !s.retain?.includes(s.owner))
+      )
+        issues.push(path + ' · 外架尺寸、方向或固定件不匹配')
+      verify(s.label, { at: wall, owner: s.owner }, path)
+    } else verify(s.label, s, path)
     const moved = new Set()
     for (const move of s.moves || [])
       for (const k of move.ids) {

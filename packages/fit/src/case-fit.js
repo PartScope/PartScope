@@ -313,6 +313,7 @@ export function matchingSurvey(rows, role = 'cooler', profile) {
 function matingSample(v, rows, config, study = matchingSurvey(rows, 'cooler', v.chassis?.activeProfile?.id)) {
   if (
     !study ||
+    v.cooler?.frontFit?.offset.some(Boolean) ||
     !sameRelease(rows.board, study.board) ||
     config.fanSlot === 'cooler' ||
     !v.cpu ||
@@ -370,6 +371,7 @@ export function clearCoolerTurn(v, rows, fit, config) {
   if (
     config.coolerTurn != null ||
     fit.coolerTurn !== 0 ||
+    v.cooler.frontFit ||
     !topFan(v.cooler) ||
     v.cooler.changedFans ||
     (fit.extension && !fit.extension.omitted)

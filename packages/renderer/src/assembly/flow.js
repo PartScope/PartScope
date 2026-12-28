@@ -418,3 +418,38 @@ export function installSwivels(assets, hoses, undo) {
     }
   }
 }
+
+// Apply in the unrotated assembly frame. Restore the original local
+// matrices on teardown, including when reusing the same cached asset.
+export function positionTower(asset, wrap, t, cooler, undo) {
+  const pose = cooler.frontFit
+  if (!pose) return
+  t.position.add(V(pose.local))
+  const anchored = new Set(cooler.fixedParts || [])
+  function move(ids, d) {
+    if (!d.some(Boolean)) return
+    wrap.updateMatrixWorld(true)
+    const delta = new T.Matrix4().makeTranslation(...d)
+    const nodes = new Set(ids.map((id) => asset.parts.get(id.toLowerCase())).filter(Boolean))
+    for (const node of nodes) {
+      let p = node.parent
+      while (p && !nodes.has(p)) p = p.parent
+      if (p || !node.parent) continue
+      undo.push({ node, base: node.matrix.clone() })
+      node.matrix.copy(node.parent.matrixWorld).invert().multiply(delta).multiply(node.matrixWorld)
+      node.matrix.decompose(node.position, node.quaternion, node.scale)
+      node.matrixWorldNeedsUpdate = true
+    }
+  }
+  // Board-side hardware is cloned outside the rotating group. Resolve
+  // its offset in the motherboard frame, also on the 180° installation.
+  move(
+    [...anchored].filter((id) => !pose.fixed.includes(id)),
+    pose.offset.map((x, i) => x - pose.local[i]),
+  )
+  move(
+    pose.fixed,
+    pose.local.map((x) => -x),
+  )
+  if (!pose.single) move(pose.parts, pose.lift)
+}

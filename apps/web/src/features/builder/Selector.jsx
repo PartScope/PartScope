@@ -1,3 +1,4 @@
+import {changeRotor} from '@partscope/fit/cooling-fans'
 import {PsuForm} from '@partscope/fit/specs-power'
 import {CardLayout,DriveForm} from '@partscope/fit/specs-storage'
 import { $t } from '@partscope/i18n'
@@ -234,6 +235,25 @@ function RailOptions({loop,fit,edit,v,gpu=false}){
      <RailFit key={chosen?.id+':'+chosen?.flip} mount={fixture} pose={chosen} edit={edit}/>
    </>
 }
+function TowerControls({fit,config,tower,edit}){
+ const pose=tower.frontFit
+ const single=pose?.single??!!config.singleFan
+ function choose(singleFan){
+  const rotors=pose?changeRotor(config,'cooler',pose.site).rotors:config.rotors
+  edit({singleFan,rotors})
+ }
+ return <>
+  <div className="fitOptions"><span>{$t("风扇布局")}</span>
+   <button aria-pressed={single} onClick={()=>choose(true)}>{$t("中央单风扇")}</button>
+   <button aria-pressed={!single} onClick={()=>choose(false)}>{$t("双风扇")}</button>
+   <small>{fit.raise>0&&<>{$t("前风扇上移")} {fit.raise} mm · </>}{$t("总高")} {fit.air} mm</small>
+  </div>
+  {pose?.positions.length>1&&<div className="fitOptions"><span>{$t("扣具安装位置")}</span>
+   {pose.positions.map(p=><button key={p.id} aria-pressed={pose.position===p.id} onClick={()=>edit({coolerPosition:p.id})}>{!p.offset.some(Boolean)?$t("居中安装"):p.offset[0]===0&&p.offset[2]===0&&p.offset[1]<0?<>{$t("向下偏移")} {-p.offset[1]} mm</>:p.offset.join(' / ')+' mm'}</button>)}
+   <Ref url={tower.manual}>{$t("依据")}</Ref>
+  </div>}
+ </>
+}
 function Options({config,result,edit,k,choose}){
 
  const {rows,v,fit}=result
@@ -274,6 +294,7 @@ function Options({config,result,edit,k,choose}){
    </>
  }
  if(k==='cooler'&&fit.coolerTurn!=null)return <>
+    {v.cooler?.dual&&<TowerControls {...{fit,config,edit}} tower={v.cooler}/>}
     <div className="fitOptions" role="group" aria-label={$t("散热器朝向")}>
       <span>{$t("散热器朝向")}</span>
       {[[0,'正装'],[2,'反装 180°']].map(([n,label])=><button key={n} aria-pressed={fit.coolerTurn===n} onClick={()=>edit({coolerTurn:n})}>{$t(label)}</button>)}
@@ -349,10 +370,7 @@ function Options({config,result,edit,k,choose}){
    {$t(extension)}
    </>
  }
- if(k==='cooler'&&v.cooler?.dual)return <div className="fitOptions"><span>{$t("风扇布局")}</span>
-  <button aria-pressed={!!config.singleFan} onClick={()=>edit({singleFan:true})}>{$t("中央单风扇")}</button>
-  <button aria-pressed={!config.singleFan} onClick={()=>edit({singleFan:false})}>{$t("双风扇")}</button>
-  <small>{$t("总高")} {$t(fit.air)} mm</small></div>
+ if(k==='cooler'&&v.cooler?.dual)return <TowerControls {...{fit,config,edit}} tower={v.cooler}/>
  return null
 }
 const formNames=[

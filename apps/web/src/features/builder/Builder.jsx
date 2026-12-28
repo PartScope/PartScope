@@ -57,7 +57,9 @@ function download(result,config,links){
   extension:result.fit.extension,
   intersections:result.fit.intersections,fixedContact:result.fit.fixedContact,
   cooler:result.v.cooler && {turnDegrees:(result.fit.coolerTurn||0)*90,dimmHeight:result.fit.dimmHeight,backplateGap:result.fit.backplateGap,height:result.fit.air,ramClearance:result.fit.ramMargin,memoryDistances:result.fit.coolerMemory,
-   module:result.fit.insert?.label,radiator:result.fit.case?.loop&&{label:result.fit.case.loop.label,flipped:result.fit.case.loop.flip,
+   module:result.fit.insert?.label,
+   tower:result.v.cooler.frontFit&&{position:result.v.cooler.frontFit.position,offset:result.v.cooler.frontFit.offset,singleFan:result.v.cooler.frontFit.single,raise:result.fit.raise},
+   radiator:result.fit.case?.loop&&{label:result.fit.case.loop.label,flipped:result.fit.case.loop.flip,
     depth:result.v.cooler.radiator?.stackDepth,hoses:result.v.cooler.radiator?.hoses.map(h=>h.length)},
    toPSU:result.fit.case?.coolerPsuGap,removeSideBracket:!!result.fit.case?.removeSideBracket,
    replacementClip:result.fit.case?.swapFan?result.v.cooler.swapMount.clip:undefined},
@@ -110,7 +112,7 @@ export default function Builder({products,route,revision,notify,trial=false}){
   window.addEventListener('keydown',close)
   return ()=>window.removeEventListener('keydown',close)
  },[lights])
- const [shared,shareFlag]=useState(route.id==='list'||!!example),received=useRef()
+ const [shared,shareFlag]=useState(route.id==='list'||!!example),received=useRef(),exampleHash=useRef()
  const memorySeats=report?.config?.board===config.board?report?.memorySeats:undefined
  const assembly=useMemo(()=>evaluate(index,config,memorySeats&&JSON.parse(memorySeats)),[index,config,memorySeats])
  const screws=report?.config===config&&!report.waiting?.length?report.screws:null
@@ -180,6 +182,7 @@ export default function Builder({products,route,revision,notify,trial=false}){
    history.replaceState(null,'','#build')
   }else if(id==='case'||id==='demo'){
    if(example){
+    exampleHash.current=location.hash
     set(example);shareFlag(true);record([]);replay([]);activate('chassis');setCheck(false);pane('view')
    }else{
     history.replaceState(null,'','#build');notify(id==='demo'?'整机方案缺少模型包，已保留清单':'尚无可用的机箱安装基准，已保留清单')
@@ -195,7 +198,8 @@ export default function Builder({products,route,revision,notify,trial=false}){
  useEffect(()=>{
   if(trial)return
   if(shared){
-   if(route.id==='list'&&decode(route.tab)||(route.id==='case'||route.id==='demo')&&config!==example)history.replaceState(null,'',encode(config))
+   if(route.id==='list'&&decode(route.tab))history.replaceState(null,'',encode(config))
+   else if((route.id==='case'||route.id==='demo')&&example)history.replaceState(null,'',config===example&&exampleHash.current?exampleHash.current:encode(config))
    return
   }
   try{localStorage.setItem(localKey,JSON.stringify(config))}catch{notify('当前浏览器未能保存清单，请导出备份')}

@@ -625,7 +625,7 @@ export function arrangeRotors(index, config, v, rows, fit, add) {
     const copy = (v[owner] = {
       ...original,
       changedFans: true,
-      removedForSwap: active.flatMap((u) => u.hide),
+      removedForSwap: [...(original.removedForSwap || []), ...active.flatMap((u) => u.hide)],
     })
     if (original.radiator) {
       const r = original.radiator

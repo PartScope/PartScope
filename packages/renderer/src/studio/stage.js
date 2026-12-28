@@ -370,7 +370,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
         return exhibit || data.lighting || data.skill?.emitting ? syncLighting : undefined
       },
       shadowRadius: Math.max(0.045, Math.min(0.46, maxDim * 1.16)),
-      samples: 10,
+      samples: 12,
       finished: settled,
     },
     (available) => {
@@ -447,12 +447,12 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
     const d = Math.min(
       3.25,
       Math.max(
-        1.55,
+        1.65,
         remote?.ratio ?? globalThis.devicePixelRatio,
         920 / Math.max(w, h),
         390 / Math.min(w, h),
       ),
-      Math.sqrt(4350000 / (w * h)),
+      Math.sqrt(6300000 / (w * h)),
     )
     renderer.setPixelRatio(d)
     renderer.setSize(w, h, false)

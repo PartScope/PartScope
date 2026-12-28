@@ -282,8 +282,8 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       shadowResolution: compact ? 1536 : 4096,
       exposure: 1.14,
       keyAngle: 23,
-      samples: compact ? 1 : 8,
-      msaa: compact ? 0 : 4,
+      samples: compact ? 4 : 12,
+      msaa: compact ? 2 : 4,
       accumulateShadows: !compact,
       get light() {
         return state.rgb ? noop : undefined
@@ -1186,8 +1186,9 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     }
     W = w
     H = h
-    const density = compact ? 1 : Math.min(2, Math.max(host?.ratio || globalThis.devicePixelRatio || 1, 1.35))
-    r.setPixelRatio(Math.min(density, Math.sqrt((compact ? 1800000 : 4400000) / (w * h))))
+    const dpr = host?.ratio || globalThis.devicePixelRatio || 1
+    const density = compact ? Math.min(1.5, Math.max(1.15, dpr)) : Math.min(2, Math.max(dpr, 1.55))
+    r.setPixelRatio(Math.min(density, Math.sqrt((compact ? 1900000 : 6300000) / (w * h))))
     r.setSize(w, h, false)
     Object.assign(technical, {
       left: (-w * mm) / 2,

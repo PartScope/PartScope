@@ -5,6 +5,7 @@ import {ArrowLeft,ArrowUpRight,Check,ChevronRight,CircuitBoard,HardDrive,Plus,Se
 import {reviseCard,cardConflict,cardInfo,cardSummary,slotWarning} from '@partscope/fit/expansion'
 import {pinStorage,rackReason,reviseRack,rackLimit,tailSupportNote} from '@partscope/fit/storage'
 import {stackAt} from '@partscope/fit/optical'
+import {gpuAtSlot} from './gpu-choice.js'
 import './expansion.css'
 
 export default function ExpansionPicker({active,index,result,config,change,choose,Photo}){
@@ -80,7 +81,9 @@ export default function ExpansionPicker({active,index,result,config,change,choos
      <button key={k} className="diskLink" onClick={()=>choose(k)}>{$t("调整")}{$t(k==='gpu'?'显卡':'CPU 散热器')}{$t("位置")}<ChevronRight/></button>)}
    {board&&!!seats.length&&<div className="xStack">{seats.map(s=>{
       const claim=expansion.occupied.find(e=>e.side===s.side&&e.position===s.position)
-      return <div key={s.id} data-side={s.side||'front'} data-filled={!!claim||!!s.disabled}><span>{$t(s.position)}</span><b>{s.side==='rear'&&$t('背面')+' · '}{s.id}</b><small>{$t(s.disabled||claim?.name||('×'+s.mechanical+' · '+(s.lanes?'接线 ×'+s.lanes:'通道待核')))}</small></div>
+      const gpu=gpuAtSlot(expansion,s,claim)
+      return <div key={s.id} data-side={s.side||'front'} data-filled={!!gpu||!!claim||!!s.disabled}><span>{$t(s.position)}</span><b>{s.side==='rear'&&$t('背面')+' · '}{s.id}</b>{gpu?<button className="gpuJump" data-gpu-instance={gpu.key} onClick={()=>choose({role:'gpu',key:gpu.key})}
+        title={$t('调整显卡位置')+' · '+$t(gpu.row?.name||gpu.id)}><small>{$t(gpu.row?.name||gpu.id)}</small><ChevronRight/></button>:<small>{$t(s.disabled||claim?.name||('×'+s.mechanical+' · '+(s.lanes?'接线 ×'+s.lanes:'通道待核')))}</small>}</div>
    })}</div>}
    {!instance&&!selected?<>{!!parts.length&&<>
     <div className="bayTitle"><b>{$t("已选清单")}</b><span>{$t("点击调整")}</span></div>

@@ -3,6 +3,7 @@
 import {fixedSlots,slotDir} from '../../engine/skill-slots.mjs'
 import {visualGate} from './visual-review.mjs'
 import {inspectPCB} from './pcb-clearance.mjs'
+import {routingGate} from './routing-guide.mjs'
 import {resolve,join} from 'node:path'
 import {existsSync,readFileSync} from 'node:fs'
 import {ModelStore} from '@partscope/store'
@@ -50,6 +51,8 @@ export async function release(data,{site=siteRoot,lib,version,store}={}){
   const revision=store.revision
   const current=store.inventory().items.find(row=>row.id===id)
   const previous=current&&store.files(id)
+  const guide=routingGate(data.dir,p,{existing:previous?.category==='chassis'})
+  if(guide&&!guide.ok)throw Error('机箱走线指南 · '+guide.issues.join(' / '))
   const state=await publishDelivery(store,async out=>createEdition(data,{site,lib,store,version,previous,out}),true,revision)
   const manifest=store.files(id,state.version)
   const url='./models/'+id+'/'+state.version+'/'

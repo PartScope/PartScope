@@ -105,7 +105,8 @@ test('同直径不替代专用孔距，拆防护网与拆两侧防振垫单独�
  assert.deepEqual(fanAccessory(fan).ids,['pads'])
  assert.equal(fanAccessory({...fan,guard:{ids:['wire'],depth:2}}).front,2)
  assert.equal(compatibleSeat({pitch:104.8},fan),false)
- assert.equal(compatibleSeat({pitch:105,maxThickness:25},fan),false)
+ assert.equal(compatibleSeat({pitch:105,maxThickness:25},fan),true)
+ assert.equal(compatibleSeat({pitch:105,maxThickness:24.9},fan),false)
  assert.equal(compatibleSeat({pitch:105}, {...fan,pattern:'special'}),false)
  assert.ok(compatibleSeat({pitch:105,pattern:'special'}, {...fan,pattern:'special'}))
  const motor={center:[0,2,0],axis:[0,0,1],ids:['fan-a','hub-a']}

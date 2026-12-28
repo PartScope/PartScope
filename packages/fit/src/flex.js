@@ -1,3 +1,5 @@
+import { arcWallGap, tryUpperHoses } from './upper-hoses.js'
+import { crossedHoseRoutes } from './crossed-hose-routes.js'
 import { SignalPlug } from './specs-signal.js'
 import { gpu16Lead } from './specs-power.js'
 import { compactRoutes, perimeterRoutes } from './compact-routes.js'
@@ -537,18 +539,25 @@ function inspect(c, spec, scene, blocked) {
   let clearance = Infinity,
     wall = Infinity
   const bounds = scene.bounds
+  const hose = spec.h.kind === 'hose' || spec.h.kind === 'gpu-hose'
+  let measuredArc
   for (const part of segments) {
-    if (bounds) {
+    if (bounds && (!part.arc || part.arc !== measuredArc)) {
       const { a, b, r } = part
-      wall = Math.min(
-        wall,
-        Math.min(a.x, b.x) - r - bounds.min[0],
-        bounds.max[0] - Math.max(a.x, b.x) - r,
-        Math.min(a.y, b.y) - r - bounds.min[1],
-        bounds.max[1] - Math.max(a.y, b.y) - r,
-        Math.min(a.z, b.z) - r - bounds.min[2],
-        bounds.max[2] - Math.max(a.z, b.z) - r,
-      )
+      if (part.arc && hose) {
+        measuredArc = part.arc
+        wall = Math.min(wall, arcWallGap(part.arc, spec.h.radius, bounds))
+      } else {
+        wall = Math.min(
+          wall,
+          Math.min(a.x, b.x) - r - bounds.min[0],
+          bounds.max[0] - Math.max(a.x, b.x) - r,
+          Math.min(a.y, b.y) - r - bounds.min[1],
+          bounds.max[1] - Math.max(a.y, b.y) - r,
+          Math.min(a.z, b.z) - r - bounds.min[2],
+          bounds.max[2] - Math.max(a.z, b.z) - r,
+        )
+      }
       if (wall < -epsilon) return blocked('机箱内壁')
     }
     const x0 = Math.min(part.a.x, part.b.x),
@@ -842,6 +851,13 @@ function findPaths(spec, scene, budget) {
     if (c) choices.push(c)
   }
   choices.push(...compactRoutes(spec, scene, (points) => evaluate(skeleton(points, spec), true)))
+  const tryHose = (points) => {
+    const candidate = evaluate(skeleton(points, spec))
+    if (candidate) choices.push(candidate)
+    return !!candidate
+  }
+  crossedHoseRoutes(spec, scene, tryHose)
+  tryUpperHoses(spec, scene, skeleton, tryHose)
   const panelLead = spec.h.owner === 'chassis' && spec.h.usage === 'chassis'
   const finish = () => {
     const freeChoices = [...choices].sort((a, b) => a.score - b.score)
@@ -1157,7 +1173,7 @@ function pack(choices, requests) {
   }
   const preferRear = (i) => {
     const h = requests[i]?.h
-    return h?.family === 'atx' || (h?.owner === 'chassis' && h.usage === 'chassis')
+    return h?.family === 'atx' || h?.family === 'eps' || (h?.owner === 'chassis' && h.usage === 'chassis')
   }
   // Prefer a complete set behind the tray. Keep front exits for cases
   // where a rear assignment cannot be made for the whole assembly.
@@ -1536,6 +1552,36 @@ export function solveFlexible(lines, world = {}) {
   }
   return rows
 }
+
+// Dressing can lengthen the outer conductors even when the centreline
+// fits. Recheck the final path and try shorter, collision-free alternatives
+// before releasing a whole paired cable. Never report negative spare length
+// on a connected wire with a documented budget.
+function checkLoomLength(selected, candidates) {
+  const failed = new Set()
+  const over = (c) => {
+    const { h } = c.spec
+    if (!h.cores || !h.budget || !c.spec.allowSlack) return false
+    c.longest = longestConductor(c.path, h)
+    return Math.max(c.path.length, c.longest || 0) > h.length + epsilon
+  }
+  for (const [i, c] of selected) {
+    if (!over(c)) continue
+    const locked = [...selected].filter(([j]) => j !== i).map(([, v]) => v)
+    const next = candidates[i].choices
+      .filter((p) => p.spec === c.spec && p.path.length < c.path.length)
+      .sort((a, b) => Number(!!b.backRun) - Number(!!a.backRun) || a.path.length - b.path.length)
+      .find((p) => locked.every((q) => clearanceTest(p.segments, q.segments)) && !over(p))
+    if (next) selected.set(i, next)
+    else failed.add(i)
+  }
+  for (const i of failed) {
+    const bundle = selected.get(i)?.spec.h.bundle
+    if (bundle) for (const [j, c] of selected) if (c.spec.h.bundle === bundle) failed.add(j)
+  }
+  for (const i of failed) selected.delete(i)
+  return failed
+}
 function solveRoutes(lines, world) {
   const bounds = world.bounds
   const scene = {
@@ -1573,14 +1619,15 @@ function solveRoutes(lines, world) {
   // If every circuit already fits, spend extra samples only on panel
   // leads still crossing the display side. Keep the complete set on failure.
   const panel = (s) => s?.h.owner === 'chassis' && s.h.chassisCircuit && s.h.usage === 'chassis'
-  const rearCount = (m) => [...m].filter(([i, c]) => panel(requests[i]) && c.backRun).length
+  const needsRear = (s) => panel(s) || ['eps', 'atx'].includes(s?.h.family)
+  const rearCount = (m) => [...m].filter(([i, c]) => needsRear(requests[i]) && c.backRun).length
   if (
     selected.size === lines.length &&
     scene.tray?.windows?.length &&
-    [...selected].some(([i, c]) => panel(requests[i]) && !c.backRun)
+    [...selected].some(([i, c]) => needsRear(requests[i]) && !c.backRun)
   ) {
     const alternatives = candidates.map((entry, i) =>
-      panel(requests[i]) ? exitPaths(requests[i], scene, 4000, blocked.get(i)) : entry,
+      needsRear(requests[i]) ? exitPaths(requests[i], scene, 4000, blocked.get(i)) : entry,
     )
     const next = pack(alternatives, requests)
     if (next.size === selected.size && rearCount(next) > rearCount(selected)) selected = next
@@ -1680,15 +1727,18 @@ function solveRoutes(lines, world) {
   dressRoutes(selected, scene, check, separation, gap, longestConductor)
   strapRoutes(selected, scene, tools)
   returnAtEdge(selected, requests, scene, check, clearanceTest)
+  const tooLong = checkLoomLength(selected, candidates)
   return requests.map((s, i) => {
     const candidate = selected.get(i)
-    const reason = !candidates[i].choices.length
-      ? candidates[i].reason
-      : s?.h.bundle
-        ? s.allowSlack
-          ? '两条分支未能同时接通'
-          : '进回水管未能同时接通'
-        : '与其他管线间距不足'
+    const reason = tooLong.has(i)
+      ? '最长芯线超出线长预算'
+      : !candidates[i].choices.length
+        ? candidates[i].reason
+        : s?.h.bundle
+          ? s.allowSlack
+            ? '两条分支未能同时接通'
+            : '进回水管未能同时接通'
+          : '与其他管线间距不足'
     const line = lines[i]
     const row = s
       ? report(candidate?.spec || s, candidate, reason, selected)

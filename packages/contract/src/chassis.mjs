@@ -164,6 +164,7 @@ const fanMount = seat.extend({
   // Outer seat to case wall along the fan's mounting normal, in mm.
   bracketReach: length.optional(),
   installedThickness: length.optional(),
+  installedPadDepth: mm.nonnegative().optional(),
   installed: bracket.optional(),
   lead: fanLead.optional(),
   flow: z.enum(['intake', 'exhaust']).optional(),
@@ -276,6 +277,15 @@ const riser = z.object({
   face: z.literal('pegTip').default('pegTip'),
   gen: z.number().int().positive(),
   lanes: z.union([1, 2, 4, 8, 16].map((n) => z.literal(n))),
+  direct: z
+    .strictObject({
+      slots: z.int().min(1).max(16),
+      firstPosition: z.int().min(1).max(16).default(1),
+      covers: z.array(bracket.min(1)).min(1).max(16),
+      lowProfile: z.boolean(),
+      maxLength: length.optional(),
+    })
+    .optional(),
   host: z.object({
     owner: id,
     at: point,
@@ -738,6 +748,7 @@ export function inspectChassis(input, p) {
         ...(m.board.posts || []).map((p) => p.id),
         ...(m.gpu.covers?.flat() || []),
         ...(m.gpu.rearDirect?.frontCovers?.flat() || []),
+        ...(m.gpu.riser?.direct?.covers.flat() || []),
         ...m.fans.map((f) => f.owner),
         ...(m.radiators || []).map((r) => r.owner),
       ])
@@ -801,6 +812,8 @@ function inspectSpec(body, ids) {
     else {
       verify('转接座', r, 'mounts.gpu.riser')
       verify('转接线主板端', r.host, 'mounts.gpu.riser.host')
+      for (const id of r.direct?.covers.flat() || [])
+        if (!ids.has(id)) issues.push('后窗引用不存在的挡片 · ' + id)
       for (const cover of r.host.covers || [])
         for (const id of cover.ids) if (!ids.has(id)) issues.push('主板端引用不存在的挡片 · ' + id)
       const follow = r.host.follow
@@ -915,6 +928,8 @@ function inspectSpec(body, ids) {
   if (Math.abs(m.psu.into.reduce((n, v, i) => n + v * m.psu.across[i], 0)) > 1e-4)
     issues.push('电源安装方向与宽度轴不正交')
   const checkSeat = (s, path) => {
+    if (s.installedPadDepth != null && !(s.installedPadDepth < s.installedThickness))
+      issues.push(path + ' · 减振垫突出量须小于原装扇厚度')
     if (s.bracketReach !== undefined) {
       // A declared external bracket must meet exactly one case wall. Keep
       // the actual rotor and its wire origin outside the chassis envelope.
@@ -924,7 +939,7 @@ function inspectSpec(body, ids) {
         i < 0 ||
         Math.abs(wall[i] - center[i] + (Math.sign(s.into[i]) * size[i]) / 2) > 0.1 ||
         !(s.maxThickness <= s.bracketReach) ||
-        (s.installedThickness || 0) > s.maxThickness ||
+        (s.installedThickness || 0) - (s.installedPadDepth || 0) > s.maxThickness ||
         s.hide?.includes(s.owner) ||
         (g.accessories?.includes(s.owner) && !s.retain?.includes(s.owner))
       )

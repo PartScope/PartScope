@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./pcie": "./src/pcie.mjs",
     "./chassis": "./src/chassis.mjs",
     "./wiring": "./src/wiring.mjs",
     "./client": "./src/client.ts"

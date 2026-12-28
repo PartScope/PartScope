@@ -1,15 +1,16 @@
 import { $t } from '@partscope/i18n'
 import {productFinish,finishDescription} from '@partscope/fit/finishes'
 import {exportRotors} from '@partscope/fit/cooling-fans'
-import {reviseCard,exportCards} from '@partscope/fit/expansion'
+import {reviseCard,exportCards,exportGpus} from '@partscope/fit/expansion'
 import {availableDriveSlot,reviseRack,rackReason,exportDrives,driveList,pinStorage,reviseDisk,diskLimit} from '@partscope/fit/storage'
 import React,{useMemo,useState,useRef,useEffect} from 'react'
-import {CircuitBoard,Server,Microchip,Cpu,MemoryStick,Fan,HardDrive,PcCase,PlugZap,PanelTop,Snowflake,Check,ChevronDown,Share2,ArrowUpRight,Undo2,Redo2,Download,Plus,SlidersHorizontal,AlertCircle,ChevronRight,RotateCcw,ListChecks,Box} from 'lucide-react'
+import {CircuitBoard,Server,Microchip,Cpu,MemoryStick,Fan,HardDrive,PcCase,PlugZap,PanelTop,Snowflake,Check,ChevronDown,Share2,Undo2,Redo2,Download,Plus,SlidersHorizontal,AlertCircle,ChevronRight,ListChecks} from 'lucide-react'
 import {roles,inventory,resolveConfig,availablePlans,exampleFor,title} from '@partscope/fit/inventory'
 import {buildPath} from '../atlas/case-profile.js'
 import {caseCandidate,decode,encode,localKey,replace,evaluate,sanitize} from '@partscope/fit/selection'
 import {selectedFans,exportFans,withFans} from '@partscope/fit/fan-bank'
 import {fanChoices} from '@partscope/fit/case-fit'
+import {gpuSelections} from './gpu-choice.js'
 import Selector,{Photo} from './Selector.jsx'
 import Rig from './Rig.jsx'
 import {restoreStudio,saveStudio,studioPreset} from '@partscope/renderer/assembly/sync'
@@ -24,8 +25,9 @@ function download(result,config,links){
  const file={application:'PartScope',version:1,link:location.origin+location.pathname+encode(config),configuration:config,
   items:roles.filter(k=>result.rows[k]&&k!=='drive'&&k!=='second'&&!(result.fit.case&&k==='fan')).map(k=>{
    const p=result.rows[k]
-   return {role:title[k],id:p.id,...finishDescription(p.product,config.finishes?.[k]),version:p.product?._bundle?.version,name:p.product?.name||p.name,brand:p.brand,spec:p.sub,quantity:k==='memory'?result.fit.count:k==='fan'?(config.fanCount||1):1,source:p.url,position:k==='fan'?result.fit.case?.fans.map(a=>a.label):result.fit[k]?.slot?.name||undefined,geometry:p.product?'图鉴实模':'规格轮廓',installed:!result.unplaced.has(k)&&!(k==='cooler'&&result.fit.inspectClash)}
-  }).concat(exportDrives(result),exportCards(result.fit),exportRotors(result),result.fit.case?exportFans(config,result):[]),
+   const card=k==='gpu'?result.fit.expansion.gpu:null
+   return {role:title[k],id:p.id,...(card?{instance:'gpu',slot:card.socket?.id,requested:card.slot,connection:card.link,note:card.reason}:{}),...finishDescription(p.product,config.finishes?.[k]),version:p.product?._bundle?.version,name:p.product?.name||p.name,brand:p.brand,spec:p.sub,quantity:k==='memory'?result.fit.count:k==='fan'?(config.fanCount||1):1,source:p.url,position:k==='fan'?result.fit.case?.fans.map(a=>a.label):card?.socket?.id||card?.slot||result.fit[k]?.slot?.name||undefined,geometry:p.product?'图鉴实模':'规格轮廓',installed:!card?.reason&&!result.unplaced.has(k)&&!(k==='cooler'&&result.fit.inspectClash)}
+  }).concat(exportDrives(result),exportGpus(result.fit).map(g=>({...g,installed:!g.note&&!result.unplaced.has('gpu@'+g.instance)})),exportCards(result.fit),exportRotors(result),result.fit.case?exportFans(config,result):[]),
   storageLinks: result.fit.storage.budget,
   storageBanks: result.fit.storage.banks,
   gpuClearance: result.fit.case?.gpuClearance,
@@ -69,11 +71,13 @@ function download(result,config,links){
 }
 function metricFree(value,unit='mm'){return value==null?'—':(value<0?'超出 '+-value:value)+' '+unit}
 function Summary({result}){
- const {fit,v,counts}=result
+ const {fit,v}=result
+ const gpuFree=fit.case?.metrics.filter(m=>m.key==='gpu'&&Number.isFinite(m.free)).map(m=>m.free)
+ const margin=fit.case?(gpuFree?.length?Math.min(...gpuFree):null):fit.gpuMargin
  return <footer className="fitMetrics">
   {[
    ['内存容量',v.memory?fit.count*v.memory.gb+' GB':'—'],
-   [fit.case?'显卡最小余量':'显卡余量',fit.case&&v.gpu?.size?metricFree(Math.min(...fit.case.metrics.filter(v=>v.key==='gpu').map(v=>v.free))):metricFree(fit.gpuMargin),fit.case?fit.case.metrics.some(v=>v.key==='gpu'&&v.free<0):fit.gpuMargin<0],
+   [fit.case?'显卡最小余量':'显卡余量',metricFree(margin),margin<0],
    v.cooler?.radiator?['冷排含扇厚度',v.cooler.radiator.stackDepth+' mm',result.unplaced.has('cooler')]:['散热余量',metricFree(fit.airMargin),fit.airMargin<0],
    ['电源粗估 / 额定',(fit.budget||'—')+' / '+(v.psu?.watts||'—')+' W',fit.budget>v.psu?.watts]
   ].map(([label,value,warn])=><div key={label} className={warn?'over':''}><small>{$t(label)}</small><b>{$t(value)}</b></div>)}
@@ -129,7 +133,8 @@ export default function Builder({products,route,revision,notify,trial=false}){
  }
  const [fanFocus,focusFan]=useState(null)
  const [diskFocus,focusDisk]=useState(null)
- const choose=k=>{setWide(false);focusDisk(k?.role==='second'?{id:k.slot,rack:k.rack,seat:k.seat,card:k.card}:null);focusFan(k?.role==='fan'&&k?.slot?{id:k.slot}:null);activate(k?.role||k);setCheck(false);pane('pick')}
+ const [gpuFocus,focusGpu]=useState(null)
+ const choose=k=>{setWide(false);focusGpu((k?.role||k)==='gpu'?{key:k?.key||'gpu'}:null);focusDisk(k?.role==='second'?{id:k.slot,rack:k.rack,seat:k.seat,card:k.card}:null);focusFan(k?.role==='fan'&&k?.slot?{id:k.slot}:null);activate(k?.role||k);setCheck(false);pane('pick')}
  const audit=()=>{setWide(false);setCheck(true);pane('pick')}
  useEffect(()=>{
   if(received.current===route)return
@@ -225,14 +230,16 @@ export default function Builder({products,route,revision,notify,trial=false}){
  const extensions=fit.storage.units.filter(d=>d.role==='second')
  const diskCount=extensions.length
  const diskSummary=diskCount>1?[...new Set(extensions.map(d=>d.row?.name||d.choice.id))].join(' · '):null
- const extras={aic:fit.expansion.cards,bay:fit.storage.adapters.filter(a=>a.spec?.row||!a.spec)}
+ const graphics=gpuSelections(config,result)
+ const gpuSummary=graphics.length>1?[...new Set(graphics.map(g=>g.row?.name||g.id))].join(' · '):null
+ const extras={gpu:graphics,aic:fit.expansion.cards,bay:fit.storage.adapters.filter(a=>a.spec?.row||!a.spec)}
  const collectionRoles=['bay','aic'].filter(k=>index.groups[k].length||extras[k].length)
  const fanRows=selectedFans(config,result)
  const fanCount=fanRows.length
  const failures=routesFor(report,config).filter(row=>!row.ok).length
  const review=[counts.check&&'待核实 '+counts.check,counts.warn&&'联动 '+counts.warn,failures&&'管线 '+failures].filter(Boolean)
  const installedRoles=[...roles,...collectionRoles].filter(k=>rows[k]||extras[k]?.length)
- const quantity={memory:fit.count,second:diskCount,fan:fanCount,bay:extras.bay.length,aic:extras.aic.length}
+ const quantity={gpu:graphics.length,memory:fit.count,second:diskCount,fan:fanCount,bay:extras.bay.length,aic:extras.aic.length}
  const installedCount=installedRoles.reduce((n,k)=>n+(quantity[k]||1),0)
  const multi=fanCount>1&&new Set(fanRows.map(x=>x.id)).size>1
  const fanSummary=multi?[...new Set(fanRows.map(x=>index.lookup.get(x.id)?.name||x.id))].join(' · '):null
@@ -295,10 +302,10 @@ export default function Builder({products,route,revision,notify,trial=false}){
      const instance=extras[k]?.[0]
      const row=rows[k]||instance?.row||instance?.spec?.row,issue=result.issues.find(i=>i.level==='bad'&&i.keys.includes(k))
      const Icon=icons[k]
-     return <button key={k} title={$t(issue?.label||(k==='fan'&&fanSummary)||(k==='second'&&diskSummary)||row?.name||title[k])} data-component={k} onClick={()=>choose(k)} aria-pressed={k===active&&!check} className={'fitRow '+(row?'filled ':'')+(issue?.level==='bad'?'isProblem':'')}>
+     return <button key={k} title={$t(issue?.label||(k==='gpu'&&gpuSummary)||(k==='fan'&&fanSummary)||(k==='second'&&diskSummary)||row?.name||title[k])} data-component={k} onClick={()=>choose(k)} aria-pressed={k===active&&!check} className={'fitRow '+(row?'filled ':'')+(issue?.level==='bad'?'isProblem':'')}>
       <Photo row={row} Icon={Icon}/>
       <span className="fitMeta"><small>{$t(k==='fan'&&fanCount===1&&fit.case?.swapFan?'CPU 下置风扇':title[k])}{$t(['cooler','gpu'].includes(k)&&result.v[k]?.changedFans?' · 自定义风扇':'')}{extras[k]?.length?' × '+extras[k].length:''}{k==='aic'&&extras.aic.length===1&&instance?.bare&&<> · {$t('已拆壳')}</>}{$t(row&&k==='board'&&fit.extension?.omitted?' · 未装竖卡':'')}{$t(row&&k==='memory'?' × '+fit.count:k==='fan'&&fanCount?' × '+fanCount:k==='second'&&diskCount?' × '+diskCount:'')}{$t(k==='second'&&diskCount>1?' · '+extensions.filter(u=>u.position).length+' 已分配':fit[k]?.slot?' · '+fit[k].slot.name:'')}</small>
-       <strong title={$t(k==='fan'&&multi?fanSummary:k==='second'&&diskSummary||undefined)}>{$t(k==='second'&&(diskSummary||(!diskCount&&fit.storage.adapters.length?'转接件 × '+fit.storage.adapters.length:null))||k==='fan'&&fanSummary||row?.name||(instance?'未载入 · '+instance.id:null)||(config[k]?'未安装 · '+config[k]:result.missing.includes(k)?'挑选'+title[k]:'可选配'))}</strong>
+       <strong title={$t(k==='gpu'&&gpuSummary?gpuSummary:k==='fan'&&multi?fanSummary:k==='second'&&diskSummary||undefined)}>{$t(k==='second'&&(diskSummary||(!diskCount&&fit.storage.adapters.length?'转接件 × '+fit.storage.adapters.length:null))||k==='gpu'&&gpuSummary||k==='fan'&&fanSummary||row?.name||(instance?'未载入 · '+instance.id:null)||(config[k]?'未安装 · '+config[k]:result.missing.includes(k)?'挑选'+title[k]:'可选配'))}</strong>
       </span>{issue?.level==='bad'?<AlertCircle/>:row?<ChevronRight/>:<Plus/>}
      </button>
     })}
@@ -311,6 +318,6 @@ export default function Builder({products,route,revision,notify,trial=false}){
    <Rig wide={wide} openRoutes={openRoutes} needsReport={check===true||check==='routing'} onExpand={()=>setWide(open=>!open)} key={studio.quality} {...{result:assembly,config,active,choose,change,studio,openLights,lights,reportLights}}/>
    <Summary result={result}/>
   </section>
-  <Selector key={route.id==='pick'?'pick-'+route.tab:'default'} initialRecent={route.id==='pick'&&route.tab===active} {...{active,fanFocus,diskFocus,index,result,config,check,setCheck,change,choose,icons,studio,report,openLights,adjust}} edit={patch=>change({...config,...patch})}/>
+  <Selector key={route.id==='pick'?'pick-'+route.tab:'default'} initialRecent={route.id==='pick'&&route.tab===active} {...{active,fanFocus,diskFocus,gpuFocus,index,result,config,check,setCheck,change,choose,icons,studio,report,openLights,adjust}} edit={patch=>change({...config,...patch})}/>
  </main>
 }

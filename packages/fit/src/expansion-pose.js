@@ -1,4 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from 'three'
+import { cardEdgeAt } from './expansion.js'
 const V = (a) => new Vector3(...a)
 const finite = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite)
 const X = [1, 0, 0],
@@ -76,7 +77,7 @@ export function mountExpansion({ plan, fit, assets, b, pos, standby, registered,
       const { id, mechanical, seat } = card.socket
       const e = card.row.info.edge,
         at = seat.at
-      const datum = e.atBySlot?.[mechanical] || (mechanical === (e.referenceWidth || 16) ? e.at : null)
+      const datum = cardEdgeAt(card.row.info, mechanical)
       const along = seat.axis || X
       const src = xy(e.along || X, e.up || Y),
         dst = xy([along[0], -along[1], along[2]], Z)

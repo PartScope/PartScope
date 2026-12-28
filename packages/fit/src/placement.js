@@ -12,7 +12,9 @@ import { topOffset } from './case-fit.js'
 import { memoryMeasurements, memoryRotation, mountMemoryKit } from './memory-bridge.js'
 import { rearPeg, riserHidden } from './riser.js'
 import { point3, reference } from './pcie.js'
-import { expansionHidden, slotCount, slotCovers } from './expansion.js'
+import { rearScrewMoves } from './fasteners.js'
+import { gpuCards, gpuSeat, gpuTip } from './gpu-frames.js'
+import { expansionHidden, slotCovers } from './expansion.js'
 const X = [1, 0, 0],
   Z = [0, 0, 1]
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -60,15 +62,10 @@ export function caseMatrices(c, unplaced = new Set(), withProfile = true) {
     const mat = hardwareTransform(move)
     for (const id of move.ids) matrices.set(id, mat)
   }
-  for (const [key, reg] of Object.entries(c?.rearLocks || {})) {
-    if (unplaced.has(key)) continue
-    for (const lock of reg.locks)
-      if (lock.seated && lock.move)
-        for (const id of lock.screws) {
-          const prev = matrices.get(id)
-          const shift = new T.Matrix4().makeTranslation(...lock.move)
-          matrices.set(id, prev ? shift.multiply(prev) : shift)
-        }
+  for (const [id, move] of rearScrewMoves(c?.rearLocks, unplaced)) {
+    const prev = matrices.get(id)
+    const shift = new T.Matrix4().makeTranslation(...move)
+    matrices.set(id, prev ? shift.multiply(prev) : shift)
   }
   // Mesh owners start in the physical GLB. Its root is first aligned by R.
   // Conjugate each physical pose into fit space, then apply movable rails,
@@ -374,7 +371,7 @@ function attachCoolingFans(result, plan, assets) {
   const swaps = []
   for (const item of result.fit.rotors || []) {
     const { owner, site, choice, assetKey } = item
-    const body = plan[owner]?.[0]
+    const body = owner === 'gpu' ? plan.gpu?.find((p) => p.slot === 'gpu') : plan[owner]?.[0]
     if (item.reason || !body || !assets[owner] || (!item.off && !assets[assetKey])) continue
     const plate = result.fit.case?.[owner === 'gpu' ? 'gpuLoop' : 'loop']
     if (site.radiator && !plate) continue
@@ -592,70 +589,98 @@ export function plan(result, assets, config) {
   }
   const riser = registered?.riser
   const rear = registered?.rearDirect || (!h && rearPeg(v.board))
-  const socket = riser || rear
-  if ((socket ? b?.valid && (!rear || b.pegSeat) : b?.slotCenter) && allowed('gpu')) {
+  const gpuSeats = []
+  for (const card of gpuCards(result)) {
+    const { key, info, assetKey, bank, location, first, span } = card
+    const state = registered?.gpus?.find((q) => q.key === key)
+    if (!b || !info || card.place === false || unplaced.has(assetKey)) continue
+    const socket = bank === 'riser' ? riser : bank === 'rear' ? rear : null
+    const asset = assets[assetKey]
+    const seated = gpuSeat(v.board, card)
+    const point =
+      seated &&
+      (b.pciAt || b.fixtureAt)(
+        card.socket?.seat?.at || v.board.rules.frame.seats[location ?? v.board.peg]?.at || seated.at,
+      )
+    const legacy = !location || card.socket?.primary || location === v.board.peg
+    const peg = point || (legacy && b.pegSeat)
+    if (
+      bank !== 'direct' ? !socket || !b.valid || (bank === 'rear' && !peg) : !peg && !(legacy && b.slotCenter)
+    ) {
+      if (location) standby.push(location + ' · 显卡安装基准缺失')
+      continue
+    }
+    const lock = registered?.rearLocks?.[key]
+    const bracket = state?.gpuBracket ?? (typeof card.bracket === 'string' ? card.bracket : card.bracket?.id)
+    const meta = { assetKey, slot: key, location, first, span, bank, info, ...(bracket && { bracket }) }
+    const rot =
+      socket || seated
+        ? basis(...(socket || seated).axes.map((a) => vec(...a))).normalize()
+        : axis(quad, 0, 0)
+    const shift = socket
+      ? (bank === 'rear' ? vec(0, 176, 0) : vec(0, 75, 156)).applyQuaternion(rot)
+      : vec(0, -84, 131)
+    const anchor = asset?.anchors?.pegTip
+    const recorded = gpuAnchor(anchor)?.toArray() || info.edge?.tip
+    const tip = gpuAnchor(gpuTip(card, socket ? info.edge?.tip : recorded))
+    let seat
     if (socket) {
-      const rot = basis(...socket.axes.map((a) => vec(...a))).normalize()
-      const shift = (rear ? vec(0, 176, 0) : vec(0, 75, 156)).applyQuaternion(rot)
-      const seat = rear ? pos(b.pegSeat) : vec(...(registered.rearLocks?.gpu?.at || riser.at))
-      if (rear && !registered) plan.board[0].shift.set(0, 0, 0)
-      if (rows.gpu.product) {
-        const datum = vec(...v.gpu.edge.tip)
-        plan.gpu = [
-          {
-            ...metric(seat, rot, shift),
-            face: socket.face,
-            datum,
-            loopDatum: datum.toArray(),
-          },
-        ]
-      } else {
-        // With no enclosure the only longitudinal reference for a
-        // dimensions-only card is the standard tongue-to-bracket span.
-        const [length, height, thickness] = v.gpu.size
-        const mid = registered
-          ? vec(...registered.gpu.min).lerp(vec(...registered.gpu.max), 0.5)
-          : vec(length / 2 - reference.keyToTipX - reference.keyToFace, height / 2, thickness / 2)
-              .applyQuaternion(rot)
-              .add(seat)
-        dims.push({ id: 'gpu', ...metric(mid, rot, shift, v.gpu.size) })
+      seat =
+        bank === 'rear'
+          ? pos(peg).addScaledVector(vec(...socket.axes[1]), lock?.lift || 0)
+          : vec(...(lock?.at || socket.at))
+      if (bank === 'rear' && !registered) plan.board[0].shift.set(0, 0, 0)
+    } else if (peg) seat = pos(peg, 0, 0, lock?.lift ?? card.insertion?.lift ?? 0)
+    const body = state?.gpu || (key === 'gpu' && registered?.gpu)
+    if (card.row?.product) {
+      if (socket && !tip) {
+        standby.push((location || key) + ' · 显卡金手指末端待定位')
+        continue
       }
-    } else if (!rows.gpu.product) {
-      const [length, height, thickness] = v.gpu.size
-      const at = registered
-        ? vec(...registered.gpu.min)
-        : pos(b.slotCenter, length * 0.5 - 85, -thickness + 3, 10).add(vec(-length * 0.5))
-      dims.push({
-        id: 'gpu',
-        size: [length, thickness, height],
-        center: added(at, length / 2, thickness / 2, height / 2),
-        shift: vec(0, -84, 131),
-      })
-    } else {
-      const anchor = assets.gpu?.anchors?.pegTip
-      const tip = gpuAnchor(anchor) ?? gpuAnchor(v.gpu.edge?.tip)
-      const exact = b.pegSeat && (tip || anchor === true)
-      const seat = exact
-        ? pos(b.pegSeat, 0, 0, registered?.rearLocks?.gpu?.lift || 0)
-        : pos(b.slotCenter, 0, 0, 2.1)
-      const pose = { ...metric(seat, axis(quad, 0, 0), vec(0, -84, 131)), face: exact ? 'pegTip' : 'peg' }
+      const exact = seat && (tip || anchor === true)
+      const center = exact ? seat : pos(peg || b.slotCenter, 0, 0, 2.1)
+      const pose = {
+        ...metric(center, rot, shift),
+        ...meta,
+        face: socket?.face || (exact ? 'pegTip' : 'peg'),
+      }
       if (exact && tip) {
         pose.datum = tip
         pose.loopDatum = tip.toArray()
-      } else if (!exact && registered?.gpuLoop) {
-        pose.loopDatum = gpuAnchor(assets.gpu?.anchors?.peg)?.toArray()
+      } else if (!exact && key === 'gpu' && registered?.gpuLoop) {
+        pose.loopDatum = gpuAnchor(asset?.anchors?.peg)?.toArray()
       }
-      plan.gpu = [pose]
-    }
-    if (!registered && v.gpu.rad) {
-      if (assets.gpu?.fitLoop && plan.gpu?.[0]) {
-        plan.gpu[0].roof = vec(-12, H / 2 - 5, 22)
+      ;(plan.gpu ??= []).push(pose)
+      if (asset) gpuSeats.push(meta)
+      if (!registered && info.rad && asset?.fitLoop) {
+        pose.roof = vec(-12, H / 2 - 5, 22)
         standby.push('显卡冷排仅作规格示意，未配准机箱安装孔')
-      } else if (h)
-        dims.push({ id: 'gpu', size: [360, 28, 120], center: vec(0, H / 2 - 18, 22), shift: vec(0, 66, 0) })
+      }
+    } else if (info.size) {
+      const [length, height, thickness] = info.size
+      const mid = body
+        ? vec(...body.min).lerp(vec(...body.max), 0.5)
+        : seat
+          ? vec(
+              length / 2 - reference.keyToTipX - reference.keyToFace,
+              height / 2,
+              thickness / 2 - (socket ? 0 : 3.5),
+            )
+              .applyQuaternion(rot)
+              .add(seat)
+          : pos(b.slotCenter, length / 2 - 85, 3 - thickness / 2, 10 + height / 2)
+      // Legacy direct proxies expose their dimensions in chassis axes.
+      const standard = !socket && (!seated || seated.axes[0][0] > 0.99999)
+      const proxy = standard
+        ? metric(mid, new T.Quaternion(), shift, [length, thickness, height])
+        : metric(mid, rot, shift, info.size)
+      dims.push({ id: 'gpu', ...proxy, ...meta })
+      gpuSeats.push(meta)
     }
+    if (!registered && info.rad && h && !asset?.fitLoop)
+      dims.push({ id: 'gpu', size: [360, 28, 120], center: vec(0, H / 2 - 18, 22), shift: vec(0, 66, 0) })
   }
-  if (allowed('support') && fit.support && assets.support && plan.gpu?.length) {
+  if (allowed('support') && fit.support && assets.support && plan.gpu?.some((p) => p.slot === 'gpu')) {
     plan.support = [
       {
         ...metric(vec(...fit.support.base), new T.Quaternion(), vec(0, -100, 100)),
@@ -667,7 +692,8 @@ export function plan(result, assets, config) {
   }
   const boardCards = {
     accessories: fit.expansion?.accessories,
-    gpu: (plan.gpu && assets.gpu) || dims.some((d) => d.id === 'gpu') ? [{}] : [],
+    gpu: gpuSeats,
+    hostSocket: b && registered?.riser && fit.expansion?.hostSocket,
     aic: plan.aic?.filter((item) => assets[item.assetKey]),
   }
   for (const id of slotCovers(fit.expansion?.slots || [], boardCards)) hidden.add(id)
@@ -735,7 +761,11 @@ export function plan(result, assets, config) {
       // Front carriers and their disks leave on the guides, independently
       // of the motherboard's lateral lift off its standoffs.
       if (id === 'bay' || item.location?.startsWith('rack/') || item.location?.startsWith('case/')) return
-      if (socket && (id === 'gpu' || item.host === 'gpu')) return
+      if (
+        (id === 'gpu' && item.bank && item.bank !== 'direct') ||
+        (item.host === 'gpu' && gpuSeats.some((p) => p.slot === 'gpu' && p.bank !== 'direct'))
+      )
+        return
       if (id === 'board') item.shift = vec(0, 0, 68)
       else if (id === 'fan' && h.groups.sideBracket.includes(item.owner)) item.shift = vec(0, 0, 365)
       else if (item.shift) item.shift.z += 68
@@ -743,11 +773,7 @@ export function plan(result, assets, config) {
     for (const [id, group] of Object.entries(plan)) for (const item of group) separation(id, item)
     for (const item of dims) separation(item.id, item)
   }
-  const riserParts = riserHidden(
-    h,
-    registered,
-    riser && ((plan.gpu && assets.gpu) || dims.some((d) => d.id === 'gpu')) ? slotCount(v.gpu) : 0,
-  )
+  const riserParts = riserHidden(h, registered, gpuSeats.find((p) => p.bank === 'riser')?.span ?? 0)
   return {
     plan,
     swaps,

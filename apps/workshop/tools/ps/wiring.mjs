@@ -3,7 +3,7 @@
 import {wiringSpec,ledgerSchema,families,unique} from '@partscope/contract/wiring'
 export {wiringSpec,inspectWiring} from '@partscope/contract/wiring'
 
-function sourceKey(value){
+export function sourceKey(value){
   const url=new URL(value)
   const domain=url.hostname.replace(/^(?:www|m)\./,'')
   if(domain==='bilibili.com'){

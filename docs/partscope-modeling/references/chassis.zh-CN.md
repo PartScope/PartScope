@@ -95,3 +95,9 @@
 ## 4. 工位交付
 
 完成 `product.glb`、`product.json`、`catalog.json`、`chassis.json`、证据索引、配准记录、标准件键、可复现构建与实测检查、拼图和 `review.md`。清单逐项写依据、状态、遗漏与原因，未配附件不能当作标配。首个可装配版本立即走预览并回读工位，最终走试装，维护者复核后再发布。发布后从机箱详情加入装机台，核对实际版本、装机基准和成品缩略图。
+
+## 装机视频、布局与全类走线
+
+每款机箱建模前必须查看同版本装机或拆解视频。把链接、视频类型、可复查的画面或时间点记入工位 `routing-guide.json` 的 `videos`，仅有厂图或规格页不能代替视频。按 `modes` 逐一描述安装方向、挂位、替换件、代价及验证方法。分清厂商支持、实拍改装和推断。核对转接线占用的主板槽、独立后窗数量及高低挡片、滑盖和可拆架、双排共存和原扇互斥。
+
+按 `routes` 给 atx、eps、gpu、pcie、sata、sataData、ac、pwm、pump、argb、usb2、usb3、typeE、audio、frontPanel、display、riser、hose、gpu-hose 每类写明顺序途经的穿线口和固定点 `via`、走法 `route`、实拍或推断 `basis`。不适用时写明 `na` 原因。把已量测的孔口、背槽、扎带及禁区同步到求解器。用 `node tools/ps-wiring.mjs products/<工位> --guide` 检查。全机箱逐布局回归，分别记录缺接口、未接通、最长芯线超限、前舱跨越、穿模和未知项，附正反面及弯头证据。

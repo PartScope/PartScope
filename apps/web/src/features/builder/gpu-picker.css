@@ -1,0 +1,139 @@
+.fitApp .gpuEditor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 8px;
+  align-items: center;
+  font-size: 12px;
+  min-width: 0;
+}
+.gpuEditor strong,
+.gpuSlotOpen span,
+.gpuSwitch select {
+  min-width: 0;
+  color: #ecf4fc;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gpuSwitch {
+  position: relative;
+  min-width: 0;
+}
+.gpuSwitch select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #151c25;
+  padding: 6px 23px 6px 9px;
+  line-height: 1.4;
+  font: inherit;
+  cursor: pointer;
+}
+.gpuSwitch svg {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.gpuEditor svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.fitApp .gpuEditor button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 8px;
+  min-height: 32px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.35;
+  background: #183238;
+  border: 1px solid #244449;
+  border-radius: 6px;
+}
+.fitApp .gpuEditor button.gpuSlotOpen {
+  grid-column: 1/-1;
+  gap: 5px;
+  min-width: 0;
+  background: #18212b;
+  border-color: var(--line);
+}
+.gpuSlotOpen span {
+  color: #b3c5d6;
+  margin-right: auto;
+  text-align: left;
+}
+.gpuSlotOpen b {
+  flex: none;
+  font-weight: 550;
+}
+.gpuSlotOpen[data-conflict='true'] > svg:first-child {
+  color: #ffb588;
+}
+.fitApp .gpuEditor button:hover {
+  background: #204149;
+}
+.gpuEditor :is(button, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.gpuSockets .diskHead button:last-child {
+  color: #ffad9e;
+  margin-left: auto;
+}
+.gpuStatus {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+  padding: 6px 0 8px;
+}
+.gpuStatus > strong {
+  font-size: 14px;
+}
+.gpuStatus > span,
+.gpuSockets .gpuCurrent {
+  color: var(--accent);
+}
+.gpuSockets .gpuBlock,
+.gpuSockets .bayRow[data-conflict='true'] > svg:last-child {
+  color: var(--disk-hot);
+}
+.gpuSockets .bayRow[data-conflict='true'] {
+  background: #201f24;
+}
+.gpuSockets .bayRow[aria-pressed='true']:not([data-conflict='true']) {
+  border: 1px solid #357d7c;
+  background: #172b31;
+}
+.gpuSockets .diskLink {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-height: 38px;
+}
+.gpuSockets .fitOptions {
+  margin-block: 4px 8px;
+}
+.fitApp .xStack .gpuJump {
+  min-width: 0;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 0;
+  min-height: 24px;
+}
+.fitApp .xStack .gpuJump small,
+.fitApp .xStack .gpuJump svg {
+  color: var(--accent);
+}
+.fitApp .xStack .gpuJump:hover small {
+  text-decoration: underline;
+}

@@ -823,11 +823,12 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
           installLoop(asset, wrap, cold.radiator, result.fit.case.loop, rearUndo, cold.contact)
           pump = wrap
         }
-        if (k === 'gpu' && cardLoop) {
+        const mainCard = k === 'gpu' && (!place.assetKey || place.assetKey === 'gpu')
+        if (mainCard && cardLoop) {
           installLoop(asset, wrap, result.v.gpu.radiator, cardLoop, rearUndo, anchor.toArray())
           gpuPump = wrap
         }
-        const plate = k === 'cooler' ? result.fit.case?.loop : k === 'gpu' ? result.fit.case?.gpuLoop : null
+        const plate = k === 'cooler' ? result.fit.case?.loop : mainCard ? result.fit.case?.gpuLoop : null
         if (plate?.fixture?.ok && enclosure) {
           const hardware = radiatorFasteners(plate.fixture)
           if (hardware) {
@@ -872,7 +873,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
           mount(holder, k, place.center, V(0, 0, -140), new T.Box3().setFromObject(holder))
         }
         if (place.slot) wrap.userData.seat = place.slot
-        if (['drive', 'second', 'bay', 'aic'].includes(k))
+        if (['drive', 'second', 'bay', 'aic', 'gpu'].includes(k))
           storage.push({
             id: asset.p.id,
             role: k,
@@ -883,7 +884,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
             at: place.center.toArray(),
             trays: trays.length ? [...new Set(trays.map((t) => t.key))] : undefined,
           })
-        if (k === 'gpu' && layout.plan.support?.length) {
+        if (mainCard && layout.plan.support?.length) {
           wrap.updateMatrixWorld(true)
           const brace = layout.plan.support[0]
           const contact = supportContact(wrap, brace.center, result.v.support, result.fit.support)
@@ -1125,6 +1126,11 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     for (const a of next.fit.storage?.adapters || [])
       if (a.place && a.spec?.row?.product && next.fit.case && !next.unplaced.has('chassis'))
         requested['bay@' + a.key] = a.spec.row.product
+    for (const c of next.fit.expansion?.gpus || []) {
+      const key = 'gpu@' + c.key
+      if (c.place && c.row?.product && !next.unplaced.has('board') && !next.unplaced.has(key))
+        requested[key] = c.row.product
+    }
     for (const c of next.fit.expansion?.cards || [])
       if (c.place && c.row?.product && !next.unplaced.has('board')) requested['aic@' + c.key] = c.row.product
     for (const disk of next.fit.storage?.units || []) {
@@ -1251,9 +1257,11 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       }
       selected = first.role
       callbacks.pick(
-        ['fan', 'second'].includes(first.role) && first.seat
-          ? { role: first.role, slot: first.seat }
-          : first.role,
+        first.role === 'gpu' && first.seat && first.seat !== 'gpu'
+          ? { role: 'gpu', key: first.seat }
+          : ['fan', 'second'].includes(first.role) && first.seat
+            ? { role: first.role, slot: first.seat }
+            : first.role,
       )
     }
   }

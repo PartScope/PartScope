@@ -62,16 +62,17 @@ const assets = {
 function run(patch={},mutate=()=>{}) {
   const h=structuredClone(shell), g=structuredClone(gpu), b=structuredClone(board)
   const psu={size:[100,63.5,125],factor:'SFX',watts:850,gpu16:1,gpu16Ports:1}
-  mutate(h,g,b)
+  const aic={slots:1,length:80,mechanical:4}
+  mutate(h,g,b,aic)
   const checked=inspectChassis(h,owners)
   assert.deepEqual(checked.issues,[])
   const product=(id,type,info)=>({id,name:id,type,brand:'Test',rig:{info},_bundle:{version:'1.2.3'}})
   const index=inventory([{...product('box',7,{}),chassis:checked.body},
     product('card',2,g),product('mb',0,b),product('power',6,psu),
-    product('aic',10,{slots:1,length:80,mechanical:4})])
+    product('aic',10,aic)])
   const config=sanitize({...sample,...patch})
   const result=evaluate(index,config)
-  const layout=plan(result,assets,config)
+  const layout=plan(result,aic.edge?{...assets,'aic@c1':{}}:assets,config)
   return {result,c:result.fit.case,layout,config}
 }
 const close=(a,b)=>assert.ok(new Vector3(...a).distanceTo(new Vector3(...b))<.00001,a+' ≠ '+b)
@@ -115,7 +116,10 @@ test('显卡按金手指末端落座，原位和外移的挡片、排线、线�
     close(c.gpu.min,[-160,-65,-49-20*i])
     close(c.gpu.max,[80,45,-9-20*i])
     assert.equal(c.cableGap,undefined)
-    assert.deepEqual(result.fit.expansion.occupied.map(x=>x.position),[1+i,2+i])
+    // The front GPU follows its rail. Only the fixed ribbon plug occupies a motherboard opening.
+    assert.deepEqual(result.fit.expansion.occupied.map(x=>x.position),[1])
+    assert.equal(result.fit.expansion.gpu.first,i)
+    assert.equal(result.fit.expansion.gpu.span,2)
     const p=layout.plan.gpu[0]
     assert.equal(p.face,'pegTip')
     close(p.center.toArray(),[-73,45,-13-20*i])
@@ -392,5 +396,69 @@ test('host plug replaces only the matching rear blank independently of the card-
     change(h)
     mutate(h.mounts.gpu.riser.host.covers)
     assert.ok(inspectChassis(h,owners).issues.length)
+  }
+})
+
+test('直插后窗独立计数，只允许主板端按档位占用一片后窗',()=>{
+  const h=structuredClone(shell)
+  const r=h.mounts.gpu.riser
+  r.direct={slots:2,firstPosition:1,covers:[['side'],['back']],lowProfile:true}
+  r.host.covers=[{offset:0,ids:['side']}]
+  const checked=inspectChassis(h,owners)
+  assert.deepEqual(checked.issues,[])
+  assert.deepEqual(checked.body.mounts.gpu.riser.direct,r.direct)
+  assert.ok(riserOwners(h).includes('back'))
+  assert.ok(removableOwners({...h,groups:{}}).includes('back'))
+  for(const edit of [
+    d=>d.covers.pop(),
+    d=>d.covers[0]=['one'],
+    d=>d.covers[0]=['host'],
+    d=>d.covers[1]=['side'],
+    d=>d.covers[1]=['ghost'],
+    d=>d.firstPosition=16,
+    d=>d.lowProfile='yes',
+  ]) {
+    const altered=structuredClone(h)
+    edit(altered.mounts.gpu.riser.direct)
+    assert.ok(inspectChassis(altered,owners).issues.length>0)
+  }
+})
+
+test('前置转接显卡的移动和限长独立于半高直插后窗',()=>{
+  const setup=(h,_g,b,aic)=>{
+    h.mounts.gpu.riser.direct={slots:2,firstPosition:1,covers:[['side'],['back']],lowProfile:true}
+    h.mounts.gpu.riser.host.covers=[{offset:0,ids:['side']}]
+    b.expansionSlots=[
+      {id:'PEG',position:1,mechanical:16,lanes:16,primary:true},
+      {id:'AUX',position:2,mechanical:4,lanes:2,gen:4},
+    ]
+    b.rules.frame.seats.AUX={at:[62,184.32,5],axis:unit}
+    Object.assign(aic,{length:330,profile:'low',lanes:4,edge:{atBySlot:{4:[7,3,0]}}})
+  }
+  const cards=[{id:'aic',key:'c1',slot:'AUX'}]
+  for(const options of [{},{riserMount:'outer'},{gpu:''}]){
+    const {result,layout}=run({...options,cards},setup)
+    const state=result.fit.expansion
+    assert.equal(state.hostSocket.id,'PEG')
+    assert.equal(state.occupied.filter(o=>o.position===1).length,1)
+    assert.equal(state.cards[0].place,true)
+    assert.equal(state.cards[0].first,1)
+    assert.match(state.cards[0].link,/×2/)
+    assert.ok(layout.riserParts.includes('side'))
+    assert.ok(layout.expansionParts.includes('back'))
+    assert.ok(!layout.expansionParts.includes('side'))
+    assert.equal(layout.plan.aic[0].location,'AUX')
+  }
+  const occupied=run({gpu:'',cards:[{id:'aic',slot:'PEG'}]},setup)
+  assert.match(occupied.result.fit.expansion.cards[0].reason,/转接线/)
+  for(const [change,expected] of [
+    [(_h,a)=>a.profile='full',/半高/],
+    [(_h,a)=>a.size=[230,110,17],/侧板净空/],
+    [(h)=>h.mounts.gpu.riser.direct.maxLength=220,/220 mm/],
+  ]){
+    const {result,layout}=run({cards},(h,g,b,a)=>{setup(h,g,b,a);change(h,a)})
+    assert.match(result.fit.expansion.cards[0].reason,expected)
+    assert.equal(layout.plan.aic,undefined)
+    assert.ok(!layout.expansionParts.includes('back'))
   }
 })

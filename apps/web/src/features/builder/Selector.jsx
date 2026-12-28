@@ -3,6 +3,8 @@ import {CardLayout,DriveForm} from '@partscope/fit/specs-storage'
 import { $t } from '@partscope/i18n'
 import FinishPicker from '../FinishPicker.jsx'
 import ExpansionPicker from './ExpansionPicker.jsx'
+import {GpuControls,GpuSockets} from './GpuPicker.jsx'
+import {gpuEditor,changeGpuModel,extraGpuIssue} from './gpu-choice.js'
 import StoragePicker from './StoragePicker.jsx'
 import {storageText} from './storage-text.js'
 import MemoryPicker from './MemoryPicker.jsx'
@@ -393,17 +395,35 @@ function removedHardware(active,test){
    text:'拆下后限长 '+limits.length+' mm，限高 '+limits.width+' mm。'+limits.removed.map(o=>o.note).filter(Boolean).join(' '),
    url:test.v.chassis.manual}
 }
-function Pick({index,active,config,result,edit,change,icons,choose,recent,sort}){
+function Pick({index,active,config,result,edit,change,icons,choose,recent,sort,gpuFocus}){
  const format=storageText(result.fit)
  const [query,setQuery]=useState(''),[hide,filter]=useState(false)
  const [factor,setFactor]=useState('')
  const filterFactor=active==='psu'?factor:''
  const factors=active==='psu'?[...new Set(index.groups.psu.map(r=>r.info.factor).filter(Boolean))].sort():[]
  const [fanHost,openFans]=useState(null)
+ const [gpuKey,setGpuKey]=useState(gpuFocus?.key)
+ const [slotPanel,showSlots]=useState(false)
+ const selectGpu=key=>{setGpuKey(key);setQuery('');filter(false);showSlots(false);openFans(null)}
+ useEffect(()=>{if(active==='gpu')selectGpu(gpuFocus?.key)},[active,gpuFocus])
+ const editor=useMemo(()=>active==='gpu'?gpuEditor(config,result,gpuKey):null,[active,config,result,gpuKey])
+ const {current,secondary,adding}=editor||{}
+ const selectedId=editor?current?.id:config[active]
+ const remove=()=>{
+  change(editor?changeGpuModel(index,config,editor,''):replace(config,active,'',index))
+  if(editor)selectGpu('gpu')
+ }
+ const apply=choice=>{
+  change(choice)
+  if(adding){
+   selectGpu(secondary?choice.gpus.at(-1).key:'gpu')
+   showSlots(true)
+  }
+ }
  const options=useMemo(()=>index.groups[active].map((row,i)=>{
-  const selected=config[active]===row.id
+  const selected=selectedId===row.id
   const candidate=!selected&&active==='chassis'?caseCandidate(index,config,row.id):null
-  const choice=selected?config:candidate?.choice||replace(config,active,row.id,index)
+  const choice=selected?config:editor?changeGpuModel(index,config,editor,row.id):candidate?.choice||replace(config,active,row.id,index)
   if(active==='drive'&&!selected){
     const slot=availableDriveSlot(result.fit.storage,row.info,'system')
     if(slot)choice.driveSlot=slot
@@ -422,10 +442,11 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort})
     if(!test.unplaced.has('psu')&&source)issue=source
     if(test.unplaced.has('psu')&&ps)issue=relevant.find(i=>i.label==='电源安装孔位待核实'||i.label==='超出已校核的支架深度')||issue
   }
+  if(secondary)issue=extraGpuIssue(test,current)
   const level=issue?.level||'none'
   const weight=selected?-1:level==='bad'?4:level==='warn'?2:level==='check'?1:0
   return {row,choice,selected,issue,level,weight,i,shell,order:row.product?.installOrder||0,matches:searchIndex(row)}
- }),[index,active,config,result])
+ }),[index,active,config,result,editor,selectedId,secondary,current])
  const terms=searchTerms(query,active==='board')
  const complete=terms.join('')
  const found=options.filter(({matches,row})=>(!filterFactor||PsuForm.same(row.info.factor,filterFactor))&&(matches(complete)||terms.every(matches)))
@@ -436,30 +457,33 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort})
  const profile=h?.activeProfile?{options:caseProfiles(h),active:h.activeProfile}:null
  const sample=profile?.active.example&&exampleFor(index,config.chassis,config.finishes?.chassis,profile.active.id)
  const canApply=sample&&roles.every(k=>!sample[k]||index.groups[k]?.some(item=>item.id===sample[k]))&&encode(sample)!==encode(config)
- const row=result.rows[active],issues=result.issues.filter(i=>i.keys.includes(active))
- const sites=['cooler','gpu'].includes(active)?fanSites(row?.info):[]
+ const row=editor?current?.row:result.rows[active],issues=result.issues.filter(i=>i.keys.includes(active))
+ const sites=!secondary&&['cooler','gpu'].includes(active)?fanSites(row?.info):[]
  const altered=result.fit.rotors?.filter(u=>u.owner===active&&!u.reason).length||0
  if(sites.length&&fanHost===row.id)return <CoolingFans key={row.id} {...{sites,index,result,config,change,Photo}} owner={active} back={()=>openFans(null)}/>
- const alert=issues.find(v=>v.level==='bad')||issues.find(v=>v.level==='warn')||removedHardware(active,result)||issues.find(v=>v.source==='observedContact')||issues.find(v=>v.level==='check'&&!(active==='psu'&&v.label.startsWith('电源模组出线空间')))
+ const extraIssue=secondary&&current&&extraGpuIssue(result,current)
+ const alert=adding?null:secondary?(extraIssue?.level==='bad'?extraIssue:null):issues.find(v=>v.level==='bad')||issues.find(v=>v.level==='warn')||removedHardware(active,result)||issues.find(v=>v.source==='observedContact')||issues.find(v=>v.level==='check'&&!(active==='psu'&&v.label.startsWith('电源模组出线空间')))
  const above=profile&&alert?.level==='bad'
+ if(editor&&current&&slotPanel)return <GpuSockets {...{editor,result,config,change,choose,remove}} close={()=>showSlots(false)} riser={<RiserBracket {...{result,edit}}/>}/>
  const warning=alert&&<div className={'fitWarning lvl-'+alert.level} role={above?'alert':undefined}><span>{format(alert.label)}</span>{format(alert.text)}<Ref url={alert.url}>{$t("依据")}</Ref></div>
  return <>
   <div className="fitFixed">
    <div className="fitPickerTitle"><b>{$t(title[active])}</b><small aria-live="polite">{(hide||filterFactor||terms.length>0)&&shown.length+' / '}{options.length} {$t("款")}</small>
-    {row?.product?.trial?<Ref url={row.url}>{$t("规格来源")}</Ref>:row?.product?<a className="fitRef" href={'#'+row.id+(profile?'/profile/'+profile.active.id:'')+(config.finishes?.[active]?'/finish/'+config.finishes[active]:'')}>{$t("查看图鉴")}<ChevronRight/></a>:row&&<Ref url={row.url}>{$t("规格来源")}</Ref>}
-    {config[active]&&<button title={$t('移除'+title[active])} onClick={()=>change(replace(config,active,'',index))}><Trash2/></button>}
+    {row?.product?.trial?<Ref url={row.url}>{$t("规格来源")}</Ref>:row?.product?<a className="fitRef" href={'#'+row.id+(profile?'/profile/'+profile.active.id:'')+(!secondary&&config.finishes?.[active]?'/finish/'+config.finishes[active]:'')}>{$t("查看图鉴")}<ChevronRight/></a>:row&&<Ref url={row.url}>{$t("规格来源")}</Ref>}
+    {selectedId&&<button title={$t('移除'+title[active])} onClick={remove}><Trash2/></button>}
    </div>
+   {editor&&<GpuControls editor={editor} select={selectGpu} showSlots={()=>showSlots(true)}/>}
     {factors.length>1&&<div className="psuFactors" role="group" aria-label={$t('电源规格')}>
      {['',...factors].map(f=><button key={f} data-factor={f} aria-pressed={filterFactor===f}
       onClick={()=>setFactor(f)}>{f||$t('全部')}</button>)}
     </div>}
-   <FinishPicker place="fitFinish" spec={row?.product?.rig?.finishes} value={config.finishes?.[active]} change={id=>edit({finishes:{...config.finishes,[active]:id===row.product.rig.finishes.default?undefined:id}})}/>
+   <FinishPicker place="fitFinish" spec={secondary?undefined:row?.product?.rig?.finishes} value={config.finishes?.[active]} change={id=>edit({finishes:{...config.finishes,[active]:id===row.product.rig.finishes.default?undefined:id}})}/>
    {!!sites.length&&<button className="rotorEntry" aria-label={$t("更换风扇")} onClick={()=>openFans(row.id)}>
       <Fan/>{$t("更换风扇")}<small>{$t(sites[0].radiator?'冷排':sites.length===1?sites[0].label:'塔体')} · {sites.length} {$t("个扇位")}{$t(altered?' · 已改 '+altered:'')}</small><ChevronRight/>
    </button>}
    {profile&&<CaseProfilePicker profile={profile} choose={id=>change(changeCaseProfile(config,h,id))} onExample={canApply?()=>change(sample):undefined}/>}
    {above&&warning}
-   <Options {...{config,result,edit,choose}} k={active}/>
+   {!secondary&&!adding&&<Options {...{config,result,edit,choose}} k={active}/>}
    {!above&&warning}
    <div className="fitPickTools">
     <div className="fitFind"><label><Search/><input type="text" placeholder={$t('搜索'+title[active]+'、品牌或规格')} aria-label={$t('搜索'+title[active])} value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label={$t("清空搜索")} onClick={()=>setQuery('')}><X/></button>}</label></div>
@@ -472,8 +496,8 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort})
     </div>
    </div>
   </div>
-  <div className="fitChoices" key={query+hide+recent+filterFactor} aria-label={$t(title[active]+'选项')}>
-   {shown.map(({row,choice,selected,issue,level,shell})=><button key={row.id} data-option={row.id} aria-pressed={selected} className="fitChoice" onClick={()=>{if(!selected)change(choice)}}>
+  <div className="fitChoices" key={query+hide+recent+filterFactor+(gpuKey||'')} aria-label={$t(title[active]+'选项')}>
+   {shown.map(({row,choice,selected,issue,level,shell})=><button key={row.id} data-option={row.id} aria-pressed={selected} className="fitChoice" onClick={()=>{if(!selected)apply(choice)}}>
     <Photo row={row} Icon={icons[active]}/>
     <span className="fitMeta"><small>{$t(row.brand)}{$t(row.product?.variant?' · '+row.product.variant:'')}</small>
      <strong>{$t(row.name)}</strong><span>{shell?<>{$t(shell.activeProfile.label)} · GPU ≤ {shell.maxGpu} mm · CPU ≤ {shell.maxAir} mm</>:$t(row.sub)}</span>

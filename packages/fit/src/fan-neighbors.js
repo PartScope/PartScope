@@ -1,3 +1,4 @@
+import { fanVariant } from './fan-bank.js'
 // Input center is the world-space centre of the bore pattern halfway
 // through the rigid frame, i.e. placement.plan(...).plan.fan[i].center.
 // into points from the common clamping surface into the two fans.
@@ -61,12 +62,7 @@ function unitEntry(table, d, normal) {
   if (![120, 140].includes(f.diameter) || !Number.isFinite(f.thickness) || f.thickness <= 0) return
   const canStrip = !!(f.nominal && f.nominal < f.thickness),
     bare = !!(canStrip && d.bare)
-  if (
-    info &&
-    fanPairPose(info) !== m.pose &&
-    (!bare || fanPairPose(info) !== fanPairPose({ ...f, thickness: f.nominal, guard: undefined }))
-  )
-    return
+  if (info && fanPairPose(info) !== m.pose && fanPairPose(info) !== fanPairPose(fanVariant(f, bare))) return
   const center = readVec(d.center),
     q = readQuat(d.rot)
   if (!valid(center, 3) || !unit(q, 4)) return
@@ -75,7 +71,7 @@ function unitEntry(table, d, normal) {
     inlet = turn(q, f.inlet || Z)
   if (Math.abs(dot(dz, normal)) < 1 - 1e-8 || Math.abs(dot(inlet, normal)) < 1 - 1e-8) return
   const guard = bare ? 0 : f.guard?.depth || 0,
-    depth = bare ? f.nominal : f.thickness
+    depth = fanVariant(f, bare).thickness
   const height = (depth - guard) / 2 + (dot(inlet, normal) < 0 ? guard : 0)
   if (!(height > 0 && height < depth)) return
   const keys = list(f.removableKeys),

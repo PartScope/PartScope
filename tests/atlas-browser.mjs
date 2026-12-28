@@ -189,6 +189,16 @@ try {
   assert.equal(await el('.hiddenPanel .hiddenRestore').count(), 2)
   await el('.hiddenPanel footer button').click()
   await count(0)
+  // Q-DIMM.2 close-ups supply a boolean insert flag. Accessory options
+  // supply actual owner IDs and must never be inferred from that flag.
+  await open('rog-crosshair-x870e-glacial', 'zh-CN')
+  for (const slot of ['DIMM.2_1', 'DIMM.2_2']) {
+    await el('button.row').filter({ hasText: slot }).first().click()
+    await page.getByRole('button', { name: '2280', exact: true }).last().click()
+    await settle()
+    await el('[data-stage=ready] canvas').first().waitFor()
+    assert.deepEqual(errors, [])
+  }
   assert.deepEqual(errors, [])
   console.log('Verified brand pairs, power nodes, CPU routing and part visibility in the atlas')
 } finally {

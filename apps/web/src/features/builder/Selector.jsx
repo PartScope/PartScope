@@ -198,7 +198,7 @@ function FactoryFans({result,edit}){
 const millimetres=x=>Number(x.toFixed(2))+' mm'
 function RailFit({mount,pose,edit}){
  const [drag,set]=useState(null)
- if(!mount)return null
+ if(!mount||(mount.ok&&!pose))return null
  if(!mount.ok)return <div className="railSeat invalid"><span>{$t(mount.reason)}</span>
    {mount.ranges.length>0&&<button onClick={()=>edit({railOffset:undefined})}>{$t("重新对孔")}</button>}</div>
  const spans=mount.ranges.map(([a,b])=>[Math.ceil(a*100)/100,Math.floor(b*100)/100]).filter(([a,b])=>a<=b)

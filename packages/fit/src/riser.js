@@ -195,6 +195,46 @@ export function riserIssue(gpu) {
     if (Math.hypot(...diff(moved.get(r.owner) || zero, p.offset)) > 0.001)
       return p.label + ' 的转接座实体与金手指定位点位移不一致'
   }
+  // A flexible riser can have a separately fitted cable mesh for each
+  // combination of motherboard slot and card-end slider position.
+  if (follow?.paths !== undefined) {
+    const paths = follow.paths
+    if (stops || direct || !Array.isArray(paths) || !paths.length || paths.length > 32)
+      return '转接排线随动路径无效'
+    const offsets = new Set([0, follow.min, follow.max])
+    const owners = new Set()
+    for (const path of paths) {
+      if (
+        !path ||
+        !ids.has(path.mount) ||
+        !owner(path.owner) ||
+        owners.has(path.owner) ||
+        !Number.isFinite(path.offset) ||
+        path.offset < follow.min ||
+        path.offset > follow.max ||
+        ![path.length, path.bend].every((v) => Number.isFinite(v) && v > 0 && v <= 5000) ||
+        Math.abs(path.length - paths[0].length) > 0.1
+      )
+        return '转接排线的路径、线长或弯曲半径无效'
+      owners.add(path.owner)
+      offsets.add(path.offset)
+    }
+    for (const p of r.positions) {
+      for (const offset of offsets) {
+        const match = paths.filter((q) => q.mount === p.id && q.offset === offset)
+        if (match.length !== 1) return p.label + ' 的转接排线缺少对应槽位或重复'
+      }
+      for (const path of paths) {
+        const active = path.mount === p.id && path.offset === 0
+        if (
+          !(active ? p.show : p.hide)?.includes(path.owner) ||
+          p.moves?.some((m) => m.ids.includes(path.owner)) ||
+          path.owner === r.owner
+        )
+          return p.label + ' 的转接排线与显示件或移动件不一致'
+      }
+    }
+  }
   if (r.ribbon !== undefined) {
     const q = r.ribbon
     if (
@@ -349,8 +389,9 @@ export function riserHostAt(host, tip) {
   if (!axis(f.axis)) return
   const distance = Math.min(f.max, Math.max(f.min, dot(diff(tip, host.at), f.axis)))
   // A bracket captures the host plug at discrete openings, even on a continuous rail.
-  const d = host.covers?.length
-    ? host.covers.reduce(
+  const stops = host.covers ?? f.paths
+  const d = stops?.length
+    ? stops.reduce(
         (best, c) => (Math.abs(c.offset - distance) < Math.abs(best - distance) ? c.offset : best),
         0,
       )
@@ -800,6 +841,14 @@ export function riserHidden(h, c, span = 0) {
   }
   for (const p of h.mounts.gpu.riser.positions)
     for (const id of p.show || []) if (!s.show?.includes(id)) hidden.add(id)
+  const follow = host.follow
+  if (follow?.paths) {
+    const offset = dot(diff(s.host.at, host.at), follow.axis)
+    for (const path of follow.paths) {
+      if (path.mount === s.id && Math.abs(path.offset - offset) < 1e-5) hidden.delete(path.owner)
+      else hidden.add(path.owner)
+    }
+  }
   const keep = new Set(
     (c.rearLocks?.[s.cardKey ?? 'gpu']?.locks || []).filter((l) => l.seated).flatMap((l) => l.screws),
   )

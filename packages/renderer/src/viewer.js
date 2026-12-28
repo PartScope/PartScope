@@ -32,13 +32,6 @@ export function mountView(root, product, state, onPick, onHover, partsKit, casti
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.NeutralToneMapping
   renderer.toneMappingExposure = 1.14
-  renderer.setPixelRatio(
-    Math.min(
-      2.25,
-      Math.max(1.85, remote?.ratio ?? globalThis.devicePixelRatio),
-      Math.sqrt(7200000 / Math.max(1, root.clientWidth * root.clientHeight)),
-    ),
-  )
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   let closed = false,
@@ -266,6 +259,13 @@ export function mountView(root, product, state, onPick, onHover, partsKit, casti
     w = canvas.clientWidth
     h = canvas.clientHeight
     if (!w || !h) return
+    renderer.setPixelRatio(
+      Math.min(
+        2.25,
+        Math.max(1.85, remote?.ratio ?? globalThis.devicePixelRatio),
+        Math.sqrt(7200000 / (w * h)),
+      ),
+    )
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.setFocalLength(68)

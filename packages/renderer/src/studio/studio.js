@@ -1,3 +1,4 @@
+import { filmOutput, subpixelSamples } from './antialias.js'
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { loadProbe, warmScene } from './probe.js'
@@ -126,14 +127,6 @@ void main(){
  #endif
  gl_FragColor=vec4(c,alpha);
  if(past>0.)gl_FragColor=mix(gl_FragColor,texture2D(history,coord),past);
-}`
-const output = `
-varying vec2 coord;
-uniform sampler2D source;
-void main(){
- gl_FragColor=texture2D(source,coord);
- #include <tonemapping_fragment>
- #include <colorspace_fragment>
 }`
 export function studio(renderer, scene, camera, state, settings, ready, scale) {
   const exhibit = settings.exhibit
@@ -304,7 +297,7 @@ export function studio(renderer, scene, camera, state, settings, ready, scale) {
     past: { value: 0 },
     sweep: { value: false },
   })
-  const film = shader(output, { source: { value: null } })
+  const film = shader(filmOutput, { source: { value: null }, edgeWeight: { value: 0 } })
   const pass = (target, shader) => {
     renderer.setRenderTarget(target)
     quad.material = shader
@@ -330,7 +323,8 @@ export function studio(renderer, scene, camera, state, settings, ready, scale) {
     if (pending) download = filename
     else save(filename)
   }
-  const samples = settings.samples || 12,
+  const offsets = subpixelSamples(settings.samples || 12),
+    samples = offsets.length,
     baseKey = key.position.clone(),
     u = new T.Vector3(),
     v = new T.Vector3()
@@ -383,7 +377,7 @@ export function studio(renderer, scene, camera, state, settings, ready, scale) {
       xaxis.set(6.8 / w, 0)
       yaxis.set(0, 6.8 / h)
     }
-    const surface = interactive && live ? live : main
+    const surface = interactive && live && settings.motion.needsResolvedColor ? live : main
     if (surface === live) live.setSize(w, h)
     shared.colorTex.value = surface.texture
     shared.depthTex.value = surface.depthTexture
@@ -405,9 +399,9 @@ export function studio(renderer, scene, camera, state, settings, ready, scale) {
       .copy(baseKey)
       .addScaledVector(u, radius * Math.cos(angle))
       .addScaledVector(v, radius * Math.sin(angle))
-    if (index) {
-      proj[ix] += ((((index * (exhibit ? 7 : 5)) % samples) * 2) / samples - 1) / w
-      proj[iy] += ((((index * 9) % samples) * 2) / samples - 1) / h
+    if (!interactive) {
+      proj[ix] += offsets[index][0] / w
+      proj[iy] += offsets[index][1] / h
     }
     ssgi.uniforms.phase.value = (index * 0.618034) % 1
     if (settings.accumulateShadows && (index || keyMoved)) renderer.shadowMap.needsUpdate = true
@@ -440,6 +434,7 @@ export function studio(renderer, scene, camera, state, settings, ready, scale) {
     final.uniforms.history.value = history[1 - (index % 2)].texture
     pass(history[index % 2], final)
     film.uniforms.source.value = history[index % 2].texture
+    film.uniforms.edgeWeight.value = interactive ? (surface.samples ? 0.36 : 0.68) : 0
     pass(null, film)
     if (trace) trace.finish()
     if (!interactive && index < samples - 1) pending = requestAnimationFrame(() => render(false, index + 1))

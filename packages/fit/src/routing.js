@@ -491,7 +491,19 @@ function acFeed(psu, asset, frame, angle) {
   return { ...line, terminal: { id: ac.plug, matrix: move.toArray() } }
 }
 
-function installedFeed(socket, seat, h, hint) {
+// Registration is relative to the inserted edge, in the same frame as
+// cableBounds. The opening is only a routing preference. It cannot move
+// the power housing or exempt a wire from collisions with the card.
+export function powerChannel(guide, tip, seat) {
+  if (!seat?.center || !seat.rot) return
+  const ref = cardDatum(seat)
+  if (guide?.base !== 'edge.tip' || !xyz(tip) || !xyz(ref) || !xyz(guide.corner) || !xyz(guide.exit)) return
+  const origin = v(tip).sub(v(ref)).applyQuaternion(seat.rot).add(seat.center)
+  const world = (p) => v(p).applyQuaternion(seat.rot).add(origin).toArray()
+  return { corner: world(guide.corner), exit: world(guide.exit) }
+}
+
+function installedFeed(socket, seat, h, hint, tip) {
   if (!seat?.rot || !seat.center) return
   const datum = cardDatum(seat)
   let offset
@@ -522,7 +534,14 @@ function installedFeed(socket, seat, h, hint) {
   up.addScaledVector(axis, -up.dot(axis))
   if (up.lengthSq() < 1e-8) return
   up.normalize()
-  return { at, up, axis, grade, ...gpuOutletLimit(h, at.toArray(), axis.toArray()) }
+  return {
+    at,
+    up,
+    axis,
+    grade,
+    channel: powerChannel(socket?.guide, tip, seat),
+    ...gpuOutletLimit(h, at.toArray(), axis.toArray()),
+  }
 }
 
 const twoRowPlug = (pins) => [(4.2 * pins) / 2 + 0.6, 10]
@@ -627,7 +646,7 @@ export function powerLines(result, layout, assets, config) {
       for (let i = 0; i < Math.min(4, count); i++) {
         const socket = feeds[i],
           hint = i ? undefined : device.hint
-        const input = installedFeed(socket, pose, info.chassis, hint)
+        const input = installedFeed(socket, pose, info.chassis, hint, card?.edge?.tip)
         const tilt =
           xyz(socket?.out) && input && input.grade !== 'inferred'
             ? (Math.acos(Math.min(1, Math.abs(v(socket.out).normalize().y))) * 180) / Math.PI
@@ -751,6 +770,7 @@ export function powerLines(result, layout, assets, config) {
         const id = requested > 1 ? gpuName + ' · ' + (i + 1) : gpuName
         lines.push({
           socketTilt: tilt,
+          ...(input.channel ? { deviceGuide: input.channel } : {}),
           owner,
           datumGrade: input.grade,
           psuPort: source.id,
@@ -808,6 +828,7 @@ export function powerLines(result, layout, assets, config) {
             socketTilt,
             psuPort: id,
             datumGrade: g.grade,
+            ...(g.channel ? { deviceGuide: g.channel } : {}),
             commonPlug: {
               id: bundle,
               pins: 16,

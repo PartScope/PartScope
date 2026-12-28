@@ -801,7 +801,49 @@ function panelReturns(spec, collect) {
     }
   }
 }
-function findPaths(spec, scene, budget) {
+// Extend the search out of the device along its registered cable channel.
+// Each candidate is refitted from plug to plug as a single analytic curve.
+// No spline, clipped wire or substitute connector sits at the channel exit.
+function channelPaths(spec, scene, budget) {
+  const guide = spec.h.deviceGuide
+  if (!spec.allowSlack || spec.fitting?.elbow || !valid(guide?.corner) || !valid(guide.exit)) return []
+  const { b, bv, tb, minR } = spec
+  const outlet = point(guide.exit)
+  const approach = point(guide.corner).sub(b).dot(tb)
+  const length = point(guide.corner).distanceTo(outlet)
+  if (approach <= 0 || length < minR || length > 500) return []
+  const picks = []
+  // A deeper backshell or a stiffer cable may require a wider tangent.
+  // Retain the exit and let the hard channel surfaces reject a wide bend.
+  for (const run of new Set([approach - spec.end, minR, minR * 1.2, minR * 1.5]))
+    for (const slide of [0, 1]) {
+      const target = outlet.clone().addScaledVector(tb, slide * (run + spec.end - approach))
+      if (run <= 0) continue
+      const corner = bv.clone().addScaledVector(tb, run)
+      const aim = target.clone().sub(corner).normalize()
+      const cos = tb.dot(aim)
+      if (Math.abs(cos) > 0.8 || run + epsilon < minR * Math.sqrt((1 - cos) / (1 + cos))) continue
+      const gate = target.clone().lerp(corner, 0.5)
+      const proxy = {
+        ...spec,
+        b: gate,
+        bv: gate,
+        tb: aim,
+        end: 0,
+        free: spec.free,
+        distance: spec.a.distanceTo(gate),
+      }
+      const channel = { spec, corner }
+      const result = findPaths(proxy, scene, Math.min(budget, 400), channel)
+      for (const c of result.choices) {
+        c.channel = { corner: corner.toArray().map(round), exit: target.toArray().map(round) }
+        picks.push(c)
+      }
+      if (picks.length >= 4) return picks
+    }
+  return picks
+}
+function findPaths(spec, scene, budget, channel) {
   const { av, bv, ta, tb, minR, free, allowSlack } = spec
   const chord = bv.clone().sub(av),
     dist = chord.length()
@@ -823,7 +865,7 @@ function findPaths(spec, scene, budget) {
         Math.max(0, min[1] - p.y - delta, p.y - max[1] - delta),
         Math.max(0, min[2] - p.z - delta, p.z - max[2] - delta),
       )
-    return distance(spec.a) + distance(spec.b) <= spec.h.length + epsilon
+    return distance(spec.a) + distance(channel?.spec.b ?? spec.b) <= spec.h.length + epsilon
   })
   scene = { ...scene, obstacles }
   for (const [a, b] of [
@@ -851,10 +893,17 @@ function findPaths(spec, scene, budget) {
   }
   const guidedHits = new Map()
   const evaluate = (curve, isGuide = false) => {
+    if (curve && channel) {
+      if (!curve.control) return null
+      const ctl = curve.control.slice(0, -1).map((q) => q.clone())
+      if (ctl.length < 2 || Math.abs(ctl.at(-1).clone().sub(channel.corner).normalize().dot(tb) - 1) > 1e-6)
+        return null
+      curve = skeleton([...ctl, channel.corner, channel.spec.bv], channel.spec)
+    }
     if (!curve) return null
     const c = inspect(
       curve,
-      spec,
+      channel?.spec ?? spec,
       scene,
       isGuide
         ? (label) => {
@@ -889,6 +938,11 @@ function findPaths(spec, scene, budget) {
   const collect = (curve) => {
     const c = evaluate(curve)
     if (c) choices.push(c)
+  }
+  if (!channel && spec.h.deviceGuide) {
+    const leads = channelPaths(spec, scene, budget)
+    if (leads.length)
+      return { choices: leads.sort((a, b) => Number(!!b.guide) - Number(!!a.guide) || a.score - b.score) }
   }
   choices.push(...compactRoutes(spec, scene, (points) => evaluate(skeleton(points, spec), true)))
   const tryHose = (points) => {
@@ -1340,7 +1394,8 @@ function trimLead(current, scene, locked) {
   if (!Number.isFinite(cap)) return current
   const target = h.length - 1.2
   const backMin = current.backRun ? current.backRun * 0.86 : 0
-  const indices = [...pts.keys()].slice(1, n - 1)
+  // The last two controls locate the device channel entrance and tangent.
+  const indices = [...pts.keys()].slice(1, current.channel ? n - 3 : n - 1)
   const proposal = (p, shorten = 0) => {
     const candidate = skeleton(p, shorten ? { ...s, free: s.free - shorten } : s)
     if (!candidate || candidate.path.length > current.path.length + 0.01) return
@@ -1353,6 +1408,7 @@ function trimLead(current, scene, locked) {
     const d = longestConductor(q.path, h)
     if (!(d < cap - 0.00001)) return
     q.guide = s.guides.find((g) => !g.inactive && passesThrough(q.segments, g.via))
+    if (current.channel) q.channel = current.channel
     current = q
     cap = d
     pts = p
@@ -1404,6 +1460,7 @@ function report(spec, c, reason, selected) {
     ...base,
     ok: true,
     ...(spec.arm && { swivel: { ...h.swivel, angle: h.swivelAngle, from: h.from, fromAxis: h.fromAxis } }),
+    ...(c.channel ? { deviceGuide: c.channel } : {}),
     length: round(c.path.length),
     ...(c.gravity ? { gravity: c.gravity } : {}),
     ...(c.backRun ? { backRun: round(c.backRun) } : {}),

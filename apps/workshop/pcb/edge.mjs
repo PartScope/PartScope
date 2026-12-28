@@ -46,7 +46,7 @@ function ddr5(p){
   for(let i=0;i<4;i++)p.box('nylon',67.71+i*1.24,0,16.95,.48,5.4,.53,.11)
   p.tube('gunmetal',[[68.44,-3.6,6],[68.44,3.6,6]],.84,10)
 }
-function pciHousing(p,{full=true,N=full?82:32,len=full?89:40.6,steel=full,ways=N}={}){
+function pciHousing(p,{full=true,N=full?82:32,len=full?89:40.6,steel=full,ways=N,openEnd=false}={}){
   if(full&&N===82)return buildX16(p,{len,steel,ways})
   const t=full?11.06:10.25
   // The 58.82 mm x8 housing has a 1.41 mm longer tail. Its key
@@ -73,6 +73,15 @@ function pciHousing(p,{full=true,N=full?82:32,len=full?89:40.6,steel=full,ways=N
    }
   }
   for(const x of [.67,len-.67,key]){
+   if(openEnd&&x===len-.67){
+    if(full||steel||N!==32)throw Error('Open-end dimensions require a verified short unplated socket')
+    const inner=1.62-.48/2
+    for(const s of SS){
+     p.box('nylon',x,s*(3.225+inner)/2,2.85,1.35,3.225-inner,t-2.99,.18)
+     p.box('carbon',x,s*(3.575+inner)/2,t-.29,1.33,3.575-inner,.42,.1)
+    }
+    continue
+   }
    p.box('nylon',x,0,2.85,1.35,6.45,t-2.99,.18)
    p.box(steel?'steel':'carbon',x,0,t-.29,1.33,7.15,.42,.1)
   }

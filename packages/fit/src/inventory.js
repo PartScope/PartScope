@@ -6,6 +6,7 @@ import { productFinish } from './finishes.js'
 import { cardInterface } from './pcie.js'
 import { cardSummary } from './expansion.js'
 import { portMeasurements } from './installed-ports.js'
+import { radiatorFit, fanFitDepth } from './cooling.js'
 import { bindRotorTrials } from './cooling-fans.js'
 import { registeredCase } from './riser.js'
 import { liquidDrawing, recipeLoop } from './recipe-loop.js'
@@ -554,6 +555,7 @@ function properties(p) {
     liquidDrawing(p.id)
   )
     info.radiator = recipeLoop()
+  if (info.radiator) info.radiator = radiatorFit(info.radiator)
   // Import a single, explicit connector count from older schema packages.
   // A GPU's wattage or generation alone tells us nothing about its sockets.
   if (p.type === 2 && info.gpu16 == null && Array.isArray(p.specs)) {
@@ -622,13 +624,7 @@ function describe(row) {
     case 'aic':
       return cardSummary(v)
     case 'fan':
-      return (
-        v.diameter +
-        ' × ' +
-        v.thickness +
-        ' mm' +
-        (v.nominal && v.nominal !== v.thickness ? (v.guard ? ' · 含护网' : ' · 含防振垫') : '')
-      )
+      return v.diameter + ' × ' + fanFitDepth(v) + ' mm' + (v.guard ? ' · 含护网' : '')
   }
 }
 export function inventory(products) {

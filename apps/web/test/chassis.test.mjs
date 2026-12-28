@@ -92,11 +92,11 @@ test('Changing daughtercard or disk updates the same installation plan',()=>{
  assert.ok(has(run({omitCard:true,drive:'mock-sata'}),'竖卡已取下'))
  assert.equal(run({omitCard:false,driveSlot:'M2_4'}).fit.drive.slot.name,'M2_4')
 })
-test('Cooler clearance follows fan projection, pitch and pad depth',()=>{
+test('Cooler clearance follows rigid fan projection and pitch with or without soft pads',()=>{
  const a=run({fanCount:2}),b=run({fanCount:2,bareFan:true})
  assert.equal(a.fit.case.fans.length,2)
- assert.equal(a.fit.case.airLimit,84.64)
- assert.equal(b.fit.case.airLimit-a.fit.case.airLimit,2)
+ assert.equal(a.fit.case.airLimit,86.64)
+ assert.equal(b.fit.case.airLimit,a.fit.case.airLimit)
  const once=run({cooler:'d9lb'})
  assert.ok(!once.unplaced.has('cooler'))
  assert.equal(once.fit.airMargin,5)
@@ -146,8 +146,8 @@ test('Build links are portable, installation choices do not leak into other pres
 test('External dimensions of a radiator include tanks. Socket and cable contacts remain separate',()=>{
  const low={sideTest:'xr5-240',fanCount:2}
  const slim=run(low).fit.case.stack
- assert.equal(slim.depth,57)
- assert.equal(slim.limit,54.64)
+ assert.equal(slim.depth,55)
+ assert.equal(slim.limit,56.64)
  assert.equal(slim.hits.length,0)
  assert.equal(slim.box.max[0]-slim.box.min[0],280)
  assert.ok(slim.surveyed)

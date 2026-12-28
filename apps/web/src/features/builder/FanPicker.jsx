@@ -4,7 +4,7 @@ import React,{useEffect,useMemo,useState} from 'react'
 import {Check,RotateCw,ChevronRight,ChevronDown,ArrowDownToLine,ArrowUpFromLine,Plus,Layers,AlertCircle,LockKeyhole,Fan,Trash2,Search,X} from 'lucide-react'
 import {fanGroup,fanExhaust,fanAccessory} from '@partscope/fit/cooling'
 import {evaluate} from '@partscope/fit/selection'
-import {applyFanKit,pairedSpeed,selectedFans,withFans} from '@partscope/fit/fan-bank'
+import {fanVariant,applyFanKit,pairedSpeed,selectedFans,withFans} from '@partscope/fit/fan-bank'
 import {fanFaceName,stockFanAt,toggleStockFan} from './fan-face.js'
 import './fan-picker.css'
 
@@ -178,7 +178,7 @@ export default function FanPicker({result,index,config,change,choose,fanFocus,Ph
      {!cooler&&<button title={$t("沿扇轴转动 90°，风向保持不变")} onClick={()=>patch({quarter:(chosenQ+1)%4})}><RotateCw/>{$t("线位")} {$t(chosen.every(o=>(o.quarter||0)===chosenQ)?chosenQ*90+'°':'多种')}</button>}
      {!cooler&&same&&!!row?.info?.removableKeys?.length&&<button aria-pressed={chosen.every(o=>o.detachKeys)} onClick={()=>patch({detachKeys:!chosen.every(o=>o.detachKeys)})}>{$t(chosen.every(o=>o.detachKeys)?'装回锁键':'拆下锁键')}</button>}
      {same&&!chosen.some(o=>o.bare)&&row?.info?.modules?.options?.map(m=><button key={m.id} aria-pressed={chosen.every(o=>(o.insert||row.info.modules.default)===m.id)} onClick={()=>patch({insert:m.id})}>{$t(m.label)}</button>)}
-     {accessory&&<button className="fanAccessory" aria-pressed={chosen.every(o=>!o.bare)} title={$t(accessory.label+' · 保留厚 '+nmm(row.info.thickness)+' mm，取下厚 '+row.info.nominal+' mm')}
+     {accessory&&<button className="fanAccessory" aria-pressed={chosen.every(o=>!o.bare)} title={$t(accessory.label+' · 保留厚 '+nmm(fanVariant(row.info,false).thickness)+' mm，取下厚 '+nmm(fanVariant(row.info,true).thickness)+' mm')}
        onClick={()=>patch({bare:chosen.some(o=>!o.bare)})}><span>{chosen.every(o=>!o.bare)&&<Check/>}</span>{$t(accessory.label)}</button>}
      <button type="button" className="fanRemove" title={$t('移除'+listTitle(picked))} aria-label={$t("移除选中位置的风扇")} onClick={remove}><Trash2/>{chosen.length>1?'×'+chosen.length:''}</button>
    </div>}
@@ -198,7 +198,7 @@ export default function FanPicker({result,index,config,change,choose,fanFocus,Ph
      onClick={()=>{if(!included||strip)commit(assign)}}>
      <Photo row={r} Icon={Fan}/><span className="fitMeta">
      <small>{$t(r.brand)}{$t(r.product?.assembly?.hash?' · 实体模型':r.product?.recipe?' · 参数模型':'')}</small><strong>{$t(r.name)}</strong>
-     <span>{$t(r.info.diameter)} × {$t(nmm((strip||(included&&current?.bare))?r.info.nominal:r.info.thickness))} mm{$t(r.info.pitch?' · 孔距 '+r.info.pitch:'')}{$t(r.info.rpm?' · '+r.info.rpm+' RPM':'')}</span>
+     <span>{$t(r.info.diameter)} × {$t(nmm(fanVariant(r.info,strip||(included&&current?.bare)).thickness))} mm{$t(r.info.pitch?' · 孔距 '+r.info.pitch:'')}{$t(r.info.rpm?' · '+r.info.rpm+' RPM':'')}</span>
      {(bad||note)&&<span className={'fitSummary lvl-'+(bad?'bad':'check')}>{$t(bad||note)}</span>}</span>
      {included?<Check/>:!bad?<Plus/>:<AlertCircle/>}
     </button>)}

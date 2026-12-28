@@ -119,9 +119,26 @@ export function routingSpace(result, layout, assets = {}, exclude) {
   if (!c || unplaced.has('chassis')) return space
   const mountedGPU = !unplaced.has('gpu') && !unplaced.has('board')
   if (exclude !== 'gpu' && mountedGPU) {
-    const sections = gpuCableBounds(info.gpu, layout.plan?.gpu?.[0], !!c.gpuLoop?.ports?.length)
+    const sections = gpuCableBounds(
+      info.gpu,
+      layout.plan?.gpu?.find((p) => (p.assetKey || 'gpu') === 'gpu'),
+      !!c.gpuLoop?.ports?.length,
+    )
     if (sections) for (const section of sections) add(section, undefined, 'gpu')
     else add(c.gpu, '显卡', 'gpu')
+  }
+  for (const card of c.gpus || []) {
+    if (
+      card.key === 'gpu' ||
+      unplaced.has(card.assetKey) ||
+      unplaced.has('board') ||
+      exclude === card.assetKey
+    )
+      continue
+    const pose = layout.plan?.gpu?.find((p) => p.assetKey === card.assetKey)
+    const sections = gpuCableBounds(pose?.info, pose)
+    if (sections) for (const section of sections) add(section, undefined, card.assetKey)
+    else if (card.gpu) add(card.gpu, '显卡', card.assetKey)
   }
   if (mountedGPU && c.gpuLoop) {
     obstacles.push(...fastenerBounds(c.gpuLoop.fixture))
@@ -556,24 +573,55 @@ export function powerLines(result, layout, assets, config) {
   const blocked = result.unplaced
   if (!c || blocked?.has('chassis')) return lines
   const psu = !blocked?.has('psu') && plan.psu?.[0],
-    gpu = !blocked?.has('gpu') && !blocked?.has('board') && plan.gpu?.[0],
-    feeds =
-      Array.isArray(info.gpu?.powerSockets) && info.gpu.powerSockets.length
-        ? info.gpu.powerSockets.slice(0, 4)
-        : [info.gpu?.powerSocket],
-    socket = feeds[0],
-    g = installedFeed(socket, gpu, info.chassis, c.gpuFeed),
     power = installedStock(info.psu, assets.psu?.data),
     lead = power?.gpuLead
-  const inputs = feeds.map((item, i) => (i ? installedFeed(item, gpu, info.chassis) : g))
-  const requested = Math.min(4, Math.max(0, Math.trunc(fit.gpuCable?.demand || info.gpu?.gpu8 || 0)))
-  const socketTilt =
-    xyz(socket?.out) && g && g.grade !== 'inferred'
-      ? (Math.acos(Math.min(1, Math.abs(v(socket.out).normalize().y))) * 180) / Math.PI
-      : undefined
-  const gpu8 = info.gpu?.gpu8 ?? (PowerPlug.is(socket?.type, PowerPlug.PCIE8) && socket.pins === 8 ? 1 : 0)
-  const eight = Number.isInteger(gpu8) && gpu8 > 0 && !fit.gpuCable?.demand
-  const gpuName = eight ? 'GPU · PCIe 8 针' : 'GPU · 12+4'
+  // Build every physical inlet first. Allocate modular ports once for the whole
+  // assembly, including two or more copies of the same graphics board.
+  const devices = [
+    { key: 'gpu', info: info.gpu, hint: c.gpuFeed },
+    ...(fit.expansion?.gpus || [])
+      .filter((card) => card.place)
+      .map((card) => ({
+        key: 'gpu@' + card.key,
+        info: card.row?.info,
+        hint: c.gpus?.find((p) => p.key === card.key)?.gpuFeed,
+      })),
+  ]
+  const outlets16 = [],
+    outlets8 = []
+  for (const device of devices) {
+    const card = device.info
+    const pose = plan.gpu?.find((p) => (p.assetKey || 'gpu') === device.key)
+    if (
+      blocked?.has('board') ||
+      blocked?.has(device.key) ||
+      (!pose && !(layout.dims || []).some((p) => p.id === device.key))
+    )
+      continue
+    const feeds = card?.powerSockets?.length ? card.powerSockets : [card?.powerSocket]
+    const count8 =
+      card?.gpu8 ?? (PowerPlug.is(feeds[0]?.type, PowerPlug.PCIE8) && feeds[0]?.pins === 8 ? 1 : 0)
+    const count16 = card?.gpu16 ?? (device.key === 'gpu' && devices.length === 1 ? fit.gpuCable?.demand : 0)
+    for (const [count, list] of [
+      [count8, outlets8],
+      [count16, outlets16],
+    ]) {
+      if (!Number.isInteger(count)) continue
+      for (let i = 0; i < Math.min(4, count); i++) {
+        const socket = feeds[i],
+          hint = i ? undefined : device.hint
+        const input = installedFeed(socket, pose, info.chassis, hint)
+        const tilt =
+          xyz(socket?.out) && input && input.grade !== 'inferred'
+            ? (Math.acos(Math.min(1, Math.abs(v(socket.out).normalize().y))) * 180) / Math.PI
+            : undefined
+        list.push({ socket, input, hint, tilt, owner: device.key })
+      }
+    }
+  }
+  const requested = outlets16.length
+  const gpuName = 'GPU · 12+4'
+  const inputId = (name, count, i) => (count > 1 ? name + ' · ' + (i + 1) : name)
   // Mechanical port recognition for older packages. An unrecognised pair
   // must stay unattached. DC socket positions come from the assembled model;
   // these shape descriptors do not assert any modular pin compatibility.
@@ -651,12 +699,11 @@ export function powerLines(result, layout, assets, config) {
         up: new V(0, 0, 1).applyQuaternion(psu.rot),
       }
     }
-    if (!gpu8 && fit.gpuCable?.demand && power?.gpu16Ports === 1) {
+    if (requested && power?.gpu16Ports === 1) {
       const supply = Math.min(requested, power.gpu16 ?? 1, power.gpu16Sockets ?? Infinity)
       const seen = []
       for (let i = 0; i < supply; i++) {
-        const input = inputs[i],
-          key = feeds[i]
+        const { input, socket: key, tilt, owner } = outlets16[i]
         if (!input || !acceptsGpu16(key) || seen.some((p) => p.distanceTo(input.at) < 1)) continue
         const rule = power.gpuLeads?.[i] ?? lead
         const source = dc.find((t) => {
@@ -686,12 +733,8 @@ export function powerLines(result, layout, assets, config) {
           : src
         const id = requested > 1 ? gpuName + ' · ' + (i + 1) : gpuName
         lines.push({
-          socketTilt:
-            i === 0
-              ? socketTilt
-              : xyz(key?.out)
-                ? (Math.acos(Math.min(1, Math.abs(v(key.out).normalize().y))) * 180) / Math.PI
-                : undefined,
+          socketTilt: tilt,
+          owner,
           datumGrade: input.grade,
           psuPort: source.id,
           ...(dest.keyed ? { termination: PowerPlug.GPU16 } : {}),
@@ -708,17 +751,17 @@ export function powerLines(result, layout, assets, config) {
     }
     // A single keyed 12+4 input, fed by two independently occupied
     // modular ports. Never synthesize either socket on an unknown supply.
-    if (
-      g &&
-      !gpu8 &&
-      fit.gpuCable?.demand === 1 &&
-      power?.gpu16Ports === 2 &&
-      fit.gpuCable.shared &&
-      xyz(socket?.up) &&
-      acceptsGpu16(socket)
-    ) {
-      const pair = twinOutlets(data, dc, outlet)
-      if (pair) {
+    if (power?.gpu16Ports === 2 && fit.gpuCable?.shared) {
+      for (const [index, { socket, input: g, tilt: socketTilt, owner }] of outlets16.entries()) {
+        if (!g || !xyz(socket?.up) || !acceptsGpu16(socket) || index >= (power.gpu16 ?? 1)) continue
+        const pair = twinOutlets(
+          data,
+          dc.filter((p) => !occupied.has(p.id)),
+          outlet,
+        )
+        if (!pair) continue
+        const bundle = requested > 1 ? 'gpu-power-' + (index + 1) : 'gpu-power'
+        const name = inputId(gpuName, requested, index)
         const along = g.up.clone().cross(g.axis).normalize()
         const sources = pair.ports.slice(-2).sort((a, b) => a.tail.clone().sub(b.tail).dot(along))
         for (const [i, { id, source }] of sources.entries()) {
@@ -726,7 +769,7 @@ export function powerLines(result, layout, assets, config) {
           const dest = { ...g, at: g.at.clone().addScaledVector(along, i ? 4.5 : -4.5), depth: 25 }
           const branch = wire(
             'gpu',
-            gpuName + ' · ' + (i + 1),
+            name + ' · ' + (i + 1),
             { ...source, pitch: 3 },
             dest,
             {
@@ -742,13 +785,14 @@ export function powerLines(result, layout, assets, config) {
             ...branch,
             ...(i === 0 ? { angledReferences: pair.angledReferences } : {}),
             cores: 8,
-            bundle: 'gpu-power',
+            bundle,
+            owner,
             termination: PowerPlug.GPU_TWIN,
             socketTilt,
             psuPort: id,
             datumGrade: g.grade,
             commonPlug: {
-              id: 'gpu-power',
+              id: bundle,
               pins: 16,
               keyed: true,
               at: g.at.toArray(),
@@ -793,7 +837,7 @@ export function powerLines(result, layout, assets, config) {
           ? PowerPlug.has([PowerPlug.CPU_PCIE, PowerPlug.EPS, PowerPlug.EPS8], outlets[p.id]?.role)
           : /^(cpu|cpu-pcie|eps)-?\d+$/i.test(p.id) && /cpu|eps/i.test(p.label),
       )
-      const used = fit.gpuCable?.shared && !blocked?.has('gpu') ? fit.gpuCable.demand * fit.gpuCable.ports : 0
+      const used = fit.gpuCable?.shared ? Math.min(requested, power.gpu16 ?? 1) * fit.gpuCable.ports : 0
       if (used) for (const p of available.slice(-used)) occupied.add(p.id)
       const cpuLead = { radius: 3.7, fromStraight: 12, toStraight: 4, ...power?.cpuLead }
       const boardOutlet = (part) => boardPowerOutlet(data, part, outlet(part))
@@ -897,10 +941,9 @@ export function powerLines(result, layout, assets, config) {
   }
   // A reference card can register demand without any physical socket.
   // Allocate one independent cable for each physically located 6+2 input.
-  if (eight && psu) {
+  if (outlets8.length && psu) {
     sockets.gpu8 = []
-    for (const [i, input] of inputs.slice(0, gpu8).entries()) {
-      const key = feeds[i]
+    for (const [i, { input, socket: key, owner }] of outlets8.entries()) {
       if (
         !input ||
         input.grade === 'inferred' ||
@@ -914,8 +957,8 @@ export function powerLines(result, layout, assets, config) {
         row: {
           kind: 'wire',
           family: 'gpu',
-          owner: 'gpu',
-          id: gpu8 > 1 ? gpuName + ' · ' + (i + 1) : gpuName,
+          owner,
+          id: inputId('GPU · PCIe 8 针', outlets8.length, i),
           datumGrade: input.grade,
         },
         dest: { at: input.at, axis: input.axis, up: input.up, depth: 16, plug: twoRowPlug(8), keyed: true },
@@ -942,34 +985,36 @@ export function powerLines(result, layout, assets, config) {
   // Missing connectors and multi-ended leads must remain visible in the
   // ledger. Never draw a single trunk from a guessed modular socket.
   const proxy = (id) => !blocked?.has(id) && layout.dims?.some((d) => d.id === id)
-  if (
-    (eight || fit.gpuCable?.demand) &&
-    (gpu || (!blocked?.has('board') && proxy('gpu'))) &&
-    (psu || proxy('psu')) &&
-    (requested > 1 || !lines.some((line) => line.family === 'gpu'))
-  ) {
-    const twin = !eight && power?.gpu16Ports === 2
-    const reason = twin
-      ? '电源端为双 8 针，尚未核实原装线两股线束的长度和出线位置'
-      : '未配对所有显卡供电线的真实端口'
-    // A legacy seat may register only the measured wall gap. It still
-    // informs the ledger, without creating either endpoint of a wire.
-    const clearance = Number.isFinite(g?.distance) ? g : c.gpuFeed
-    const distance = clearance?.distance
-    const detail = Number.isFinite(distance)
-      ? (clearance.boundary === 'extent' ? '。显卡接口至机箱外廓约 ' : '。显卡接口至侧板约 ') +
-        Number(distance.toFixed(1)) +
-        ' mm，需核对插头长度和出线方向'
-      : ''
-    for (let i = 0; i < Math.max(1, requested); i++) {
-      const id = requested > 1 ? gpuName + ' · ' + (i + 1) : gpuName
-      if (lines.some((line) => line.family === 'gpu' && line.id === id)) continue
+  if (psu || proxy('psu')) {
+    for (const [i, port] of [...outlets16, ...outlets8].entries()) {
+      const eight = i >= requested
+      const id = eight
+        ? inputId('GPU · PCIe 8 针', outlets8.length, i - requested)
+        : inputId(gpuName, requested, i)
+      const twin = !eight && power?.gpu16Ports === 2
+      if (
+        lines.some((line) => line.family === 'gpu' && (line.id === id || (twin && line.id === id + ' · 1')))
+      )
+        continue
+      const reason = twin
+        ? '电源端为双 8 针，尚未核实原装线两股线束的长度和出线位置'
+        : '未配对所有显卡供电线的真实端口'
+      // A legacy seat may register only the measured wall gap. It still
+      // informs the ledger, without creating either endpoint of a wire.
+      const clearance = Number.isFinite(port.input?.distance) ? port.input : port.hint
+      const distance = clearance?.distance
+      const detail = Number.isFinite(distance)
+        ? (clearance.boundary === 'extent' ? '。显卡接口至机箱外廓约 ' : '。显卡接口至侧板约 ') +
+          Number(distance.toFixed(1)) +
+          ' mm，需核对插头长度和出线方向'
+        : ''
       lines.push({
+        owner: port.owner,
         kind: 'wire',
         family: 'gpu',
         id,
         unassessed: true,
-        unavailable: reason + (i === 0 ? detail : ''),
+        unavailable: reason + detail,
       })
     }
   }

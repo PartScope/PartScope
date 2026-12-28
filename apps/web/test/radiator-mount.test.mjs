@@ -86,7 +86,7 @@ test('mixed fan stack retains all screw axes, individual gaps and GPU frame iden
  assert.equal(pose.solids.length,3)
  assert.deepEqual(pose.solids.map(s=>s.max[1]-s.min[1]),[27,25,30])
  assert.ok(!loop.fans.some(f=>'mountDepth' in f))
- assert.equal(v.gpu.radiator.stackDepth,53.82)
+ assert.equal(v.gpu.radiator.stackDepth,51.82)
  assert.deepEqual(fit.rotors.filter(u=>u.owner==='gpu').map(u=>u.hide[0]),['fan-frame-1','fan-frame-2','fan-frame-3'])
  assert.equal(exportRotors({fit}).length,5)
  assert.equal(fanSites(loop).length,0)

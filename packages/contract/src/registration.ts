@@ -1,3 +1,4 @@
+import { pcieSurveyIssues } from './pcie.mjs'
 import { z } from 'zod'
 
 // The selection travels in share links and assembly examples. Never use an
@@ -72,6 +73,15 @@ const rearBoard = z
     if (front.size && !front.has(1)) problem(['expansionSlots'], '正面扩展槽从 1 开始编号')
   })
 export const assemblyInfoSchema = z.record(z.string(), z.unknown()).superRefine((info, ctx) => {
+  if (
+    Array.isArray(info.expansionSlots) &&
+    info.expansionSlots.some(
+      (s) => s?.maxEdge != null || s?.removableParts != null || s?.fixedBlockers != null,
+    )
+  ) {
+    for (const message of pcieSurveyIssues(info.expansionSlots, undefined))
+      ctx.addIssue({ code: 'custom', path: ['expansionSlots'], message })
+  }
   if (info.pegMount === undefined) return
   const checked = rearBoard.safeParse(info)
   if (!checked.success)

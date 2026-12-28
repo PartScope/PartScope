@@ -1,7 +1,7 @@
 import { finishId, finishDescription } from './finishes.js'
 // Instances are keyed by physical seat. Product ids can repeat. Keep old
 // single/pair links readable, without trusting any shared poses or prices.
-import { fanAccessory, insertAt } from './cooling.js'
+import { fanAccessory, fanFitDepth, insertAt } from './cooling.js'
 const slotName = /^[A-Za-z0-9._-]{1,36}$/
 const productName = /^[a-z0-9_-]{1,96}$/i
 export function fanList(value) {
@@ -65,8 +65,18 @@ export function withFans(value, list) {
   return next
 }
 export function fanVariant(info, bare) {
-  if (!bare || !info?.nominal || !fanAccessory(info)) return info
-  return { ...info, thickness: info.nominal, guard: undefined }
+  if (!info) return info
+  const depth = fanFitDepth(info)
+  const guard = info.guard?.depth || 0
+  const strip = bare && guard && fanAccessory(info)
+  if (!strip && depth === info.thickness) return info
+  return {
+    ...info,
+    envelopeDepth: info.envelopeDepth ?? info.thickness,
+    thickness: strip ? +(depth - guard).toFixed(6) : depth,
+    ...(info.nominal ? { nominal: +(depth - guard).toFixed(6) } : {}),
+    ...(strip ? { guard: undefined } : {}),
+  }
 }
 export function packFans(value) {
   if (!value.fans) return value
@@ -217,7 +227,7 @@ export function exportFans(config, result) {
       ...(choice.detachKeys && row?.info?.removableKeys?.length
         ? { removedKeys: row.info.removableKeys }
         : {}),
-      thickness: unit?.info?.thickness || row?.info?.thickness,
+      thickness: unit?.info?.thickness || fanVariant(row?.info, choice.bare)?.thickness,
       geometry: row?.product ? '图鉴实模' : '规格轮廓',
       reason: unit?.reason,
     }

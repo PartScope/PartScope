@@ -980,7 +980,8 @@ export function exportDrives(result) {
 export function storageHidden(fit) {
   const used = new Set(childFixtures(fit).flatMap((d) => d.show || []))
   const hidden = new Set(childFixtures(fit).flatMap((d) => d.hide || []))
-  for (const item of fit?.case?.gpuClearance?.removed || []) for (const id of item.owners) hidden.add(id)
+  for (const item of fit?.case?.gpuRemovals ?? fit?.case?.gpuClearance?.removed ?? [])
+    for (const id of item.owners) hidden.add(id)
   for (const p of fit?.storage?.positions || [])
     for (const item of Object.values(p.placements || {}))
       for (const id of item.show || []) if (!used.has(id)) hidden.add(id)

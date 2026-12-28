@@ -146,12 +146,31 @@ export function finishBayClearance({ v, fit, unplaced, add }) {
       }
     }
   }
-  for (const o of c.gpuClearance?.removed || []) {
+  // A longer secondary card may need a removable cage that the main card
+  // clears. Keep per-card limits separate and take the union only after
+  // the PSU, fan and radiator checks have decided which cards can stay.
+  const removals = new Map()
+  if (!unplaced.has('gpu')) {
+    for (const o of c.gpuClearance?.removed || []) removals.set(o.id, { part: o, size: v.gpu.size })
+  }
+  for (const unit of c.gpus || []) {
+    if (unit.key === 'gpu' || unplaced.has(unit.assetKey)) continue
+    const card = fit.expansion?.gpus?.find((g) => g.key === unit.key)
+    if (!card?.place || !card.info?.size) continue
+    for (const o of unit.gpuClearance?.removed || []) {
+      if (!removals.has(o.id)) removals.set(o.id, { part: o, size: card.info.size, location: unit.location })
+    }
+  }
+  if (c.gpus?.some((g) => g.key !== 'gpu')) c.gpuRemovals = Array.from(removals.values(), ({ part }) => part)
+  for (const { part: o, size, location } of removals.values()) {
     add(
       'check',
       ['gpu', 'chassis', ...(o.bays?.length ? ['second'] : [])],
       '拆下' + o.label,
-      excess(o, v.gpu.size) + '。' + (o.note || '试装已取下该限位件及随附紧固件。'),
+      (location ? location + ' · ' : '') +
+        excess(o, size) +
+        '。' +
+        (o.note || '试装已取下该限位件及随附紧固件。'),
       v.chassis.manual,
       'gpu',
     )

@@ -37,3 +37,17 @@ export function fastenerBounds(fixture) {
   }
   return bounds
 }
+
+// PCIe receivers retain only the screws that can actually clamp a mounted
+// bracket. The map uses instance keys (g1, c1); rejection uses asset keys.
+export function rearScrewMoves(locks, unplaced) {
+  const moves = new Map()
+  for (const [key, reg] of Object.entries(locks || {})) {
+    if (unplaced.has(key) || unplaced.has('gpu@' + key) || unplaced.has('aic@' + key)) continue
+    for (const lock of reg.locks) {
+      if (!lock.seated || !lock.move) continue
+      for (const id of lock.screws) moves.set(id, lock.move)
+    }
+  }
+  return moves
+}

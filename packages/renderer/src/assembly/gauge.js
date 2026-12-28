@@ -56,7 +56,10 @@ export function caseGauges(result) {
     }
   }
   if (reg.gpu) {
-    const seat = reg.riser || reg.rearDirect
+    // An additional card may use the riser or the rear window while the
+    // primary GPU sits in a conventional motherboard slot.
+    const primary = reg.gpus?.find((unit) => unit.key === 'gpu')
+    const seat = primary?.bank === 'direct' ? null : reg.riser || reg.rearDirect
     const dims = seat
       ? seat.axes.map((a, i) => {
           const start = seat.corner

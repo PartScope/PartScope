@@ -132,7 +132,7 @@ async function validateFit(bytes){
 export function removableOwners(info){
  const owners=new Set([
   ...(info?.extension?.members||[]),...(info?.extensions||[]).flatMap(e=>e.members||[]),...(info?.coolerClips||[]),...(info?.shellOff?.ids||[]),
-  ...(info?.expansionSlots||[]).flatMap(s=>s.coverParts||[])
+  ...(info?.expansionSlots||[]).flatMap(s=>[...s.coverParts||[],...s.removableParts||[]])
  ])
  // Different faces may use the same slot number. Keep the physical IDs.
  if(info?.pegMount?.kind==='rear-direct')for(const slot of info.expansionSlots||[])owners.add(slot.id)
@@ -145,6 +145,7 @@ export function removableOwners(info){
   add(Object.values(spec.groups||{}).flat())
   add(covers?.flat())
   add(rearDirect?.frontCovers?.flat())
+  add(riser?.direct?.covers?.flat())
   for(const w of receiver?.windows||[])add(w.lock?.screws)
   for(const slide of spec.boardSlides||[])add(slide.owners)
   if(riser)add([riser.owner,riser.host.owner,...riser.host.follow?.ids||[],...(riser.host.covers||[]).flatMap(c=>c.ids)])

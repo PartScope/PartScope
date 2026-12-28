@@ -404,7 +404,8 @@ export function bindRotorTrials(product, info) {
 export function verifiedRotorTrial(site, row, choice = {}) {
   if (choice.reverse || !row?.info || !row.product || !Array.isArray(site?.samples)) return
   const version = row.product._bundle?.version
-  const depth = fanVariant(row.info, choice.bare).thickness
+  // Trial keys describe the exact mesh tested, including uncompressed pads.
+  const depth = choice.bare ? (row.info.nominal ?? row.info.thickness) : row.info.thickness
   const proof = site.trialProof
   if (proof !== undefined && (!proof || proof.pose !== rotorTrialSeat(site))) return
   return site.samples.find((t) => {

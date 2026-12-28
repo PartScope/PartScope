@@ -242,6 +242,193 @@ function outerRise(s, scene, check, deep) {
   return found
 }
 
+// A floor-mounted modular supply needs two independent turns: cross the
+// deck before the long climb and return at an exposed window or over a
+// free upper lip. The actual deck, board, rails and fans remain obstacles.
+function deckClimb(s, scene, check, deep) {
+  const { av, bv, ta, minR: r, h } = s
+  const { plane, channel, windows } = scene.tray
+  const dy = Math.sign(bv.y - av.y)
+  if (Math.abs(bv.y - av.y) < 6 * r || channel.at[2] >= plane || !windows.length) return []
+  const top = h.family === 'eps',
+    margin = h.radius + 0.55
+  const outside = top ? Math.max(...windows.map((w) => dy * w.at[1] + w.size[1] / 2)) : 0
+  const exits = top
+    ? [null]
+    : windows.filter(
+        ({ at, size }) =>
+          size[1] > 2 * r &&
+          size[0] > margin * 2 &&
+          Math.abs(at[0] - bv.x) < 2.5 * r &&
+          Math.abs(at[1] - bv.y) < size[1] / 2 + r,
+      )
+  if (!exits.length || (top && Math.abs(dy * bv.y - outside) > 2 * r)) return []
+  const found = []
+  // Some top openings share their cross-section with radiator fittings.
+  // Return between adjacent hoses, pitching toward the headers only after
+  // clearing the rim. A single long diagonal on the rear can save enough
+  // of the lead for the last bend.
+  if (top) {
+    for (const sign of [1, -1])
+      for (const side of [1.86, 2.06, 2.17, 2.34])
+        for (const pitch of [0, 0.68, 0.9])
+          for (const height of [0.49, 0.61, 0.36])
+            for (const lane of [0.57, 0.62, 0.38, 0.1]) {
+              const y = dy * (outside + height * r)
+              const x = bv.x + sign * r * side
+              const z = channel.at[2] - channel.depth * lane
+              const high = bv.z + 1.004 * r
+              const start = av.clone().addScaledVector(ta, r * 1.01)
+              for (const [shift, run] of [
+                [0, 2.48],
+                [0.41, 2.55],
+                [0.04, 2.32],
+                [-0.28, 2.02],
+                [0.55, 2.69],
+              ]) {
+                const lift = new Vector3(start.x + ta.x * shift * r, av.y + dy * run * r, z)
+                const c = check([
+                  av,
+                  start,
+                  lift,
+                  new Vector3(x, y, z),
+                  new Vector3(x, y - dy * pitch * r, high),
+                  new Vector3(bv.x, bv.y, high),
+                  bv,
+                ])
+                if (!c) continue
+                c.backRun = rearTravel(c.segments, plane)
+                if (c.backRun < 0.6 * Math.abs(bv.y - av.y)) continue
+                c.score += h.radius / Math.max(0.5, c.clearance + 0.25)
+                found.push(c)
+              }
+            }
+  }
+  // Two ATX tails approaching the same grommet must clear each other
+  // at both the deck and the socket. Sweep independent lateral lanes
+  // and slanted returns, with the wider turn starting farther up the tray.
+  if (!top)
+    for (const entry of exits) {
+      for (const start of [1.28, 2.12, 1.52, 1.9]) {
+        for (const lead of [1.67, 1.22, 0.88]) {
+          for (const gap of [1.73, 2.38, 1.95]) {
+            for (const lane of [-0.12, 0.12, 0]) {
+              const x = entry.at[0] + lane * entry.size[0]
+              const y = Math.max(entry.at[1] - entry.size[1] / 2 + margin, bv.y - dy * r * gap)
+              if (Math.abs(y - entry.at[1]) + margin > entry.size[1] / 2) continue
+              const high = bv.z + 1.05 * r
+              const rise = av.x + ta.x * start * r
+              const depth = channel.at[2]
+              const win = new Vector3(x, y, entry.at[2])
+              for (const pitch of [0.15, 0, 0.36]) {
+                const axis = new Vector3(x - bv.x, y - bv.y, 0).normalize().multiplyScalar(pitch).setZ(1)
+                const c = check([
+                  av,
+                  av.clone().addScaledVector(ta, r * 1.03),
+                  new Vector3(rise, av.y + dy * r * lead, depth),
+                  new Vector3(rise, av.y + dy * r * 2.72, depth),
+                  win.clone().addScaledVector(axis, depth - win.z),
+                  win.clone().addScaledVector(axis, high - win.z),
+                  new Vector3(bv.x, bv.y, high),
+                  bv,
+                ])
+                if (!c) continue
+                c.backRun = rearTravel(c.segments, plane)
+                if (c.backRun < 0.6 * Math.abs(bv.y - av.y)) continue
+                c.score += h.radius / Math.max(0.5, c.clearance + 0.25)
+                found.push(c)
+              }
+            }
+          }
+        }
+      }
+    }
+  const max = deep ? 1280 : 256
+  for (let k = 0; k < max && found.length < (deep ? 64 : 20); k++) {
+    const entry = exits[k % exits.length]
+    const z = channel.at[2] + (sample(k, 5) - 0.64) * channel.depth
+    if (z > plane - margin) continue
+    const dz = av.z - z
+    const launch = av.clone().addScaledVector(ta, r * (1.01 + sample(k, 7) * 0.23))
+    const rise = launch.x + ta.x * r * (sample(k, 3) * 1.13 - (top ? 0.35 : 0.1))
+    const yy = av.y + dy * r * (0.42 + sample(k, 11) * 1.53)
+    const lift = new Vector3(rise, yy, z)
+    const deck = new Vector3(rise, av.y + dy * r * (2.49 + sample(k, 13) * 1.04), z)
+    if (Math.hypot(dz, yy - av.y) < r * 0.75) continue
+    const x = entry
+      ? entry.at[0] + (sample(k, 2) * 2 - 1) * (entry.size[0] / 2 - margin)
+      : bv.x + (k % 2 ? 1 : -1) * (1.94 + sample(k, 17) * 0.5) * r
+    const y = entry
+      ? bv.y + (k % 2 ? 1 : -1) * r * (1.33 + sample(k, 17) * 0.8)
+      : dy * (outside + margin + sample(k, 2) * 0.59 * r)
+    if (entry && Math.abs(y - entry.at[1]) > entry.size[1] / 2 - margin) continue
+    const high = bv.z + r * (1.002 + 0.19 * sample(k, 19))
+    const c = check([
+      av,
+      launch,
+      lift,
+      deck,
+      new Vector3(x, y, z),
+      new Vector3(x, y, high),
+      new Vector3(bv.x, bv.y, high),
+      bv,
+    ])
+    if (!c) continue
+    c.backRun = rearTravel(c.segments, plane)
+    if (c.backRun < 0.6 * Math.abs(bv.y - av.y)) continue
+    c.score += h.radius / Math.max(0.5, c.clearance + 0.25)
+    found.push(c)
+  }
+  return found
+}
+
+// A rear fan lead must turn inward below the support ear before climbing
+// over the tray. Keep the long leg on the rear side, clear of the fan bank.
+function rearFanRim(s, scene, check) {
+  const { av, bv, ta, tb, minR: r, h } = s
+  const { plane, windows, channel } = scene.tray
+  if (
+    h.family !== 'pwm' ||
+    av.z >= plane ||
+    bv.z <= plane ||
+    Math.abs(ta.x) < 0.999 ||
+    tb.z < 0.999 ||
+    Math.abs(bv.y - av.y) < 8 * r
+  )
+    return []
+  const dy = Math.sign(bv.y - av.y),
+    dx = Math.sign(bv.x - av.x)
+  if (!dx) return []
+  const edge = Math.max(...windows.map((w) => dy * w.at[1] + w.size[1] / 2))
+  if (Math.abs(edge - dy * bv.y) > 5 * r) return []
+  const result = []
+  for (const step of [1.16, 1.4])
+    for (const level of [0.85, 1.21, 0.65])
+      for (const depth of [0, 0.5, 0.72, 0.29])
+        for (const offset of [-2.5, 2.5, 4.1, -4.1]) {
+          const x = av.x + ta.x * step * r,
+            y = dy * (edge + level * r),
+            z = channel.at[2] - depth * channel.depth
+          const through = bv.x + offset * r,
+            high = bv.z + r * 1.12
+          const c = check([
+            av,
+            new Vector3(x, av.y, av.z),
+            new Vector3(x, av.y, z),
+            new Vector3(x, y - dy * r * 8, z),
+            new Vector3(x + dx * r * 3.5, y - dy * r * 3.2, z),
+            new Vector3(through - dx * r * 2.7, y - dy * r * 3.2, z),
+            new Vector3(through, y, z),
+            new Vector3(through, y, high),
+            new Vector3(bv.x, bv.y, high),
+            bv,
+          ])
+          if (!c) continue
+          c.backRun = rearTravel(c.segments, plane)
+          result.push(c)
+        }
+  return result
+}
 function floorPower(s, scene, check, deep) {
   const { av, bv, ta, tb, minR: r, h } = s,
     { tray } = scene,
@@ -254,6 +441,7 @@ function floorPower(s, scene, check, deep) {
   if (span <= 0 || rear + wire >= plane || !tray.windows?.length) return result
   if (h.family === 'sata') return toHub(s, scene, check, deep)
   if (tb.z < 0.9999 || !['atx', 'eps'].includes(h.family)) return result
+  result.push(...deckClimb(s, scene, check, deep))
   if (h.family === 'atx') result.push(...outerRise(s, scene, check, deep))
   if (result.length >= (deep ? 40 : 16)) return result
   const openings = tray.windows
@@ -889,6 +1077,7 @@ function panelReturns(s, scene, check, deep) {
 }
 export function trayRoutes(s, scene, check, deep) {
   const paths = standardRoutes(s, scene, check, deep)
+  if (scene.tray?.windows?.length && s.allowSlack) paths.push(...rearFanRim(s, scene, check))
   if (!s.allowSlack || s.h.owner !== 'chassis' || s.h.usage !== 'chassis' || (s.h.hub && !s.h.control))
     return paths
   return [...paths, ...panelReturns(s, scene, check, deep)]

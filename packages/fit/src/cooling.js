@@ -133,11 +133,56 @@ export function radiatorChoices(chassis, loop) {
 export function fanGroup(seat) {
   return seat?.group || seat?.owner
 }
+// Only compressible overhang is discounted. A guard, bushing or screw head
+// still consumes clearance. padDepth is the total over both faces, in mm.
+export function fanFitDepth(f) {
+  const t = f?.thickness
+  if (!Number.isFinite(t) || f.envelopeDepth != null) return t
+  const guard = f.guard?.depth || 0
+  // Original fan registrations used nominal for the unpadded frame or,
+  // on a guarded fan, the complete assembly with the guard removed.
+  const pads = f.padDepth ?? (f.nominal > 0 && !guard ? t - f.nominal : 0)
+  if (!Number.isFinite(pads) || pads <= 0 || pads >= t - guard) return t
+  return +(t - pads).toFixed(6)
+}
+
+export function radiatorFit(r) {
+  if (!r?.fans?.length || !r.size || r.envelopeDepth != null || !Number.isFinite(r.stackDepth)) return r
+  const bank = r.stackDepth - r.size[2]
+  let adjusted = false
+  const fans = r.fans.map((f) => {
+    if (!f) return f
+    const thickness = f.thickness ?? bank
+    const depth = fanFitDepth({ ...f, thickness, padDepth: f.padDepth ?? r.padDepth ?? 0 })
+    if (depth === thickness) return f
+    adjusted = true
+    const frame = f.frameDepth ?? r.fanThickness
+    return {
+      ...f,
+      envelopeDepth: thickness,
+      thickness: depth,
+      mountDepth: depth,
+      ...(frame > thickness - depth ? { frameDepth: +(frame - (thickness - depth)).toFixed(6) } : {}),
+    }
+  })
+  if (!adjusted) return r
+  // Parallel fans share one layer. Any unmodified station can still be
+  // the tallest. Preserve any rigid layer registered outside that bank.
+  const tallest = (list) => Math.max(...list.map((f) => f?.thickness ?? bank))
+  const saved = tallest(r.fans) - tallest(fans)
+  return {
+    ...r,
+    fans,
+    envelopeDepth: r.stackDepth,
+    stackDepth: +(r.stackDepth - Math.max(0, saved)).toFixed(6),
+  }
+}
+
 export function compatibleSeat(seat, f, psu) {
   return (
     (!seat?.pitch || !f.pitch || Math.abs(seat.pitch - f.pitch) <= 0.05) &&
     ((!seat?.pattern && !f.pattern) || seat?.pattern === f.pattern) &&
-    !(seat?.maxThickness < f.thickness) &&
+    !(seat?.maxThickness < fanFitDepth(f)) &&
     !(seat?.requirePsu?.length && psu && !PsuForm.has(seat.requirePsu, psu.factor))
   )
 }

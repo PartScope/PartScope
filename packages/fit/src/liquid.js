@@ -255,6 +255,37 @@ const overlapRail = (a, b) =>
 function pickRail(seats, id, occupied) {
   return id ? seats.find((a) => a.id === id) : seats.find((a) => !overlapRail(a, occupied)) || seats[0]
 }
+// A fan-tray conversion is the secondary position. Keep the standard
+// radiator rail for a GPU explicitly assigned there, or for a GPU that
+// cannot fit on the converted tray. Never move an explicitly pinned CPU.
+function choosePairedRail(seats, h, v, config, role, rail, occupied, unplaced) {
+  const preferred = pickRail(seats, rail, occupied)
+  if (
+    role !== 'cooler' ||
+    rail ||
+    unplaced.has('gpu') ||
+    !validLoop(v.gpu?.radiator) ||
+    !seats.some((seat) => seat.railFace === 'fan-conversion')
+  )
+    return preferred
+  const fits = (seat, loop, flip, offset) =>
+    loop.stackDepth <= (seat.limit ?? Infinity) &&
+    loop.size[0] <= (seat.maxLength ?? Infinity) &&
+    loop.size[1] <= (seat.maxWidth ?? Infinity) &&
+    mountPattern(loop, seat, !!flip, offset).ok
+  const available = radiatorChoices(h, v.gpu.radiator).filter(
+    (seat) =>
+      (!config.gpuRail || seat.id === config.gpuRail) &&
+      fits(seat, v.gpu.radiator, config.flipGpuRail, config.gpuRailOffset),
+  )
+  return (
+    seats.find(
+      (cpu) =>
+        available.some((gpu) => !overlapRail(cpu, gpu)) &&
+        fits(cpu, v.cooler.radiator, config.flipRail, config.railOffset),
+    ) || preferred
+  )
+}
 // Resolve stepped rails before planning any intersecting fan or drive bay.
 // All points in the catalogue remain in their original home frame.
 export function registerStackSteps(v, config, excluded) {
@@ -320,7 +351,7 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
   const seats = radiatorChoices(h, r)
   const occupied = graphics && !unplaced.has('cooler') ? fit.case?.loop : undefined
   const shares = (a) => overlapRail(a, occupied)
-  const target = pickRail(seats, rail, occupied)
+  const target = choosePairedRail(seats, h, v, config, role, rail, occupied, unplaced)
   if (!target || !fit.case) {
     const possible =
       !h || h.topRad >= r.span || h.sideRad?.includes(r.span) || h.rearRad === r.span || seats.length > 0
@@ -498,6 +529,19 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
     unplaced.add(role)
   }
   if (unplaced.has(role)) return
+  if (target.railFace === 'fan-conversion') {
+    const installed = h.mounts.fans.filter(
+      (fan) => target.fanIds.includes(fan.id) && fan.installed?.length && !c.removedFans?.includes(fan.id),
+    )
+    const removed = installed.flatMap((fan) => fan.installed)
+    pose.conversion = { removed, slots: installed.map((fan) => fan.id) }
+    show(
+      'check',
+      target.label + ' · 改装预览',
+      (target.carrier?.steps || []).join(' ') || '此处为原风扇支架，请另核实排体、管口和线束余量。',
+      [role, 'chassis', 'fan'],
+    )
+  }
   const conflicts = unplaced.has('fan')
     ? []
     : c.fans.filter(

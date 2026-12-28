@@ -135,14 +135,17 @@ test('same pitch and diameter use the matching wire kit, preserving the stock cl
   const { site, index, parts, spec, zones } = rig()
   const row = index.lookup.get('fan')
   const testFan = (thickness: number, pitch = 105) =>
-    replacement(site, { ...row, info: { ...row.info, thickness, pitch } })
+    replacement(site, {
+      ...row,
+      info: { ...row.info, thickness, pitch, nominal: thickness === 27 ? 25 : thickness },
+    })
   assert.deepEqual(testFan(15).hide, ['frame', 'rotor'])
   assert.equal(testFan(15).mount, undefined)
   assert.equal(testFan(25).mount.clip, '25 mm')
   assert.equal(testFan(25).mount.wires.length, 2)
   assert.match(testFan(25, 104).reason, /孔距/)
   assert.match(testFan(20).reason, /钢丝夹/)
-  assert.match(testFan(27).reason, /厚度/)
+  assert.equal(testFan(27).mount.clip, '25 mm')
   assert.match(testFan(30).reason, /厚度/)
   assert.equal(replacement(site, row, { bare: true }).mount.stockThickness, 25)
   spec.sites[0]!.mounts[0]!.wires[0]![0]![0] = NaN
@@ -173,7 +176,13 @@ test('cooler, replacement fan, clip sweeps and AM5 stock bars share the actual c
   assert.ok(Math.hypot(center.x + 14, center.y, center.z - 64.5) < 1e-6)
   assert.equal(out.swaps.length, 1)
   assert.equal(out.plan.fan[0].quarter, 1)
-  const rejected = evaluate(index, changeRotor(config, 'cooler', 'top', { id: 'fan' }))
+  const padded = changeRotor(config, 'cooler', 'top', { id: 'fan' })
+  const installed = evaluate(index, padded)
+  assert.equal(installed.fit.air, 77)
+  assert.equal(installed.fit.rotors[0].reason, undefined)
+  // A rigid 27 mm frame still exceeds the measured wire kit.
+  index.lookup.get('fan').info.nominal = 27
+  const rejected = evaluate(index, padded)
   assert.ok(rejected.fit.rotors[0].reason)
   assert.equal(rejected.fit.air, 67)
   assert.equal(rejected.v.cooler.removedForSwap, undefined)

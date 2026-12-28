@@ -43,3 +43,12 @@ For a board such as the MS-Terminator B850BKB WIFI, use matching photos of both 
 Export PCB origin, orientation, primary slot, socket cover, contacts, recommended DIMMs and each drive's insertion direction, width axis, normal, retention points and conflicts. Test rotating the board with a vertical module, a dual-slot card starting in slot 2, replacement hardware and restoration from a shared build.
 
 Capture front, back, square-on rear I/O, oblique material view, uncovered explosion and a distinguishing macro. Check socket tips, chipset count, fitted VRMs, shield alignment, port interiors, mounting access, readable labels and highlights. Exercise routing from the specification row, hotspot, topology and deep link. Verify counters, speed colors, allocation states and M.2 overlays.
+
+## PCIe slot surveys and removable parts
+
+Survey every front and rear PCIe socket, including chipset slots. Enter each seat in `rig.json` under `info.rules.frame.seats[id].at` and its survey in `info.expansionSlots`. A board with no sockets needs `noExpansionSlots` and a reason in `slotEvidence`.
+
+- Separate wired `lanes`, physical `mechanical` width and `gen`. Record CPU dependencies, lane splits, M.2 exclusions and reduced link modes. Apply the same insertion test to GPUs and add-in cards. A full-length slot wired for ×4 can take an ×16 edge.
+- Verify `open` with an end-on photo of the actual revision and a GLB section. Measure usable edge length from the leading end of the fingers along the slot to the first fixed obstruction. Record `maxLength` in mm for open slots and null for closed ones. Record the largest tested edge width in `maxEdge`. Check the insertion sweep and seated position against batteries, M.2 sockets, cooling bases, network modules, inductors, locks and solder joints. Check the card body separately.
+- List removable trim, attached screws and pads by owner ID in `removableParts`. List permanent obstacles in `fixedBlockers`. Use disjoint arrays, even when empty. Record the manual page, photo angle and clearance measurement in `survey`. Keep these owners independently selectable in both exports. On insertion remove only the required covers and restore them on removal. Removing a cover must preserve any installed drive and all lane exclusions.
+- Try short and long cards in each slot and swap the order of two GPUs. Verify slot covers, collisions, adjacent thickness, rear windows, cabling, link speed, bifurcation and saved builds. Regress the complete board library and keep evidence of accepted and blocked placements.

@@ -10,7 +10,15 @@ import { caseProfiles, changeCaseProfile, selectCaseProfile, validProfileId } fr
 import { checkPegMount, riserPosition } from './riser.js'
 import { adjustChassis, chassisSettings } from './case-adjustments.js'
 import { finishId } from './finishes.js'
-import { expansionLayout, packCards, withCards, reconcileExpansion } from './expansion.js'
+import {
+  expansionLayout,
+  gpuList,
+  withGpus,
+  packGpus,
+  packCards,
+  withCards,
+  reconcileExpansion,
+} from './expansion.js'
 import {
   diskSlot,
   driveList,
@@ -115,6 +123,9 @@ export function sanitize(value) {
       out.railOffset = +value.railOffset.toFixed(4)
     if (value.flipRail === true) out.flipRail = true
   }
+  if (out.gpu && out.board && typeof value.gpuSlot === 'string' && slotName.test(value.gpuSlot))
+    out.gpuSlot = value.gpuSlot
+  if (out.gpu && value.gpus) Object.assign(out, withGpus(out, value.gpus))
   if (out.gpu && out.chassis) {
     if (typeof value.gpuRail === 'string' && slotName.test(value.gpuRail)) out.gpuRail = value.gpuRail
     if (Number.isFinite(value.gpuRailOffset) && Math.abs(value.gpuRailOffset) <= 2000)
@@ -143,12 +154,17 @@ export function sanitize(value) {
 export function encode(value) {
   return (
     '#build/list/' +
-    encodeURIComponent(JSON.stringify(packRotors(packCards(packStorage(packFans(sanitize(value)))))))
+    encodeURIComponent(
+      JSON.stringify(packRotors(packGpus(packCards(packStorage(packFans(sanitize(value))))))),
+    )
   )
 }
 export function decode(s) {
   try {
-    if (s?.length < 2400 || (s?.length <= 32768 && /%22(?:fans|disks|adapters|cards|rotors)%22/.test(s))) {
+    if (
+      s?.length < 2400 ||
+      (s?.length <= 32768 && /%22(?:fans|disks|adapters|cards|gpus|rotors)%22/.test(s))
+    ) {
       const v = JSON.parse(decodeURIComponent(s))
       if (v && typeof v === 'object' && !Array.isArray(v)) return sanitize(v)
     }
@@ -184,6 +200,8 @@ export function replace(value, k, id, index) {
     if (next.memoryBridge !== 'off') delete next.memoryBridge
     delete next.omitCard
     delete next.boardCards
+    delete next.gpuSlot
+    if (next.gpus) next.gpus = gpuList(value).map(({ id, key }) => ({ id, key }))
     if (!next.driveSlot?.includes('/')) delete next.driveSlot
     if (!next.disks && !next.secondSlot?.includes('/')) delete next.secondSlot
     delete next.fullM2
@@ -197,6 +215,14 @@ export function replace(value, k, id, index) {
     delete next.gpuRail
     delete next.gpuRailOffset
     delete next.flipGpuRail
+  }
+  if (k === 'gpu' && !id && value.gpus) {
+    const [first, ...extra] = gpuList(value)
+    if (first) {
+      next.gpu = first.id
+      next.gpuSlot = first.slot
+      next.gpus = extra
+    }
   }
   if (k === 'cooler' || k === 'chassis') {
     delete next.flipRail
@@ -450,7 +476,7 @@ function mountDisks(ctx) {
         'second',
       )
   }
-  if (b?.gpuShare?.length) {
+  if (b?.gpuShare?.length && fit.expansion.gpu?.socket?.primary !== false) {
     const on = b.gpuShare.filter((name) => used.has(name))
     if (on.length) {
       fit.pegWidth = 8
@@ -482,7 +508,7 @@ function mountDisks(ctx) {
       )
     }
   }
-  reconcileExpansion(fit, used, add)
+  reconcileExpansion(fit, used, add, unplaced)
 }
 // A multi-layout chassis in the picker is compatible if *any* of its
 // assemblies accepts this parts list. Rank by missing hardware first, then
@@ -623,11 +649,17 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
     add('check', ['psu'], '电源规格或尺寸待核对', '缺少完整的电源规格或尺寸，暂不装入。', rows.psu.url)
     unplaced.add('psu')
   }
-  fit.expansion = expansionLayout({ index, config, v, rows, add })
+  fit.expansion = expansionLayout({ index, config, v, rows, add, unplaced })
   mountDisks({ v, b, rows, index, fit, config, add, unplaced })
   for (const ex of fit.expansion.accessories) {
     ex.uses = fit.storage.units.filter((u) => ex.slots.includes(u.position))
-    if (ex.place && ex.primaryWidth && fit.pegWidth && ex.primaryWidth < fit.pegWidth) {
+    if (
+      fit.expansion.gpu?.socket?.primary !== false &&
+      ex.place &&
+      ex.primaryWidth &&
+      fit.pegWidth &&
+      ex.primaryWidth < fit.pegWidth
+    ) {
       fit.pegWidth = ex.primaryWidth
       if (v.gpu)
         add(
@@ -1037,7 +1069,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
         )
       if (fit.airMargin < 0) unplaced.add('cooler')
     }
-    if (g?.size) {
+    if (g?.size && !(fit.expansion.gpu?.bank === 'direct' && (h.mounts?.gpu?.riser || b?.pegMount))) {
       fit.gpuMargin = cut(h.maxGpu - g.size[0])
       for (const [i, dim, limit] of [
         [0, '长度', h.maxGpu],
@@ -1185,23 +1217,27 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
   if (fit.memoryBridge?.active) checkMemoryCase({ v, rows, fit, unplaced, add })
   finishFans(fit, unplaced)
   checkStockGpu({ v, fit, unplaced, add }, replacedFans)
-  if (g && b?.peg && fit.pegWidth && fit.case?.riser) {
+  const gpus = [g, ...(fit.expansion.gpus || []).map((card) => card.row?.info)].filter(Boolean)
+  const peg = fit.expansion.gpu?.socket
+  const slotNameLabel = peg?.id ?? b?.peg
+  const slotGen = peg?.gen ?? b?.gen
+  if (g && slotNameLabel && fit.pegWidth && fit.case?.riser && fit.expansion.gpu?.bank !== 'direct') {
     const riser = fit.case.riser
-    const gen = Math.min(...[b.gen, g.gen, riser.gen].filter(Number.isFinite))
+    const gen = Math.min(...[slotGen, g.gen, riser.gen].filter(Number.isFinite))
     if (!unplaced.has('gpu'))
       add(
         'note',
         ['gpu', 'board', 'chassis'],
-        b.peg + ' · 转接 Gen' + gen + ' ×' + fit.pegWidth,
+        slotNameLabel + ' · 转接 Gen' + gen + ' ×' + fit.pegWidth,
         '按主板、延长线和显卡的共同上限估算。实际速率还需检查固件设置及信号质量。',
         h.manual,
       )
-  } else if (g && b?.peg && fit.pegWidth && !unplaced.has('gpu'))
+  } else if (g && slotNameLabel && fit.pegWidth && !unplaced.has('gpu'))
     add(
       'note',
       ['gpu', 'board'],
-      b.peg + ' · Gen' + Math.min(g.gen || b.gen, b.gen) + ' ×' + fit.pegWidth,
-      '按单显卡预算，插在该长槽。' + (g.gen > b.gen ? '链路受主板代际限制。' : ''),
+      slotNameLabel + ' · Gen' + Math.min(g.gen || slotGen, slotGen) + ' ×' + fit.pegWidth,
+      '按当前插槽和显卡的共同上限估算。' + (g.gen > slotGen ? '链路受主板代际限制。' : ''),
       b.diskUrl,
     )
   if (p && b?.eps) {
@@ -1235,8 +1271,11 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
         b.powerUrl,
       )
   }
-  if (p && Number.isInteger(g?.gpu16) && g.gpu16 > 0) {
-    const demand = g.gpu16
+  const demand = gpus.reduce(
+    (sum, card) => sum + (Number.isInteger(card.gpu16) && card.gpu16 > 0 ? card.gpu16 : 0),
+    0,
+  )
+  if (p && demand) {
     const supplied = Number.isInteger(p.gpu16) ? p.gpu16 : null
     const ports = p.gpu16Ports
     const shared = ports === 2 && p.shared8 > 0
@@ -1297,8 +1336,9 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
       '厂商建议 ' + g.minimum + ' W 电源，当前 ' + p.watts + ' W。此项不代替整机预算。',
       rows.gpu.url,
     )
-  if (c?.power && (!g || g.tgp)) {
-    fit.base = c.power + (g?.tgp || 0)
+  if (c?.power && gpus.every((card) => card.tgp)) {
+    const gpuWatts = gpus.reduce((sum, card) => sum + card.tgp, 0)
+    fit.base = c.power + gpuWatts
     fit.budget = Math.ceil((fit.base + 90) * 1.2)
     if (p)
       add(
@@ -1309,7 +1349,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
           c.power +
           ' W ' +
           (c.powerType || 'TDP') +
-          (g ? '，GPU 参考功率 ' + g.tgp + ' W' : '') +
+          (g ? '，GPU 参考功率 ' + gpuWatts + ' W' : '') +
           '。另估 90 W 给其余器件，再留 20%。不代表实测峰值。',
         rows.psu.url,
       )

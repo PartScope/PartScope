@@ -7,6 +7,8 @@ import {readJSON} from './common.mjs'
 import {readHeader,inspectModel} from '../../engine/glb.mjs'
 import {safeId} from '../../engine/util.mjs'
 import {chassisFor} from './chassis.mjs'
+import {routingGate} from './routing-guide.mjs'
+import {boardSlotFindings} from './board-slots.mjs'
 import {checkBoardRegistration,caseProfileId} from '@partscope/contract'
 import {auditSurfaces,surfaceReport} from './surface-audit.mjs'
 import {checkTravel} from './clearance.mjs'
@@ -101,6 +103,7 @@ export async function inspect(file){
  for(const m of mats)for(const x of [m.pbrMetallicRoughness?.metallicFactor,m.pbrMetallicRoughness?.roughnessFactor])if(x!=null&&!(x>=0&&x<=1))errors.push('PBR 参数越界 '+m.name)
  if(p.stock?.some(s=>!s.license||['private','needs-review'].includes(s.license)))findings.push('有标准件需要核对发布权限')
  if(p.category==='board'&&!existsSync(resolve(dir,'board.json')))findings.push('缺 BoardUX 通道图')
+ if(p.category==='board') findings.push(...boardSlotFindings(dir,p,ids))
  const evidence=proofAt(dir,model,p,findings)
  const result={id:p.id,parts:ids.size,mm:meta.size,center:meta.center,triangles:meta.triangles,materials:mats.length,textures:meta.images,normals:meta.materials.filter(m=>m.normal).length,lights:lit.length,texturedLights,checks:checks.length,grades,explodable:exposed.size,views:evidence?.shots?.length||0,errors:[...new Set(errors)],findings:[...new Set(findings)],warnings:[...new Set(warnings)],ok:!errors.length&&!findings.length}
  if(p.clearances?.length&&Array.isArray(p.clearances)&&!errors.length){
@@ -129,6 +132,12 @@ export async function inspect(file){
  }
  if(p.category==='chassis'){
   const {body,issues}=chassisFor(dir,p)
+  const guide=routingGate(dir,p,{body})
+  if(guide){
+    result.routingGuide=guide
+    result.findings.push(...guide.issues.map(x=>'机箱走线指南 · '+x))
+    result.warnings.push(...guide.warnings.map(x=>'机箱走线指南 · '+x))
+  }
   // An absent file remains a preview-only model. A broken declared layout
   // must never be published as an apparently valid single-layout product.
   if(issues.length&&existsSync(resolve(dir,'chassis.json')))result.errors.push(...issues)

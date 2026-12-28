@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+const vec = (x = 0, y = 0, z = 0) => ({ getComponent: (i: number) => [x, y, z][i] })
+const load = (name: string) => import('@partscope/fit/' + name)
+const { fanFitDepth, radiatorFit, compatibleSeat } = await load('cooling')
+const { fanVariant } = await load('fan-bank')
+const { arcWallGap } = await import('../packages/fit/src/' + 'upper-hoses.js')
+
+test('parallel padded fans clear a 58 mm rail without discounting fasteners twice', () => {
+  const row = { thickness: 29, frameDepth: 27, padDepth: 2 }
+  const raw = { size: [399.5, 120, 30], stackDepth: 59, fans: [row, row, row] }
+  const fitted = radiatorFit(raw)
+  assert.equal(fitted.stackDepth, 57)
+  assert.equal(fitted.fans[0].frameDepth, 25)
+  assert.equal(fitted.fans[0].mountDepth, 27)
+  assert.equal(radiatorFit(fitted), fitted)
+  assert.equal(raw.stackDepth, 59)
+  assert.equal(raw.fans[0]?.frameDepth, 27)
+  assert.equal(radiatorFit({ ...raw, fans: [row, row, { thickness: 28 }] }).stackDepth, 58)
+  assert.equal(radiatorFit({ ...raw, fans: [row, row, { thickness: 29 }] }).stackDepth, 59)
+  assert.equal(
+    radiatorFit({ size: [394, 119, 27], stackDepth: 62.034, fanThickness: 30, fans: [{ padDepth: 0.42 }] })
+      .stackDepth,
+    61.614,
+  )
+})
+
+test('pad overhang is excluded for case and replacement fans, including guarded fans', () => {
+  const fan = { thickness: 27, nominal: 25, padIds: ['left', 'right'] }
+  const guarded = { thickness: 35.034, nominal: 30, guard: { depth: 5.034, ids: ['wires'] }, padDepth: 0.42 }
+  assert.ok(compatibleSeat({ maxThickness: 25 }, fan))
+  assert.equal(fanVariant(fan, false).thickness, 25)
+  assert.equal(fanVariant(fan, true).thickness, 25)
+  assert.equal(fanFitDepth(guarded), 34.614)
+  assert.equal(fanVariant(guarded, true).thickness, 29.58)
+  assert.equal(fanVariant(fanVariant(guarded, false), true).thickness, 29.58)
+  assert.equal(fanFitDepth({ ...guarded, padDepth: undefined }), 35.034)
+  for (const padDepth of [-1, 35, NaN]) assert.equal(fanFitDepth({ ...guarded, padDepth }), 35.034)
+  assert.ok(!compatibleSeat({ maxThickness: 34 }, guarded))
+})
+
+test('an arc can touch the glass between sample points even when both ends clear it', () => {
+  const arc = {
+    start: 0,
+    end: Math.PI * 0.75 * 40,
+    radius: 40,
+    at: vec(),
+    dir: vec(0, 0, 1),
+    side: vec(0, 1, 0),
+  }
+  const gap = (top: number) => arcWallGap(arc, 6, { min: [-100, -100, -100], max: [100, 100, top] })
+  assert.ok(gap(46.001) > 0 && gap(45.999) < 0)
+  assert.equal(gap(46), 0)
+})
+
+test('installed fan clearances are shared across consumers and do not mutate registered envelopes', async () => {
+  const { caseEquipment } = await import('../packages/fit/src/' + 'case-equipment.js')
+  const seat = { installedThickness: 40, installedPadDepth: 0.64 }
+  const source = { mounts: { fans: [seat] } }
+  const adjusted = caseEquipment(source)
+  assert.equal(adjusted.mounts.fans[0].installedThickness, 39.36)
+  assert.equal(caseEquipment(adjusted).mounts.fans[0].installedThickness, 39.36)
+  assert.equal(seat.installedThickness, 40)
+})

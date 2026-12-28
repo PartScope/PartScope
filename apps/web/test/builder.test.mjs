@@ -97,8 +97,16 @@ test('双盘分配避开已占插槽，USB4、显卡、共享上联随设置变�
 })
 test('机箱、风扇、散热和电源尺寸冲突会阻止对应实体装入',()=>{
  const r=run({...standard,singleFan:false})
- assert.equal(r.fit.raise,19.8)
- assert.equal(r.fit.airMargin,-2.8)
+ // An installed G2 uses 1 mm clip increments, the legacy reference has continuous lift.
+ if(r.v.cooler.frontFan){
+  assert.equal(r.v.cooler.frontFan.step,1)
+  assert.ok(Math.abs(r.v.cooler.frontFit.need-19.8)<1e-6)
+  assert.equal(r.fit.raise,20)
+  assert.equal(r.fit.airMargin,-3)
+ }else{
+  assert.equal(r.fit.raise,19.8)
+  assert.equal(r.fit.airMargin,-2.8)
+ }
  assert.ok(r.unplaced.has('cooler'))
  assert.equal(run(standard).fit.airMargin,17)
  assert.equal(run(standard).fit.budget,732)

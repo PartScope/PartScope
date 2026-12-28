@@ -1,3 +1,4 @@
+import { cardReturns } from './card-returns.js'
 // Compare the side projection of validated sweeps. Clip at the installed
 // board plane (including the sleeve), so a token dip into the tray cannot
 // make a long run across the component side count as hidden.
@@ -152,13 +153,12 @@ export function dressPanel(
     const { allowSlack, h } = old.spec
     if (
       allowSlack &&
-      h.owner === 'chassis' &&
-      h.usage === 'chassis' &&
       !h.hub &&
       !h.module &&
       !h.joint &&
       !h.bundle &&
-      (h.chassisCircuit || h.family === 'pwm')
+      ((h.family === 'gpu' && !h.deviceGuide && !old.spec.fitting?.elbow) ||
+        (h.owner === 'chassis' && h.usage === 'chassis' && (h.chassisCircuit || h.family === 'pwm')))
     ) {
       banks.push({ id, old, base: cost(old, tray.plane) })
     } else locked.push(old)
@@ -177,8 +177,12 @@ export function dressPanel(
       options.push({ c, score })
     }
     for (const c of candidates[id].choices) accept(c)
-    edgeRoutes(s, tray, (points) => accept(check(s, points)))
-    dropRoutes(s, tray, (points) => accept(check(s, points)))
+    const offer = (points) => accept(check(s, points))
+    if (s.h.family !== 'gpu') {
+      edgeRoutes(s, tray, offer)
+      dropRoutes(s, tray, offer)
+    }
+    cardReturns(s, scene, offer)
     options.sort((a, b) => a.score - b.score)
     bank.options = [...options.slice(0, 36), { c: old, score: base }].sort((a, b) => a.score - b.score)
     bank.gain = base - bank.options[0].score

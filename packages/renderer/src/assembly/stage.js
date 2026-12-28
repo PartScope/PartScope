@@ -610,6 +610,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       if (cardLoop) assets.gpu.fitLoop?.reset?.()
       toggleParts(assets.gpu, [
         ...removedStock('gpu'),
+        ...(result.v.gpu?.fitHidden || []),
         ...insertAt(result.v.gpu?.modules, result.fit.case?.gpuBracket).hidden,
         ...(cardLoop ? result.v.gpu.radiator.hoses.map((h) => h.mesh || h.id) : []),
       ])
@@ -687,6 +688,8 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       for (const place of placements) {
         const asset = assets[place.assetKey || k]
         if (!asset) continue
+        if (k === 'gpu' && asset !== assets.gpu && place.info?.fitHidden)
+          toggleParts(asset, place.info.fitHidden)
         if (place.owner && hide.has(place.owner)) continue
         if (place.roof)
           gpuHoses = asset.fitLoop?.(place, routingSpace(result, layout, assets, 'gpu'), config.hoseBend)

@@ -1,3 +1,4 @@
+import { installedStock } from './installed-ports.js'
 import { displayLeads } from './case-equipment.js'
 export { displayLeads }
 import { compactPlugDepth } from './compact-routes.js'
@@ -5,7 +6,7 @@ import { preferClearOutlet } from './routing-bank.js'
 import { bendLimits } from './flex.js'
 import { fastenerBounds } from './fasteners.js'
 import { chassisCircuits } from './chassis-leads.js'
-import { boardPowerOutlet, expansionLeads, sharedOutlet } from './card-leads.js'
+import { boardPowerOutlet, expansionLeads, sharedOutlet, twinOutlets } from './card-leads.js'
 import { gpuPlug, gpuPlugSize } from './gpu-plug.js'
 import { x16Size } from './pcie.js'
 import { gpuOutletLimit } from './riser.js'
@@ -363,6 +364,9 @@ function wire(family, id, source, dest, rule, angle) {
     kind: 'wire',
     family,
     cores: { eps: 8, gpu: 16, pcie: 6 }[family],
+    ...(['usb19', 'type-e', 'usb2', 'audio', 'argb', 'panel'].includes(family) && dest.plug
+      ? { termination: family }
+      : {}),
     ...(family === 'eps' && dest.registered && dest.pins === 8 ? { termination: 'eps8' } : {}),
     radius: rule.radius,
     length,
@@ -386,6 +390,7 @@ function wire(family, id, source, dest, rule, angle) {
         axis: t.axis.toArray(),
         depth: t.depth,
         size: t.plug,
+        ...(t.id ? { socketId: t.id } : {}),
         up: t.up?.toArray(),
         ...(t.pitch ? { pitch: t.pitch } : {}),
         ...(t.keyed ? { keyed: true } : {}),
@@ -527,8 +532,12 @@ export function powerLines(result, layout, assets, config) {
     gpu = !blocked?.has('gpu') && !blocked?.has('board') && plan.gpu?.[0],
     socket = info.gpu?.powerSocket,
     g = installedFeed(socket, gpu, info.chassis, c.gpuFeed),
-    power = info.psu,
+    power = installedStock(info.psu, assets.psu?.data),
     lead = power?.gpuLead
+  const socketTilt =
+    xyz(socket?.out) && g && g.grade !== 'inferred'
+      ? (Math.acos(Math.min(1, Math.abs(v(socket.out).normalize().y))) * 180) / Math.PI
+      : undefined
   const gpu8 = info.gpu?.gpu8 ?? (socket?.type === 'pcie8' && socket.pins === 8 ? 1 : 0)
   const eight = Number.isInteger(gpu8) && gpu8 > 0 && !fit.gpuCable?.demand
   const gpuName = eight ? 'GPU · PCIe 8 针' : 'GPU · 12+4'
@@ -608,7 +617,9 @@ export function powerLines(result, layout, assets, config) {
             ? { ...gpuPlug(src, { datum: 'housing', upSide: 'sense' }), plug: gpuPlugSize, keyed: true }
             : src
         lines.push({
+          socketTilt,
           datumGrade: g.grade,
+          ...(dest.keyed ? { termination: 'gpu16' } : {}),
           ...wire(
             'gpu',
             gpuName,
@@ -618,6 +629,62 @@ export function powerLines(result, layout, assets, config) {
             config.wireBend,
           ),
         })
+      }
+    }
+    // A single keyed 12+4 input, fed by two independently occupied
+    // modular ports. Never synthesize either socket on an unknown supply.
+    if (
+      g &&
+      !gpu8 &&
+      fit.gpuCable?.demand === 1 &&
+      power?.gpu16Ports === 2 &&
+      fit.gpuCable.shared &&
+      xyz(socket?.up) &&
+      socket?.type !== 'pcie8' &&
+      socket?.pins !== 8
+    ) {
+      const pair = twinOutlets(data, dc, outlet)
+      if (pair) {
+        const along = g.up.clone().cross(g.axis).normalize()
+        const sources = pair.ports.slice(-2).sort((a, b) => a.tail.clone().sub(b.tail).dot(along))
+        for (const [i, { id, source }] of sources.entries()) {
+          occupied.add(id)
+          const dest = { ...g, at: g.at.clone().addScaledVector(along, i ? 4.5 : -4.5), depth: 25 }
+          const branch = wire(
+            'gpu',
+            gpuName + ' · ' + (i + 1),
+            { ...source, pitch: 3 },
+            dest,
+            {
+              radius: 3.55,
+              fromStraight: 10,
+              toStraight: 13,
+              overallLength: pair.length,
+              source: pair.source,
+            },
+            config.wireBend,
+          )
+          lines.push({
+            ...branch,
+            sideCable: pair.sideCable,
+            cores: 8,
+            bundle: 'gpu-power',
+            termination: 'gpu-twin',
+            socketTilt,
+            psuPort: id,
+            datumGrade: g.grade,
+            commonPlug: {
+              id: 'gpu-power',
+              pins: 16,
+              keyed: true,
+              at: g.at.toArray(),
+              axis: g.axis.toArray(),
+              up: g.up.toArray(),
+              depth: dest.depth,
+              size: gpuPlugSize,
+            },
+          })
+        }
       }
     }
     if (layout.b?.valid && plan.board?.length && !blocked?.has('board')) {
@@ -719,6 +786,7 @@ export function powerLines(result, layout, assets, config) {
             { radius: i ? 4 : 5.2, fromStraight: 14, toStraight: 12, ...power.boardLead },
             config.wireBend,
           )
+          link.termination = 'atx24'
           link.bundle = 'board-power'
           // Mechanical grouping only. The 18/10 tails share a 12-by-2
           // connector. No logical net or PSU pin assignment is implied.

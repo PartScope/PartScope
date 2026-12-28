@@ -1,8 +1,9 @@
 // A side exit is a different, pre-terminated cable. Never bend a straight
 // lead at its crimp, rotate the key, or reinterpret a PSU-side pinout.
-// These two generic envelopes are estimates in mm, not bundled accessories.
+// These generic envelopes are estimates in mm, not bundled accessories.
 import { Box3, Matrix3, Vector3 } from 'three'
 import { OBB } from 'three/addons/math/OBB.js'
+import { sideExits, rimOptions } from './side-exits.js'
 import { localBasis } from './conductors.js'
 
 const profiles = {
@@ -16,19 +17,30 @@ const v = (a) => new Vector3(...a)
 export function fittedLine(h, report) {
   if (report?.outlet) {
     const { from, fromAxis, psuPort, at } = report.outlet
-    h = { ...h, from, fromAxis, psuPort, plugs: [{ ...h.plugs[0], at }, h.plugs[1]] }
+    h = { ...h, from, fromAxis, psuPort, plugs: [{ ...h.plugs[0], at }, ...h.plugs.slice(1)] }
   }
-  const e = report?.elbow
-  if (!e) return h
-  const [source, device] = h.plugs
-  return {
-    ...h,
-    to: e.at,
-    toAxis: e.axis,
-    plugs: [source, { ...device, elbow: e }],
-    budget: report.available,
-    length: report.lengthLimit,
+  const e = report?.elbow,
+    a = report?.sourceElbow
+  if (!e && !a) return h
+  const plugs = h.plugs.slice()
+  const next = { ...h, plugs, budget: report.available, length: report.lengthLimit }
+  if (a) {
+    if (a.rim) plugs.unshift({ ...a.rim, elbow: a })
+    else plugs[0] = { ...plugs[0], elbow: a }
+    next.from = a.at
+    next.fromAxis = a.axis
   }
+  if (e) {
+    if (h.commonPlug) next.commonPlug = { ...h.commonPlug, elbow: e }
+    else plugs[plugs.length - 1] = { ...plugs.at(-1), elbow: e }
+    if (e.reference) {
+      next.overall = e.reference.length
+      next.source = e.reference.source
+    }
+    next.to = e.at
+    next.toAxis = e.axis
+  }
+  return next
 }
 
 function hull(p, offset, w, h, start, end) {
@@ -47,15 +59,22 @@ function hull(p, offset, w, h, start, end) {
   )
   return {
     obb,
+    ...(span.some((a, i) => Math.abs(a - half.getComponent(i)) > 1e-6) &&
+    [x, y, z].some((a) => Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(a.z)) < 0.999999)
+      ? {
+          inverse: rotation.clone().transpose(),
+          local: { min: half.toArray().map((q) => -q), max: half.toArray() },
+        }
+      : {}),
     min: center.toArray().map((n, i) => n - span[i]),
     max: center.toArray().map((n, i) => n + span[i]),
   }
 }
 
-function fittingRoom(bodies, scene) {
+function fittingRoom(bodies, scene, seat) {
   let room = Infinity
   const box = new Box3()
-  for (const { obb, min, max } of bodies) {
+  for (const { obb, min, max, mating } of bodies) {
     if (scene.bounds) {
       for (let i = 0; i < 3; i++)
         room = Math.min(room, min[i] - scene.bounds.min[i], scene.bounds.max[i] - max[i])
@@ -66,6 +85,15 @@ function fittingRoom(bodies, scene) {
     const fitted = obb.clone()
     fitted.halfSize.addScalar(-0.01)
     for (const b of scene.obstacles) {
+      if (seat && b.outlet === seat.line) continue
+      if (mating && mating === b.host) continue
+      if (
+        seat?.id &&
+        b.label?.startsWith(seat.id + ' · ') &&
+        b.max[2] <= seat.at[2] + 1.01 &&
+        seat.axis[2] > 0.999
+      )
+        continue
       box.min.fromArray(b.min)
       box.max.fromArray(b.max)
       if (fitted.intersectsBox3(box)) return
@@ -74,7 +102,7 @@ function fittingRoom(bodies, scene) {
   return Math.max(0, room)
 }
 
-export function elbowOptions(line, scene) {
+function singleOptions(line, scene) {
   const p = line?.plugs?.[1]
   const profile = profiles[line?.termination]
   if (
@@ -100,13 +128,13 @@ export function elbowOptions(line, scene) {
   const { x, y, z } = localBasis(p)
   if (!x.lengthSq() || !y.lengthSq() || !z.lengthSq()) return []
   const options = []
-  const { reach } = profile
+  const compact = line.termination === 'pcie8' && line.plugs[0]?.pitch === 3
   const [w, h] = p.size,
     size = [9, 7.5]
   const key = v(p.at)
   // Two stock shapes per family. Insertion depth and rigid lateral travel
   // are both reserved before testing flexible length and strain relief.
-  for (const rise of [12, 20]) {
+  for (const [rise, reach] of [[12, profile.reach], [20, profile.reach], ...(compact ? [[22, 8.5]] : [])]) {
     const length = line.length + p.depth - rise - reach
     if (!(length > 0)) continue
     const main = hull(p, 0.6, w, h + 1.2, 0, rise + size[1] / 2)
@@ -116,6 +144,7 @@ export function elbowOptions(line, scene) {
       ['+y', y],
       ['-y', y.clone().negate()],
     ]) {
+      if (reach <= (side.endsWith('x') ? w : p.size[1]) / 2 + 1) continue
       const at = key.clone().addScaledVector(z, rise).addScaledVector(axis, reach).toArray()
       const elbow = { side, axis: axis.toArray(), at, up: z.toArray(), size, rise, reach }
       const bodies = [main, hull(elbow, 0, ...size, -reach, 0)]
@@ -123,9 +152,105 @@ export function elbowOptions(line, scene) {
       if (wall === undefined) continue
       const available = line.budget == null ? null : length
       const h = fittedLine(line, { elbow, available, lengthLimit: length })
-      options.push({ h, bodies, wall })
+      options.push({ h, bodies, wall, elbow })
     }
   }
+  return options
+}
+
+export function elbowOptions(line, scene) {
+  if (
+    line?.kind !== 'wire' ||
+    line.lengthMode !== 'maximum' ||
+    !line.termination ||
+    line.module ||
+    !line.plugs
+  )
+    return []
+  const options = [...singleOptions(line, scene)]
+  const src = [],
+    dst = []
+  for (const source of [false, true]) {
+    for (const { p, elbow, signal, gpu } of [
+      ...sideExits(line, source),
+      ...(source ? rimOptions(line) : []),
+    ]) {
+      const { reach, top, size } = elbow
+      const [w, h] = p.size
+      const cap = hull(
+        p,
+        gpu ? h / 2 - 5 : signal ? 0 : 0.6,
+        w,
+        h + (signal || gpu ? 0 : 1.2),
+        gpu ? 7.85 : 0,
+        top,
+      )
+      if (elbow.shared) cap.shared = line.bundle
+      const stem = hull(elbow, 0, ...size, -(elbow.stem ?? reach), 0)
+      const bodies = [cap, stem]
+      if (gpu) {
+        const nose = [
+          hull(p, 0, 18.85, 6.85, 0, 8.1),
+          hull(p, -4.045, 9.36, 1.91, 0, 8.1),
+          hull(p, 4.92, 3.85, 3.42, 0, 8.9),
+        ]
+        for (const body of nose) {
+          body.shared = cap.shared
+          body.mating = 'gpu'
+        }
+        bodies.push(...nose)
+      }
+      for (const body of bodies) body.source = source
+      const wall = fittingRoom(bodies, scene, { line, id: p.socketId || p.id, axis: p.axis, at: p.at })
+      if (wall == null) continue
+      const cost = (elbow.travel ?? elbow.rise) + reach - p.depth
+      ;(source ? src : dst).push({ bodies, wall, cost, elbow })
+    }
+  }
+  function add(a, b) {
+    const reference =
+      b &&
+      !a &&
+      line.termination === 'gpu-twin' &&
+      b.elbow.side.endsWith('y') &&
+      line.sideCable?.length > line.overall &&
+      line.sideCable.length <= 10000
+        ? line.sideCable
+        : undefined
+    const length =
+      line.length - (a?.cost || 0) - (b?.cost || 0) + (reference ? reference.length - line.overall : 0)
+    if (!(length > 0)) return
+    const data = {
+      sourceElbow: a?.elbow,
+      elbow: b && reference ? { ...b.elbow, reference } : b?.elbow,
+      available: line.budget == null ? null : length,
+      lengthLimit: length,
+    }
+    const h = fittedLine(line, data)
+    options.push({
+      h,
+      sourceElbow: data.sourceElbow,
+      elbow: data.elbow,
+      bodies: [...(a?.bodies || []), ...(b?.bodies || [])],
+      wall: Math.min(a?.wall ?? Infinity, b?.wall ?? Infinity),
+    })
+  }
+  for (const b of dst) add(null, b)
+  const standard = options.filter((o) => o.elbow && !o.elbow.top)
+  for (const a of src)
+    for (const original of standard) {
+      const b = {
+        bodies: original.bodies,
+        wall: original.wall,
+        elbow: original.elbow,
+        cost: line.length - original.h.length,
+      }
+      if (!a.bodies.some((t) => b.bodies.some((o) => t.obb.intersectsOBB(o.obb)))) add(a, b)
+    }
+  for (const a of src) add(a, null)
+  for (const a of src)
+    for (const b of dst)
+      if (!a.bodies.some((t) => b.bodies.some((o) => t.obb.intersectsOBB(o.obb)))) add(a, b)
   return options
 }
 

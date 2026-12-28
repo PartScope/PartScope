@@ -479,7 +479,7 @@ function Checks({result,choose,report,config,setCheck}){
  return <section className="fitChecks">
   <p>{$t(counts.bad?'有 '+counts.bad+' 处硬冲突，点击对应项替换。':result.fit.intersections?.length?'有需要复核的模型交线，见下方标记。':'已选件之间未发现已知硬冲突。')}{$t("检查依据为厂商资料及尺寸估算，不代替实机装配、散热测试和 BIOS 验证。")}</p>
   {routesFor(report,config).filter(r=>!r.ok).map(r=><article key={r.name} className="fitIssue lvl-warn"><div><Stamp level="warn"/><strong>{$t(r.name)} {$t(r.unassessed?'待核实':'未接通')}</strong></div><p>{$t(r.reason)}</p><div><button onClick={()=>setCheck('routing')}>{$t("检查管线")}<ChevronRight/></button></div></article>)}
-  {routesFor(report,config).filter(r=>r.ok&&r.elbow).map(r=><article key={r.name} className="fitIssue lvl-warn"><div><Stamp level="warn"/><strong>{$t(r.name)} · {$t('需配弯头')}</strong></div><p>{$t(r.straightIssue)}</p><div><button onClick={()=>setCheck('routing')}>{$t('检查管线')}<ChevronRight/></button></div></article>)}
+  {routesFor(report,config).filter(r=>r.ok&&(r.elbow||r.sourceElbow)).map(r=><article key={r.name} className="fitIssue lvl-warn"><div><Stamp level="warn"/><strong>{$t(r.name)} · {$t(r.sourceElbow?.rim&&!r.elbow?'风扇侧出线':'需配弯头')}</strong></div><p>{$t(r.straightIssue)}</p><div><button onClick={()=>setCheck('routing')}>{$t('检查管线')}<ChevronRight/></button></div></article>)}
   <Clearances {...{result,choose}}/>
   {missing.length>0&&<div className="fitMissing">{$t("待选")} {missing.map(k=><button key={k} onClick={()=>choose(k)}>{$t(title[k])}<ChevronRight/></button>)}</div>}
   {issues.map(({level,keys,label,text,url,jump},i)=><article key={i} className={'fitIssue lvl-'+level}>

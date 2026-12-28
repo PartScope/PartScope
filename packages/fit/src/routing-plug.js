@@ -75,10 +75,17 @@ export function supplyBlocked(line, scene) {
   return p && contact({ ...p, keyed: true }, 'psu', 8, scene)
 }
 
-export function gpuPlugIssue(line, scene) {
+export function gpuPlugIssue(line, scene, skipSupply = false) {
+  if (line?.termination === 'gpu-twin') {
+    const gpu = contact(line.commonPlug, 'gpu', 16, scene)
+    if (gpu) return '显卡供电插头包络遇到' + gpu
+    const psu = !skipSupply && supplyBlocked(line, scene)
+    if (psu) return '电源插头包络遇到' + psu
+    return
+  }
   if (line?.family !== 'gpu' || ![8, 16].includes(line.cores) || line.plugs?.length !== 2) return
   const gpu = contact(line.plugs[1], 'gpu', line.cores, scene)
   if (gpu) return '显卡供电插头包络遇到' + gpu
-  const psu = contact(line.plugs[0], 'psu', line.cores, scene)
+  const psu = !skipSupply && contact(line.plugs[0], 'psu', line.cores, scene)
   if (psu) return '电源插头包络遇到' + psu
 }

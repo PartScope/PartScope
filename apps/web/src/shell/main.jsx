@@ -318,7 +318,8 @@ export default function App({revision,catalogPending}){
     </div>
     <div className="track" ref={track} onKeyDown={browseButtons}>
      {list.map(x=><button aria-pressed={p===x} title={$t(x.name)} key={x.id} className={'product '+(p===x?'chosen':'')} onClick={()=>select(x,filtered)}>
-      <img src={asset(x)} loading="lazy" decoding="async" alt=""/><span><small>{$t(x.brand)}{$t(x.variant&&' · '+x.variant)}</small><b>{$t(x.name)}</b></span>
+      {/* Cache the entire active shelf while online, including its horizontal overflow. */}
+      <img src={asset(x)} loading="eager" decoding="async" alt=""/><span><small>{$t(x.brand)}{$t(x.variant&&' · '+x.variant)}</small><b>{$t(x.name)}</b></span>
      </button>)}
     </div>
    </section>

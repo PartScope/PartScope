@@ -134,18 +134,26 @@ try {
     // A fresh install may take control while thumbnails are still loading.
     // Require the first visible shelf to survive a reload without the network.
     const prefix = new URL('./objects/', registry).href
-    await page.waitForFunction(
-      async ({ prefix, registryCache }) => {
-        const covers = Array.from(document.images).filter(
-          (image) => image.src.startsWith(prefix) && image.offsetWidth,
-        )
-        const stored = new Set((await (await caches.open(registryCache)).keys()).map((key) => key.url))
-        return covers.length > 0 && covers.every((image) => image.naturalWidth && stored.has(image.src))
-      },
-      { prefix, registryCache },
-      { timeout: 15000, polling: 250 },
-    )
-    console.log('First visible covers are cached')
+    // The horizontal shelf extends past the viewport. Await the actual
+    // Cache API result on every poll, including newly added products.
+    const deadline = Date.now() + 30000
+    let shelf
+    for (;;) {
+      shelf = await page.evaluate(
+        async ({ prefix, registryCache }) => {
+          const stored = new Set((await (await caches.open(registryCache)).keys()).map((key) => key.url))
+          return Array.from(document.images)
+            .filter((image) => image.src.startsWith(prefix) && image.offsetWidth)
+            .map((image) => ({ src: image.src, ready: image.naturalWidth > 0 && stored.has(image.src) }))
+        },
+        { prefix, registryCache },
+      )
+      if (shelf.length && shelf.every((row) => row.ready)) break
+      if (Date.now() > deadline)
+        assert.fail('Incomplete shelf cache ' + JSON.stringify(shelf.filter((row) => !row.ready)))
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    console.log('First visible covers are cached', shelf.length)
     offline = true
     await context.setOffline(true)
     await page.reload({ waitUntil: 'domcontentloaded' })
@@ -162,7 +170,10 @@ try {
       return Promise.all(
         images.map(async (image) => {
           try {
-            await image.decode()
+            await Promise.race([
+              image.decode(),
+              new Promise((_, reject) => setTimeout(() => reject(Error('Cover decode timed out')), 30000)),
+            ])
           } catch {
             return { url: image.src, width: 0 }
           }
@@ -174,7 +185,7 @@ try {
       'Offline visible thumbnails',
       offlineCovers.map((i) => i.width),
     )
-    assert.ok(offlineCovers.length > 0)
+    assert.deepEqual(offlineCovers.map((image) => image.url).sort(), shelf.map((image) => image.src).sort())
     for (const { url, width } of offlineCovers) assert.ok(width > 0, 'Could not decode ' + url)
     await page.screenshot({ path: join(dir, 'offline.png') })
     if (full) {

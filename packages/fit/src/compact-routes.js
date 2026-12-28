@@ -126,7 +126,29 @@ export function perimeterRoutes(s, bounds, submit) {
       const limit = d > 0 ? bounds.max[i] - h.radius : bounds.min[i] + h.radius
       room = Math.min(room, (limit - av.getComponent(i)) / d)
     }
-    for (const pad of [0.35, 0.12, 0.04, 0.012]) {
+    // An outward-facing outlet may be on the far side of a wall or tray.
+    // Follow its rim, cross the rear plane and then return to the header.
+    // Both ends keep their prescribed leads and the usual fillet checks.
+    if (across < -r) {
+      const steps = Math.max(12, Math.min(48, Math.ceil((5 * r) / h.radius)))
+      for (let i = 0; i < 3 * steps; i++) {
+        const pad = (i + 0.5) / steps
+        const depth = room - pad * r
+        const leg = depth - delta.dot(out)
+        if (depth < 2 * r || leg < 2 * r) continue
+        for (const span of [1.02, 1.4, 2]) {
+          const first = av.clone().addScaledVector(ta, span * r)
+          const rim = first.clone().addScaledVector(out, depth)
+          const crossing = rim.clone().addScaledVector(ta, across - span * r)
+          for (const extra of [1.02, 1.5, 2.4]) {
+            const back = bv.clone().addScaledVector(tb, extra * r)
+            const edge = back.clone().addScaledVector(out, leg)
+            submit([av, first, rim, crossing, edge, back, bv])
+          }
+        }
+      }
+    }
+    for (const pad of [0.012, 0.04, 0.12, 0.25, 0.35, 0.5, 0.625, 0.75, 1, 1.25, 1.5]) {
       const depth = room - pad * r
       if (depth < r) continue
       const leg = depth - delta.dot(out)

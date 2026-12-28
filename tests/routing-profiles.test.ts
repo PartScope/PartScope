@@ -498,3 +498,42 @@ test('paired fixed-length hoses turn past their ferrules in a shallow bay, but s
   ])
     for (const q of solveFlexible(lines, w)) assert.equal(q.report.ok, false)
 })
+
+test('an outward-facing fan lead follows an open rim in either direction and respects a sealed top', () => {
+  for (const dx of [-1, 1]) {
+    const line = {
+      id: 'bank',
+      kind: 'wire',
+      family: 'pwm',
+      termination: 'pwm',
+      cores: 4,
+      radius: 1.9,
+      lengthMode: 'maximum',
+      length: 820,
+      minBendRadius: 11.4,
+      from: [dx * 155, -100, -66],
+      fromAxis: [dx, 0, 0],
+      fromStraight: 4,
+      to: [-dx * 14, 210, 24],
+      toAxis: [0, 0, 1],
+      toStraight: 5,
+    }
+    const bounds = { min: [-178, -260, -100], max: [178, 260, 100] }
+    const obstacles = [
+      { min: [-154, -155, -100], max: [154, 222, -30] },
+      { min: [-178, -260, -2], max: [178, 225, 0] },
+      { min: [-178, 245, -100], max: [178, 260, 100] },
+    ]
+    const [{ path, report }] = solveFlexible([line], { bounds, obstacles })
+    assert.ok(report.ok, report.reason)
+    close(path.getPoint(0).toArray(), line.from)
+    close(path.getPoint(1).toArray(), line.to)
+    assert.ok(report.tightestRadius >= line.minBendRadius && path.getLength() <= line.length)
+    const samples = Array.from({ length: 2049 }, (_, i) => path.getPoint(i / 2048)).filter(
+      (p) => Math.abs(p.z + 1) < 1,
+    )
+    assert.ok(samples.length && samples.every((p) => p.y >= 225 + line.radius && p.y <= 245 - line.radius))
+    obstacles.push({ min: [-178, 225, -2], max: [178, 245, 0] })
+    assert.equal(solveFlexible([line], { bounds, obstacles })[0].report.ok, false)
+  }
+})

@@ -101,7 +101,7 @@ export function ProductInfo({caseLayout,chooseProfile,shellLayout,visibility,fin
        <h2>{[<Cpu/>,<Network/>,<PanelTop/>][i]}{shellLayout?.bare&&i===0?$t('原装规格')+' · ':''}{$t(title)}</h2>
        {rows.map(([field,value,part])=>{
         const inside=<><span>{$t(field)}</span><strong>{$t(value)}</strong></>
-        return typeof part==='number'?<button key={field+value} title={$t('定位'+p.parts[part][0])} className={'row '+(selected===part?'on':'')} onClick={()=>{setSelected(selected===part?-1:part);if(innerWidth<881)document.querySelector('.workspace').scrollTo(0,0)}}>{$t(inside)}</button>:<div className="row" key={field+value}>{$t(inside)}</div>
+        return Number.isInteger(part)&&p.parts?.[part]?.[0]?<button key={field+value} title={$t('定位'+p.parts[part][0])} className={'row '+(selected===part?'on':'')} onClick={()=>{setSelected(selected===part?-1:part);if(innerWidth<881)document.querySelector('.workspace').scrollTo(0,0)}}>{$t(inside)}</button>:<div className="row" key={field+value}>{$t(inside)}</div>
        })}
      </section>)}
      <div className="note"><Info/><p>{$t(p.note)}</p></div>

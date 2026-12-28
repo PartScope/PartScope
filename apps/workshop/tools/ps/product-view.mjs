@@ -154,6 +154,16 @@ function powerFor(dir,p){
  need(power.nodes.every(q=>!q.hide||q.hide.every(id=>keys.has(id))),'功率节点遮挡件缺少实体')
  return power
 }
+// A stale findIndex() must not produce a clickable link to parts[-1].
+// Check against final display order, including board profile overrides.
+export function validateSpecTargets(specs,parts){
+ for(const [group,rows] of specs)for(const [label,,target] of rows){
+  if(target==null)continue
+  need(Number.isInteger(target)&&target>=0&&target<parts.length&&!!parts[target]?.[0],
+   '规格定位缺少分件 · '+group+' / '+label+' · '+target)
+ }
+}
+
 export async function projectProduct({dir,p,model,modelUrl,cover,save,trial=false,version}){
  const type=order.indexOf(p.category)
  need(type>=0&&p.id===model.id,'模型与品类不一致')
@@ -193,6 +203,7 @@ export async function projectProduct({dir,p,model,modelUrl,cover,save,trial=fals
   const n=areas.findIndex(q=>q.id===id)
   return n<0?[]:[[areas[n].label,areas[n].grade==='inferred'?'结构推定':'查看分件',n]]
  })]]
+ if(!trial)validateSpecTargets(specs,parts)
  const item={id:safeId(p.id),type,sku:p.sku,name,brand:catalog.brand||p.brand||file.identity?.manufacturer||'',cn:catalog.cn||names[type],url,
   ...(Array.isArray(catalog.coBrands??p.coBrands)?{coBrands:catalog.coBrands??p.coBrands}:{}),
   ...Object.fromEntries(facets.filter(k=>catalog[k]).map(k=>[k,String(catalog[k])])),

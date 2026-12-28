@@ -87,3 +87,52 @@ export function adjustChassis(source, config, occupied, add) {
   }
   return result
 }
+
+// A slide is registered in the active tray frame. The reference PCB edge
+// includes the designer's stock gap. Only excess board width consumes travel.
+export function boardSlideMoves(h, board) {
+  const width = Math.max(board?.w || 0, board?.mount?.width || 0)
+  if (!Number.isFinite(width) || width <= 0 || !Array.isArray(h?.boardSlides)) return []
+  const moves = []
+  for (const slide of h.boardSlides.slice(0, 16)) {
+    const { axis, owners, travel, baseWidth } = slide ?? {}
+    if (
+      !Array.isArray(axis) ||
+      axis.length !== 3 ||
+      !axis.every(Number.isFinite) ||
+      Math.abs(Math.hypot(...axis) - 1) > 1e-4 ||
+      !Array.isArray(owners) ||
+      !owners.length ||
+      ![travel, baseWidth].every((n) => Number.isFinite(n) && n > 0 && n <= 5000)
+    )
+      continue
+    const requested = Math.max(0, width - baseWidth)
+    const offset = Math.min(requested, travel)
+    moves.push({
+      id: slide.id,
+      label: slide.label,
+      source: slide.source,
+      width,
+      travel,
+      offset,
+      limited: requested > travel + 1e-4,
+      ids: owners,
+      translation: axis.map((n) => n * offset),
+    })
+  }
+  return moves
+}
+
+// Early envelope checks run before the scene graph exists. Keep their input
+// immutable, since rendering and cable routing apply caseMatrices separately.
+export function slideKeepouts(keepouts, moves) {
+  if (!moves?.length) return keepouts
+  const shifts = new Map()
+  for (const move of moves) for (const id of move.ids) shifts.set(id, move.translation)
+  return keepouts.map((s) => {
+    const shift = shifts.get(s.owner)
+    if (!shift) return s
+    const translate = (a) => a.map((x, i) => x + shift[i])
+    return { ...s, min: translate(s.min), max: translate(s.max) }
+  })
+}

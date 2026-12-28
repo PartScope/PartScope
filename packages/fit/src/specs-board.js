@@ -1,3 +1,5 @@
+import { boardTip, riserHostAt } from './riser.js'
+import { boardSlideMoves, slideKeepouts } from './case-adjustments.js'
 import { defineSpec } from './spec-enum.js'
 import { bearingDepth, registerStandoffs } from './board-posts.js'
 import { CardLayout, PegMount } from './specs-storage.js'
@@ -109,7 +111,12 @@ export function boardFit(h, b) {
     return no
   const peg = y + center(mount.peg, 1)
   if (CardLayout.is(h.layout, CardLayout.RISER)) {
-    if (!(Math.abs(peg - gpu?.riser?.host?.at?.[1]) <= 0.5)) return no
+    const host = gpu?.riser?.host
+    if (host?.follow) {
+      const tip = boardTip(b, origin),
+        at = riserHostAt(host, tip)
+      if (!at || !(Math.hypot(...at.map((n, i) => n - tip[i])) <= 0.5)) return no
+    } else if (!(Math.abs(peg - host?.at?.[1]) <= 0.5)) return no
   } else {
     const pitch = gpu?.receiver?.pitch
     if (!(pitch > 0 && gpu.slots > 0)) return no
@@ -124,7 +131,7 @@ export function boardFit(h, b) {
     seat.trayZ
   if (!(trayGap > 0)) return no
   if (
-    h.keepouts.some(
+    slideKeepouts(h.keepouts, boardSlideMoves(h, b)).some(
       (k) =>
         validBox(k) &&
         k.min[0] < x + w &&

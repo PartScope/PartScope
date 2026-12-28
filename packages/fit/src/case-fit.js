@@ -1,3 +1,4 @@
+import { boardSlideMoves } from './case-adjustments.js'
 import { boardFit, boardOrigin } from './specs-board.js'
 import { CpuSocket } from './specs-platform.js'
 import { DriveForm, CardLayout, PegMount } from './specs-storage.js'
@@ -754,6 +755,26 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
   const c = (fit.case = { origin, fans: [], metrics: [], accessories: fit.expansion?.accessories })
   if (h.activeProfile) c.activeProfile = h.activeProfile
   if (h.caseParts) c.accessoryMoves = h.caseParts.moves
+  if (mounted && h.boardSlides?.length) {
+    c.boardSlides = boardSlideMoves(h, b)
+    for (const slide of c.boardSlides) {
+      if (slide.offset > 0)
+        add(
+          slide.limited ? 'check' : 'note',
+          ['chassis', 'board'],
+          slide.limited ? '滑轨已到限位' : '按主板宽度调整',
+          slide.label +
+            ' · ' +
+            mm(slide.width) +
+            ' mm · ' +
+            mm(slide.offset) +
+            ' / ' +
+            mm(slide.travel) +
+            ' mm',
+          slide.source,
+        )
+    }
+  }
   const removed = (m.fans || []).filter(
     (s) => s.installed?.length && Array.isArray(config.removedFans) && config.removedFans.includes(s.id),
   )

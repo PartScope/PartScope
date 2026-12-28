@@ -104,11 +104,16 @@ function AdjustableHub({hub,edit}){
 }
 function CaseAccessories({result,edit}){
  const h=result.v.chassis,hub=h?.fanHub,panels=h?.removable||[]
- if(!hub?.adjustment&&!panels.length)return null
+ const slides=result.fit.case?.boardSlides||[]
+ if(!hub?.adjustment&&!panels.length&&!slides.length)return null
  const items=h.caseParts?.removed||[],selected=items.map(p=>p.id)
  const used=new Set((result.fit.storage?.units||[]).map(u=>u.position||u.choice?.slot))
  for(const r of result.fit.storage?.adapters||[])for(const s of r.stack||[])used.add(s.id)
- return <details className="caseFittings"><summary><b>{$t("机箱附件")}</b><span>{$t(selected.length?'已取下 '+selected.length+' 个盘托':hub?.adjustment?'集线器与盘托':'拆装盘托')}</span></summary>
+ return <details className="caseFittings"><summary><b>{$t("机箱附件")}</b><span>{$t(selected.length?'已取下 '+selected.length+' 个盘托':slides.length?'按主板宽度调整':hub?.adjustment?'集线器与盘托':'拆装盘托')}</span></summary>
+   {slides.map(s=><div className="trayControls" key={s.id}>
+      <div><span>{$t(s.label)}</span><b>{+s.offset.toFixed(2)} / {s.travel} mm</b></div>
+      <small>{$t("主板宽度")} {+s.width.toFixed(2)} mm · {$t(s.limited?"滑轨已到限位":"自动移位 / 总行程")} <Ref url={s.source}>{$t("拆装说明")}</Ref></small>
+   </div>)}
    {hub?.adjustment&&<AdjustableHub key={hub.id+'/'+hub.offset.join('/')} hub={hub} edit={edit}/>}
    {panels.length>0&&<div className="trayControls">
       {panels.map(p=>{

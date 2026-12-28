@@ -80,26 +80,50 @@ function housingTargets(type, data, layout) {
 export function frontLines(result, layout, assets, config, ports, used, wire) {
   const h = result.v.chassis
   if (!Array.isArray(h?.frontIO) || result.unplaced?.has('chassis')) return []
+  return signalLines(result, layout, assets, config, ports, used, wire, 'chassis', h.frontIO)
+}
+
+// The tower light has its own 5 V signal lead. Its captive run is
+// part of the heatsink; only the free end starts at the exit datum.
+export function coolerLightLines(result, layout, assets, config, ports, used, wire) {
+  const lead = result.v.cooler?.lightLead,
+    frame = layout.plan?.cooler?.[0]
+  if (!lead || !frame?.center?.isVector3 || !frame?.rot?.isQuaternion || result.unplaced?.has('cooler'))
+    return []
+  const world = (p) => new Vector3(...p).applyQuaternion(frame.rot).add(frame.center).toArray()
+  const valid =
+    lead.volts === 5 && lead.pins === 3 && (lead.type == null || SignalPlug.is(lead.type, SignalPlug.ARGB))
+  const light = {
+    ...lead,
+    type: SignalPlug.ARGB,
+    at: valid && xyz(lead.origin) ? world(lead.origin) : null,
+    axis: xyz(lead.axis) ? new Vector3(...lead.axis).applyQuaternion(frame.rot).toArray() : null,
+    fixed: Array.isArray(lead.fixed) && lead.fixed.every(xyz) ? lead.fixed.map(world) : undefined,
+  }
+  return signalLines(result, layout, assets, config, ports, used, wire, 'cooler', [light])
+}
+
+function signalLines(result, layout, assets, config, ports, used, wire, owner, leads) {
+  const h = result.v[owner]
   const rows = []
-  for (const lead of h.frontIO.slice(0, 16)) {
+  for (const lead of leads.slice(0, 16)) {
     const type = SignalPlug.of(lead?.type)
     if (!Object.hasOwn(types, type)) continue
     const [, label, w, t, depth, defaultRadius, pins] = types[type]
     const power = type === SignalPlug.PANEL && lead.pins === 2
     const name = power ? 'PWR SW' : label
     const base = {
-      owner: 'chassis',
+      owner,
       kind: 'wire',
       family: type,
       id: name,
-      usage: 'chassis',
-      chassisCircuit: name,
+      ...(owner === 'chassis' ? { usage: 'chassis', chassisCircuit: name } : { usage: 'cpu' }),
       partSource: lead.source || h.manual,
       datumGrade: 'inferred',
     }
     const fail = (reason) => rows.push({ ...base, unassessed: true, unavailable: reason })
     if (!xyz(lead.at) || !xyz(lead.axis) || !new Vector3(...lead.axis).lengthSq()) {
-      fail('机箱出线口待核')
+      fail(owner === 'chassis' ? '机箱出线口待核' : '散热器灯线接口待核')
       continue
     }
     const src = { at: new Vector3(...lead.at), axis: new Vector3(...lead.axis).normalize(), depth: 0 }

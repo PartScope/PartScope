@@ -1,3 +1,4 @@
+import { towerLayout } from './air-layout.js'
 import { boardFit } from './specs-board.js'
 import { CpuSocket, MemoryForm, MemoryType, acceptsMemory } from './specs-platform.js'
 import { PsuForm } from './specs-power.js'
@@ -139,7 +140,9 @@ export function sanitize(value) {
   }
   if (out.cooler && [0, 1, 2, 3].includes(value.pumpTurn)) out.pumpTurn = value.pumpTurn
   if (out.cooler && [0, 2].includes(value.coolerTurn)) out.coolerTurn = value.coolerTurn
-  if (value.singleFan === true && out.cooler === 'd15') out.singleFan = true
+  if (value.singleFan === true && out.cooler) out.singleFan = true
+  if (out.cooler && typeof value.coolerPosition === 'string' && slotName.test(value.coolerPosition))
+    out.coolerPosition = value.coolerPosition
   const rotors = rotorList(value.rotors, out)
   if (rotors.length) out.rotors = rotors
   if (value.fullM2 === true) out.fullM2 = true
@@ -250,6 +253,7 @@ export function replace(value, k, id, index) {
     delete next.pumpTurn
     delete next.insert
     delete next.singleFan
+    delete next.coolerPosition
     if (next.fanSlot === 'cooler') delete next.fanSlot
     if (next.fans)
       return sanitize(
@@ -536,7 +540,7 @@ export function caseCandidate(index, config, id, profileId) {
 export function evaluate(index, config, memorySeats) {
   return evaluateLayout(index, config, memorySeats)
 }
-function evaluateLayout(index, config, memorySeats, rejectedSteps) {
+function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight) {
   if (config?.disks || config?.adapters) config = withStorage(config, driveList(config), rackList(config))
   if (config?.fans) config = withFans(config, config.fans)
   const rows = {},
@@ -640,6 +644,12 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
     v.cooler = { ...v.cooler, turns: n }
     fit.coolerTurn = n
   }
+  if (v.cooler?.frontFan) {
+    const framed =
+      v.memory?.bridge && (config.count || v.memory.kit || 2) === 2 && config.memoryBridge !== 'off'
+    const height = bridgeHeight ?? (framed ? v.memory.bridge.top : v.memory?.height)
+    v.cooler = towerLayout(v.cooler, socket, height, config)
+  }
   if (config.rotors) arrangeRotors(index, config, v, rows, fit, add)
   const stepped = registerStackSteps(v, config, rejectedSteps)
   if (config.fans) {
@@ -685,7 +695,13 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
     const second = expansionChoice(alt, config, fit, rows)
     // Never override an explicit pose. A bounding-box recommendation does
     // not inherit clearance figures from another CPU or another fan.
-    if (config.coolerTurn == null && v.cpu && fit.extension.coolerHits.length && second?.coolerClear) {
+    if (
+      !t.frontFit &&
+      config.coolerTurn == null &&
+      v.cpu &&
+      fit.extension.coolerHits.length &&
+      second?.coolerClear
+    ) {
       second.otherHits = fit.extension.coolerHits
       fit.extension = second
       fit.coolerTurn = alt.cooler.turns
@@ -872,15 +888,26 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
     }
     const ramHeight = fit.memoryBridge?.height ?? r?.height
     const framed = fit.memoryBridge?.active || fit.memoryBridge?.pending
-    fit.raise = r && t.dual && !config.singleFan ? Math.max(0, cut(ramHeight - 32)) : 0
-    fit.air = cut(t.size[2] + fit.raise)
-    if (t.dual && ramHeight > 59) {
+    const front = t.frontFit
+    if (front && bridgeHeight == null && fit.memoryBridge && ramHeight !== front.ramHeight)
+      return evaluateLayout(index, config, memorySeats, rejectedSteps, ramHeight)
+    const single = front?.single ?? config.singleFan
+    const limit = front ? t.frontFan.ramLimit : 59
+    const baseClearance = front ? t.frontFan.ramBase : 32
+    const source = t.frontFan?.source || t.rule || rows.cooler.url
+    fit.raise = front?.raise ?? (r && t.dual && !single ? Math.max(0, cut(ramHeight - baseClearance)) : 0)
+    fit.air = cut(t.size[2] + (front ? 0 : fit.raise))
+    if (t.dual && (ramHeight > limit || front?.need > fit.raise)) {
       add(
         'bad',
         ['cooler', 'memory'],
         '鳍片下净空不足',
-        'NH-D15 G2 的鳍片下预留 59 mm。' + (framed ? '可拆下内存散热架后重新核对。' : ''),
-        t.rule,
+        rows.cooler.name +
+          ' 的鳍片下预留 ' +
+          limit +
+          ' mm。' +
+          (framed ? '可拆下内存散热架后重新核对。' : ''),
+        source,
       )
       unplaced.add('cooler')
     }
@@ -888,15 +915,19 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
       add(
         fit.raise ? 'warn' : 'note',
         ['cooler', 'memory'],
-        fit.raise ? '前风扇上移 ' + fit.raise + ' mm' : config.singleFan ? '单风扇模式' : '前风扇原位',
+        fit.raise ? '前风扇上移 ' + fit.raise + ' mm' : single ? '单风扇模式' : '前风扇原位',
         (framed ? '内存含架高 ' : '内存高 ') +
           ramHeight +
           ' mm，' +
-          (config.singleFan ? '移除前风扇后净空为 59 mm。' : '双风扇默认净空 32 mm。') +
+          (single
+            ? '移除前风扇后净空为 ' + limit + ' mm。'
+            : t.turns === 2
+              ? '反装 180°。'
+              : '双风扇默认净空 ' + baseClearance + ' mm。') +
           '散热器总高 ' +
           fit.air +
           ' mm。',
-        t.rule,
+        source,
       )
     if (Number.isFinite(t.ramClearance) && Number.isFinite(r?.height)) {
       const revised = swappedRamMargin(v, rows, fit)

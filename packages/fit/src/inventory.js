@@ -486,6 +486,7 @@ const ranges = [
     'NH-D15 G2',
     'https://www.noctua.at/en/products/nh-d15-g2/specifications',
     {
+      modelId: 'noctua-nh-d15-g2',
       size: [152, 150, 168],
       sockets: ['AM5', 'LGA1851'],
       dual: true,
@@ -650,6 +651,11 @@ export function inventory(products) {
   const sku = (s) => String(s).replace(/[™®]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
   for (const [role, id, brand, name, url, info] of ranges) {
     if (lookup.has(id)) continue
+    const replacement = info.modelId && lookup.get(info.modelId)
+    if (replacement?.product && replacement.role === role) {
+      lookup.set(id, replacement)
+      continue
+    }
     // An envelope is interchangeable only for a single unambiguous SKU.
     // A similar marketing name or even the same socket isn't sufficient.
     const matches =

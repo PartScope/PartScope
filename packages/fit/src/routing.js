@@ -1,3 +1,4 @@
+import { coolerLightLines } from './front-io.js'
 import { SignalPlug, panelSignals, isFrontSignal } from './specs-signal.js'
 import { PowerPlug, gpu16Socket } from './specs-power.js'
 import { fanBounds } from './fan-pose.js'
@@ -996,6 +997,17 @@ export function powerLines(result, layout, assets, config) {
       fans,
       boardHeaders(layout, info.board, SignalPlug.USB2),
       sockets,
+    ),
+  )
+  lines.push(
+    ...coolerLightLines(
+      result,
+      layout,
+      assets,
+      config,
+      sockets.signalPorts,
+      new Set(lines.map((l) => l.header).filter(Boolean)),
+      sockets.wire,
     ),
   )
   // Missing connectors and multi-ended leads must remain visible in the

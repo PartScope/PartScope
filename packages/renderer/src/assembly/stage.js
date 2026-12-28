@@ -19,7 +19,15 @@ import { pixelDisplay } from '../studio/pixel-display.js'
 import { conductor, studioPreset } from './sync.js'
 import { caseGauges, projectGauge } from './gauge.js'
 import { routingSpace, displayLeads } from '@partscope/fit/routing'
-import { loom, installLoop, installSwivels, motorSet, placeVisibility, visibleBounds } from './flow.js'
+import {
+  loom,
+  installLoop,
+  positionTower,
+  installSwivels,
+  motorSet,
+  placeVisibility,
+  visibleBounds,
+} from './flow.js'
 import { insertAt } from '@partscope/fit/cooling'
 import { replacedFans } from '@partscope/fit/liquid'
 import { parkedHardware } from '@partscope/fit/case-fit'
@@ -763,6 +771,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
         t.add(root)
         if (k !== 'board' && k !== 'chassis') t.position.copy(anchor).negate()
         wrap.add(t)
+        if (k === 'cooler') positionTower(asset, wrap, t, cold, rearUndo)
         if (k === 'cooler')
           for (const u of layout.swaps)
             if (u.owner === k && u.mount?.wires) {

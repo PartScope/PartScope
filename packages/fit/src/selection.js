@@ -1,3 +1,5 @@
+import { caseEquipment } from './case-equipment.js'
+import { matchesPowerPosition, powerPositions } from './case-fit.js'
 import { arrangeRotors, packRotors, rotorList } from './cooling-fans.js'
 import { caseProfiles, changeCaseProfile, selectCaseProfile, validProfileId } from './case-profiles.js'
 import { checkPegMount } from './riser.js'
@@ -142,8 +144,25 @@ export function decode(s) {
   } catch {}
   return null
 }
-export function replace(value, k, id) {
+export function replace(value, k, id, index) {
   const next = { ...value, [k]: id }
+  // An explicit edit may release an obsolete seat. Importing a saved
+  // list still checks the pinned seat exactly, including its conflicts.
+  if (k === 'psu' && value[k] !== id && value.psuMount && id && index) {
+    const item = index.lookup.get(value.chassis)
+    const p = index.lookup.get(id)?.info
+    if (item && powerKnown(p)) {
+      const h = caseEquipment(
+        selectCaseProfile(item.info, value.caseProfile),
+        item.product?.assembly?.hash,
+        p,
+      )
+      const mounts = powerPositions(h)
+      const selected = mounts.find((m) => m.id === value.psuMount)
+      if ((!selected || !matchesPowerPosition(selected, p)) && mounts.some((m) => matchesPowerPosition(m, p)))
+        delete next.psuMount
+    }
+  }
   if (next.finishes && value[k] !== id) {
     next.finishes = { ...next.finishes }
     delete next.finishes[k]
@@ -492,7 +511,11 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
     v[k] = row.info
   }
   if (v.chassis) {
-    v.chassis = selectCaseProfile(v.chassis, config.caseProfile)
+    v.chassis = caseEquipment(
+      selectCaseProfile(v.chassis, config.caseProfile),
+      rows.chassis?.product?.assembly?.hash,
+      v.psu,
+    )
     if (config.caseProfile && v.chassis.activeProfile?.id !== config.caseProfile)
       add(
         'check',

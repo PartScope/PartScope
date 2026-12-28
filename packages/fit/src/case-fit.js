@@ -720,7 +720,13 @@ export function mountFor(h, config, p) {
   const position = powerPosition(h, config, p)
   if (position) {
     const { offset = [0, 0, 0], into = base.into, across = base.across } = position
-    return { ...base, at: plus(base.at, offset), into, across, position }
+    return {
+      ...base,
+      at: plus(plus(base.at, offset), position.seatDelta || [0, 0, 0]),
+      into,
+      across,
+      position,
+    }
   }
   const alt = base.variants?.find((m) => m.id === config.psuMount && m.factors.includes(p?.factor))
   return alt || base
@@ -763,6 +769,8 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
   const powerMount = mountFor(h, config, p)
   if (powerMount.position) {
     c.powerMount = powerMount.position
+    if (c.powerMount.estimatedFace)
+      add('check', ['psu', 'chassis'], 'SFX 支架孔位待核', c.powerMount.note, c.powerMount.url, 'psu')
     if (config.psuMount && config.psuMount !== c.powerMount.id)
       add(
         'check',

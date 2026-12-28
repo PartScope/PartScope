@@ -16,7 +16,7 @@ import { bounceRig } from './bounce.js'
 import { pixelDisplay } from '../studio/pixel-display.js'
 import { conductor, studioPreset } from './sync.js'
 import { caseGauges, projectGauge } from './gauge.js'
-import { routingSpace } from '@partscope/fit/routing'
+import { routingSpace, displayLeads } from '@partscope/fit/routing'
 import { loom, installLoop, motorSet, placeVisibility, visibleBounds } from './flow.js'
 import { insertAt } from '@partscope/fit/cooling'
 import { replacedFans } from '@partscope/fit/liquid'
@@ -625,6 +625,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       for (const id of groups.sideBracket) hide.add(id)
     if (enclosure && groups) {
       for (const id of storageHidden(result.fit)) hide.add(id)
+      for (const id of displayLeads(result.v.chassis)) hide.add(id)
       for (const id of replacedFans(result.v.chassis, result.fit, result.unplaced)) hide.add(id)
       for (const key of layout.expansionParts || []) hide.add(key)
     }
@@ -890,6 +891,27 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     wiring = routed.holder
     const hoses = [...(routed.hoses || []), ...(gpuHoses || [])],
       wires = routed.wires || []
+    const seat = result.fit.case?.psu
+    if (seat && result.fit.case.powerMount?.adapter && layout.plan.psu?.length && !hide.has('psu')) {
+      // Centred conversion plate envelope. No screw pattern is certified.
+      const [inward, height, width] = seat.axes.map((axis) => V(...axis))
+      const shape = new T.Shape()
+      shape.moveTo(-75, -43)
+      shape.lineTo(75, -43).lineTo(75, 43).lineTo(-75, 43).closePath()
+      const opening = new T.Path()
+      opening.moveTo(-60, -29)
+      opening.lineTo(-60, 29).lineTo(60, 29).lineTo(60, -29).closePath()
+      shape.holes.push(opening)
+      const plate = new T.Mesh(
+        new T.ExtrudeGeometry(shape, { depth: 1.5, bevelEnabled: false }),
+        new T.MeshStandardMaterial({ color: 0x414952, metalness: 0.52, roughness: 0.55 }),
+      )
+      plate.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(width, height.negate(), inward))
+      const at = V(...seat.center).addScaledVector(inward, -result.v.psu.size[0] / 2 - 1.5)
+      plate.position.copy(at)
+      aux.push(plate)
+      mount(plate, 'psu', at, layout.plan.psu[0].shift, new T.Box3().setFromObject(plate))
+    }
     const dims = layout.dims.filter((d) => !d.owner || !hide.has(d.owner))
     if (refs)
       for (const { id, center, rot, shift, size, frame, slot } of dims) {
@@ -1015,7 +1037,13 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       wires,
       screws:
         layout.plan.psu &&
-        powerScrewDepth(result.v.chassis?.mounts?.psu?.fasteners, result.v.psu, assets.psu),
+        powerScrewDepth(
+          result.fit.case?.powerMount?.adapter || result.fit.case?.powerMount?.estimatedFace
+            ? undefined
+            : result.v.chassis?.mounts?.psu?.fasteners,
+          result.v.psu,
+          assets.psu,
+        ),
       hoses,
       mm: bounds.map((m) =>
         [m.id, ...m.box.getCenter(V()).toArray(), ...m.box.getSize(V()).toArray()].map((v) =>

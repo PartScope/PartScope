@@ -1,3 +1,4 @@
+import { frontLines } from './front-io.js'
 import { Vector3 as V } from 'three'
 
 // Some v1 products predate the explicit usb2 and sataLead interfaces.
@@ -122,6 +123,7 @@ function matrixUSB(display, data, layout, config, usb, wire) {
   if (!dest) return unknown(base, '未找到已配准且空闲的主板 USB 2.0 九针座')
   return {
     ...base,
+    header: dest.id,
     ...wire(
       'usb2',
       base.id + ' → ' + dest.id,
@@ -228,6 +230,19 @@ export function chassisCircuits(result, layout, assets, config, fans, usb, utils
           utils,
         ),
       )
+  }
+  if (h.frontIO?.length) {
+    const bank = usb?.length
+      ? usb
+      : archivedUSB(assets.board?.data, layout).map((p) => ({
+          ...p,
+          pins: 9,
+          at: p.at.clone().addScaledVector(p.axis, 6.1),
+        }))
+    const used = new Set(items.map((q) => q.header).filter(Boolean))
+    items.push(
+      ...frontLines(result, layout, assets, config, { ...utils.signalPorts, usb2: bank }, used, utils.wire),
+    )
   }
   return items
 }

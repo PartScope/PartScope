@@ -268,3 +268,41 @@ test('registered donor constraints survive validation and reject impossible moun
     assert.ok(!inspectChassis(copy, { components }).body, JSON.stringify(changes))
   }
 })
+
+test('native case exports preserve front leads and reject stale geometry or a disconnected fixed segment', () => {
+  const base = chassis()
+  const lead = {
+    source: base.manual,
+    at: [0, 12, 10],
+    axis: [0, -1, 0],
+    hide: ['screw'],
+    fixed: [
+      [0, 13, 10],
+      [0, 12, 10],
+    ],
+  }
+  const h = {
+    ...base,
+    frontIO: [{ ...lead, type: 'typeE' }],
+    mounts: {
+      ...base.mounts,
+      fans: base.mounts.fans.map((f) => ({
+        ...f,
+        installed: ['plate'],
+        lead: { ...lead, pins: 4, wireLength: 500 },
+      })),
+    },
+  }
+  const valid = inspectChassis(h, { components })
+  assert.ok(valid.body, valid.issues.join(', '))
+  for (const changes of [
+    { hide: ['missing'] },
+    { axis: [0, 0, 0] },
+    { at: [0, 5, 0] },
+    { type: 'usb-c-unknown' },
+    { pins: 2 },
+  ]) {
+    const invalid = { ...h, frontIO: [{ ...h.frontIO[0], ...changes }] }
+    assert.ok(!inspectChassis(invalid, { components }).body)
+  }
+})

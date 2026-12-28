@@ -364,7 +364,62 @@ function floorPower(s, scene, check, deep) {
   }
   return result
 }
+// A front-bay controller faces the modular PSU across the main chamber.
+// With oppositely keyed, horizontal ports, leave the PSU along the floor,
+// rise behind the tray and come forward through a real window. Every
+// proposal still passes through the common fillet and collision checks.
+function bayHubReturns(s, scene, check, deep) {
+  const { av, bv, ta, tb, minR: r, h } = s,
+    { tray } = scene,
+    rho = h.radius
+  const result = []
+  if (
+    Math.abs(ta.x) < 0.99999 ||
+    ta.dot(tb) > -0.99999 ||
+    !(r > 0) ||
+    Math.abs(av.y - bv.y) < 2 * r ||
+    Math.min(av.z, bv.z) < tray.plane + rho
+  )
+    return result
+  const span = tray.channel.depth / 2 - rho,
+    rear = tray.channel.at[2]
+  if (span <= 0) return result
+  const windows = tray.windows.filter(
+    (w) =>
+      w.axis === 2 &&
+      w.size[0] > 2 * rho &&
+      Math.abs(w.at[1] - bv.y) < w.size[1] / 2 - rho &&
+      Math.abs(w.at[2] - tray.plane) <= w.size[2],
+  )
+  for (const { at, size } of windows) {
+    const w = size[0] / 2 - rho
+    const min = ta.x > 0 ? Math.max(at[0] - w, av.x + r) : Math.max(at[0] - w, bv.x + r)
+    const max = ta.x > 0 ? Math.min(at[0] + w, bv.x - r) : Math.min(at[0] + w, av.x - r)
+    if (max <= min) continue
+    for (let k = 0; k < (deep ? 220 : 72); k++) {
+      const x = min + (max - min) * sample(k, 2)
+      const z = rear + span * (1.94 * sample(k, 3) - 0.97)
+      const low = av.clone()
+      low.x = x
+      const rise = low.clone()
+      rise.z = z
+      const high = rise.clone()
+      high.y = bv.y
+      const turn = high.clone()
+      turn.z = bv.z
+      const c = check([av, low, rise, high, turn, bv])
+      if (c) {
+        c.backRun = rearTravel(c.segments, tray.plane)
+        result.push(c)
+        if (result.length >= (deep ? 18 : 8)) return result
+      }
+    }
+  }
+  return result
+}
+
 function toHub(s, scene, check, deep) {
+  if (Math.abs(s.tb.x) > 0.99999 && s.ta.dot(s.tb) < -0.99999) return bayHubReturns(s, scene, check, deep)
   const { av, bv, ta, tb, minR: r, h } = s,
     { tray } = scene,
     wire = h.radius
@@ -689,7 +744,156 @@ function deckExit(s, scene, check, deep) {
   return out
 }
 
+// A captive lead may already start behind the tray. It needs one exit
+// window, whereas a conventional front-to-back lead needs two transitions.
+// Sweep actual apertures and rear-channel depths. The ordinary curve test
+// still enforces bend, casing, plug, length and other cable clearance.
+function rearSignal(s, scene, check, deep) {
+  const { av, bv, ta, tb, minR: r, h } = s,
+    { tray } = scene,
+    out = []
+  const margin = h.radius + 0.3
+  const holes = tray.windows
+    .filter((w) => w.axis === 2 && w.size[0] > 2 * margin && w.size[1] > 2 * margin)
+    .sort((a, b) => Math.hypot(a.at[0] - bv.x, a.at[1] - bv.y) - Math.hypot(b.at[0] - bv.x, b.at[1] - bv.y))
+  for (const hole of holes.slice(0, 6)) {
+    const { at, size } = hole.gate || hole
+    const initial = out.length
+    for (let i = 1; i <= (deep ? 460 : 100); i++) {
+      const x = at[0] + (sample(i, 2) - 0.5) * (size[0] - 2 * margin)
+      const y = at[1] + (sample(i, 3) - 0.5) * (size[1] - 2 * margin)
+      const z = tray.channel.at[2] + (sample(i, 5) - 0.5) * (tray.channel.depth - 2 * margin)
+      const end = bv.clone().addScaledVector(tb, r * (1.01 + sample(i, 7) * 1.8))
+      const back = new Vector3(x, y, z),
+        front = new Vector3(x, y, end.z)
+      const points = [av]
+      if (av.z < tray.plane) {
+        const aim =
+          i % 3 === 0
+            ? new Vector3(av.x + (x - av.x) * sample(i, 13), y, z)
+            : i % 3 === 1
+              ? new Vector3(x, av.y, z)
+              : back
+        if (i > 280 && i % 3 === 1) {
+          const first = av.clone().addScaledVector(ta, r * (0.3 + sample(i, 17) * 0.8))
+          const second = first.clone().addScaledVector(ta, r * 2.7)
+          second.z = av.z + (sample(i, 19) - 0.5) * r * 2
+          second.x += r * (sample(i, 11) - 0.5) * 2.7
+          points.push(first, second)
+        } else {
+          const start =
+            i % 4 === 1 || i % 4 === 2
+              ? av.clone().addScaledVector(ta, r + (Math.abs(av.y - y) * 0.72 + r) * sample(i, 17))
+              : tangentStart(av, ta, aim, r * 1.02)
+          if (!start) continue
+          points.push(start)
+          if (aim !== back) points.push(aim)
+        }
+      } else {
+        const first = av.clone().addScaledVector(ta, r * (1.02 + sample(i, 13) * 1.52))
+        const lane = first.clone().setZ(z)
+        if (i % 3 !== 0) {
+          // Fan adjacent leads out along the top/bottom rim. Break out
+          // at different offsets before converging on the selected window.
+          lane.x += (x - first.x) * sample(i, 17)
+          lane.y += ta.y * r * sample(i, 19)
+        }
+        points.push(first, lane)
+        if (i % 2) points.push(new Vector3(lane.x, y, z))
+      }
+      // A lateral lead on a cover (e.g. a light strip) can enter one
+      // window, run along the back, then return through a second window.
+      if (av.z > tray.plane && Math.abs(ta.x) > 0.99) {
+        const inlet = holes.filter((w) => w !== hole && (w.at[0] - av.x) * ta.x + w.size[0] / 2 > r * 1.1)
+        if (inlet.length) {
+          const e = inlet[i % inlet.length]
+          const entry = e.gate || e
+          const u = entry.at[0] + (sample(i, 17) - 0.5) * (entry.size[0] - margin * 2)
+          const v = entry.at[1] + (sample(i, 19) - 0.5) * (entry.size[1] - margin * 2)
+          const inner = new Vector3(u, v, z)
+          const pivot = tangentStart(av, ta, inner, r * 1.02)
+          if (pivot) {
+            const via = i % 2 ? [new Vector3(u, y, z)] : []
+            const path = check([av, pivot, inner, ...via, back, front, end, bv])
+            if (path) out.push(path)
+          }
+        }
+      }
+      points.push(back, front)
+      if (i % 4 === 0) points.push(new Vector3(end.x, y, end.z))
+      points.push(end, bv)
+      const c = check(points)
+      if (!c) continue
+      c.backRun = rearTravel(c.segments, tray.plane)
+      out.push(c)
+      if (out.length - initial >= (deep ? 30 : 8)) break
+    }
+  }
+  return out
+}
+// Short folded returns and parallel runs in the plane of the tray. Let
+// each connector escape before joining the common routing plane. This
+// leaves room for power tails crossing the same rim in compact layouts.
+function panelReturns(s, scene, check, deep) {
+  const { av, bv, ta, tb, minR: r } = s,
+    out = []
+  const normal = new Vector3(0, 0, 1)
+  const side = normal.clone().cross(ta)
+  if (side.lengthSq() < 0.95) return out
+  side.normalize()
+  const span = bv.distanceTo(av)
+  const channel = scene.tray?.channel
+  const rear = channel && av.z < scene.tray.plane
+  for (let i = 1; i <= (deep ? 1600 : 260); i++) {
+    const end = bv.clone().addScaledVector(tb, r * (1.02 + sample(i, 3) * 2.7))
+    const start = av
+      .clone()
+      .addScaledVector(ta, r * (i <= 800 ? 1.01 + sample(i, 5) * 1.6 : 0.26 + sample(i, 5) * 1.65))
+    const sideStep = (i % 2 ? 1 : -1) * r * (1.8 + sample(i, 7) * 3.5)
+    const offset = start.clone().addScaledVector(side, sideStep)
+    if (rear)
+      offset.z = channel.at[2] + (sample(i, 11) - 0.5) * Math.max(0, channel.depth - 2 * s.h.radius - 1)
+    else offset.z += r * (sample(i, 11) - 0.5) * 4
+    const reach = offset
+      .clone()
+      .addScaledVector(ta, end.clone().sub(offset).dot(ta) * (0.25 + 0.7 * sample(i, 13)))
+    const elbow = offset.clone().lerp(end, 0.35 + 0.4 * sample(i, 17))
+    elbow.z = offset.z
+    const approach = end.clone().setZ(offset.z)
+    const variants = [
+      [offset],
+      [offset, elbow],
+      [offset, reach],
+      [offset, approach],
+      [offset, reach, approach],
+    ]
+    const bend = start.clone().addScaledVector(ta, 2.8 * r)
+    bend.z += r * (sample(i, 13) - 0.5) * 2.8
+    bend.addScaledVector(side, sideStep * 0.32)
+    if (i > 800) variants.push([bend], [bend, approach], [bend, elbow])
+    if (!rear && span > 5 * r) {
+      // Rotate around the exit normal to explore the space above and
+      // below adjacent plugs as well as its two lateral sides.
+      const lane = av.clone().lerp(end, sample(i, 7) * 0.55 + 0.2)
+      const angle = sample(i, 3) * Math.PI * 2
+      lane
+        .addScaledVector(side, Math.cos(angle) * sideStep)
+        .addScaledVector(normal, Math.sin(angle) * sideStep)
+      variants.push([lane])
+    }
+    const c = check([av, start, ...variants[i % variants.length], end, bv])
+    if (c) out.push(c)
+    if (out.length >= (deep ? 60 : 10)) break
+  }
+  return out
+}
 export function trayRoutes(s, scene, check, deep) {
+  const paths = standardRoutes(s, scene, check, deep)
+  if (!s.allowSlack || s.h.owner !== 'chassis' || s.h.usage !== 'chassis' || (s.h.hub && !s.h.control))
+    return paths
+  return [...paths, ...panelReturns(s, scene, check, deep)]
+}
+function standardRoutes(s, scene, check, deep) {
   const { av, bv, ta, tb, minR: r, h } = s,
     { tray } = scene
   if (tray?.windows?.length && s.allowSlack && h.family === 'gpu' && Math.abs(ta.x) > 0.99999)
@@ -697,12 +901,15 @@ export function trayRoutes(s, scene, check, deep) {
   if (
     tray?.windows?.length &&
     s.allowSlack &&
-    ['pwm', 'usb', 'argb'].includes(h.family) &&
+    (h.chassisCircuit || ['pwm', 'usb', 'argb'].includes(h.family)) &&
     !h.hub &&
     h.usage === 'chassis' &&
     tray.channel.depth > h.radius * 2
   )
-    return rimReturn(s, scene, check, deep)
+    return [
+      ...rimReturn(s, scene, check, deep),
+      ...(h.owner === 'chassis' ? rearSignal(s, scene, check, deep) : []),
+    ]
   if (
     tray?.windows?.length &&
     s.allowSlack &&

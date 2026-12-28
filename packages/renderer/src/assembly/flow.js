@@ -320,6 +320,15 @@ export function loom() {
       line.castShadow = line.receiveShadow = true
       const parent = wire ? wires : h.kind === 'gpu-hose' ? cardLines : tubing
       parent.add(line)
+      if (wire && h.fixed?.length > 1) {
+        const fixed = new T.CatmullRomCurve3(h.fixed.map((p) => new T.Vector3(...p)))
+        const sleeve = new T.Mesh(
+          new T.TubeGeometry(fixed, h.fixed.length * 6, h.radius, 10, false),
+          material(true),
+        )
+        sleeve.name = h.id + ' / strain relief'
+        parent.add(sleeve)
+      }
       if (h.module && Number.isInteger(report.exitIndex)) {
         strain ??= new T.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.53, metalness: 0.02 })
         parent.add(fanTap(h.module, report.exitIndex, strain))

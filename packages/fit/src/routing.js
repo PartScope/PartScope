@@ -1,3 +1,5 @@
+import { displayLeads } from './case-equipment.js'
+export { displayLeads }
 import { compactPlugDepth } from './compact-routes.js'
 import { preferClearOutlet } from './routing-bank.js'
 import { bendLimits } from './flex.js'
@@ -207,6 +209,7 @@ export function routingSpace(result, layout, assets = {}, exclude) {
   // which physical parts remain after fitting the board and expansion cards.
   const hidden = parkedHardware(h, c.powerMount, !!layout?.plan?.psu?.length && !unplaced.has('psu'))
   for (const id of replacedFans(h, fit, unplaced)) hidden.add(id)
+  for (const id of displayLeads(h)) hidden.add(id)
   for (const id of storageHidden(fit)) hidden.add(id)
   for (const id of layout?.riserParts || []) hidden.add(id)
   for (const id of layout?.expansionParts || []) hidden.add(id)
@@ -532,7 +535,15 @@ export function powerLines(result, layout, assets, config) {
   // Mechanical port recognition for older packages. An unrecognised pair
   // must stay unattached. DC socket positions come from the assembled model;
   // these shape descriptors do not assert any modular pin compatibility.
-  let sockets = { wire }
+  let sockets = {
+    wire,
+    signalPorts: Object.fromEntries(
+      ['usb19', 'type-e', 'audio', 'panel', 'argb'].map((type) => [
+        type,
+        boardHeaders(layout, info.board, type),
+      ]),
+    ),
+  }
   const data = assets.psu?.data
   const size = data?.dimensions
   const board = localPorts(assets.board?.data).filter((p) => !layout.hidden.has(p.id) && p.side !== 'back')
@@ -724,7 +735,7 @@ export function powerLines(result, layout, assets, config) {
         }
       }
     }
-    sockets = { dc, outlet, wire, occupied }
+    sockets = { ...sockets, dc, outlet, occupied }
   }
   // A reference card can register demand without any physical socket.
   // Only one keyed PCIe input with a real seat can use a single 6+2 lead.
@@ -751,7 +762,7 @@ export function powerLines(result, layout, assets, config) {
     }
   lines.push(...expansionLeads(result, layout, assets, config, sockets))
   const fans =
-    layout.b?.valid || info.chassis?.fanHub
+    layout.b?.valid || info.chassis?.fanHub || info.chassis?.mounts?.fans?.some((f) => f.installed?.length)
       ? fanLeadLines(result, layout, assets, config, boardHeaders(layout, info.board, 'pwm'))
       : []
   lines.push(

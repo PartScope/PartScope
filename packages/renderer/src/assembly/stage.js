@@ -1,3 +1,4 @@
+import { supportContact } from './support-contact.js'
 import { pressureTabs } from './pressure-tabs.js'
 import { installSparePosts, removeSparePosts } from './board-posts.js'
 import { InstalledWorld } from './installed-world.js'
@@ -712,7 +713,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
           root.updateMatrixWorld(true)
           root.traverse((node) => {
             if (!moving.has((node.userData.partscopeId || node.name || '').toLowerCase())) return
-            const local = node.parent.matrixWorld.clone().invert().multiply(root.matrixWorld)
+            const local = node.parent.matrixWorld.clone().invert()
             node.position.add(
               new T.Vector3(0, place.lift, 0).applyMatrix4(local).sub(new T.Vector3().applyMatrix4(local)),
             )
@@ -846,6 +847,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
           countMotors += active
         }
         const visibleOnly =
+          k === 'support' ||
           selective ||
           k === 'cooler' ||
           k === 'fan' ||
@@ -881,6 +883,16 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
             at: place.center.toArray(),
             trays: trays.length ? [...new Set(trays.map((t) => t.key))] : undefined,
           })
+        if (k === 'gpu' && layout.plan.support?.length) {
+          wrap.updateMatrixWorld(true)
+          const brace = layout.plan.support[0]
+          const contact = supportContact(wrap, brace.center, result.v.support, result.fit.support)
+          if (contact.ok) brace.lift += contact.delta
+          else {
+            layout.plan.support.length = 0
+            layout.standby.push(contact.reason)
+          }
+        }
         mount(wrap, place.host || k, place.center, place.shift, box)
         used.add(asset)
         roles.push(place.host || k)

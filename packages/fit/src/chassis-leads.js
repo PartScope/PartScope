@@ -1,3 +1,5 @@
+import { PowerPlug } from './specs-power.js'
+import { SignalPlug } from './specs-signal.js'
 import { frontLines } from './front-io.js'
 import { Vector3 as V } from 'three'
 
@@ -74,11 +76,14 @@ function local(end) {
   if (!up.lengthSq()) return
   return { at: vec(end.at), axis, up, depth: 0 }
 }
-function archivedUSB(data, layout) {
+function archivedUSB(data, layout, headers) {
+  // A hidden or rejected declared socket cannot fall back to an older drawing.
+  if (headers.some((p) => SignalPlug.is(p.type, SignalPlug.USB2))) return []
   const { b, hidden, center } = layout
   if (!b?.valid || !b.point || !b.q) return []
   const targets = []
   for (const [id, out] of oldUSB.get(data?.hash) || []) {
+    if (headers.some((p) => p.id === id)) continue
     const part = data.components?.find((p) => p.id === id)
     if (!xyz(part?.size) || !xyz(part.center) || hidden?.has(id)) continue
     const dir = vec(out)
@@ -102,10 +107,10 @@ function byReach(source) {
   const distance = (p) => p.at.distanceTo(source.at) + Math.max(0, -p.axis.dot(source.at.clone().sub(p.at)))
   return (a, b) => distance(a) - distance(b)
 }
-function matrixUSB(display, data, layout, config, usb, wire) {
+function matrixUSB(display, data, layout, config, usb, wire, headers) {
   const base = {
     kind: 'wire',
-    family: 'usb2',
+    family: SignalPlug.USB2,
     id: '点阵 · USB 2.0',
     owner: 'chassis',
     chassisCircuit: '点阵控制器',
@@ -118,14 +123,14 @@ function matrixUSB(display, data, layout, config, usb, wire) {
   if (!source) return unknown(base, '尚无控制器数据线出线坐标，需接主板 USB 2.0 双排针座')
   const ports = usb?.length
     ? usb.filter((s) => s.pins === 9 || s.pins === 10).map((s) => ({ ...s, depth: 13, plug: [13.1, 5.8] }))
-    : archivedUSB(data, layout)
+    : archivedUSB(data, layout, headers)
   const dest = ports.sort(byReach(source))[0]
   if (!dest) return unknown(base, '未找到已配准且空闲的主板 USB 2.0 九针座')
   return {
     ...base,
     header: dest.id,
     ...wire(
-      'usb2',
+      SignalPlug.USB2,
       base.id + ' → ' + dest.id,
       source,
       dest,
@@ -138,7 +143,7 @@ function sataCircuit(circuit, psu, assets, config, utils) {
   const { name, source, end, tether } = circuit
   const base = {
     kind: 'wire',
-    family: 'sata',
+    family: PowerPlug.SATA,
     owner: 'chassis',
     id: 'SATA · ' + name,
     chassisCircuit: name,
@@ -151,7 +156,12 @@ function sataCircuit(circuit, psu, assets, config, utils) {
   if (!meta || !Array.isArray(meta.parts) || ![5, 6].includes(meta.pins) || !utils.outlet)
     return unknown(base, '请接本电源配套 SATA 供电线，未找到已核对的外设模组口')
   const options = utils.dc
-    .filter((p) => meta.parts.includes(p.id) && !utils.occupied.has(p.id))
+    .filter(
+      (p) =>
+        meta.parts.includes(p.id) &&
+        !utils.occupied.has(p.id) &&
+        (!psu?.outlets || PowerPlug.is(psu.outlets[p.id]?.role, PowerPlug.SATA)),
+    )
     .map((p) => ({ ...utils.outlet(p), id: p.id }))
     .sort(byReach(load))
   if (!options.length) return unknown(base, '没有空闲的 SATA 外设供电接口')
@@ -163,7 +173,7 @@ function sataCircuit(circuit, psu, assets, config, utils) {
     positive(meta.overallLength) && (!tether || extension) ? meta.overallLength + extension : null
   const dest = tether ? load : { ...load, depth: 17, plug: [23, 7.8] }
   const result = utils.wire(
-    'sata',
+    PowerPlug.SATA,
     base.id,
     outlet,
     dest,
@@ -216,11 +226,12 @@ export function chassisCircuits(result, layout, assets, config, fans, usb, utils
       ),
     )
   }
+  const headers = Array.isArray(result.v.board?.headers) ? result.v.board.headers : []
   const display = h.pixelDisplay
   if (display) {
-    if (display.leads?.data || /USB\s*2/i.test(display.data || ''))
-      items.push(matrixUSB(display, assets.board?.data, layout, config, usb, utils.wire))
-    if (display.leads?.power || /S-?ATA/i.test(display.power || ''))
+    if (SignalPlug.is(display.data, SignalPlug.USB2) || (display.data == null && display.leads?.data))
+      items.push(matrixUSB(display, assets.board?.data, layout, config, usb, utils.wire, headers))
+    if (PowerPlug.is(display.power, PowerPlug.SATA) || (display.power == null && display.leads?.power))
       items.push(
         sataCircuit(
           { name: '机箱点阵', source: display.source, end: display.leads?.power, tether: true },
@@ -234,14 +245,22 @@ export function chassisCircuits(result, layout, assets, config, fans, usb, utils
   if (h.frontIO?.length) {
     const bank = usb?.length
       ? usb
-      : archivedUSB(assets.board?.data, layout).map((p) => ({
+      : archivedUSB(assets.board?.data, layout, headers).map((p) => ({
           ...p,
           pins: 9,
           at: p.at.clone().addScaledVector(p.axis, 6.1),
         }))
     const used = new Set(items.map((q) => q.header).filter(Boolean))
     items.push(
-      ...frontLines(result, layout, assets, config, { ...utils.signalPorts, usb2: bank }, used, utils.wire),
+      ...frontLines(
+        result,
+        layout,
+        assets,
+        config,
+        { ...utils.signalPorts, [SignalPlug.USB2]: bank },
+        used,
+        utils.wire,
+      ),
     )
   }
   return items

@@ -1,30 +1,39 @@
 import { category, inventory } from '@partscope/fit/inventory'
 import { carrierOf, trayLink, backplaneBudget } from '@partscope/fit/optical'
-import { mismatch } from '@partscope/fit/storage'
+import { cardDriveSeat, mismatch, mountedCardTray } from '@partscope/fit/storage'
 
-// The atlas previews a bare cage. Its slots have physical tray IDs, independent
-// of the case, adapter ordinal and disk identifiers in an assembled machine.
+// Use physical socket/tray IDs, independent of assembly instance keys.
 export const bayStorageKey = (id) => 'partscope.atlas.bay.v1.' + id
-export const isBay = (p) => !!p?.id && category[p.type] === 'bay'
+const vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)
+const cardDock = (t) =>
+  Array.isArray(t?.formats) &&
+  t.formats.some((f) => f === 'E1.S' || f === 'E3.S') &&
+  [t.dock, t.at, t.normal, t.along].every(vector)
+export const isBay = (p) =>
+  !!p?.id &&
+  (category[p.type] === 'bay' ||
+    (category[p.type] === 'aic' && Array.isArray(p.rig?.info?.drives) && p.rig.info.drives.some(cardDock)))
 const isDrive = (p) => category[p?.type] === 'drive'
 export function bayCatalog(p, products = []) {
   if (!isBay(p)) return null
   const { groups } = inventory([p, ...products.filter(isDrive)])
-  const spec = carrierOf(groups.bay.find((r) => r.id === p.id))
-  if (!spec) return null
-  const trayIds = new Set(spec.trays.map((t) => t.id))
-  if (trayIds.size !== spec.trays.length || [...trayIds].some((id) => typeof id !== 'string' || !id))
-    return null
-  const adapter = { key: 'a1', spec, label: spec.name }
-  const seats = spec.trays.map((tray, index) => {
-    const seat = trayLink(adapter, index, {
-      id: tray.id,
-      label: spec.labels[index],
-      location: '独立试装',
-      formats: [spec.output],
-      bus: spec.bus,
-      maxHeight: tray.maxHeight,
-    })
+  const card = groups.aic.find((r) => r.id === p.id)
+  const spec = !card && carrierOf(groups.bay.find((r) => r.id === p.id))
+  const trays = card ? card.info.drives.filter(cardDock) : spec?.trays
+  if (!trays?.length || trays.some((t) => typeof t.id !== 'string' || !t.id.trim())) return null
+  if (new Set(trays.map((t) => t.id.toLowerCase())).size !== trays.length) return null
+  const adapter = spec && { key: 'a1', spec, label: spec.name }
+  const seats = trays.map((tray, index) => {
+    const seat = card
+      ? { ...cardDriveSeat(tray, card.id), id: tray.id, location: '独立试装' }
+      : trayLink(adapter, index, {
+          id: tray.id,
+          label: spec.labels[index],
+          location: '独立试装',
+          formats: [spec.output],
+          bus: spec.bus,
+          maxHeight: tray.maxHeight,
+        })
     const compatible = [],
       excluded = []
     for (const row of groups.drive) {
@@ -34,7 +43,7 @@ export function bayCatalog(p, products = []) {
     }
     return { index, key: tray.id, seat, tray, compatible, excluded }
   })
-  return { id: p.id, adapter, seats }
+  return { id: p.id, card: !!card, adapter, seats }
 }
 
 export function locateTray(catalog, id) {
@@ -72,7 +81,9 @@ export function installedBay(catalog, items) {
   return catalog.seats.flatMap(({ key, seat, tray, index, compatible }) => {
     const choice = items.find((c) => c?.tray === key && compatible.some((r) => r.id === c.drive))
     const row = choice && compatible.find((r) => r.id === choice.drive)
-    return row ? [{ key, seat, tray, index, row }] : []
+    if (!row) return []
+    const mount = seat.card ? mountedCardTray(tray, row.info.form) : tray
+    return [{ key, seat, tray: mount, index, row }]
   })
 }
 export const bayItems = (units) => units.map((u) => ({ tray: u.key, drive: u.row.id }))
@@ -101,6 +112,7 @@ export function editBay(catalog, units, action) {
 // view has no host or power supply and makes no claim about either.
 export function bayBanks(catalog, units) {
   const { adapter } = catalog
+  if (!adapter) return []
   const rows = units.map((u) => ({
     key: u.key,
     row: u.row,

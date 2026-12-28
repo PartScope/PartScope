@@ -5,6 +5,8 @@ description: Create, update and validate an interactive PartScope hardware model
 
 # Model PC hardware in PartScope
 
+Before modeling and release, read the [visual review checklist](references/visual-review.md). Apply common, category, included module and defect checks. Overview sheets are an initial screen only. For new and revised models provide matched references, details and independent review in the local proof/visual.json for the final export.
+
 **English** · [简体中文](SKILL.zh-CN.md)
 
 ## Search completed products before making parts

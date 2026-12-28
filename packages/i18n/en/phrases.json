@@ -839,5 +839,7 @@
   "散热器与 {} 模型相交": "Cooler intersects the {0} model",
   "{} × {} mm 基板。{}": "{0} × {1} mm PCB. {2}",
   "裸框 {}，安装防振垫后厚 {}。": "Bare frame {0}, {1} with vibration pads.",
-  "裸框 {}，安装护网后厚 {}。": "Bare frame {0}, {1} with the grille."
+  "裸框 {}，安装护网后厚 {}。": "Bare frame {0}, {1} with the grille.",
+  "{} 仅支持 {} mm 厚度": "Only {1} mm {0} drives fit.",
+  "附件风扇标称上限 {} rpm": "Accessory fan rated up to {0} rpm"
 }

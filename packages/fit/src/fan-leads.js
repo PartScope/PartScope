@@ -1,3 +1,4 @@
+import { FanHeaderUse, SignalPlug } from './specs-signal.js'
 import { factorySeats, leadRoot } from './case-equipment.js'
 import { replacedFans } from './liquid.js'
 import { parkedHardware } from './case-fit.js'
@@ -71,7 +72,7 @@ function portsFor(result, layout, assets, headers) {
         seat,
         axis,
         up: new V(0, -1, 0).applyQuaternion(b.q),
-        defaultSpeed: usage === 'pump' ? 'PWM' : '自动识别',
+        defaultSpeed: FanHeaderUse.is(usage, FanHeaderUse.PUMP) ? 'PWM' : '自动识别',
       })
     }
   }
@@ -153,9 +154,11 @@ function portsFor(result, layout, assets, headers) {
   for (const h of headers) {
     if (!h?.id || hidden.has(h.id) || h.pins !== 4 || ports.some((p) => p.id === h.id)) continue
     const spec = board?.headers?.find((s) => s.id === h.id)
+    if ([h.type, spec?.type].some((t) => t != null && !SignalPlug.is(t, SignalPlug.PWM))) continue
+    const declared = h.usage ?? spec?.usage
+    if (declared != null && !FanHeaderUse.of(declared)) continue
     const usage =
-      h.usage ||
-      spec?.usage ||
+      FanHeaderUse.of(declared) ||
       (/pump/i.test(h.id)
         ? 'pump'
         : /^cpu_?opt/i.test(h.id)
@@ -470,7 +473,7 @@ function loopInputs(result, config, frame, removed, data) {
     const entry = {
       slot: 'cooler/' + slot,
       owner: 'cooler',
-      usage: lead.usage,
+      usage: FanHeaderUse.of(lead.usage) ?? lead.usage,
       at: world(at, pose),
       axis: direction(lead.axis, pose),
       source: lead.source || cooler.spec,
@@ -499,7 +502,8 @@ function loopInputs(result, config, frame, removed, data) {
     }
     list.push(entry)
   }
-  const selected = result.fit.case?.coolerInsert || config.insert || cooler.modules?.default
+  const selected =
+    result.fit.insert?.id || result.fit.case?.coolerInsert || config.insert || cooler.modules?.default
   for (const lead of data.fixed || []) {
     if (!lead?.id || (lead.only && lead.only !== selected) || removed.has(lead.id)) continue
     add(lead.id, lead, lead.at, frame)
@@ -671,7 +675,7 @@ function request(input, ports, number) {
   const budget = native ? native + extension : ([lead.length, lead.lead].find(positive) ?? null)
   const base = {
     kind: 'wire',
-    family: 'pwm',
+    family: SignalPlug.PWM,
     cores: input.control && lead.cores === 2 ? 2 : 4,
     fixed: leadRoot(lead),
     owner,
@@ -715,14 +719,20 @@ function request(input, ports, number) {
   if (input.problem) return fail(input.problem)
   if (!input.at || !input.axis?.lengthSq()) return fail('缺少风扇出线口坐标或方向，需核对线束')
   if (
+    (lead.plug?.type != null && !SignalPlug.is(lead.plug.type, SignalPlug.PWM)) ||
     (lead.pins != null && lead.pins !== 4) ||
     (lead.pitch != null && lead.pitch !== 2.54) ||
     (lead.volts != null && lead.volts !== 12)
   )
     return fail('接口规格与 12 V 四针 PWM 排针不符，请核对转接方式')
-  const order =
-    usage === 'cpu' ? ['cpu', 'cpu-opt', 'chassis'] : usage === 'pump' ? ['pump'] : ['chassis', 'full-speed']
-  const candidates = ports.filter((p) => order.includes(p.usage))
+  const order = FanHeaderUse.is(usage, FanHeaderUse.CPU)
+    ? [FanHeaderUse.CPU, FanHeaderUse.CPU_OPT, FanHeaderUse.CHASSIS]
+    : FanHeaderUse.is(usage, FanHeaderUse.PUMP)
+      ? [FanHeaderUse.PUMP]
+      : FanHeaderUse.has([FanHeaderUse.CHASSIS, FanHeaderUse.RADIATOR], usage)
+        ? [FanHeaderUse.CHASSIS, FanHeaderUse.FULL_SPEED]
+        : []
+  const candidates = ports.filter((p) => FanHeaderUse.has(order, p.usage))
   const allowed = candidates.filter(
     (p) => (p.volts == null || p.volts === 12) && (p.pitch == null || p.pitch === 2.54),
   )
@@ -770,7 +780,7 @@ function request(input, ports, number) {
     if (allowed.length) return fail('风扇负载 ' + amps + ' A 超出可用插座额定电流，请核对独立供电', false)
     if (candidates.length) return fail('可用插座电压或针距不符，请核对接口')
     return fail(
-      usage === 'pump'
+      FanHeaderUse.is(usage, FanHeaderUse.PUMP)
         ? '没有可用的水泵接口，请核对水泵供电'
         : '没有空闲的对应风扇插座，请核对分线器、测速支路与总电流',
     )
@@ -789,7 +799,7 @@ function match(requests) {
     if (!option)
       option = possible.find((o) => {
         const old = occupied.get(o.p.id)
-        if (seen.has(o.p.id) || old.input.usage !== row.input.usage) return false
+        if (seen.has(o.p.id) || !FanHeaderUse.same(old.input.usage, row.input.usage)) return false
         seen.add(o.p.id)
         return connect(old, seen)
       })
@@ -832,8 +842,9 @@ function line(row, config) {
   if (p.sharedControl) notes.push('同组共用调速信号，各插座分别核算负载。')
   if (!budget) notes.push('线长待核，路径仅供量取所需长度。')
   if (!input.control && (amps == null || p.amps == null)) notes.push('风扇或插座的额定电流待核。')
-  if (p.usage === 'full-speed') notes.push('此接口默认全速，需核对调速设置。')
-  if (usage === 'cpu' && p.usage === 'chassis') notes.push('借用机箱风扇口，须核对温控来源及 CPU 风扇监测。')
+  if (FanHeaderUse.is(p.usage, FanHeaderUse.FULL_SPEED)) notes.push('此接口默认全速，需核对调速设置。')
+  if (FanHeaderUse.is(usage, FanHeaderUse.CPU) && FanHeaderUse.is(p.usage, FanHeaderUse.CHASSIS))
+    notes.push('借用机箱风扇口，须核对温控来源及 CPU 风扇监测。')
   const from = input.at.clone().addScaledVector(input.axis, input.fixedOverlap || 0)
   return {
     ...base,
@@ -877,7 +888,7 @@ function line(row, config) {
     toAxis: p.axis.toArray(),
     toStraight: lead.toStraight ?? 5,
     ...(input.rim && !input.module && !input.boot ? { rim: input.rim } : {}),
-    termination: 'pwm',
+    termination: SignalPlug.PWM,
     plugs: [fit.plug],
   }
 }
@@ -934,7 +945,7 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
   // Give each recommended socket one first refusal. Accessories on different
   // fan rails must not steal a factory cable merely because they sort earlier.
   const priority = (input) =>
-    input.usage !== 'chassis'
+    !FanHeaderUse.is(input.usage, FanHeaderUse.CHASSIS)
       ? 0
       : bank.some((p) => p.slots.some((id) => (input.slots || [input.slot]).includes(id)))
         ? 1
@@ -945,7 +956,10 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
   const skipHub = new Set()
   const choose = (control) => {
     const requests = ordered.map(({ input, n }) => {
-      const targets = input.usage === 'chassis' && !skipHub.has(input) ? [...bank, ...ports] : ports
+      const targets =
+        FanHeaderUse.is(input.usage, FanHeaderUse.CHASSIS) && !skipHub.has(input)
+          ? [...bank, ...ports]
+          : ports
       const row = request(input, targets, n)
       if (skipHub.has(input) && !row.options.length)
         return {
@@ -983,7 +997,7 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
         ports,
         0,
       )
-      const i = requests.findIndex((r) => r.input?.usage === 'chassis')
+      const i = requests.findIndex((r) => FanHeaderUse.is(r.input?.usage, FanHeaderUse.CHASSIS))
       requests.splice(i === -1 ? requests.length : i, 0, signal)
     }
     match(requests)
@@ -1043,7 +1057,7 @@ function installedVolumes(result, frame, zones) {
   const model = result.v?.cooler,
     data = model?.cableVolumes
   if (!mounted(frame) || data?.version !== 1 || !data.zone || !Array.isArray(data.fixed)) return zones
-  const module = result.fit.case?.coolerInsert || model.modules?.default
+  const module = result.fit.insert?.id || result.fit.case?.coolerInsert || model.modules?.default
   const lid = module ? data.modules?.[module] : []
   if (!Array.isArray(lid) || !data.fixed.length || data.fixed.length + lid.length > 256) return zones
   const matrix = new Matrix4().makeRotationFromQuaternion(frame.rot).setPosition(frame.center)
@@ -1068,7 +1082,12 @@ function installedVolumes(result, frame, zones) {
       ...(lead ? { port: 'cooler-lead/' + lead.id } : {}),
     })
   }
-  return zones.flatMap((z) => (z.id === data.zone ? solids : [z]))
+  // Replace the same accessory's coarse collision box together with the
+  // pump. Leaving it behind would block its own registered cable exit.
+  if (!zones.some((z) => z.id === data.zone)) return zones
+  const covers = result.fit.insert?.zones
+  const replaced = new Set(lid.length && Array.isArray(covers) ? covers.map((z) => z?.id) : [])
+  return zones.flatMap((z) => (z.id === data.zone ? solids : replaced.has(z.id) ? [] : [z]))
 }
 
 export function coolerCableZones(result, layout) {

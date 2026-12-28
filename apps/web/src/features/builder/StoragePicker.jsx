@@ -1,3 +1,4 @@
+import {DriveSize} from '@partscope/fit/specs-storage'
 import { $t } from '@partscope/i18n'
 import {storageText} from './storage-text.js'
 import {selectedFans,withFans} from '@partscope/fit/fan-bank'
@@ -59,7 +60,7 @@ export default function StoragePicker({config,index,result,change,choose,Photo,d
  const repair=pending.length?reassignDrives(config,state):null
  const deficit=budget.filter(p=>p.level==='bad')
  const current=positions.find(p=>p.id===u?.position)
- const groups=positions.filter(p=>p.group==='chassis'&&p.formats.some(f=>carriers.some(r=>r.input===f)))
+ const groups=positions.filter(p=>p.group==='chassis'&&p.formats.some(f=>carriers.some(r=>DriveSize.same(r.input,f))))
  const commit=(next,msg,target)=>{
    change(next)
    open()
@@ -100,7 +101,7 @@ export default function StoragePicker({config,index,result,change,choose,Photo,d
  const optionsWithNotes=home?occupied:bulk?slotsFor(bulk):moving?slotsFor(u.row):seat?[seat]:[]
  const tailNote=optionsWithNotes.find(b=>b.tailNote&&!b.disabled)?.tailNote
  const tile=(bay)=><BayRow key={bay.id} bay={bay} state={state} open={open} move={choose} format={format}/>
- const opt=seat?.group==='chassis'&&carriers.some(r=>seat.formats.includes(r.input))
+ const opt=seat?.group==='chassis'&&carriers.some(r=>DriveSize.has(seat.formats,r.input))
  const top=seat?[seat.location,seat.label,display(seat)].filter(Boolean).join(' · '):u?labelOf(u):null
  const split=selected.find(t=>t.m2?.split)
  return <section className="diskDesk" aria-label={$t("扩展盘管理")} onKeyDown={e=>{if(e.key==='Escape'&&!home){e.preventDefault();previous()}}}>
@@ -229,8 +230,8 @@ export default function StoragePicker({config,index,result,change,choose,Photo,d
     </>}
     {(adding||convert)&&<>
      <p className="diskHint">{$t(seat?'装入后占用这个位置，子盘位会列在「扩展安装位」。':'先选转接件，再选要占用的机箱盘位。')}{$t("请核对固定孔和插头空间。")}</p>
-     {carriers.filter(r=>!rack||r.id===rack.id).filter(r=>!seat||seat.formats.includes(r.input)).sort((a,b)=>Number(!groups.some(g=>!g.taken&&!rackReason(g,a,positions,rack?.key)))-Number(!groups.some(g=>!g.taken&&!rackReason(g,b,positions,rack?.key)))).map(r=>{
-       const bays=(seat?[seat]:groups).filter(b=>b.formats.includes(r.input))
+     {carriers.filter(r=>!rack||r.id===rack.id).filter(r=>!seat||DriveSize.has(seat.formats,r.input)).sort((a,b)=>Number(!groups.some(g=>!g.taken&&!rackReason(g,a,positions,rack?.key)))-Number(!groups.some(g=>!g.taken&&!rackReason(g,b,positions,rack?.key)))).map(r=>{
+       const bays=(seat?[seat]:groups).filter(b=>DriveSize.has(b.formats,r.input))
        return <div className="carrier" key={r.id}><b>{$t(r.name)}</b><a href={r.url} rel="noreferrer" target="_blank">{$t(r.model)}<ArrowUpRight/></a>
          <p>{$t(r.note)}</p>
          {!bays.length&&<small>{$t("机箱没有已登记的")} {$t(r.input)}{$t("″ 母位")}</small>}

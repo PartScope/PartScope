@@ -1,3 +1,5 @@
+import { CpuSocket } from './specs-platform.js'
+
 // All Z dimensions use the package's local millimetre frame. The lowest
 // object can be a capacitor inside the socket void, not a signal contact.
 export function packagePlanes(cpu) {
@@ -19,7 +21,7 @@ export function seatOffset(board, part) {
   // contact the lands at 3.46 mm. The aligned E2-contacts owner already
   // ends exactly at the crowns of its 4710 springs.
   if (
-    board?.socket === 'AM5' &&
+    CpuSocket.is(board?.socket, CpuSocket.AM5) &&
     socket?.id === 'AM5' &&
     [51, 52.5, 4.77].every((v, i) => Math.abs(size?.[i] - v) < 0.005)
   )
@@ -27,7 +29,7 @@ export function seatOffset(board, part) {
   // Shared 1851 socket fixture in either orientation. 1,851 spring
   // crests at -0.85061 mm relative to the frame, measured in its GLB.
   if (
-    board?.socket === 'LGA1851' &&
+    CpuSocket.is(board?.socket, CpuSocket.LGA1851) &&
     socket?.id === 'LGA1851' &&
     size &&
     Math.abs(Math.min(size[0], size[1]) - 42.86) < 0.005 &&
@@ -64,7 +66,12 @@ const measuredEars = new Map([
 ])
 
 export function loadPlateSeat(board, cpu, revision, components) {
-  if (board?.socket !== 'AM5' || cpu?.socket !== 'AM5' || !packagePlanes(cpu)) return
+  if (
+    !CpuSocket.is(board?.socket, CpuSocket.AM5) ||
+    !CpuSocket.is(cpu?.socket, CpuSocket.AM5) ||
+    !packagePlanes(cpu)
+  )
+    return
   const plate = components?.find((c) => ['ILM', 'LOAD_PLATE'].includes(c.id))
   // Recognise the two released outlines of the shared stamped frame.
   // Future models with their own tongues should mark them integral.

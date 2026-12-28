@@ -1,3 +1,5 @@
+import { SignalPlug, isFrontSignal } from './specs-signal.js'
+import { PowerPlug } from './specs-power.js'
 // Dimensions are candidate envelopes in mm, not assertions of an included
 // adapter. Branches on one moulding must agree on its pose and orientation.
 import { Vector3 } from 'three'
@@ -5,7 +7,6 @@ import { localBasis } from './conductors.js'
 
 const v = (a) => new Vector3(...a)
 const point = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite)
-const signals = new Set(['usb19', 'type-e', 'audio', 'panel', 'argb', 'usb2', 'pwm'])
 export function sideExits(line, source) {
   const { family, termination, cores, commonPlug: common } = line
   const p = source ? line.plugs?.[0] : common || line.plugs?.at(-1)
@@ -21,14 +22,20 @@ export function sideExits(line, source) {
   )
     return []
   const signal =
-    signals.has(termination) && termination === family && !source && !common && line.plugs.length === 1
-  const atx = termination === 'atx24' && family === 'atx' && common && [10, 18].includes(cores)
+    (isFrontSignal(termination) || SignalPlug.is(termination, SignalPlug.PWM)) &&
+    SignalPlug.same(termination, family) &&
+    !source &&
+    !common &&
+    line.plugs.length === 1
+  const atx =
+    PowerPlug.is(termination, PowerPlug.ATX24) && family === 'atx' && common && [10, 18].includes(cores)
   const modular =
     source &&
     p.pitch === 3 &&
     (atx ||
       (cores === 8 &&
-        ((family === 'gpu' && termination === 'pcie8') || (family === 'eps' && termination === 'eps8'))))
+        ((family === 'gpu' && PowerPlug.is(termination, PowerPlug.PCIE8)) ||
+          (family === 'eps' && PowerPlug.is(termination, PowerPlug.EPS8)))))
   if (source ? !modular : !signal && !atx) return []
   const { x, y, z } = localBasis(p)
   if (!x.lengthSq() || !y.lengthSq() || !z.lengthSq()) return []
@@ -83,7 +90,7 @@ export function sideExits(line, source) {
 export function rimOptions(line) {
   if (
     !point(line.rim) ||
-    line.family !== 'pwm' ||
+    !SignalPlug.is(line.family, SignalPlug.PWM) ||
     line.module ||
     line.boot ||
     line.fromOwner ||

@@ -45,6 +45,19 @@
   align-items: center;
   gap: 8px;
 }
+.bayPicker[data-card] header {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.bayPicker[data-card] .bayStatus {
+  color: #c4d0dc;
+  font-size: 12px;
+}
+.bayPicker[data-card] .bayCaution {
+  padding-left: 9px;
+  border-left: 2px solid #b68a52;
+  margin-top: 9px;
+}
 .bayPicker header h2 {
   margin: 0;
   font-size: 15px;

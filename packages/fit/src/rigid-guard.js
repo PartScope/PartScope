@@ -1,3 +1,4 @@
+import { CardLayout } from './specs-storage.js'
 // Optional direct-mount checks. A chassis declares the solid keepouts that can be
 // compared with installed components. Uncalibrated cases and risers stay untouched.
 import { Box3, Vector3 } from 'three'
@@ -78,7 +79,7 @@ export function checkRigid({ v, fit, unplaced, add }) {
     b = v.board,
     spec = h?.rigidGuards
   if (
-    h?.layout !== 'direct' ||
+    !CardLayout.is(h?.layout, CardLayout.DIRECT) ||
     !h.mounts ||
     c?.riser ||
     spec?.version !== 1 ||

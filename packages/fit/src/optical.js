@@ -1,7 +1,19 @@
 // A gantry is identified by the case. Adjacent inventory entries (or two
 // identical labels) alone do not imply two clear consecutive front openings.
+import { PowerPlug } from './specs-power.js'
+import {
+  BayBridge,
+  DriveForm,
+  DriveSize,
+  LegacyBayFeed,
+  driveUsesSas,
+  driveUsesSata,
+  isEdsff,
+  pcieLanes,
+  specEntry,
+} from './specs-storage.js'
 const point = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite)
-const opening = (s) => s?.placements?.['5.25']
+const opening = (s) => specEntry(DriveSize, s?.placements, DriveSize.D525)
 const vector = (a, b) => a.map((v, i) => v - b[i])
 const dot = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0)
 const cross = ([x, y, z], [u, v, w]) => [y * w - z * v, z * u - x * w, x * v - y * u]
@@ -60,7 +72,7 @@ export function carrierOf(row) {
     name: row.name,
     model: row.brand + ' ' + row.name,
     url: row.url,
-    input: '5.25',
+    input: DriveSize.D525,
     external: true,
     labels: info.trays.map((t, i) => t.label || '托盘 ' + (i + 1)),
     heights: info.trays.map((t) => t.maxHeight),
@@ -77,7 +89,7 @@ export function stackAt(positions, first, span) {
       (p) => p.group === 'chassis' && p.stack === first.stack && p.order === first.order + n,
     )
     const mate = matches[0]
-    if (matches.length !== 1 || !mate.formats.includes('5.25')) return []
+    if (matches.length !== 1 || !DriveSize.has(mate.formats, DriveSize.D525)) return []
     stack.push(mate)
   }
   return stack
@@ -133,8 +145,8 @@ export function stackCheck(positions, first, spec, ignoreKey) {
     if (seat.taken && seat.taken !== ignoreKey) return seat.label + ' 已由' + seat.by + '占用'
     if (seat.disabled) return seat.label + ' · ' + seat.disabled
     if (spec.external && !seat.external) return seat.label + ' 不能从前面板抽取'
-    if (i > 0 && seat.bridge === 'fixed') return seat.label + ' 上方有固定隔板'
-    if (i > 0 && seat.bridge === 'removable' && !seat.bridgeParts?.length)
+    if (i > 0 && BayBridge.is(seat.bridge, BayBridge.FIXED)) return seat.label + ' 上方有固定隔板'
+    if (i > 0 && BayBridge.is(seat.bridge, BayBridge.REMOVABLE) && !seat.bridgeParts?.length)
       return seat.label + ' 缺少隔板拆卸基准'
     if (spec.depth > seat.maxDepth)
       return seat.label + ' 限深 ' + seat.maxDepth + ' mm，设备深 ' + spec.depth + ' mm'
@@ -184,34 +196,51 @@ export function trayLink(adapter, i, seat) {
     note: [tray.note, bank?.label].filter(Boolean).join(' · '),
   }
 }
+function driveLanes({ row: { info } }) {
+  if (driveUsesSata(info) || driveUsesSas(info)) return 0
+  // The existing U.2/U.3 and EDSFF banks budget x4 per drive when no
+  // explicit link width is registered. They still need a host-path check.
+  if (!DriveForm.has([DriveForm.U2, DriveForm.U3], info.form) && !isEdsff(info.form)) return 0
+  return pcieLanes(info.bus) ?? 4
+}
+function bayFeed(type) {
+  return LegacyBayFeed.is(type, LegacyBayFeed.MOLEX) ? PowerPlug.PERIPHERAL4 : PowerPlug.of(type)
+}
 export function backplaneBudget(adapters, units, v, rows, add) {
   const use = [],
     power = new Map()
+  const countFeed = (type, count) => {
+    const plug = bayFeed(type)
+    // Preserve the printed name for the budget. Unknown plug types never
+    // claim a PSU accessory even if an identical string occurs there.
+    const key = plug ?? type
+    const feed = power.get(key) ?? { type, plug, used: 0 }
+    feed.used += count
+    power.set(key, feed)
+  }
   for (const a of adapters) {
     if (a.reason || !a.spec) continue
     if (!a.spec.row) {
-      if (a.spec.molex) power.set('Molex', (power.get('Molex') || 0) + a.spec.molex)
+      if (a.spec.molex) countFeed(PowerPlug.PERIPHERAL4, a.spec.molex)
       continue
     }
     for (const p of a.spec.power || [])
-      if (p.type && Number.isInteger(p.count) && p.count > 0)
-        power.set(p.type, (power.get(p.type) || 0) + p.count)
+      if (p.type && Number.isInteger(p.count) && p.count > 0) countFeed(p.type, p.count)
     const active = units.filter((u) => u.position?.startsWith('rack/' + a.key + '/'))
     for (const bank of a.spec.banks || []) {
       const drives = active.filter(
         (u) => a.spec.trays[Number(u.position.split('/').pop()) - 1]?.bank === bank.id,
       )
       if (!drives.length) continue
-      const nvme = drives.filter((u) => ['U.2', 'U.3', 'E1.S', 'E3.S'].includes(u.row.info.form))
-      const lanes = nvme.length * 4
+      const lanes = drives.reduce((sum, u) => sum + driveLanes(u), 0)
       const shortage = lanes > bank.lanes
       const detail = bank.label + ' · ' + drives.length + ' 盘' + (lanes ? ' · 目标 PCIe ×' + lanes : '')
-      const sas = drives.some((u) => u.row.info.form === 'SAS')
+      const sas = drives.some((u) => driveUsesSas(u.row.info))
       const note = shortage
         ? '所需 PCIe 带宽超过背板通道。'
         : sas
           ? 'SAS 盘需可用的 SAS 或三模控制器。'
-          : nvme.length
+          : lanes
             ? '逐盘核对 PCIe 主机端、分拆与线束，不把物理插合计作已联机。'
             : '核对背板到主机端的数据线、方向与接口。'
       add(
@@ -223,8 +252,7 @@ export function backplaneBudget(adapters, units, v, rows, add) {
         'bay',
       )
       for (const u of drives)
-        u.link =
-          (u.row.info.form === 'SATA' ? 'SATA' : u.row.info.form) + ' → ' + bank.label + ' · 主机端待核'
+        u.link = (DriveForm.of(u.row.info.form) ?? u.row.info.form) + ' → ' + bank.label + ' · 主机端待核'
       use.push({
         key: a.key,
         bank: bank.id,
@@ -239,11 +267,16 @@ export function backplaneBudget(adapters, units, v, rows, add) {
   // Only count connectors explicitly inventoried at the cable ends.
   // An EPS-shaped upstream socket need not have CPU pin assignment.
   const budget = []
-  for (const [type, used] of power) {
-    const supply = v.psu?.accessoryPlugs?.[type] ?? (type === 'Molex' ? v.psu?.molex : undefined)
+  for (const { type, plug, used } of power.values()) {
+    const peripheral = PowerPlug.is(plug, PowerPlug.PERIPHERAL4)
+    const supply =
+      specEntry(PowerPlug, v.psu?.accessoryPlugs, plug) ??
+      (peripheral
+        ? (specEntry(LegacyBayFeed, v.psu?.accessoryPlugs, LegacyBayFeed.MOLEX) ?? v.psu?.molex)
+        : undefined)
     const max = Number.isInteger(supply) && supply >= 0 ? supply : null
     const level = max == null ? 'check' : used > max ? 'bad' : 'note'
-    const label = type === 'Molex' ? '大 4 针供电' : type + ' 背板供电'
+    const label = peripheral ? '大 4 针供电' : type + ' 背板供电'
     add(
       level,
       ['bay', 'psu', 'second'],

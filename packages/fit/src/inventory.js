@@ -1,3 +1,6 @@
+import { CpuSocket } from './specs-platform.js'
+import { PsuForm } from './specs-power.js'
+import { DriveForm, CardLayout } from './specs-storage.js'
 import { caseProfile, caseProfiles, selectCaseProfile } from './case-profiles.js'
 import { productFinish } from './finishes.js'
 import { cardInterface } from './pcie.js'
@@ -93,7 +96,7 @@ export const presets = [
     name: '存储服务器',
     label: 'SP3 · Deep ITX',
     config: {
-      chassis: 'northxl',
+      chassis: 'antec-flux-pro-noctua-edition',
       board: rom,
       cpu: '7302p',
       memory: 'rd4',
@@ -156,7 +159,7 @@ function suggestedBuild(index, draft) {
   const compatible = index.groups.psu.filter(
     ({ product, info }) =>
       product &&
-      info.factor === envelope.factor &&
+      PsuForm.same(info.factor, envelope.factor) &&
       info.watts >= envelope.watts &&
       info.eps >= envelope.eps &&
       info.gpu16 >= envelope.gpu16 &&
@@ -189,7 +192,11 @@ export function availablePlans(index) {
         const label =
           mode?.label ||
           (slots === 2 ? '双槽' : slots + ' 槽') +
-            (h.layout === 'direct' ? '直插' : h.layout === 'bkb' ? '背面直插' : '转接')
+            (CardLayout.is(h.layout, CardLayout.DIRECT)
+              ? '直插'
+              : CardLayout.is(h.layout, CardLayout.BKB)
+                ? '背面直插'
+                : '转接')
         return [{ name: row.name, label: label + ' · ' + shape, config, caseSample: true }]
       })
     })
@@ -576,9 +583,9 @@ function describe(row) {
       )
     case 'drive':
       return [
-        v.form === 'M.2'
+        DriveForm.is(v.form, DriveForm.M2)
           ? 'M.2 ' + v.format
-          : v.form === 'SATA'
+          : DriveForm.is(v.form, DriveForm.SATA)
             ? (v.bay || '2.5') + '″ · ' + (v.height || '—') + ' mm'
             : v.form,
         v.bus,
@@ -658,7 +665,7 @@ export function inventory(products) {
               sku(row.brand) === sku(brand) &&
               sku(row.name) === sku(name) &&
               (role === 'cpu'
-                ? row.info.socket === info.socket
+                ? CpuSocket.same(row.info.socket, info.socket)
                 : row.info.slots === info.slots &&
                   row.info.gen === info.gen &&
                   row.info.tgp === info.tgp &&

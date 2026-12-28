@@ -27,6 +27,7 @@ import {SitePicker} from './SitePicker.jsx'
 import {siteGroup,resolveSite} from '@partscope/renderer/chip-sites'
 import {insertAt} from '@partscope/fit/cooling'
 import {CoolingDock} from './CoolingDock.jsx'
+import {storedCoolerModule,saveCoolerModule} from './cooler-module.js'
 import {FanControl} from './FanControl.jsx'
 import {castingFor} from '@partscope/renderer/resources'
 import {Footprints} from './Footprints.jsx'
@@ -94,15 +95,19 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
  const [insert,chooseInsert]=useState(null)
  const [pace,changePace]=useState(1)
  const inserts=caseLayout?caseLayout.inserts:p.data?.inserts
- const insertId=changeInsert?pickedInsert:insert?.product===p.id?insert.id:null
- const selectInsert=changeInsert||(id=>chooseInsert({id,product:p.id}))
+ const remembered=React.useMemo(()=>storedCoolerModule(p,inserts),[p,inserts])
+ const insertId=changeInsert?pickedInsert:insert?.product===p.id?insert.id:remembered
+ const selectInsert=changeInsert||(id=>{
+   chooseInsert({id,product:p.id})
+   saveCoolerModule(p,inserts,id)
+ })
  const {current:installed,hidden:away}=insertAt(inserts,insertId,p.detail?.[selected]?.id)
  const hubs=p.data?.rotors
  const visibleRotor=id=>!layout?.hidden.has(id)&&!away.includes(id)
  const demo=hubs?.filter(r=>(!r.module||r.module===installed?.id)&&(!layout||r.ids.some(visibleRotor)))
  const shafts=demo?.flatMap(r=>r.ids)||p.spin
- const driven=layout?shafts?.filter(visibleRotor):shafts
- const spin=layout?driven:p.spin
+ const driven=layout||installed?shafts?.filter(visibleRotor):shafts
+ const spin=layout||installed?driven:p.spin
  const [storageBus,chooseBus]=useState('')
  const showBuses=p.drive?.hybrid&&selected===p.buses
  const steps=p.selector?.modes||p.fan?.modes||p.fan?.curve
@@ -160,7 +165,8 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
  model.hiddenParts=visibility?.hidden
  const [bayStatus,setBayStatus]=useState(null)
  const [bayAttempt,retryBay]=useState(0)
- const lastFocus=useRef(bayPicker?.viewRevision??bayPicker?.focusRevision??0)
+ // A socket can be chosen before this card's viewer metadata arrives.
+ const lastFocus=useRef(bayPicker?.card?0:bayPicker?.viewRevision??bayPicker?.focusRevision??0)
  model.bayDrives=React.useMemo(()=>bayPicker&&bayPicker.units.map(({key,tray,row})=>{
    const product=row.product
    const src=row.id+'@'+(product?._bundle?.version||'spec')
@@ -173,6 +179,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
  model.caseProfile=caseLayout?.active.id
  model.shellHidden=shellLayout?.bare?shellLayout.hidden:undefined
  model.bayAttempt=bayAttempt
+ model.cardBays=bayPicker?.card
  model.trayBank=bayPicker?.seats.map(s=>s.tray)
  model.activeTray=bayPicker?.active
  const [sampleFinish,chooseSurface]=useState()
@@ -229,7 +236,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
  model.side=side;model.hole=hole;model.diagram=diagram||readingPower
  model.uncovered=!!electrical||!!p.type&&side==='inside'&&selected===-1&&!explode
  const inspectFans=p.rotorViews?.includes(selected)||spin?.includes(p.detail?.[selected]?.id)
- model.inserts=!!installed&&!caseLayout
+ model.inserts=!caseLayout&&installed?.ids
  model.caseInsert=caseLayout&&installed&&installed.id!==inserts.default?{stock:inserts.options.find(o=>o.id===inserts.default).ids,chosen:installed.ids}:null
  model.insertHidden=away
  model.insertId=installed?.id
@@ -263,17 +270,6 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
    if(id&&id!==bayPicker.active&&bayPicker.seats.some(s=>s.key===id||s.tray.members?.includes(id)))
      bayPicker.focus(id)
  },[p,selected])
- useEffect(()=>{
-   const request=bayPicker?.viewRevision??bayPicker?.focusRevision
-   if(!request||request===lastFocus.current)return
-   lastFocus.current=request
-   if(bayPicker.viewRequest==='trays'){
-     if(selected>=0||side!=='trays')view('trays')
-     return
-   }
-   const index=p.detail?.findIndex(part=>part.id===bayPicker.activeTray?.id)
-   if(index>=0&&selected!==index)pick(index)
- },[bayPicker?.viewRevision,bayPicker?.focusRevision,p])
  const open=()=>{show(screen,true);setMenu(false);showLight(false)}
  const closeMap=()=>{
   show(screen)
@@ -332,6 +328,17 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
   })
   return ()=>{ctl.abort();viewer.current=null;v?.destroy()}
  },[p,active,compatibility,attempt])
+ useEffect(()=>{
+   const request=bayPicker?.viewRevision??bayPicker?.focusRevision
+   if(!request||request===lastFocus.current)return
+   lastFocus.current=request
+   if(bayPicker.viewRequest==='trays'){
+     if(selected>=0||side!=='trays')view('trays')
+     return
+   }
+   const index=p.detail?.findIndex(part=>part.id===bayPicker.activeTray?.id)
+   if(index>=0&&selected!==index)pick(index)
+ },[bayPicker?.viewRevision,bayPicker?.focusRevision,p])
  useEffect(()=>{viewer.current?.refreshOptics?.(p.optics)},[p,p.optics,active])
  useEffect(()=>{viewer.current?.schedule()},[explode,selected,siteIndex,labels,full,fx,bare,length,partView,choices,memoryMode,channel,usbModes,loads,disabled,wireless,spinning,side,hole,inspectMux,operation,fanLimit,lamp,ident,rgbUI,pixel?.program,lightPoint,model.edgeFace,model.sample,cpuSpread,readingPower,model.insertId,pace,model.finish?.id])
  useEffect(()=>{viewer.current?.schedule()},[dieCut,model.bearingLift,model.branch,model.bayDrives,model.caseProfile,shellLayout?.bare,metalwork,model.hiddenParts])
@@ -380,7 +387,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
      const id=p.detail?.[i]?.id,seat=bayPicker.seats.find(s=>s.key===id)
      if(seat){
        const row=bayPicker.units.find(u=>u.key===id)?.row
-       return (seat.index+1)+' · '+(row?row.name.split(' · ')[0].replace(/\s+[\d.]+\s*(TB|GB)(?:\s+E[13]\.S)?$/i,''):'空位')
+       return (bayPicker.card?id.toUpperCase():seat.index+1)+' · '+(row?row.name.split(' · ')[0].replace(/\s+[\d.]+\s*(TB|GB)(?:\s+E[13]\.S)?$/i,''):'空位')
      }
    }
    return def?.markers?.find(m=>m.part===def.parts[i]?.id)?.label||n
@@ -388,7 +395,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
  const showDies=hasDies&&!fallback&&selected<0&&['inside','explode'].includes(mode)
  const finishPicker=!fallback&&!diagram&&!rgbUI&&!lightUI&&model.finish&&<FinishPicker place="stageFinish" spec={p.rig.finishes} value={model.finish.id} change={changeFinish||chooseSurface}/>
  const showSpread=staged&&!showDies&&!fallback&&selected<0&&mode==='explode'
- return <section data-shell-off={shellLayout?.bare} data-case-profile={model.caseProfile} data-insert-id={model.insertId} data-plate={p.rig?.info?.brackets?metalwork:undefined} data-bay-loaded={bayStatus?.ready.join(' ')} data-product={p.id} data-stage={fallback?'fallback':readiness} data-version={p._bundle?.version} className={'stage '+(full?'immersive ':'')+(fx.paper?'paper ':'')+(explode?'exploded ':'')+(tracking?'tracking':'')} ref={root} data-board={def?.id} data-site={site?.n} data-chip-side={site?(site.back?'back':'front'):undefined} data-component={p.type&&selected>=0?selected:undefined} data-view={diagram?'map':tracking?'tracks':item?'macro':mode} data-ready={active&&readiness==='ready'} data-selected={item?.id} aria-label={$t("交互式硬件模型")} onPointerDown={e=>{if(menu&&!e.target.closest('.cam'))setMenu(false);if(lightUI&&!e.target.closest('.tools'))showLight(false)}}>
+ return <section data-shell-off={shellLayout?.bare} data-case-profile={model.caseProfile} data-insert-id={model.insertId} data-rotors={model.rotors?.join(' ')} data-plate={p.rig?.info?.brackets?metalwork:undefined} data-bay-loaded={bayStatus?.ready.join(' ')} data-bay-drives={bayStatus?.drives?.join(' ')} data-bay-displaced={bayStatus?.displaced?.join(' ')} data-product={p.id} data-stage={fallback?'fallback':readiness} data-version={p._bundle?.version} className={'stage '+(full?'immersive ':'')+(fx.paper?'paper ':'')+(explode?'exploded ':'')+(tracking?'tracking':'')} ref={root} data-board={def?.id} data-site={site?.n} data-chip-side={site?(site.back?'back':'front'):undefined} data-component={p.type&&selected>=0?selected:undefined} data-view={diagram?'map':tracking?'tracks':item?'macro':mode} data-ready={active&&readiness==='ready'} data-selected={item?.id??(bayPicker?p.detail?.[selected]?.id:undefined)} aria-label={$t("交互式硬件模型")} onPointerDown={e=>{if(menu&&!e.target.closest('.cam'))setMenu(false);if(lightUI&&!e.target.closest('.tools'))showLight(false)}}>
   <div className="gridpaper"></div>
   {ink&&plates.length>0&&<PackageCompare plates={plates} start={plate?.id} sampling={model.sample} close={()=>showInk(false)} showModel={(chosen,asSample)=>{
     const index=chosen.parts.includes(p.detail?.[selected]?.id)?selected:p.detail?.findIndex(q=>chosen.parts.includes(q.id))

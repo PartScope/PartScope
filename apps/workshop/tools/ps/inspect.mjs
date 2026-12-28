@@ -1,3 +1,6 @@
+import {fixedSlots,slotDir} from '../../engine/skill-slots.mjs'
+import {visualGate} from './visual-review.mjs'
+import {inspectPCB} from './pcb-clearance.mjs'
 import {readFileSync,existsSync,statSync} from 'node:fs'
 import {resolve,dirname} from 'node:path'
 import {readJSON} from './common.mjs'
@@ -156,9 +159,17 @@ export async function inspect(file){
    q.distorted>0&&q.mm2>2&&q.maxAngle>20&&q.distorted>.25*q.planeTriangles).map(q=>q.owner))
   if(suspects.size)result.warnings.push('请以掠射光复查平面、绕序和切线 · '+[...suspects].slice(0,6).join('、')+'。用 ps-surface --part 定位。')
  }catch(e){result.warnings.push('光学诊断未完成 · '+e.message)}
+ try{
+  const pcb=await inspectPCB(dir,p,bytes)
+  if(pcb){
+   result.pcb=pcb
+   result.findings.push(...pcb.issues.map(q=>'PCB 安装孔禁区 · '+q))
+  }
+ }catch(e){result.findings.push('PCB 双面禁区核验失败 · '+e.message)}
  // Evidence found after the first mesh pass must reach the release gate.
  // A missed requested clearance or occluded contact cannot be published
  // as a clean verification solely because the files are structurally valid.
+ result.findings.push(...visualGate(dir,p,bytes,fixedSlots().some(s=>s.visualReview&&slotDir(s)===dir)))
  result.warnings=[...new Set([...result.warnings,...warnings])]
  result.ok=!result.errors.length&&!result.findings.length
  return {dir,p,bytes,meta,result,sockets}

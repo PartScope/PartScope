@@ -1,3 +1,5 @@
+import { isFrontSignal } from './specs-signal.js'
+import { PsuForm } from './specs-power.js'
 import { factoryDrawing } from './factory-drawings.js'
 
 // Never mutate the catalog, which is shared by the picker, previews and saved lists.
@@ -7,20 +9,23 @@ export function caseEquipment(h, hash, p) {
   const frontIO = h.frontIO ?? drawing?.layouts?.[h.activeProfile?.id] ?? drawing?.frontIO
   const fanLeads = h.fanLeads ?? drawing?.fanLeads
   const fanHub = h.fanHub ?? drawing?.fanHub
-  const shell = drawing ? { ...h, frontIO, fanLeads, fanHub } : h
+  const shell = drawing
+    ? { ...h, frontIO, fanLeads, fanHub, trialEnvelope: h.trialEnvelope ?? drawing.trialEnvelope }
+    : h
   const psu = h.mounts?.psu
-  if (!psu?.positions?.length || !['SFX', 'SFX-L'].includes(p?.factor)) return shell
+  const factor = PsuForm.of(p?.factor)
+  if (!psu?.positions?.length || !PsuForm.has([PsuForm.SFX, PsuForm.SFX_L], factor)) return shell
   const face = psu.sfxFace ?? drawing?.sfxFace
-  const native = h.power?.includes(p.factor)
+  const native = PsuForm.has(h.power, factor)
   if (!face && (!drawing || native)) return shell
   // The small PSU is mounted to a separate centred conversion plate only
   // on an ordinary ATX rear opening, never on straps or a sideways extension.
   const positions = psu.positions.map((m) => {
-    if (!m.factors?.includes('ATX') || m.factors.includes(p.factor)) return m
+    if (!PsuForm.has(m.factors, PsuForm.ATX) || PsuForm.has(m.factors, factor)) return m
     const delta = face?.delta?.[m.id]
     if (
       native &&
-      p.factor === 'SFX' &&
+      PsuForm.is(factor, PsuForm.SFX) &&
       Array.isArray(delta) &&
       delta.length === 3 &&
       delta.every(Number.isFinite)
@@ -28,7 +33,7 @@ export function caseEquipment(h, hash, p) {
       const off = face.hide || []
       return {
         ...m,
-        factors: [...m.factors, p.factor],
+        factors: [...m.factors, factor],
         seatDelta: delta.map((a, i) => a + (m.into || psu.into)[i]),
         estimatedFace: true,
         hide: [...(m.hide || []), ...off],
@@ -38,11 +43,19 @@ export function caseEquipment(h, hash, p) {
       }
     }
     const into = m.into || psu.into
-    if (native || face || !drawing || h.power?.length !== 1 || into?.[0] !== 1 || m.adapter === false)
+    if (
+      native ||
+      face ||
+      !drawing ||
+      h.power?.length !== 1 ||
+      !PsuForm.has(h.power, PsuForm.ATX) ||
+      into?.[0] !== 1 ||
+      m.adapter === false
+    )
       return m
     return {
       ...m,
-      factors: [...m.factors, p.factor],
+      factors: [...m.factors, factor],
       adapter: true,
       seatDelta: into.map((a) => a * 1.5),
       note: '按居中转接框试装，需核对实际偏置、螺孔、进风面和线长。',
@@ -85,7 +98,7 @@ export function displayLeads(h) {
   const add = (lead) => {
     if (Array.isArray(lead?.hide)) for (const id of lead.hide) if (typeof id === 'string') keys.add(id)
   }
-  if (Array.isArray(h?.frontIO)) for (const lead of h.frontIO) add(lead)
+  if (Array.isArray(h?.frontIO)) for (const lead of h.frontIO) if (isFrontSignal(lead?.type)) add(lead)
   for (const seat of h?.mounts?.fans || [])
     if (seat.installed?.length) add(seat.lead ?? h.fanLeads?.[seat.id])
   add(h?.fanHub?.control)

@@ -1,4 +1,15 @@
+import {
+  DriveForm,
+  DriveSize,
+  DriveThread,
+  driveUsesSata,
+  isEdsff,
+  isM2Size,
+  specEntry,
+} from './specs-storage.js'
+import { PowerPlug, PsuForm } from './specs-power.js'
 import { replacedFans } from './liquid.js'
+import { CpuSocket } from './specs-platform.js'
 import { factorySeats } from './case-equipment.js'
 import { mountedBay } from './mount-moves.js'
 import { matchesPowerPosition, powerKnown, powerPosition } from './case-fit.js'
@@ -205,10 +216,10 @@ export const carriers = [
     id: 'single25',
     name: '3.5″ 转单 2.5″',
     model: 'StarTech 25SATSAS35',
-    input: '3.5',
-    output: '2.5',
+    input: DriveSize.D35,
+    output: DriveSize.D25,
     heights: [15],
-    bus: ['SATA', 'SAS'],
+    bus: [DriveForm.SATA, DriveForm.SAS],
     url: 'https://www.startech.com/en-gb/products/25satsas35',
     note: '直通式托盒，支持 SATA / SAS，需核对主机接口。',
   },
@@ -216,11 +227,11 @@ export const carriers = [
     id: 'dual25',
     name: '3.5″ 转双 2.5″',
     model: 'StarTech BRACKET25X2',
-    input: '3.5',
-    output: '2.5',
+    input: DriveSize.D35,
+    output: DriveSize.D25,
     heights: [9.5, 12.7],
     labels: ['上层', '下层'],
-    bus: ['SATA'],
+    bus: [DriveForm.SATA],
     url: 'https://www.startech.com/en-us/products/bracket25x2',
     note: '两层独立走线，需侧面螺孔。上层限高 9.5 mm，下层 12.7 mm。',
     side: true,
@@ -229,10 +240,10 @@ export const carriers = [
     id: 'cage4',
     name: '5.25″ 光驱位转四盘笼',
     model: 'ICY DOCK MB994SK-1B',
-    input: '5.25',
-    output: '2.5',
+    input: DriveSize.D525,
+    output: DriveSize.D25,
     heights: [15, 15, 15, 15],
-    bus: ['SATA', 'SAS'],
+    bus: [DriveForm.SATA, DriveForm.SAS],
     molex: 2,
     depth: 170,
     external: true,
@@ -249,10 +260,10 @@ export function baySet(combined = 0, small = 0, optical = 0, large = 0) {
   return {
     version: 1,
     bays: [
-      ...seats(combined, 'tray', '兼容托架', ['3.5', '2.5']),
-      ...seats(small, 'ssd', '独立托架', ['2.5']),
-      ...seats(large, 'hdd', '硬盘架', ['3.5']),
-      ...seats(optical, 'odd', '前置光驱位', ['5.25']).map((q) => ({ ...q, external: true })),
+      ...seats(combined, 'tray', '兼容托架', [DriveSize.D35, DriveSize.D25]),
+      ...seats(small, 'ssd', '独立托架', [DriveSize.D25]),
+      ...seats(large, 'hdd', '硬盘架', [DriveSize.D35]),
+      ...seats(optical, 'odd', '前置光驱位', [DriveSize.D525]).map((q) => ({ ...q, external: true })),
     ],
   }
 }
@@ -276,7 +287,7 @@ export function storageSpecs(p, info) {
     }
   }
   if (p.type === 4 && info.thickness > 0) info.height ??= info.thickness
-  if (p.type === 4 && info.form === 'U.2' && !info.height) {
+  if (p.type === 4 && DriveForm.is(info.form, DriveForm.U2) && !info.height) {
     const size = fields.find(
       ([k, s]) => /^(外形|盘体规格)$/.test(k) && /(?:×|英寸\s*·|U\.2)\s*(\d+(?:\.\d+)?)\s*mm$/i.test(s),
     )
@@ -290,15 +301,21 @@ export function storageSpecs(p, info) {
 }
 export function formatOf(d) {
   if (!d) return ''
-  if (d.form === 'M.2') return 'M.2'
-  if (d.bay) return d.bay
-  return ['SATA', 'U.2', 'SAS', 'U.3'].includes(d.form) ? '2.5' : d.form
+  if (DriveForm.is(d.form, DriveForm.M2)) return DriveSize.M2
+  if (d.bay) return DriveSize.of(d.bay) ?? d.bay
+  if (DriveForm.has([DriveForm.SATA, DriveForm.U2, DriveForm.SAS, DriveForm.U3], d.form)) return DriveSize.D25
+  return DriveForm.of(d.form) ?? d.form
 }
-const textFormat = (f) => (['2.5', '3.5', '5.25'].includes(f) ? f + '″' : f)
+const textFormat = (f) => {
+  const size = DriveSize.of(f)
+  return DriveSize.has([DriveSize.D18, DriveSize.D25, DriveSize.D35, DriveSize.D525], size)
+    ? size + '″'
+    : (size ?? f)
+}
 export const bayLabel = (b) => b.formats.map(textFormat).join(' / ')
 export function rackReason(bay, r, positions, ignoreKey) {
   if (!bay || !r) return '缺少对应安装位或转接件'
-  if (!bay.formats.includes(r.input)) return '需要 ' + r.input + '″ 母位'
+  if (!DriveSize.has(bay.formats, r.input)) return '需要 ' + textFormat(r.input) + ' 母位'
   if (bay.disabled) return bay.disabled
   if (positions) {
     const reason = stackCheck(positions, bay, r, ignoreKey)
@@ -310,10 +327,10 @@ export function rackReason(bay, r, positions, ignoreKey) {
   if (bay.allow && !bay.allow.includes(r.id)) return '没有适配此转接件的安装孔'
 }
 export function fastening(bay, d) {
-  const bolt = bay?.placements?.[formatOf(d)]?.fastener,
+  const bolt = specEntry(DriveSize, bay?.placements, formatOf(d))?.fastener,
     bottom = d?.bottom
   if (!bolt || !bottom) return
-  if (bottom.thread && bottom.thread !== bolt.thread)
+  if (bottom.thread && !DriveThread.same(bottom.thread, bolt.thread))
     return '盘底要求 ' + bottom.thread + '，支架配套螺钉为 ' + bolt.thread
   const deep = bolt.length - bolt.stack
   if (deep > bottom.maxInsert + 0.0001)
@@ -333,25 +350,26 @@ export function mismatch(bay, d, replacing) {
   if (bay.disabled && !(replacing && bay.excludedBy?.length && bay.excludedBy.every((k) => k === replacing)))
     return bay.disabled
   if (bay.m2) {
-    if (d.form !== 'M.2') return '只接受 M.2 盘'
-    if (!bay.formats.includes(d.format)) return '不支持 ' + d.format + ' 固定点'
-    if (d.sata && !bay.m2.sata) return '仅支持 PCIe 协议'
+    if (!DriveForm.is(d.form, DriveForm.M2)) return '只接受 M.2 盘'
+    if (!isM2Size(d.format) || !DriveSize.has(bay.formats, d.format)) return '不支持 ' + d.format + ' 固定点'
+    if (driveUsesSata(d) && !bay.m2.sata) return '仅支持 PCIe 协议'
     if (bay.m2.singleOnly && d.dual) return '仅支持单面盘'
     if (bay.m2.noSink && d.heatsink) return '需移除自带散热片'
     if (bay.card && d.length > bay.maxDepth)
       return '盘深 ' + d.length + ' mm，限深 ' + +bay.maxDepth.toFixed(2) + ' mm'
     return
   }
-  if (!bay.formats.includes(formatOf(d))) return '需要 ' + textFormat(formatOf(d)) + ' 安装位'
+  if (!DriveForm.of(d.form) || !DriveSize.has(bay.formats, formatOf(d)))
+    return '需要 ' + textFormat(formatOf(d)) + ' 安装位'
   const fastener = fastening(bay, d)
   if (fastener) return fastener
-  const depth = d.dock && ['E1.S', 'E3.S'].includes(d.form) ? d.length : d.size?.[1]
+  const depth = d.dock && isEdsff(d.form) ? d.length : d.size?.[1]
   const width = d.size?.[0]
   if (bay.maxWidth && (!Number.isFinite(width) || width <= 0)) return '缺少盘宽，无法核对限宽'
   if (bay.maxWidth && width > bay.maxWidth) return '盘宽 ' + width + ' mm，限宽 ' + bay.maxWidth + ' mm'
   if ((bay.tray || (bay.donor && bay.maxHeight)) && (!Number.isFinite(d.height) || d.height <= 0))
     return '缺少盘厚，无法核对托架限高'
-  const choice = bay.tray?.heightsByForm?.[d.form]
+  const choice = specEntry(DriveForm, bay.tray?.heightsByForm, d.form)
   if (Array.isArray(choice) && !choice.includes(d.height))
     return d.form + ' 仅支持 ' + choice.join(' / ') + ' mm 厚度'
   if (bay.heights?.length && d.height && !bay.heights.includes(d.height))
@@ -367,7 +385,7 @@ export function mismatch(bay, d, replacing) {
     return '缺少盘深，无法核对托架限深'
   if (bay.maxDepth && depth > bay.maxDepth) return '盘深 ' + depth + ' mm，限深 ' + bay.maxDepth + ' mm'
   if (d.height > bay.maxHeight) return '盘厚 ' + d.height + ' mm，限高 ' + bay.maxHeight + ' mm'
-  if (bay.bus && !bay.bus.includes(d.form)) return bay.bus.join(' / ') + ' 转接位不能直连 ' + d.form
+  if (bay.bus && !DriveForm.has(bay.bus, d.form)) return bay.bus.join(' / ') + ' 转接位不能直连 ' + d.form
 }
 
 // An implicit new drive cannot reclaim a cage already removed for an
@@ -375,8 +393,8 @@ export function mismatch(bay, d, replacing) {
 export function availableDriveSlot(layout, d, key) {
   if (
     !d ||
-    d.form === 'M.2' ||
-    !layout.positions.some((b) => (b.blockedBy || b.blocked) && b.formats.includes(formatOf(d)))
+    DriveForm.is(d.form, DriveForm.M2) ||
+    !layout.positions.some((b) => (b.blockedBy || b.blocked) && DriveSize.has(b.formats, formatOf(d)))
   )
     return
   const choices = layout.positions.filter((b) => !b.m2 && (!b.taken || b.taken === key) && !mismatch(b, d))
@@ -399,7 +417,7 @@ const take = (bay, key, label, positions) => {
     }
 }
 function assigned(bay, format) {
-  const b = bay.placements?.[format]
+  const b = specEntry(DriveSize, bay.placements, format)
   if (
     !b ||
     ![b.at, b.along, b.normal].every((a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite))
@@ -419,7 +437,7 @@ function donorMismatch(donor, position, h, p, requested) {
   if (!donor) return '当前电源架占用所需支架'
   if (!p && !requested) return
   if (!powerKnown(p)) return unknownSupply
-  if (donor.factors?.length && !donor.factors.includes(p.factor))
+  if (donor.factors?.length && !PsuForm.has(donor.factors, p.factor))
     return '此盘位要求 ' + donor.factors.join(' / ') + ' 电源，当前为 ' + p.factor
   if (p.size[0] > donor.maxPsuDepth)
     return '电源长 ' + p.size[0] + ' mm，此盘位允许最长 ' + donor.maxPsuDepth + ' mm'
@@ -440,6 +458,35 @@ function cardDriveDepth(info, port, limit) {
   return limit - info.length + tail - project(port.at)
 }
 export const tailSupportNote = '拆壳后可插盘，通电前请另行支撑并固定盘尾，核对散热与周边净空。'
+// A card's physical dock has the same limits in the atlas and on a host.
+// The host adds socket availability, slot identity and chassis clearance.
+export function cardDriveSeat(port, card) {
+  return {
+    label: port.label || port.id,
+    group: 'rack',
+    formats: port.formats,
+    card,
+    disabled: port.disabled,
+    ...(port.dock && {
+      tray: port,
+      bus: port.bus,
+      maxHeight: port.maxHeight,
+      maxWidth: port.maxWidth,
+      maxDepth: port.maxDepth,
+    }),
+  }
+}
+
+export function mountedCardTray(port, form) {
+  return {
+    ...port,
+    normal: specEntry(DriveForm, port.normalByForm, form) ?? port.normal,
+    along: specEntry(DriveForm, port.alongByForm, form) ?? port.along,
+    hide: [...(port.hide || []), ...(specEntry(DriveForm, port.hideByForm, form) || [])],
+    note: specEntry(DriveForm, port.noteByForm, form) ?? port.note,
+  }
+}
+
 export function storageLayout({ v, config, index, add, rows, fit }) {
   const board = v.board,
     h = v.chassis
@@ -475,22 +522,11 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
       const id = 'card/' + card.key + '/' + (i + 1)
       positions.push({
         id,
-        label: port.label || port.id,
-        group: 'rack',
-        formats: port.formats,
-        card: card.key,
         maxDepth: card.bare ? cardDriveDepth(card.row.info, port, fit.expansion.maxLength) : undefined,
         tailNote: card.bare && port.needsTailSupport ? tailSupportNote : undefined,
         location: card.row.name + ' · ' + (card.socket?.id || '未安装'),
-        ...(port.dock
-          ? {
-              tray: port,
-              bus: port.bus,
-              maxHeight: port.maxHeight,
-              maxWidth: port.maxWidth,
-              maxDepth: port.maxDepth,
-            }
-          : { m2: { ...port, name: id, card: card.key } }),
+        ...cardDriveSeat(port, card.key),
+        ...(!port.dock && { m2: { ...port, name: id, card: card.key } }),
         disabled: port.disabled || (!card.place ? '请先安装扩展卡' : undefined),
       })
     }
@@ -637,15 +673,16 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
       continue
     }
     const d = u.row.info
-    if (d.form === 'M.2') continue
+    if (DriveForm.is(d.form, DriveForm.M2)) continue
     if (u.choice.slot === 'pending') u.reason = '尚未选择安装位'
   }
   // Assign explicit locations first. Equal-size auto-assigned devices use
   // the least versatile seat first, leaving a combo tray for a larger disk.
-  const separate = units.filter((u) => u.row && u.row.info.form !== 'M.2')
+  const separate = units.filter((u) => u.row && !DriveForm.is(u.row.info.form, DriveForm.M2))
   const rank = (u) => (u.choice.slot ? -1 : positions.filter((b) => !b.m2 && !mismatch(b, u.row.info)).length)
   for (const u of separate.slice().sort((a, b) => rank(a) - rank(b))) {
     const d = u.row.info
+    const sata = DriveForm.is(d.form, DriveForm.SATA)
     const base = u.choice.slot
     const seat = base
       ? positions.find((p) => p.id === base)
@@ -658,7 +695,7 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
           )[0]
     // A drive on a SAS/tri-mode backplane needs a host path to that
     // backplane. It does not consume a second direct SATA header and plug.
-    if (d.form === 'SATA' && !seat?.bank) {
+    if (sata && !seat?.bank) {
       tallies.sata++
       if (
         !adapters.some((q) => q.key === seat?.rack && (q.spec?.molex || q.spec?.power?.length) && !q.reason)
@@ -676,7 +713,7 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
             (b) =>
               !b.taken &&
               !b.m2 &&
-              b.formats.includes(formatOf(d)) &&
+              DriveSize.has(b.formats, formatOf(d)) &&
               (!b.donors?.length || b.donors.some((o) => o.psuMount?.includes(selected?.id))),
           )
         : []
@@ -696,8 +733,12 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
           : mismatch(seat, d))
     u.label = location
     u.reason = reason
-    u.link = d.form === 'SATA' ? 'SATA 数据线' : d.form === 'U.2' ? 'U.2 · PCIe 专用线' : d.form + ' 专用背板'
-    if (d.form === 'SATA' && !seat?.bank && board?.socket === 'SP3' && sataAvailable == null)
+    u.link = sata
+      ? 'SATA 数据线'
+      : DriveForm.is(d.form, DriveForm.U2)
+        ? 'U.2 · PCIe 专用线'
+        : d.form + ' 专用背板'
+    if (sata && !seat?.bank && CpuSocket.is(board?.socket, CpuSocket.SP3) && sataAvailable == null)
       issue('check', '需 SlimSAS 转接', '先核对固件模式、分拆线和硬盘供电。', board.diskUrl)
     if (reason) {
       if (seat?.blocked)
@@ -725,20 +766,12 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
       take(seat, u.key, u.row.name, positions)
       u.position = seat.id
       if (seat.tray && seat.card) {
-        const t = seat.tray
-        u.place = {
-          card: seat.card,
-          part: t.id,
-          tray: {
-            ...t,
-            normal: t.normalByForm?.[d.form] ?? t.normal,
-            along: t.alongByForm?.[d.form] ?? t.along,
-            hide: [...(t.hide || []), ...(t.hideByForm?.[d.form] || [])],
-          },
-        }
+        const t = mountedCardTray(seat.tray, d.form)
+        u.place = { card: seat.card, part: t.id, tray: t }
         u.link = d.form + ' · PCIe ' + t.gen + ' ×' + t.width
-        u.install = t.noteByForm?.[d.form] ?? t.note
-        if (t.noteByForm?.[d.form]) issue('check', location + ' · ' + d.form, u.install, t.url)
+        u.install = t.note
+        if (specEntry(DriveForm, t.noteByForm, d.form))
+          issue('check', location + ' · ' + d.form, u.install, t.url)
         continue
       }
       if (seat.tray) {
@@ -750,15 +783,16 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
         continue
       }
       const base = assigned(seat, formatOf(d))
-      if (base && d.height > 0 && (d.size || formatOf(d) === '2.5')) {
+      if (base && d.height > 0 && (d.size || DriveSize.is(formatOf(d), DriveSize.D25))) {
         u.place = base
-        u.dimensions = d.size || [69.85, (base.refDepth || 100.5) + (base.overhang?.[d.form] || 0), d.height]
+        const overhang = specEntry(DriveForm, base.overhang, d.form) || 0
+        u.dimensions = d.size || [69.85, (base.refDepth || 100.5) + overhang, d.height]
         if (base.refDepth) {
           // Drive width is local X. Its plug faces Y (normal × width).
           // SFF-8639 can extend past the drive shell at this datum.
           const n = base.normal,
             x = base.along
-          const offset = (base.refDepth - u.dimensions[1]) / 2 + (base.overhang?.[d.form] || 0)
+          const offset = (base.refDepth - u.dimensions[1]) / 2 + overhang
           base.at = base.at.map(
             (a, i) => a + offset * (n[(i + 1) % 3] * x[(i + 2) % 3] - n[(i + 2) % 3] * x[(i + 1) % 3]),
           )
@@ -780,11 +814,11 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
           rows.chassis?.url,
         )
     }
-    if (d.form !== 'SATA')
+    if (!sata)
       issue(
         'check',
         u.row.name + ' · ' + u.link,
-        d.form === 'U.2'
+        DriveForm.is(d.form, DriveForm.U2)
           ? '需支持 PCIe 的线束与供电，不能直接接入 SATA。'
           : '核对盘笼、背板、供电和主机链路。',
         u.row.url,
@@ -845,7 +879,7 @@ export function finishSataBudget({ v, fit, rows, unplaced, add }) {
   const h = unplaced.has('chassis') ? null : v.chassis
   const panel = h?.pixelDisplay
   const accessories = []
-  if (panel?.leads?.power || /S-?ATA/i.test(panel?.power || '')) accessories.push('机箱点阵')
+  if (panel?.leads?.power || PowerPlug.is(panel?.power, PowerPlug.SATA)) accessories.push('机箱点阵')
   if (
     h?.fanHub?.power &&
     (fit.case?.fans?.length ||
@@ -859,7 +893,10 @@ export function finishSataBudget({ v, fit, rows, unplaced, add }) {
   const known = Number.isInteger(max) && max >= 0
   const level = !known ? 'check' : used > max ? 'bad' : 'note'
   const diskKeys = disks
-    ? ['second', ...status.units.filter((x) => x.row?.info?.form === 'SATA').map((x) => x.role)]
+    ? [
+        'second',
+        ...status.units.filter((x) => DriveForm.is(x.row?.info?.form, DriveForm.SATA)).map((x) => x.role),
+      ]
     : []
   const keys = [...new Set([...diskKeys, ...(accessories.length ? ['chassis'] : []), 'psu'])]
   const note = [disks && '直连硬盘 ' + disks + ' 个', ...accessories.map((label) => label + ' 1 个')]

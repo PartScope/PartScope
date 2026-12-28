@@ -1,3 +1,5 @@
+import { SignalPlug, panelSignals, isFrontSignal } from './specs-signal.js'
+import { PowerPlug, gpu16Socket } from './specs-power.js'
 import { fanBounds } from './fan-pose.js'
 import { installedStock } from './installed-ports.js'
 import { displayLeads } from './case-equipment.js'
@@ -369,10 +371,8 @@ function wire(family, id, source, dest, rule, angle) {
     kind: 'wire',
     family,
     cores: { eps: 8, gpu: 16, pcie: 6 }[family],
-    ...(['usb19', 'type-e', 'usb2', 'audio', 'argb', 'panel'].includes(family) && dest.plug
-      ? { termination: family }
-      : {}),
-    ...(family === 'eps' && dest.registered && dest.pins === 8 ? { termination: 'eps8' } : {}),
+    ...(isFrontSignal(family) && dest.plug ? { termination: SignalPlug.of(family) } : {}),
+    ...(family === 'eps' && dest.registered && dest.pins === 8 ? { termination: PowerPlug.EPS8 } : {}),
     radius: rule.radius,
     length,
     lengthMode: 'maximum',
@@ -491,6 +491,20 @@ function installedFeed(socket, seat, h, hint) {
 
 const twoRowPlug = (pins) => [(4.2 * pins) / 2 + 0.6, 10]
 
+// Old assemblies locate the 12+4 housing without an explicit type or pin
+// count. If present, both fields must agree with a 12+4 device input.
+const acceptsGpu16 = (socket) =>
+  (socket?.type == null || gpu16Socket(socket.type)) && (socket?.pins == null || socket.pins === 16)
+
+// A role alone cannot convert an EPS plug into an ATX plug, or vice versa.
+// A numbered end is accepted for its role only at the declared pin count.
+function boardPowerType(type, pins) {
+  const plug = PowerPlug.of(type)
+  if (plug === PowerPlug.ATX24) return pins === 24 ? PowerPlug.ATX : undefined
+  if (plug === PowerPlug.EPS8) return pins === 8 ? PowerPlug.EPS : undefined
+  if (plug === PowerPlug.ATX || plug === PowerPlug.EPS) return plug
+}
+
 // A header can face the case wall, a board edge or the back of the tray.
 // The registration uses PCB upper-left coordinates. Direction vectors must
 // receive the same Y reflection as the origin, without any translation.
@@ -499,13 +513,17 @@ export function boardHeaders(layout, board, type) {
   if (!b?.valid || !b.fixtureAt || !Array.isArray(board?.headers)) return []
   const direction = ([x, y, z]) => new V(x, -y, z).applyQuaternion(b.q).normalize()
   const headers = []
+  const power = PowerPlug.has([PowerPlug.ATX, PowerPlug.EPS, PowerPlug.ATX24, PowerPlug.EPS8], type)
   for (const h of board.headers) {
-    if (h.type !== type || layout.hidden.has(h.id) || ![h.at, h.out, h.up].every(xyz)) continue
+    const matches = power
+      ? PowerPlug.same(boardPowerType(h.type, h.pins), boardPowerType(type, h.pins))
+      : SignalPlug.same(h.type, type)
+    if (!matches || layout.hidden.has(h.id) || ![h.at, h.out, h.up].every(xyz)) continue
     const at = b.fixtureAt(h.at).add(layout.center),
       axis = direction(h.out),
       up = direction(h.up)
     if (!axis.lengthSq() || !up.lengthSq() || Math.abs(axis.dot(up)) > 0.001) continue
-    const rows = h.type === 'atx' || h.type === 'eps' ? 2 : 1
+    const rows = power ? 2 : 1
     const plug = rows === 2 ? twoRowPlug(h.pins) : [10.5, 5.1]
     headers.push({
       id: h.id,
@@ -517,6 +535,8 @@ export function boardHeaders(layout, board, type) {
       depth: rows === 2 ? 16 : 9,
       pins: h.pins,
       amps: h.amps,
+      volts: h.volts,
+      pitch: h.pitch,
       ...(xyz(h.seat) ? { seat: b.fixtureAt(h.seat).add(layout.center) } : {}),
       usage: h.usage,
       sharedControl: h.sharedControl,
@@ -549,7 +569,7 @@ export function powerLines(result, layout, assets, config) {
     xyz(socket?.out) && g && g.grade !== 'inferred'
       ? (Math.acos(Math.min(1, Math.abs(v(socket.out).normalize().y))) * 180) / Math.PI
       : undefined
-  const gpu8 = info.gpu?.gpu8 ?? (socket?.type === 'pcie8' && socket.pins === 8 ? 1 : 0)
+  const gpu8 = info.gpu?.gpu8 ?? (PowerPlug.is(socket?.type, PowerPlug.PCIE8) && socket.pins === 8 ? 1 : 0)
   const eight = Number.isInteger(gpu8) && gpu8 > 0 && !fit.gpuCable?.demand
   const gpuName = eight ? 'GPU · PCIe 8 针' : 'GPU · 12+4'
   // Mechanical port recognition for older packages. An unrecognised pair
@@ -558,10 +578,7 @@ export function powerLines(result, layout, assets, config) {
   let sockets = {
     wire,
     signalPorts: Object.fromEntries(
-      ['usb19', 'type-e', 'audio', 'panel', 'argb'].map((type) => [
-        type,
-        boardHeaders(layout, info.board, type),
-      ]),
+      panelSignals.map((type) => [type, boardHeaders(layout, info.board, type)]),
     ),
   }
   const data = assets.psu?.data
@@ -614,7 +631,7 @@ export function powerLines(result, layout, assets, config) {
           plug: o.plug,
           depth: o.depth,
           id: part.id,
-          keyed: o.role === 'gpu16',
+          keyed: gpu16Socket(o.role),
           registered: true,
         }
       const axis = new V(-1, 0, 0).applyQuaternion(psu.rot)
@@ -638,23 +655,15 @@ export function powerLines(result, layout, assets, config) {
       for (let i = 0; i < supply; i++) {
         const input = inputs[i],
           key = feeds[i]
-        if (
-          !input ||
-          key?.type === 'pcie8' ||
-          key?.pins === 8 ||
-          seen.some((p) => p.distanceTo(input.at) < 1)
-        )
-          continue
+        if (!input || !acceptsGpu16(key) || seen.some((p) => p.distanceTo(input.at) < 1)) continue
         const rule = power.gpuLeads?.[i] ?? lead
-        const source = dc.find(
-          (t) =>
-            !occupied.has(t.id) &&
-            (rule?.part
-              ? t.id === rule.part
-              : outlets
-                ? outlets[t.id]?.role === 'gpu16'
-                : /12v(hpwr|[-_ ]?2[x×]6)/i.test(t.label || t.name)),
-        )
+        const source = dc.find((t) => {
+          if (occupied.has(t.id) || (rule?.part && t.id !== rule.part)) return false
+          if (outlets) return gpu16Socket(outlets[t.id]?.role)
+          // Older packages have no role map. Retain their exact owner or
+          // a recognizable 12+4 marking on a physical modular connector.
+          return !!rule?.part || /12v(hpwr|[-_ ]?2[x×]6)/i.test(t.label || t.name)
+        })
         if (!source) continue
         const dest = {
           at: input.at,
@@ -683,7 +692,7 @@ export function powerLines(result, layout, assets, config) {
                 : undefined,
           datumGrade: input.grade,
           psuPort: source.id,
-          ...(dest.keyed ? { termination: 'gpu16' } : {}),
+          ...(dest.keyed ? { termination: PowerPlug.GPU16 } : {}),
           ...wire(
             'gpu',
             id,
@@ -704,8 +713,7 @@ export function powerLines(result, layout, assets, config) {
       power?.gpu16Ports === 2 &&
       fit.gpuCable.shared &&
       xyz(socket?.up) &&
-      socket?.type !== 'pcie8' &&
-      socket?.pins !== 8
+      acceptsGpu16(socket)
     ) {
       const pair = twinOutlets(data, dc, outlet)
       if (pair) {
@@ -733,7 +741,7 @@ export function powerLines(result, layout, assets, config) {
             ...(i === 0 ? { angledReferences: pair.angledReferences } : {}),
             cores: 8,
             bundle: 'gpu-power',
-            termination: 'gpu-twin',
+            termination: PowerPlug.GPU_TWIN,
             socketTilt,
             psuPort: id,
             datumGrade: g.grade,
@@ -765,17 +773,23 @@ export function powerLines(result, layout, assets, config) {
         }
       }
       // Legacy fallback is limited to upright receptacles with a matching body.
-      const upright = board.filter(
-        (p) => /立式|直立|垂直|top.?entry/i.test(p.label + ' ' + p.detail) && p.size[2] > 9,
+      const registered = new Set(
+        Array.isArray(info.board?.headers) ? info.board.headers.map((h) => h.id) : [],
       )
-      const epsPorts = boardHeaders(layout, info.board, 'eps')
+      const upright = board.filter(
+        (p) =>
+          !registered.has(p.id) &&
+          /立式|直立|垂直|top.?entry/i.test(p.label + ' ' + p.detail) &&
+          p.size[2] > 9,
+      )
+      const epsPorts = boardHeaders(layout, info.board, PowerPlug.EPS)
       const eps = epsPorts.length
         ? epsPorts.filter((p) => p.pins === 8)
         : upright.filter((p) => /^(cpu_?pwr|eps|atx_?12v)\d*$/i.test(p.id) && /8\s*针|8\s*pin/i.test(p.label))
-      const available = dc.filter(
-        (p) =>
-          ['cpu-pcie', 'eps'].includes(outlets?.[p.id]?.role) ||
-          (/^(cpu|cpu-pcie|eps)-?\d+$/i.test(p.id) && /cpu|eps/i.test(p.label)),
+      const available = dc.filter((p) =>
+        outlets
+          ? PowerPlug.has([PowerPlug.CPU_PCIE, PowerPlug.EPS, PowerPlug.EPS8], outlets[p.id]?.role)
+          : /^(cpu|cpu-pcie|eps)-?\d+$/i.test(p.id) && /cpu|eps/i.test(p.label),
       )
       const used = fit.gpuCable?.shared && !blocked?.has('gpu') ? fit.gpuCable.demand * fit.gpuCable.ports : 0
       if (used) for (const p of available.slice(-used)) occupied.add(p.id)
@@ -826,11 +840,17 @@ export function powerLines(result, layout, assets, config) {
         lines.push(lead)
       }
       const atx =
-        boardHeaders(layout, info.board, 'atx').find((p) => p.pins === 24) ||
+        boardHeaders(layout, info.board, PowerPlug.ATX).find((p) => p.pins === 24) ||
         upright.find(
           (p) => /^(atx_?pwr|atx|eatxpwr|atx_?24p)\d*$/i.test(p.id) && /24\s*针|24\s*pin/i.test(p.label),
         )
-      const halves = [18, 10].map((n) => dc.find((p) => new RegExp('^(mb|atx)-?' + n + '$', 'i').test(p.id)))
+      const halves = [18, 10].map((n) =>
+        dc.find(
+          (p) =>
+            (!outlets || PowerPlug.is(outlets[p.id]?.role, PowerPlug.ATX)) &&
+            new RegExp('^(mb|atx)-?' + n + '$', 'i').test(p.id),
+        ),
+      )
       if (atx && halves.every(Boolean)) {
         for (const port of halves) occupied.add(port.id)
         const plug = inlet(atx)
@@ -854,7 +874,7 @@ export function powerLines(result, layout, assets, config) {
             { radius: i ? 4 : 5.2, fromStraight: 14, toStraight: 12, ...(power.boardLead ?? power.atxLead) },
             config.wireBend,
           )
-          link.termination = 'atx24'
+          link.termination = PowerPlug.ATX24
           link.bundle = 'board-power'
           // Mechanical grouping only. The 18/10 tails share a 12-by-2
           // connector. No logical net or PSU pin assignment is implied.
@@ -883,7 +903,7 @@ export function powerLines(result, layout, assets, config) {
         !input ||
         input.grade === 'inferred' ||
         !xyz(key?.up) ||
-        (key.type && key.type !== 'pcie8') ||
+        (key.type != null && !PowerPlug.is(key.type, PowerPlug.PCIE8)) ||
         (key.pins != null && key.pins !== 8) ||
         sockets.gpu8.some((s) => s.dest.at.distanceTo(input.at) < 1)
       )
@@ -903,7 +923,7 @@ export function powerLines(result, layout, assets, config) {
   lines.push(...expansionLeads(result, layout, assets, config, sockets))
   const fans =
     layout.b?.valid || info.chassis?.fanHub || info.chassis?.mounts?.fans?.some((f) => f.installed?.length)
-      ? fanLeadLines(result, layout, assets, config, boardHeaders(layout, info.board, 'pwm'))
+      ? fanLeadLines(result, layout, assets, config, boardHeaders(layout, info.board, SignalPlug.PWM))
       : []
   lines.push(
     ...fans,
@@ -913,7 +933,7 @@ export function powerLines(result, layout, assets, config) {
       assets,
       config,
       fans,
-      boardHeaders(layout, info.board, 'usb2'),
+      boardHeaders(layout, info.board, SignalPlug.USB2),
       sockets,
     ),
   )

@@ -1,3 +1,4 @@
+import { CardProfile } from './specs-storage.js'
 export { gpuPlugPins, gpuPlugSize } from './gpu-plug.js'
 // Drawing space is X right, Y down. In the authored GLB the south edge
 // points along -Y. All consumers register the physical tip of the tongue.
@@ -87,7 +88,7 @@ export function cardInterface(p, info) {
 export function standardPlate(tip) {
   const { lock, sheet, keyToTipX, keyToFace, fixing, pitch } = reference
   return {
-    profile: 'full',
+    profile: CardProfile.FULL,
     sheet,
     points: [0, 1].map((i) => ({
       at: [tip[0] - keyToTipX - keyToFace - fixing, tip[1] + lock, tip[2] + 0.315 + i * pitch],
@@ -171,7 +172,7 @@ export function plateRegistrationAt(
     !receiver ||
     receiver.version !== 1 ||
     !plate ||
-    plate.profile !== receiver.profile ||
+    !CardProfile.same(plate.profile, receiver.profile) ||
     !Number.isInteger(first) ||
     first < 0 ||
     !point3(tip) ||

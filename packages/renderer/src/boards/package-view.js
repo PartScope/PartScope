@@ -277,7 +277,8 @@ function placement(root, def, state, parts) {
   if (plan.hidden) plan.hidden = new Set(plan.hidden)
   if (def.assembly && s && plan.hidden) plan.hidden.delete(selected?.id)
   if (state.inserts) {
-    plan.inserts = new Set(state.inserts)
+    // Board shots also carry a boolean "inserts" flag. Keep the active part IDs separate.
+    plan.insertOwners = new Set(state.inserts)
     plan.hidden = new Set([...(plan.hidden || []), ...state.insertHidden])
   }
   if (plan.lit) plan.lit = new Set(plan.lit)

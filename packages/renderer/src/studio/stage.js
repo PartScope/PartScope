@@ -731,7 +731,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
         q.trayInstance?.displaced.includes(target) ||
         pose?.hidden.has(q.owner) ||
         (!pose?.alternatives.has(q.owner) &&
-          !layout?.inserts?.has(q.owner) &&
+          !(layout?.insertOwners instanceof Set && layout.insertOwners.has(q.owner)) &&
           target !== q.owner &&
           data.skill?.defaultHidden?.includes(q.owner))
       const insert = data.brackets?.[layout?.plate]

@@ -299,15 +299,22 @@ test('stepped rail checks the tank, mounted frame and complete stack separately'
       unplaced,
       add: (level, keys, msg) => issues.push([level, msg]),
     })
-    return { installed: !unplaced.has('cooler'), loop: fit.case.loop, issues }
+    return { installed: !unplaced.has('cooler'), loop: fit.case.loop, fixture: fit.case.loopFit, issues }
   }
   const short = fitBank(285, 15, false)
   assert.equal(short.installed, true, JSON.stringify(short.issues))
   assert.deepEqual(short.loop.retain, ['bar'])
   assert.equal(fitBank(286, 20, true).installed, false)
-  assert.equal(fitBank(310, 25, false).installed, false)
+  for (const rejected of [fitBank(310, 25, false), fitBank(310, 15, true, 65)]) {
+    assert.equal(rejected.installed, false)
+    assert.equal(rejected.loop, undefined)
+    assert.equal(rejected.fixture.ok, false)
+    assert.deepEqual(rejected.fixture.ranges, [])
+    assert.ok(rejected.issues.some(([, label]) => label === rejected.fixture.reason))
+  }
   const flush = fitBank(310, 21, true, 52)
   assert.equal(flush.installed, true, JSON.stringify(flush.issues))
+  assert.equal(flush.fixture, flush.loop.fixture)
   assert.equal(flush.loop.box.min[2], 0)
   assert.equal(flush.loop.solids[0].min[2], 21)
   assert.equal(flush.loop.solids[1].max[2], 21)

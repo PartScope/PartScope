@@ -426,8 +426,10 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
     return
   }
   const pose = clearPortSlide(r, target, !!flip, offset, h.keepouts)
-  const mount = (c[graphics ? 'gpuLoopFit' : 'loopFit'] = pose.fixture)
+  const fixtureKey = graphics ? 'gpuLoopFit' : 'loopFit'
+  const mount = pose.fixture
   function checkLimits() {
+    let failure
     const railLimit = c.powerMount?.radiatorLimits?.find((rule) => rule.ids.includes(target.id))
     for (const [name, used, limit, note] of [
       ['挂位允许排体厚度', r.size[2], railLimit?.maxRadiator, railLimit?.note],
@@ -446,21 +448,28 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
       c.metrics.push({ label: name, used, limit, free, key: role })
       if (free < 0) {
         unplaced.add(role)
+        const label = name + '超出 ' + mm(-free)
+        failure ??= label
         show(
           'bad',
-          name + '超出 ' + mm(-free),
+          label,
           target.label + ' 限制 ' + mm(limit) + '，所选组件为 ' + mm(used) + '。' + (note || ''),
         )
       }
     }
+    return failure
   }
   if (pose.step && !pose.step.seated) {
-    checkLimits()
-    if (unplaced.has(role)) return
+    // The holes may line up without a seat for the bank. Sliding along
+    // the rail cannot fix the clamping face or the available depth.
+    const limit = checkLimits()
     const { thin, minFan } = pose.step
+    const reason = limit ?? (thin ? '风扇厚度不足以避开台阶' : '长冷排需确认风扇安装面')
+    c[fixtureKey] = { ok: false, reason, ranges: [] }
+    if (unplaced.has(role)) return
     show(
       thin ? 'bad' : 'check',
-      thin ? '风扇厚度不足以避开台阶' : '长冷排需确认风扇安装面',
+      reason,
       '排体长 ' +
         mm(r.size[0]) +
         '，超过 ' +
@@ -472,6 +481,7 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
     unplaced.add(role)
     return
   }
+  c[fixtureKey] = mount
   if (!mount.ok) {
     show(
       r.mount && target.carrier ? 'bad' : 'check',

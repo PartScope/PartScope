@@ -280,6 +280,11 @@ const riser = z.object({
     owner: id,
     at: point,
     follow: z.object({ ids: bracket.min(1), axis, min: mm.max(0), max: mm.min(0) }).optional(),
+    covers: z
+      .array(z.object({ offset: mm, ids: bracket.min(1) }))
+      .min(1)
+      .max(16)
+      .optional(),
   }),
   positions: z
     .array(
@@ -796,6 +801,8 @@ function inspectSpec(body, ids) {
     else {
       verify('转接座', r, 'mounts.gpu.riser')
       verify('转接线主板端', r.host, 'mounts.gpu.riser.host')
+      for (const cover of r.host.covers || [])
+        for (const id of cover.ids) if (!ids.has(id)) issues.push('主板端引用不存在的挡片 · ' + id)
       const follow = r.host.follow
       if (follow) {
         for (const key of follow.ids) if (!ids.has(key)) issues.push('主板端引用不存在的转接件 · ' + key)
@@ -1144,6 +1151,7 @@ function inspectSpec(body, ids) {
   const slideOwners = new Set([
     ...optionalOwners,
     ...(m.gpu.riser?.host.follow?.ids || []),
+    ...(m.gpu.riser?.host.covers || []).flatMap((x) => x.ids),
     ...(body.fanHub?.adjustment?.owners || []),
     ...(m.gpu.riser?.positions || []).flatMap((p) => (p.moves || []).flatMap((x) => x.ids)),
     ...(m.psu.positions || []).flatMap((p) => (p.moves || []).flatMap((x) => x.ids)),

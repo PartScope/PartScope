@@ -99,6 +99,30 @@ export function riserIssue(gpu) {
       follow.max <= follow.min)
   )
     return '转接线主板端随动件或行程无效'
+  const stops = r.host.covers
+  const blanks = new Set()
+  if (stops !== undefined) {
+    if (!Array.isArray(stops) || !stops.length || stops.length > 16 || !stops.some((c) => c?.offset === 0))
+      return '转接线主板端挡片缺少初始档'
+    const reserved = new Set([r.owner, r.host.owner, ...(follow?.ids || []), ...(gpu.covers?.flat() || [])])
+    const offsets = []
+    for (const c of stops) {
+      if (
+        !Number.isFinite(c?.offset) ||
+        c.offset < (follow?.min ?? 0) ||
+        c.offset > (follow?.max ?? 0) ||
+        offsets.some((n) => Math.abs(n - c.offset) <= 1) ||
+        !group(c.ids) ||
+        !c.ids?.length
+      )
+        return '转接线主板端挡片的档位或实体无效'
+      offsets.push(c.offset)
+      for (const id of c.ids) {
+        if (reserved.has(id) || blanks.has(id)) return '转接线主板端挡片实体重复 · ' + id
+        blanks.add(id)
+      }
+    }
+  }
   const ids = new Set()
   for (const p of r.positions) {
     if (
@@ -122,6 +146,7 @@ export function riserIssue(gpu) {
       p.show?.some((id) => p.hide?.includes(id)) ||
       p.hide?.includes(r.owner) ||
       p.hide?.includes(r.host.owner) ||
+      [...blanks].some((k) => p.hide?.includes(k) || p.show?.includes(k)) ||
       follow?.ids.some((k) => p.hide?.includes(k) || p.show?.includes(k))
     )
       return p.label + ' 的转接件拆装冲突'
@@ -132,7 +157,13 @@ export function riserIssue(gpu) {
       if (!point(move?.translation) || !move.ids?.length || !group(move.ids))
         return p.label + ' 的转接座位移缺少实体或坐标'
       for (const id of move.ids) {
-        if (moved.has(id) || p.hide?.includes(id) || id === r.host.owner || follow?.ids.includes(id))
+        if (
+          moved.has(id) ||
+          blanks.has(id) ||
+          p.hide?.includes(id) ||
+          id === r.host.owner ||
+          follow?.ids.includes(id)
+        )
           return p.label + ' 的移动件冲突或包含主板端 · ' + id
         moved.set(id, move.translation)
       }
@@ -161,6 +192,7 @@ export function riserOwners(h) {
       r.owner,
       r.host.owner,
       ...(r.host.follow?.ids || []),
+      ...(r.host.covers || []).flatMap((c) => c.ids),
       ...(covers?.flat() || []),
       ...r.positions.flatMap((p) => [
         ...(p.show || []),
@@ -230,7 +262,14 @@ export function riserHostAt(host, tip) {
   const f = host.follow
   if (!f) return host.at
   if (!axis(f.axis)) return
-  const d = Math.min(f.max, Math.max(f.min, dot(diff(tip, host.at), f.axis)))
+  const distance = Math.min(f.max, Math.max(f.min, dot(diff(tip, host.at), f.axis)))
+  // A bracket captures the host plug at discrete openings, even on a continuous rail.
+  const d = host.covers?.length
+    ? host.covers.reduce(
+        (best, c) => (Math.abs(c.offset - distance) < Math.abs(best - distance) ? c.offset : best),
+        0,
+      )
+    : distance
   return add(
     host.at,
     f.axis.map((n) => n * d),
@@ -550,6 +589,11 @@ export function riserHidden(h, c, span = 0) {
   const s = c?.riser
   if (!s) return []
   const hidden = new Set(s.hide)
+  const host = h.mounts.gpu.riser.host
+  if (host.covers) {
+    const d = host.follow ? dot(diff(s.host.at, host.at), host.follow.axis) : 0
+    for (const id of host.covers.find((c) => Math.abs(c.offset - d) <= 0.5)?.ids || []) hidden.add(id)
+  }
   for (const p of h.mounts.gpu.riser.positions)
     for (const id of p.show || []) if (!s.show?.includes(id)) hidden.add(id)
   const keep = new Set((c.rearLocks?.gpu?.locks || []).filter((l) => l.seated).flatMap((l) => l.screws))

@@ -453,3 +453,48 @@ test('a blocked modular row can feed both ATX branches and EPS simultaneously af
     assert.deepEqual(space, original)
   }
 })
+
+test('paired fixed-length hoses turn past their ferrules in a shallow bay, but stop at a solid obstruction', () => {
+  const lines = [0, 1].map((i) => ({
+    id: 'hose-' + i,
+    kind: 'hose',
+    family: 'hose',
+    bundle: 'loop',
+    from: [0, i ? -23.2 : 0, 0] as const,
+    to: [i ? -56.795 : -104.795, 84.39, -109.332],
+    fromOwner: 'port-' + i,
+    fromAxis: [0, 0, 1],
+    toAxis: [0, 0, 1],
+    length: 400,
+    radius: 6.23,
+    minBendRadius: 41.67,
+  }))
+  const obstacles = lines.map(({ from: [, y], fromOwner }) => ({
+    port: fromOwner,
+    min: [-10, y - 7.57, -29],
+    max: [7.57, y + 7.57, 0.005],
+  }))
+  const bounds = { min: [-164, -415, -157], max: [239, 118, 50.23] as const }
+  const result = solveFlexible(lines, { obstacles, bounds })
+  for (const [i, line] of lines.entries()) {
+    const { path, report } = result[i]
+    assert.equal(report.ok, true, report.reason)
+    assert.ok(Math.abs(path.getLength() - line.length) < 1e-4 && report.tightestRadius >= line.minBendRadius)
+    close(path.getPoint(0).toArray(), [...line.from])
+    close(path.getPoint(1).toArray(), line.to)
+    for (let k = 0; k <= 256; k++) {
+      const u = k / 256
+      const p = path.getPoint(u),
+        d = path.getTangent(u)
+      const edge = line.radius * Math.sqrt(Math.max(0, 1 - d.z * d.z))
+      assert.ok(p.z + edge <= bounds.max[2])
+      if (Math.abs(p.x) < 7 && Math.abs(p.y - line.from[1]) < 7) assert.ok(p.z - edge >= -1e-6)
+    }
+  }
+  // A real plate across the outlet and a too-close side panel both block the loop.
+  for (const w of [
+    { obstacles: [...obstacles, { min: [-40, -60, 1], max: [40, 60, 2] }], bounds },
+    { obstacles, bounds: { ...bounds, max: [239, 118, 47] } },
+  ])
+    for (const q of solveFlexible(lines, w)) assert.equal(q.report.ok, false)
+})

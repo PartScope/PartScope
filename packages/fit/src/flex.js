@@ -223,7 +223,16 @@ function capsules(c, r) {
       // A straight sleeve ends at the fitting plane. Do not inflate the
       // connector backwards with a fictitious hemispherical cap.
       const tail = !arc.radius && (s - d < epsilon || s > c.path.length - epsilon)
-      pieces.push({ a, b, u: b.clone().sub(a), s: s - d, t: s, r: r + pad, flat: tail ? arc.dir : null })
+      pieces.push({
+        a,
+        b,
+        arc: arc.radius ? arc : null,
+        u: b.clone().sub(a),
+        s: s - d,
+        t: s,
+        r: r + pad,
+        flat: tail ? arc.dir : null,
+      })
       a = b
     }
   }
@@ -496,6 +505,32 @@ function obstacleTree(boxes) {
   obstacleTrees.set(boxes, { count: boxes.length, nodes })
   return nodes
 }
+// Capsules extend backwards past the start of a bend. For a tube of radius
+// r < R the two projected surfaces x ± r sqrt(1 - tangent.x²) are monotone
+// wherever x is monotone. Use endpoint disks there, keeping the conservative
+// capsule on axes that can turn around within this short arc.
+function arcSeparation(part, box) {
+  const { arc, a, b, s, t } = part
+  if (!arc) return -Infinity
+  const start = (s - arc.start) / arc.radius,
+    end = (t - arc.start) / arc.radius
+  const r = part.r - arc.radius * (1 - Math.cos((end - start) / 2))
+  if (r >= arc.radius || end - start >= Math.PI) return -Infinity
+  let gap = -Infinity
+  for (let k = 0; k < 3; k++) {
+    const x = arc.dir.getComponent(k),
+      y = arc.side.getComponent(k)
+    const u = x * Math.cos(start) + y * Math.sin(start),
+      v = x * Math.cos(end) + y * Math.sin(end)
+    if (u * v <= 0) continue
+    const ra = r * Math.sqrt(Math.max(0, 1 - u * u)),
+      rb = r * Math.sqrt(Math.max(0, 1 - v * v))
+    const p = a.getComponent(k),
+      q = b.getComponent(k)
+    gap = Math.max(gap, Math.min(p - ra, q - rb) - box.max[k], box.min[k] - Math.max(p + ra, q + rb))
+  }
+  return gap
+}
 function inspect(c, spec, scene, blocked) {
   const tree = obstacleTree(scene.obstacles)
   const segments = capsules(c, spec.h.radius)
@@ -539,7 +574,8 @@ function inspect(c, spec, scene, blocked) {
       if (!box || (box.outlet === spec.h && part.flat && part.s === 0)) continue
       // A fitted sleeve can meet its own mating face within export
       // precision. Keep the ferrule solid for all turns and other lines.
-      const dist = boxGap(part, box)
+      let dist = boxGap(part, box)
+      if (dist < 0 && part.arc) dist = Math.max(dist, arcSeparation(part, box))
       if (
         part.flat &&
         box.port &&
@@ -677,7 +713,7 @@ function spreadHoses(spec, side, collect, deep) {
 // side, the tangent must become parallel to that wall. Even the tightest
 // permitted circular turn advances R(1-cos(theta)) before that can happen.
 function wallDeficit(s, bounds) {
-  if (!bounds || !s.allowSlack) return
+  if (!bounds) return
   let result
   for (const [origin, dir, target] of [
     [s.av, s.ta, s.bv],
@@ -702,6 +738,39 @@ function wallDeficit(s, bounds) {
       Math.max(1, Math.round(result.short * 10)) / 10 +
       ' mm'
     )
+}
+// Equal-facing fittings in shallow cases can use a return bend parallel
+// to the panel. Reserve both exit radii first, then solve the lateral bow
+// for the actual tube length. The usual arc, clearance and pair tests apply.
+function panelReturns(spec, collect) {
+  const { av, bv, ta, tb, minR, free } = spec
+  const offset = bv.clone().sub(av).dot(ta)
+  const side = bv.clone().sub(av).cross(ta)
+  if (side.length() < 2 * minR) return
+  side.normalize()
+  for (const reach of [1.001, 1.025, 1.1, 1.25, 1.5, 2]) {
+    const left = av.clone().addScaledVector(ta, minR * reach + Math.max(0, offset))
+    const right = bv.clone().addScaledVector(tb, minR * reach - Math.min(0, offset))
+    for (const fraction of [0.5, 0.35, 0.65, 0.2, 0.8, 0, 1]) {
+      const mid = new V()
+      const points = [av, left, mid, right, bv]
+      const step = (d) => mid.copy(left).lerp(right, fraction).addScaledVector(side, d)
+      let lo = 0,
+        hi = free / 2
+      step(hi)
+      if (skeleton(points, spec, false) <= 0) continue
+      for (let i = 0; i < 24; i++) {
+        const d = (lo + hi) / 2
+        step(d)
+        if (skeleton(points, spec, false) > 0) hi = d
+        else lo = d
+      }
+      for (const d of [hi, -hi]) {
+        step(d)
+        collect(skeleton(points, spec))
+      }
+    }
+  }
 }
 function findPaths(spec, scene, budget) {
   const { av, bv, ta, tb, minR, free, allowSlack } = spec
@@ -826,6 +895,7 @@ function findPaths(spec, scene, budget) {
       }
     }
   }
+  if (!allowSlack && ta.dot(tb) > 1 - 1e-10) panelReturns(spec, collect)
   const side = axis.clone().cross(ta)
   if (side.lengthSq() < 1e-6) side.crossVectors(axis, tb)
   if (side.lengthSq() < 1e-6)

@@ -366,3 +366,31 @@ test('external fan datum requires a measured bracket, available depth and a reta
     assert.ok(inspectChassis(bad,owners).issues.length)
   }
 })
+
+test('host plug replaces only the matching rear blank independently of the card-end bracket',()=>{
+  const change=(h,delta=20.32)=>{
+    const host=h.mounts.gpu.riser.host
+    host.at[1]+=delta
+    host.follow={ids:['host'],axis:[0,1,0],min:-21,max:0}
+    host.covers=[{offset:0,ids:['side']},{offset:-20.32,ids:['back']}]
+  }
+  for(const delta of [0,20.32,20.6,10]){
+    const {result,c,layout}=run({},h=>change(h,delta))
+    const second=delta>20
+    assert.equal(result.unplaced.has('gpu'),delta===10)
+    assert.equal(layout.riserParts.includes('side'),!second)
+    assert.equal(layout.riserParts.includes('back'),second)
+    assert.equal(caseMatrices(c).has('host'),second)
+    assert.equal(layout.riserParts.includes('one'),delta!==10)
+    assert.ok(removableOwners({...result.v.chassis,groups:{}}).includes('back'))
+  }
+  for(const mutate of [
+    a=>a.pop()&&a.pop(),a=>a.shift(),a=>a[1].offset=-0.8,a=>a[1].offset=-30,
+    ...['host','side','seat','one','lock','short','missing'].map(id=>a=>a[1].ids=[id]),
+  ]){
+    const h=structuredClone(shell)
+    change(h)
+    mutate(h.mounts.gpu.riser.host.covers)
+    assert.ok(inspectChassis(h,owners).issues.length)
+  }
+})

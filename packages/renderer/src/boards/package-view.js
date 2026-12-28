@@ -163,6 +163,18 @@ function placement(root, def, state, parts) {
   const reserve = compact ? Math.min(51, h * 0.15) : Math.min(60, h * 0.14)
   plan.padding = [10, reserve, 10, lower || reserve * 0.8]
   if (!s && state.side === 'trays' && state.trayBank?.length) {
+    // A dock on a card has no pull-out tray. Keep the board and retainers
+    // in view and expose the socket using its authored inspection mask.
+    if (state.cardBays) {
+      const covers = state.trayBank.flatMap((t) => def.shots[t.id]?.main?.hidden || [])
+      return {
+        ...plan,
+        view: 'angle',
+        amount: 0,
+        direction: def.views.inside?.direction || plan.direction,
+        hidden: new Set(covers),
+      }
+    }
     const keep = new Set(state.trayBank.flatMap((t) => [t.id, ...(t.members || [])]))
     // A carrier can have subparts driven by its parent, e.g. a light pipe.
     for (const part of parts.values()) if (keep.has(part.parent)) keep.add(part.id)
@@ -255,10 +267,17 @@ function placement(root, def, state, parts) {
     }
     return planForGate
   }
+  if (state.cardBays && state.bayDrives.some((u) => u.key === selected?.id)) {
+    // The connector's empty end-on shot looks straight into a seated drive.
+    // Fit the full assembly, even while that drive is still streaming.
+    plan.direction = def.views.normal.direction || plan.direction
+    plan.frame = [...parts.keys()]
+    plan.fit = 1.1
+  }
   if (plan.hidden) plan.hidden = new Set(plan.hidden)
   if (def.assembly && s && plan.hidden) plan.hidden.delete(selected?.id)
   if (state.inserts) {
-    plan.inserts = true
+    plan.inserts = new Set(state.inserts)
     plan.hidden = new Set([...(plan.hidden || []), ...state.insertHidden])
   }
   if (plan.lit) plan.lit = new Set(plan.lit)
@@ -355,6 +374,7 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
   function status(o) {
     if (closed) return
     state.hdr = o.hdr
+    if (o.trayStatus) state.displaced = o.trayStatus.displaced
     if (o.loaded && !loaded) {
       loaded = true
       queueMicrotask(() => sync(true))
@@ -443,6 +463,7 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
         !blocked &&
         !omitted.has(owner || part) &&
         !hidden.has(i) &&
+        !state.displaced?.includes(owner || part) &&
         !state.insertHidden?.includes(owner || part) &&
         !state.shellHidden?.has(owner || part) &&
         !state.shellHidden?.has(part) &&
@@ -536,6 +557,7 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
       state.edgeFace,
       state.vramMode,
       state.socketMode,
+      state.cardBays ? bayKey : '',
       state.plate,
     ].join('|')
     // Reserve the controls in projection space: the drawing canvas and
@@ -560,7 +582,7 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
           : [10, 0, desk.offsetWidth + 28, 0]
       : null
     const tool = (chassis || hasShell) && root.querySelector('.stageTop')
-    const dock = chassis && root.querySelector('.coolingDock')
+    const dock = (chassis || state.inserts) && root.querySelector('.coolingDock')
     const topInset = tool ? tool.offsetTop + tool.offsetHeight + 6 : 0
     const lowInset = dock ? root.clientHeight - dock.offsetTop + 6 : 0
     const k = [
@@ -588,10 +610,8 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
       if (hasShell && root.clientWidth < 550 && state.selected < 0)
         plan.padding[2] = Math.max(plan.padding[2], (root.querySelector('.cam')?.offsetWidth || 0) + 12)
       if (tool) plan.padding[1] = Math.max(plan.padding[1], Math.min(root.clientHeight * 0.38, topInset))
-      if (chassis) {
-        if (profileChanged) plan.casePose = chassis.pose
-        plan.padding[3] = Math.max(plan.padding[3], Math.min(root.clientHeight * 0.32, lowInset))
-      }
+      if (chassis && profileChanged) plan.casePose = chassis.pose
+      if (dock) plan.padding[3] = Math.max(plan.padding[3], Math.min(root.clientHeight * 0.32, lowInset))
       if (inset) plan.padding = inset.map((n, i) => Math.max(n, plan.padding?.[i] || 0))
       const keep =
         !viewChanged &&

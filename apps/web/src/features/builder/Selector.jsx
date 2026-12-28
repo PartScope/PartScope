@@ -1,3 +1,5 @@
+import {PsuForm} from '@partscope/fit/specs-power'
+import {CardLayout,DriveForm} from '@partscope/fit/specs-storage'
 import { $t } from '@partscope/i18n'
 import FinishPicker from '../FinishPicker.jsx'
 import ExpansionPicker from './ExpansionPicker.jsx'
@@ -55,7 +57,7 @@ function Clearances({result,choose}){
  if(!data)return null
  const {chassis:h}=result.v
  return <section className="caseFit" aria-label={$t("机箱净空")}>
-  <header><strong>{$t(h.revision)} · {$t(h.layout==='direct'?'显卡直插':'转接布局')}</strong><Ref url={h.manual}>{$t("装配手册")}</Ref></header>
+  <header><strong>{$t(h.revision)} · {$t(CardLayout.is(h.layout,CardLayout.DIRECT)?'显卡直插':'转接布局')}</strong><Ref url={h.manual}>{$t("装配手册")}</Ref></header>
   {data.metrics.length>0&&<><p><span>{$t("安装尺寸 / 限值")}</span><span>{$t("余量 · mm")}</span></p>
    {data.metrics.map(({label,key,free,used,limit,comment})=>
     <button key={label} onClick={()=>choose(key)} title={$t(comment||'更换'+title[key])} data-limit={label} className={free<0?'over':free<1?'flush':''}>
@@ -142,7 +144,7 @@ function PowerBracket({result,edit,config,showGuide}){
  const list=psu?.factor?choices.filter(o=>matchesPowerPosition(o,psu)):choices
  const pinned=config.psuMount
  const invalid=position&&(!list.some(o=>o.id===position.id)||pinned&&pinned!==position.id)
- const adapter=psu&&frame?.power?.includes('ATX')&&!frame.power.includes(psu.factor)&&['SFX','SFX-L'].includes(psu.factor)
+ const adapter=psu&&PsuForm.has(frame?.power,PsuForm.ATX)&&!PsuForm.has(frame.power,psu.factor)&&PsuForm.has([PsuForm.SFX,PsuForm.SFX_L],psu.factor)
  const mode=invalid||result.unplaced.has('psu')||result.issues.some(i=>i.keys.includes('psu')&&i.keys.includes('chassis')&&i.level==='bad')?'挂位不匹配':position?.adapter?'转接框试装':adapter?'需 ATX 转接框':position?.estimatedFace?'孔位待核':frame?.mounts?'原生安装':'规格参考'
  if(!frame?.power?.length&&!guide.length)return null
  return <section className="powerBracket" aria-label={$t('电源支架')}>
@@ -227,7 +229,7 @@ function RailOptions({loop,fit,edit,v,gpu=false}){
 function Options({config,result,edit,k,choose}){
 
  const {rows,v,fit}=result
- const isDisk=(k==='drive'||k==='second')&&v[k]?.form==='M.2'
+ const isDisk=(k==='drive'||k==='second')&&DriveForm.is(v[k]?.form,DriveForm.M2)
  const own=isDisk&&fit.storage.units.find(t=>t.role===k)
  const disk=own?.m2,choices=isDisk&&fit.storage.positions.filter(b=>b.m2)
  const format=isDisk&&storageText(fit)
@@ -421,7 +423,7 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort})
  }),[index,active,config,result])
  const terms=searchTerms(query,active==='board')
  const complete=terms.join('')
- const found=options.filter(({matches,row})=>(!filterFactor||row.info.factor===filterFactor)&&(matches(complete)||terms.every(matches)))
+ const found=options.filter(({matches,row})=>(!filterFactor||PsuForm.same(row.info.factor,filterFactor))&&(matches(complete)||terms.every(matches)))
  const shown=hide?found.filter(({level})=>level!=='bad'):found
  shown.sort((a,b)=>(recent?b.order-a.order:a.weight-b.weight)||a.i-b.i)
  const hidden='已隐藏 '+(found.length-shown.length)+' 款冲突'

@@ -1,5 +1,6 @@
 // Expansion devices are independent instances. Neither the PCIe opening
 // in the chassis nor a populated motherboard slot is a spare drive bay.
+import { CardLayout, CardProfile, PegMount, isPcieBus, specEntry } from './specs-storage.js'
 import { insertionDepth } from './pcie.js'
 import { riserPosition } from './riser.js'
 const token = (v) => typeof v === 'string' && /^[a-z0-9_.-]{1,60}$/i.test(v)
@@ -155,12 +156,12 @@ export function cardSummary(info) {
 
 // Older packages identify the replacement profile by its map key alone.
 function bracketFor(info, wanted) {
-  const b = info?.brackets?.[wanted]
+  const b = specEntry(CardProfile, info?.brackets, wanted)
   if (
     wanted &&
-    info.profile !== wanted &&
+    !CardProfile.same(info.profile, wanted) &&
     token(b?.id) &&
-    (b.profile == null || b.profile === wanted) &&
+    (b.profile == null || CardProfile.same(b.profile, wanted)) &&
     Array.isArray(b.hide) &&
     b.hide.length &&
     b.hide.every(token)
@@ -172,7 +173,7 @@ function bracketFor(info, wanted) {
 export function sockets(board) {
   const seats = board?.rules?.frame?.seats || {}
   const slots = Array.isArray(board?.expansionSlots) ? board.expansionSlots : []
-  const rear = board?.pegMount?.kind === 'rear-direct'
+  const rear = PegMount.is(board?.pegMount?.kind, PegMount.REAR_DIRECT)
   if (!rear && !slots.length && board?.peg && seats[board.peg] && Number.isFinite(seats[board.peg].at?.[1])) {
     // Standard rear opening pitch. Only the explicitly identified primary
     // x16 slot can be recovered from the legacy single-GPU datum.
@@ -222,7 +223,7 @@ export function expansionHidden(h, c, plan, assets, gpu, dims = []) {
     for (const lock of locks) if (!lock.seated) for (const id of lock.screws) hidden.add(id)
     for (const id of (covers || []).slice(first, first + span).flat()) if (!retain.has(id)) hidden.add(id)
   }
-  const front = h.layout === 'bkb' ? mount.rearDirect?.frontCovers : mount.covers
+  const front = CardLayout.is(h.layout, CardLayout.BKB) ? mount.rearDirect?.frontCovers : mount.covers
   for (const ex of c.accessories || [])
     if (ex.place && front && assets.board && plan.board?.length) remove(front, ex.id, ex.first, ex.span)
   for (const card of plan.aic || [])
@@ -246,7 +247,9 @@ export function cardTrial(s, info, state) {
   const wanted = state.bracketProfile
   const plate = bracketFor(info, wanted) ? wanted : info?.profile
   const checks =
-    plate === 'low' && info?.lowProfileChecks !== undefined ? info.lowProfileChecks : info?.boardChecks
+    CardProfile.is(plate, CardProfile.LOW) && info?.lowProfileChecks !== undefined
+      ? info.lowProfileChecks
+      : info?.boardChecks
   return checks?.[state.boardKey]?.[s.id]
 }
 const travelAt = (s, info, state) =>
@@ -266,7 +269,12 @@ function blockerAt(s, info, layout, key) {
     s.position + n - (layout.firstPosition ?? 1) > layout.capacity
   )
     return '超出机箱挡片位'
-  if (layout.lowProfile && info.profile !== 'low' && !bracketFor(info, 'low')) return '机箱仅支持半高挡板'
+  if (
+    layout.lowProfile &&
+    !CardProfile.is(info.profile, CardProfile.LOW) &&
+    !bracketFor(info, CardProfile.LOW)
+  )
+    return '机箱仅支持半高挡板'
   const length = info.length ?? info.size?.[0]
   if (length > layout.maxLength)
     return '扩展卡长 ' + millimetres(length) + ' mm，当前扩展区限长 ' + millimetres(layout.maxLength) + ' mm'
@@ -294,8 +302,8 @@ export function expansionLayout({ index, config, v, rows, add }) {
   const riser = riserPosition(v.chassis, config)
   const slots = sockets(v.board),
     mount = v.chassis?.mounts?.gpu
-  const rear = v.chassis?.layout === 'bkb' && mount?.rearDirect
-  const rearBoard = v.board?.pegMount?.kind === 'rear-direct'
+  const rear = CardLayout.is(v.chassis?.layout, CardLayout.BKB) && mount?.rearDirect
+  const rearBoard = PegMount.is(v.board?.pegMount?.kind, PegMount.REAR_DIRECT)
   if (riser) for (const slot of slots) slot.disabled = '此机箱只登记了显卡转接座，未登记扩展卡直插位置'
   if (rear && !rear.frontSlots)
     for (const slot of slots) if (!slot.side) slot.disabled = '此布局没有正面扩展卡挡片位'
@@ -310,7 +318,7 @@ export function expansionLayout({ index, config, v, rows, add }) {
     firstPosition: !rear && !riser ? (mount?.firstPosition ?? 1) : 1,
     capacity: rear ? rear.frontSlots : mount?.slots,
     lowProfile,
-    bracketProfile: mount ? (lowProfile ? 'low' : 'full') : undefined,
+    bracketProfile: mount ? (lowProfile ? CardProfile.LOW : CardProfile.FULL) : undefined,
     maxLength: rear ? rear.frontMaxLength : v.chassis?.maxGpu,
   }
   const claim = (key, name, pos, n) => {
@@ -439,9 +447,9 @@ export function expansionLayout({ index, config, v, rows, add }) {
       issue(
         c.bracket.evidenceKind === 'design' ? 'check' : 'note',
         c.bracket.label,
-        '已换装' + (wanted === 'low' ? '半高' : '全高') + '挡片。' + c.bracket.detail,
+        '已换装' + (CardProfile.is(wanted, CardProfile.LOW) ? '半高' : '全高') + '挡片。' + c.bracket.detail,
       )
-    else if (!state.lowProfile && mount && info.profile === 'low')
+    else if (!state.lowProfile && mount && CardProfile.is(info.profile, CardProfile.LOW))
       issue('check', '半高挡片 · 核对固定高度', '当前卡带半高挡片，请核对是否有全高替换挡板。')
     for (const lead of Array.isArray(info.power) ? info.power : [])
       if (lead?.requiredFor?.length) {
@@ -523,7 +531,7 @@ export function reconcileExpansion(fit, used, add) {
         ['gpu'],
       )
     }
-    const special = info.hostNote || (info.protocol && info.protocol !== 'PCIe')
+    const special = info.hostNote || (info.protocol && !isPcieBus(info.protocol))
     const notice =
       info.hostNote ||
       (special ? '该卡需要主机专用支持，机械插合不能确认链路可用。' : '请核对通道共享、固件与驱动。')

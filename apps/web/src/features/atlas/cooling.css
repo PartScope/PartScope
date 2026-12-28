@@ -1,4 +1,4 @@
-.stage[data-case-profile]:has(.coolingDock) .guide{display:none}
+.stage:has(.coolingDock) .guide{display:none}
 @container (max-width:530px){
  .stage[data-case-profile] .coolingDock{left:calc(50% + 10px);max-width:calc(100% - 132px);bottom:10px}
  .stage[data-case-profile] .coolingDock>div{gap:2px}

@@ -1,3 +1,4 @@
+import {DriveSize} from '@partscope/fit/specs-storage'
 import { $t } from '@partscope/i18n'
 import React,{useEffect,useState} from 'react'
 import {ArrowLeft,ArrowUpRight,Check,ChevronRight,CircuitBoard,HardDrive,Plus,Server,Trash2,TriangleAlert} from 'lucide-react'
@@ -13,7 +14,7 @@ export default function ExpansionPicker({active,index,result,config,change,choos
  const {expansion,storage}=result.fit
  const parts=board?expansion.cards:storage.adapters.filter(a=>a.spec?.row||!a.spec)
  const catalog=board?index.groups.aic:storage.catalog.flatMap(r=>r.row?[r.row]:[])
- const seats=board?expansion.slots:storage.positions.filter(p=>p.group==='chassis'&&p.formats.includes('5.25'))
+ const seats=board?expansion.slots:storage.positions.filter(p=>p.group==='chassis'&&DriveSize.has(p.formats,DriveSize.D525))
  const [model,pick]=useState(''),[editing,edit]=useState(''),[message,announce]=useState('')
  const instance=parts.find(p=>p.key===editing)
  const selected=catalog.find(p=>p.id===(instance?.id||model))

@@ -1,5 +1,8 @@
 // The workbench publishes one immutable model package. No frontend files
 // are written, and a preview never changes the active edition.
+import {fixedSlots,slotDir} from '../../engine/skill-slots.mjs'
+import {visualGate} from './visual-review.mjs'
+import {inspectPCB} from './pcb-clearance.mjs'
 import {resolve,join} from 'node:path'
 import {existsSync,readFileSync} from 'node:fs'
 import {ModelStore} from '@partscope/store'
@@ -33,6 +36,10 @@ export function lensStore(id,put,lib,ink){
  return {save,commit}
 }
 export async function release(data,{site=siteRoot,lib,version,store}={}){
+ const review=visualGate(data.dir,data.p,data.bytes,fixedSlots().some(s=>s.visualReview&&slotDir(s)===data.dir))
+ if(review.length)throw Error('Visual review · '+review.join(' / '))
+ const pcb=await inspectPCB(data.dir,data.p,data.bytes)
+ if(pcb&&!pcb.ok)throw Error('PCB 安装孔禁区 · '+pcb.issues.join('、'))
  const own=!store
  store??=new ModelStore()
  try{

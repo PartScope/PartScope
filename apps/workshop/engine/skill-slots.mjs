@@ -33,7 +33,7 @@ export function addSlot(lib,{id,category,slug,identity,focus}){
  if(!lib.head(id))newProject(lib,{id,category,identity})
  const {doc,rev}=lib.read(id)
  need(doc.category===category&&doc.identity.name===identity.name,'项目编号已被占用')
- const row={slot,id,job:uid('skill'),dir,name:doc.identity.name,sku:doc.identity.sku,category,rev,frame:0,focus}
+ const row={slot,id,visualReview:1,job:uid('skill'),dir,name:doc.identity.name,sku:doc.identity.sku,category,rev,frame:0,focus}
  mark(row,'queued','已入固定工位，等待独立建模 Agent')
  write(join(path,'slots.json'),[...rows,row])
  return row

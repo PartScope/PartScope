@@ -5,6 +5,8 @@ description: Create, update and validate an interactive PartScope hardware model
 
 # PartScope 硬件建模
 
+建模前和发布前必读[分品类视觉验收表](references/visual-review.zh-CN.md)。执行通用、品类、随附模块和用户反馈的回归检查。全景拼图只供初筛。新模型和老模型返修均须按最终导出填写 proof/visual.json，逐项提供同角度参考、局部图和独立复核结论。
+
 [English](SKILL.md) · **简体中文**
 
 ## 开工前先查成品库，再查标准件库

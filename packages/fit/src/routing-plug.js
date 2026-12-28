@@ -1,3 +1,4 @@
+import { PowerPlug } from './specs-power.js'
 import { Box3, Matrix3, Vector3 } from 'three'
 import { OBB } from 'three/addons/math/OBB.js'
 import { gpuShell, gpuWireRadius, localBasis } from './conductors.js'
@@ -93,7 +94,7 @@ export function supplyBlocked(line, scene) {
 }
 
 export function gpuPlugIssue(line, scene, skipSupply = false) {
-  if (line?.termination === 'gpu-twin') {
+  if (PowerPlug.is(line?.termination, PowerPlug.GPU_TWIN)) {
     const gpu = contact(line.commonPlug, 'gpu', 16, scene)
     if (gpu) return '显卡供电插头包络遇到' + gpu
     const psu = !skipSupply && supplyBlocked(line, scene)

@@ -1,3 +1,4 @@
+import { CardLayout } from './specs-storage.js'
 import { fitToWorld } from './case-profiles.js'
 import { fanBounds } from './fan-pose.js'
 const overlap = (a, b) =>
@@ -7,7 +8,14 @@ const overlap = (a, b) =>
 // in the active chassis pose, starting near the free end of the graphics card.
 export function supportSeat(h, c, s, extra = []) {
   const g = c?.gpu
-  if (!g || h?.layout !== 'direct' || c.riser || c.rearDirect || fitToWorld(h).elements[5] < 0.9999) return
+  if (
+    !g ||
+    !CardLayout.is(h?.layout, CardLayout.DIRECT) ||
+    c.riser ||
+    c.rearDirect ||
+    fitToWorld(h).elements[5] < 0.9999
+  )
+    return
   const obstacles = [...(h.keepouts || []), c.psu?.box, ...(c.fans || []).map((f) => f.box), ...extra]
   for (const f of h.mounts?.fans || []) {
     if (!f.installedThickness || !f.installed?.length) continue

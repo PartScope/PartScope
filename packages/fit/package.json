@@ -31,7 +31,12 @@
     "./case-fit": "./src/case-fit.js",
     "./riser": "./src/riser.js",
     "./side-stack": "./src/side-stack.js",
-    "./placement": "./src/placement.js"
+    "./placement": "./src/placement.js",
+    "./specs-board": "./src/specs-board.js",
+    "./specs-power": "./src/specs-power.js",
+    "./specs-platform": "./src/specs-platform.js",
+    "./specs-storage": "./src/specs-storage.js",
+    "./specs-signal": "./src/specs-signal.js"
   },
   "dependencies": {
     "three": "0.188.0"

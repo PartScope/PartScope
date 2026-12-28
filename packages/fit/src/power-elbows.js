@@ -1,3 +1,4 @@
+import { PowerPlug, gpu16Lead } from './specs-power.js'
 // A side exit is a different, pre-terminated cable. Never bend a straight
 // lead at its crimp, rotate the key, or reinterpret a PSU-side pinout.
 // These generic envelopes are estimates in mm, not bundled accessories.
@@ -7,9 +8,13 @@ import { sideExits, rimOptions } from './side-exits.js'
 import { localBasis } from './conductors.js'
 
 const profiles = {
-  pcie6: { cores: 6, family: 'pcie', reach: 12 },
-  pcie8: { cores: 8, family: 'gpu', reach: 14 },
-  eps8: { cores: 8, family: 'eps', reach: 14 },
+  [PowerPlug.PCIE6]: { cores: 6, family: 'pcie', reach: 12 },
+  [PowerPlug.PCIE8]: { cores: 8, family: 'gpu', reach: 14 },
+  [PowerPlug.EPS8]: { cores: 8, family: 'eps', reach: 14 },
+}
+function profileOf(line) {
+  const profile = profiles[PowerPlug.of(line?.termination)]
+  if (profile && line.cores === profile.cores && line.family === profile.family) return profile
 }
 const finite3 = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite)
 const v = (a) => new Vector3(...a)
@@ -18,10 +23,7 @@ const v = (a) => new Vector3(...a)
 // establish the exit side but not the installed envelope. A generic boot
 // cannot substitute for the complete cable, at either end.
 const keyedGpuLead = (line) =>
-  line.termination === 'gpu-twin' ||
-  line.termination === 'gpu16' ||
-  line.commonPlug?.pins === 16 ||
-  (line.family === 'gpu' && line.cores === 16)
+  gpu16Lead(line.termination) || line.commonPlug?.pins === 16 || (line.family === 'gpu' && line.cores === 16)
 
 export function fittedLine(h, report) {
   if (keyedGpuLead(h) && (report?.elbow || report?.sourceElbow)) return h
@@ -109,11 +111,9 @@ function fittingRoom(bodies, scene, seat) {
 
 function singleOptions(line, scene) {
   const p = line?.plugs?.[1]
-  const profile = profiles[line?.termination]
+  const profile = profileOf(line)
   if (
     !profile ||
-    line.cores !== profile.cores ||
-    line.family !== profile.family ||
     line.kind !== 'wire' ||
     line.lengthMode !== 'maximum' ||
     line.plugs?.length !== 2 ||
@@ -133,7 +133,7 @@ function singleOptions(line, scene) {
   const { x, y, z } = localBasis(p)
   if (!x.lengthSq() || !y.lengthSq() || !z.lengthSq()) return []
   const options = []
-  const compact = line.termination === 'pcie8' && line.plugs[0]?.pitch === 3
+  const compact = PowerPlug.is(line.termination, PowerPlug.PCIE8) && line.plugs[0]?.pitch === 3
   const [w, h] = p.size,
     size = [9, 7.5]
   const key = v(p.at)
@@ -238,8 +238,8 @@ export function pairedOutlets(lines, i, j) {
     !a.psuPort ||
     !b.psuPort ||
     a.psuPort === b.psuPort ||
-    !a.termination ||
-    !b.termination ||
+    !profileOf(a) ||
+    !profileOf(b) ||
     a.plugs?.length !== 2 ||
     b.plugs?.length !== 2
   )

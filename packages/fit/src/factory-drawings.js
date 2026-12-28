@@ -683,4 +683,7 @@ for (const hash of ['v-b94043508c4846'])
       },
     ],
   })
+// Legacy drawing: verified clear PCB rectangle in the fixed tray frame (mm).
+// Independent of the manufacturer form list, not a cable clearance.
+drawings.get('v-626d2ea68dd841').trialEnvelope = { width: 208, height: 170 }
 export const factoryDrawing = (hash) => drawings.get(hash)

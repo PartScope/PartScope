@@ -1,3 +1,7 @@
+import { boardFit } from './specs-board.js'
+import { CpuSocket, MemoryForm, MemoryType, acceptsMemory } from './specs-platform.js'
+import { PsuForm } from './specs-power.js'
+import { DriveForm, DriveSize, isM2Size, driveUsesSata } from './specs-storage.js'
 import { fitSupport } from './gpu-support.js'
 import { caseEquipment } from './case-equipment.js'
 import { matchesPowerPosition, powerPositions } from './case-fit.js'
@@ -19,7 +23,7 @@ import {
   withStorage,
 } from './storage.js'
 import { fanInstances, fanVariant, finishFans, packFans, withFans } from './fan-bank.js'
-import { insertAt, selectMountKit } from './cooling.js'
+import { selectCoolerModule, selectMountKit } from './cooling.js'
 import { checkLoop, registerStackSteps, replacedFans } from './liquid.js'
 import { checkRigid } from './rigid-guard.js'
 import { finishBayClearance } from './bay-clearance.js'
@@ -246,8 +250,9 @@ export function replace(value, k, id, index) {
 const cut = (v) => Math.round(v * 10) / 10
 function supports(v, d) {
   return (
-    (!v.sata || d.sata) &&
-    d.formats.includes(v.format) &&
+    (!driveUsesSata(v) || d.sata) &&
+    isM2Size(v.format) &&
+    DriveSize.has(d.formats, v.format) &&
     !(v.dual && d.singleOnly) &&
     !(v.heatsink && d.noSink)
   )
@@ -258,7 +263,7 @@ function bestSlot(v, d, board) {
     (d.name === board.usbShare || board.gpuShare?.includes(d.name) ? 50 : 0) +
     (d.accessory ? 80 : d.sharedUnknown ? 45 : d.back ? 4 : d.singleOnly ? 5 : 0) +
     (v.gen ? Math.max(0, v.gen - d.gen) * 3 : 0) +
-    (v.sata ? 0 : d.sata ? 1 : 0) +
+    (driveUsesSata(v) ? 0 : d.sata ? 1 : 0) +
     (4 - d.width) * 2
   )
 }
@@ -267,7 +272,9 @@ function mountDisks(ctx) {
   const used = new Set()
   const state = (fit.storage = storageLayout(ctx))
   const rank = (u) => (u.choice.slot ? -1 : b?.slots?.filter((s) => supports(u.row.info, s)).length || 99)
-  const units = state.units.filter((u) => u.row?.info.form === 'M.2').sort((a, b) => rank(a) - rank(b))
+  const units = state.units
+    .filter((u) => DriveForm.is(u.row?.info.form, DriveForm.M2))
+    .sort((a, b) => rank(a) - rank(b))
   for (const u of units) {
     const k = u.role,
       d = u.row.info
@@ -339,13 +346,13 @@ function mountDisks(ctx) {
     if (!slot) {
       if (manual) error = manual + ' 不在当前板的接口表中。'
       else if (candidates.length) error = '合适的盘位已占用，调整另一块盘的位置。'
-      else if (d.sata && !b.slots.some((s) => s.sata)) error = '此板没有支持 SATA 协议的 M.2 盘位。'
+      else if (driveUsesSata(d) && !b.slots.some((s) => s.sata)) error = '此板没有支持 SATA 协议的 M.2 盘位。'
       else error = '本板没有可用的 ' + d.format + ' 固定点和协议组合。'
     } else if (disabled(slot.name)) error = slot.name + ' 位于已取下的 ' + disabled(slot.name).name + ' 上。'
     else if (used.has(slot.name)) error = slot.name + ' 已装另一块盘。'
-    else if (!slot.formats.includes(d.format))
+    else if (!isM2Size(d.format) || !DriveSize.has(slot.formats, d.format))
       error = slot.name + ' 仅支持 ' + slot.formats.join(' / ') + '，不能固定 ' + d.format + '。'
-    else if (d.sata && !slot.sata) error = slot.name + ' 只支持 PCIe，当前盘为 M.2 SATA。'
+    else if (driveUsesSata(d) && !slot.sata) error = slot.name + ' 只支持 PCIe，当前盘为 M.2 SATA。'
     else if ((slot.singleOnly && d.dual) || (slot.noSink && d.heatsink))
       error = slot.name + ' 竖卡仅支持单面、无散热片的 SSD。'
     if (error) {
@@ -369,7 +376,9 @@ function mountDisks(ctx) {
     if (warning) issue('warn', ...warning)
     const split = slot.name === b.usbShare
     const width = split && !config.fullM2 ? 2 : slot.width
-    const link = d.sata ? 'SATA 6 Gb/s' : 'Gen' + Math.min(d.gen || slot.gen, slot.gen) + ' ×' + width
+    const link = driveUsesSata(d)
+      ? 'SATA 6 Gb/s'
+      : 'Gen' + Math.min(d.gen || slot.gen, slot.gen) + ' ×' + width
     used.add(slot.name)
     u.m2 = { slot, link, manual: !!manual, split }
     if (k === 'drive' || u === state.units.find((a) => a.role === 'second')) fit[k] = u.m2
@@ -379,7 +388,7 @@ function mountDisks(ctx) {
         : '自动分配给盘和 USB4 控制器各两条 PCIe 通道。'
       issue('warn', slot.name + ' 与 USB4 共享', text + ' ' + (b.hint || ''))
     } else if (allocation) issue('warn', ...allocation)
-    else if (!d.sata && (d.gen > slot.gen || width < 4))
+    else if (!driveUsesSata(d) && (d.gen > slot.gen || width < 4))
       issue('warn', '盘位协商至 ' + link, '盘的额定接口为 ' + d.bus + '。')
     else
       issue(
@@ -548,26 +557,21 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
   // daughtercard selection, fan setting, and case installation.
   const turns = v.cooler?.mountTurns
   if (v.cooler?.modules) {
-    fit.insert = insertAt(v.cooler.modules, config.insert).current
-    const { size, offset, zones } = v.cooler,
-      height = fit.insert?.height
-    if (Number.isFinite(height) && height > 0 && height < 500 && size) {
-      // The copper contact face does not move when the cover is changed.
-      v.cooler = {
-        ...v.cooler,
-        size: [size[0], size[1], height],
-        offset: offset && [offset[0], offset[1], offset[2] + (height - size[2]) / 2],
-        zones: zones?.map((z) => (z.role === 'module' ? { ...z, max: [z.max[0], z.max[1], height] } : z)),
-      }
-    }
+    const selected = selectCoolerModule(v.cooler, config.insert)
+    fit.insert = selected.current
+    v.cooler = selected.info
   }
   const socket = v.cpu?.socket || v.board?.socket
   if (v.cooler) {
     const mounted = selectMountKit(v.cooler, socket)
     v.cooler = mounted.info
-    if (mounted.current && /^AM[45]$/.test(socket) && mounted.current.retainClips !== true)
+    if (
+      mounted.current &&
+      CpuSocket.has([CpuSocket.AM4, CpuSocket.AM5], socket) &&
+      mounted.current.retainClips !== true
+    )
       fit.removeSocketClips = true
-    if (mounted.missing && v.cooler.sockets?.includes(socket))
+    if (mounted.missing && CpuSocket.has(v.cooler.sockets, socket))
       add(
         'check',
         ['cooler', 'board'],
@@ -645,11 +649,12 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
         second?.coolerClear || second?.coolerHits.length ? second.coolerHits : undefined
   }
   const count = config.count || r?.kit || 2,
-    sp3 = b?.socket === 'SP3'
+    sp3 = CpuSocket.is(b?.socket, CpuSocket.SP3)
   const missing = ['board', 'cpu', 'memory', 'drive', 'cooler', 'psu', 'chassis'].filter((k) => !v[k])
   if (!g && c && !c.graphics && b && !sp3 && !b.buffered) missing.push('gpu')
   fit.count = count
-  const absentSocket = c?.socket && !index.groups.board.some((board) => board.info.socket === c.socket)
+  const absentSocket =
+    c?.socket && !index.groups.board.some((board) => CpuSocket.same(board.info.socket, c.socket))
   if (c && !b) {
     unplaced.add('cpu')
     unplaced.add('cooler')
@@ -665,8 +670,9 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
   }
   if (b && c) {
     const addr = b.qvl || b.spec
-    if (!b.socket || !c.socket) add('check', ['cpu', 'board'], '插座待确认', '双方的插座资料不完整。', addr)
-    else if (c.socket !== b.socket) {
+    if (!CpuSocket.of(b.socket) || !CpuSocket.of(c.socket))
+      add('check', ['cpu', 'board'], '插座待确认', '双方的插座资料不完整。', addr)
+    else if (!CpuSocket.same(c.socket, b.socket)) {
       add(
         'bad',
         ['cpu', 'board'],
@@ -708,8 +714,12 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
   }
   if (b && r) {
     const mem = (level, label, text) => add(level, ['memory', 'board'], label, text, b.memUrl || b.spec)
-    const maxGB = (r.kind === 'ECC RDIMM' && b.rdimmTotalGB) || b.maxGB
-    if (r.type !== b.type || !!r.buffered !== !!b.buffered) {
+    const maxGB = (MemoryForm.is(r.kind, MemoryForm.ECC_RDIMM) && b.rdimmTotalGB) || b.maxGB
+    // Keep measuring the physical height of legacy, untyped DIMMs.
+    const shapeOnly =
+      !r.kind && !b.memoryForms && MemoryType.same(b.type, r.type) && !!b.buffered === !!r.buffered
+    if (shapeOnly) mem('check', '内存外形待核实', '未登记内存条外形，仅检查代际、缓冲类型和尺寸。')
+    if (!shapeOnly && !acceptsMemory(b, r)) {
       mem(
         'bad',
         '内存类型不匹配',
@@ -726,7 +736,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
     } else if (b.positions && count > b.positions) {
       mem('bad', '内存插槽不足', '主板只有 ' + b.positions + ' 个插槽，清单选了 ' + count + ' 条。')
       unplaced.add('memory')
-    } else if (r.kind === 'ECC RDIMM' && b.rdimmGB && r.gb > b.rdimmGB) {
+    } else if (MemoryForm.is(r.kind, MemoryForm.ECC_RDIMM) && b.rdimmGB && r.gb > b.rdimmGB) {
       add(
         'bad',
         ['memory', 'board'],
@@ -780,13 +790,13 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
           '多条内存频率待核',
           '每通道插入两条时可用频率可能降低。核对 CPU 的通道配置和内存列表，分购套条不能保证混用稳定。',
         )
-      if (r.clocked && b.socket === 'AM5')
+      if (r.clocked && CpuSocket.is(b.socket, CpuSocket.AM5))
         mem(
           'check',
           '核对时钟驱动器',
           'AM5 不能据 DDR5 直接判定 CUDIMM 可用。核实 BIOS、CPU 和 CKD 旁路模式。',
         )
-      else if (r.rate > 6400 || (r.rate > 5600 && b.socket === 'AM5'))
+      else if (r.rate > 6400 || (r.rate > 5600 && CpuSocket.is(b.socket, CpuSocket.AM5)))
         mem(
           'check',
           '标称频率需核实',
@@ -803,7 +813,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
   }
   if (t) {
     const mount = c?.socket || b?.socket
-    if (mount && !t.sockets.includes(mount)) {
+    if (mount && !CpuSocket.has(t.sockets, mount)) {
       add(
         'bad',
         ['cooler', c ? 'cpu' : 'board'],
@@ -877,7 +887,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
     }
     const back = t.backplate,
       holes = b?.rules?.frame?.coolerHoles
-    if (back && holes && back.socket === mount && b.mount?.cpu && c?.ihsZ != null) {
+    if (back && holes && CpuSocket.same(back.socket, mount) && b.mount?.cpu && c?.ihsZ != null) {
       const plane = holes.maskOffset - b.mount.cpu.max[2] - topOffset(c, b)
       fit.useBackplate =
         holes.pitch === back.pitch &&
@@ -956,11 +966,16 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
   if (h) {
     const ref = rows.chassis.url
     if (b) {
-      if (
-        (h.maxW && b.w > h.maxW) ||
-        (h.maxH && b.h > h.maxH) ||
-        (!h.formats.includes(b.shape) && (!sp3 || h.mounts))
-      ) {
+      const match = boardFit(h, b)
+      fit.boardMatch = match
+      if (match.covered?.length) {
+        const blocked = new Set(match.covered)
+        v.chassis = {
+          ...h,
+          routing: { ...h.routing, zones: h.routing.zones.filter((zone) => !blocked.has(zone.id)) },
+        }
+      }
+      if (!match.fits) {
         add(
           'bad',
           ['chassis', 'board'],
@@ -975,15 +990,17 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
         )
         if (h.mounts) unplaced.add('board')
         else unplaced.add('chassis')
-      } else if (sp3)
+      } else if (match.trial) {
         add(
           'check',
           ['chassis', 'board'],
-          '加深 38 mm 的 ITX',
-          '208 × 170 mm，需核实额外悬伸、底板支撑和前方线材净空。',
-          b.spec,
+          '非标称板型 · 可试装',
+          '安装孔、后窗和托盘净空初检通过。请复核挡片、悬伸和接线空间。',
+          ref,
         )
-      else
+        if (match.covered.length)
+          add('check', ['chassis', 'board'], '主板遮挡穿线孔', match.covered.join(' / '), ref)
+      } else
         add(
           'ok',
           ['chassis', 'board'],
@@ -1076,8 +1093,8 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
         )
     }
     if (powerKnown(p)) {
-      if (!h.power.includes(p.factor) || p.size[0] > h.maxPsu) {
-        if (h.power.includes(p.factor) && h.psuLengthBasis === 'reference')
+      if (!PsuForm.has(h.power, p.factor) || p.size[0] > h.maxPsu) {
+        if (PsuForm.has(h.power, p.factor) && h.psuLengthBasis === 'reference')
           add(
             'check',
             ['psu', 'chassis'],
@@ -1086,9 +1103,9 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
             ref,
           )
         else if (
-          !h.power.includes(p.factor) &&
-          h.power.includes('ATX') &&
-          ['SFX', 'SFX-L'].includes(p.factor) &&
+          !PsuForm.has(h.power, p.factor) &&
+          PsuForm.has(h.power, PsuForm.ATX) &&
+          PsuForm.has([PsuForm.SFX, PsuForm.SFX_L], p.factor) &&
           (h.psuLengthBasis === 'reference' || p.size[0] <= h.maxPsu)
         )
           add('check', ['psu', 'chassis'], '需 ATX 转接框', '请确认转换框与延长线是否齐全。', rows.psu.url)

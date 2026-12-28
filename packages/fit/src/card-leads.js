@@ -1,3 +1,4 @@
+import { PowerPlug } from './specs-power.js'
 import { Box3, Ray, Vector3 } from 'three'
 import { bendLimits, preferredLeadRadius } from './flex.js'
 
@@ -207,7 +208,11 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
     typeof p.source === 'string' &&
     p.source.startsWith('https://') &&
     Array.isArray(p.ports) &&
-    p.ports.every((id) => Object.hasOwn(bank ?? {}, id))
+    p.ports.every(
+      (id) =>
+        Object.hasOwn(bank ?? {}, id) &&
+        PowerPlug.has([PowerPlug.CPU_PCIE, PowerPlug.PCIE, PowerPlug.PCIE8], bank[id]?.role),
+    )
       ? {
           registered: true,
           hash,
@@ -268,7 +273,7 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
       ...row,
       ...line,
       cores: pins,
-      termination: pins === 6 ? 'pcie6' : 'pcie8',
+      termination: pins === 6 ? PowerPlug.PCIE6 : PowerPlug.PCIE8,
       psuPort: choice.id,
       outletBank: sharedOutlet(
         assets.psu.data,
@@ -308,7 +313,7 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
       note: lead?.note,
     }
     const dest =
-      lead?.type === 'pcie6' &&
+      PowerPlug.is(lead?.type, PowerPlug.PCIE6) &&
       lead.pins === 6 &&
       lead.requiredFor?.includes('usb') &&
       lead.source &&

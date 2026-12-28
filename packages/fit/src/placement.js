@@ -7,6 +7,7 @@ import { powerMoves, hardwareTransform } from './mount-moves.js'
 import { caseFanQuaternion, rotorQuaternion } from './fan-pose.js'
 import { mountExpansion } from './expansion-pose.js'
 import { packagePlanes, packageTurn, seatOffset, socketCovers, loadPlateSeat } from './cpu-seat.js'
+import { CpuSocket } from './specs-platform.js'
 import { topOffset } from './case-fit.js'
 import { memoryMeasurements, memoryRotation, mountMemoryKit } from './memory-bridge.js'
 import { rearPeg, riserHidden } from './riser.js'
@@ -446,9 +447,13 @@ export function plan(result, assets, config) {
       loc = pos(b.socketCenter, 0, 0, packagePlanes(v.cpu) ? seatOffset(v.board, b.socket) : 0.12)
     if (assets.cpu) plan.cpu = [{ ...metric(loc, q, vec(0, 0, 75)), face: 'bottom' }]
     else if (!rows.cpu.product) {
-      const size =
-        v.cpu.socket === 'SP3' ? [75.4, 58.5, 5] : v.cpu.socket === 'LGA1851' ? [37.5, 45, 4] : [58, 78, 5]
-      if (v.cpu.socket === 'LGA1851' && v.board?.rules?.rotatePackage) [size[0], size[1]] = [size[1], size[0]]
+      const is1851 = CpuSocket.is(v.cpu.socket, CpuSocket.LGA1851)
+      const size = CpuSocket.is(v.cpu.socket, CpuSocket.SP3)
+        ? [75.4, 58.5, 5]
+        : is1851
+          ? [37.5, 45, 4]
+          : [58, 78, 5]
+      if (is1851 && v.board?.rules?.rotatePackage) [size[0], size[1]] = [size[1], size[0]]
       dims.push({ id: 'cpu', size, center: added(loc, 0, 0, size[2] / 2), shift: vec(0, 0, 75) })
     }
     if (plan.cpu) {

@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { category } from '@partscope/fit/inventory'
 import { localKey } from '@partscope/fit/selection'
+import { trayPose } from '@partscope/fit/expansion-pose'
+import { cardDriveSeat, mountedCardTray, mismatch } from '@partscope/fit/storage'
 import {
   bayCatalog,
   installedBay,
@@ -50,6 +52,104 @@ function cage(id = 'rack') {
     banks: [{ id: 'shared', label: '总线 A', lanes: 4 }],
   })
 }
+function cardSeat(id = 'cn1') {
+  return {
+    id,
+    formats: ['E1.S', 'E3.S'],
+    dock: [13, 24, 35],
+    at: [13, 24, 35],
+    normal: [0, 0, 1],
+    along: [0, 1, 0],
+    normalByForm: { 'E1.S': [0, 0, -1] },
+    alongByForm: { 'E1.S': [0, -1, 0] },
+    hide: ['blank'],
+    hideByForm: { 'E1.S': ['lid', 'short'], 'E3.S': ['long'] },
+    noteByForm: { 'E1.S': 'Remove cover' },
+    note: 'Check length',
+    heightsByForm: { 'E1.S': [15], 'E3.S': [7.5] },
+    bus: ['E1.S', 'E3.S'],
+    maxDepth: 119,
+    maxHeight: 15,
+  }
+}
+const edsff = (id, form, height, length) =>
+  product('drive', id, {
+    form,
+    height,
+    length,
+    size: [length, 37, height],
+    dock: { at: [-58, 4, 3], out: [-1, 0, 0], up: [0, 0, 1] },
+  })
+const drives = [
+  edsff('thin', 'E1.S', 9.5, 118),
+  edsff('long', 'E1.S', 15, 120),
+  edsff('a', 'E1.S', 15, 119),
+  edsff('b', 'E3.S', 7.5, 112.75),
+  drive('nodock', 'E1.S', 15, 119),
+  drive('wrong', 'U.2', 15),
+]
+const card = (...drives) => product('aic', 'host', { drives })
+
+test('图鉴将共用 EDSFF 接口视为单盘位，沿用装机台的盘厚、盘深、协议与定位要求', () => {
+  const t = cardSeat()
+  const m2 = { id: 'm2', formats: ['2280'], at: [0, 0, 0] }
+  assert.equal(bayCatalog(card(m2), drives), null)
+  assert.equal(bayCatalog(card({ ...t, dock: [5] }), drives), null)
+  assert.equal(bayCatalog(card(t, cardSeat('CN1')), drives), null)
+  const c = bayCatalog(card(m2, t), drives)
+  assert.equal(c.seats.length, 1)
+  assert.deepEqual(bayBanks(c, []), [])
+  const [first] = c.seats
+  const builder = cardDriveSeat(t, 'slot1')
+  for (const product of drives) {
+    const reason = mismatch(builder, product.rig.info)
+    assert.equal(
+      first.compatible.some((r) => r.id === product.id),
+      !reason,
+      product.id,
+    )
+    assert.equal(first.excluded.find((x) => x.row.id === product.id)?.reason, reason)
+  }
+  assert.deepEqual(
+    first.compatible.map((r) => r.id),
+    ['a', 'b'],
+  )
+  assert.equal(bayCatalog(card({ ...t, disabled: 'blocked' }), drives).seats[0].compatible.length, 0)
+  assert.equal(locateTray(c, 'CN1').key, 'cn1')
+})
+
+test('同一扩展卡换盘同步切换轴向、盖板和提示，卸盘与重载不串位', () => {
+  const t = cardSeat(),
+    c = bayCatalog(card(t, cardSeat('cn2')), drives)
+  const update = (units, drive, tray = 'cn1') =>
+    installedBay(c, editBay(c, units, { type: drive ? 'insert' : 'remove', tray, drive }))
+  const first = update([], 'a')
+  const pose = trayPose(first[0].tray, first[0].row.info)
+  assert.deepEqual(pose.center.toArray(), t.dock)
+  assert.deepEqual(pose.datum.toArray(), first[0].row.info.dock.at)
+  assert.deepEqual(first[0].tray, mountedCardTray(t, 'E1.S'))
+  assert.deepEqual(first[0].tray.hide, ['blank', 'lid', 'short'])
+  assert.deepEqual(first[0].tray.normal, [0, 0, -1])
+  assert.deepEqual(first[0].tray.along, [0, -1, 0])
+  assert.equal(first[0].tray.note, 'Remove cover')
+  const both = update(first, 'a', 'cn2')
+  const next = update(both, 'b')
+  assert.deepEqual(bayItems(next), [
+    { tray: 'cn1', drive: 'b' },
+    { tray: 'cn2', drive: 'a' },
+  ])
+  assert.deepEqual(next[0].tray.hide, ['blank', 'long'])
+  assert.equal(next[0].tray.note, 'Check length')
+  assert.deepEqual(next[0].tray.normal, t.normal)
+  assert.deepEqual(next[0].tray.along, t.along)
+  assert.deepEqual(next[1].tray, both[1].tray)
+  assert.deepEqual(bayItems(update(next, 'thin')), bayItems(next))
+  assert.deepEqual(bayItems(update(next)), [{ tray: 'cn2', drive: 'a' }])
+  const restored = installedBay(c, [...bayItems(next), ...bayItems(first)])
+  assert.deepEqual(bayItems(restored), bayItems(next))
+  assert.deepEqual(c.seats[0].tray, t)
+})
+
 const catalog = bayCatalog(cage(), choices)
 const change = (units, type, tray, drive) =>
   installedBay(catalog, editBay(catalog, units, { type, tray, drive }))

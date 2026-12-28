@@ -1,3 +1,6 @@
+import { PsuForm } from './specs-power.js'
+import { CpuSocket } from './specs-platform.js'
+
 // Catalog, preview and builder share the same optional, data-only assemblies.
 // A module occupies a seat. Its interchangeable parts stay at their designed
 // coordinates, and only one option is visible at a time.
@@ -25,6 +28,39 @@ export function insertAt(m, choice, focus) {
     list.find((o) => o.id === m?.default)
   return { current, hidden: list.filter((o) => o !== current).flatMap((o) => o.ids) }
 }
+// A clip-on fan can overhang the stock pump. Keep the copper contact
+// datum and the fixed pump volumes unchanged when fitting an accessory.
+// Older interchangeable covers only declared a height and a 'module' zone.
+export function selectCoolerModule(info, choice) {
+  const { current } = insertAt(info?.modules, choice)
+  const { size, offset, zones } = info
+  const height = current?.height
+  if (!finiteSize(size) || !Number.isFinite(height) || height <= 0 || height >= 500) return { current, info }
+  const added = Array.isArray(current.zones)
+    ? current.zones.filter(
+        (z) =>
+          id(z?.id) &&
+          vector(z.min) &&
+          vector(z.max) &&
+          z.min.every((n, i) => n < z.max[i]) &&
+          !zones?.some((fixed) => fixed.id === z.id),
+      )
+    : []
+  const bounds = finiteSize(current.size) ? current.size : size
+  const origin = vector(current.offset) ? current.offset : offset
+  return {
+    current: current.zones ? { ...current, zones: added } : current,
+    info: {
+      ...info,
+      size: [bounds[0], bounds[1], height],
+      offset: origin && [origin[0], origin[1], (offset?.[2] ?? size[2] / 2) + (height - size[2]) / 2],
+      zones: added.length
+        ? [...(zones || []), ...added]
+        : zones?.map((z) => (z.role === 'module' ? { ...z, max: [z.max[0], z.max[1], height] } : z)),
+    },
+  }
+}
+
 export function shafts(info, parts) {
   if (!Array.isArray(info?.rotors)) return []
   const seen = new Set()
@@ -102,7 +138,7 @@ export function compatibleSeat(seat, f, psu) {
     (!seat?.pitch || !f.pitch || Math.abs(seat.pitch - f.pitch) <= 0.05) &&
     ((!seat?.pattern && !f.pattern) || seat?.pattern === f.pattern) &&
     !(seat?.maxThickness < f.thickness) &&
-    !(seat?.requirePsu?.length && psu?.factor && !seat.requirePsu.includes(psu.factor))
+    !(seat?.requirePsu?.length && psu && !PsuForm.has(seat.requirePsu, psu.factor))
   )
 }
 // The grille occupies only the intake side; removing it must not move the
@@ -117,14 +153,17 @@ export function fanAccessory(f) {
 }
 export const fanExhaust = (seat, config) => (seat.flow === 'exhaust') !== (config?.reverseFan === true)
 
+// Socket labels can contain spaces and plus signs. Mesh IDs still use the strict ID grammar.
+const socketLabel = (s) => typeof s === 'string' && s.length <= 96 && (id(s) || CpuSocket.of(s) !== undefined)
+
 // A cooler can include several mutually exclusive socket kits. Only the
 // selected kit owns mounting rails, nuts and a backing plate during fit.
 export function selectMountKit(info, socket) {
   const kits = (Array.isArray(info?.mountKits) ? info.mountKits : [info?.mountKit]).filter(
-    (k) => k && Array.isArray(k.sockets) && k.sockets.every(id) && ids(k.ids),
+    (k) => k && Array.isArray(k.sockets) && k.sockets.every(socketLabel) && ids(k.ids),
   )
   if (!kits.length) return { info }
-  const current = socket ? kits.find((k) => k.sockets.includes(socket)) : kits[0]
+  const current = socket == null ? kits[0] : kits.find((k) => CpuSocket.has(k.sockets, socket))
   const others = kits.filter((k) => k !== current)
   const hidden = new Set([...(info.fitHidden || []), ...others.flatMap((k) => k.ids)])
   const inactive = new Set(others.flatMap((k) => (ids(k.zones) ? k.zones : [])))
@@ -132,7 +171,7 @@ export function selectMountKit(info, socket) {
   for (const zone of current?.zones || []) inactive.delete(zone)
   return {
     current,
-    missing: !!socket && !current,
+    missing: socket != null && !current,
     info: { ...info, fitHidden: [...hidden], zones: info.zones?.filter((z) => !inactive.has(z.id)) },
   }
 }

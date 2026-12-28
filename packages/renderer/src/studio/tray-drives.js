@@ -75,7 +75,12 @@ export function trayDrives({ base, items, draw, meshes, owners, changed }) {
       .sub(parent.base)
     holder.updateMatrixWorld(true)
     tray.attach(holder)
-    const instance = { holder, src: unit.src }
+    const instance = {
+      holder,
+      src: unit.src,
+      drive: unit.product?.id,
+      displaced: seat.hide || [],
+    }
     attached.set(key, instance)
     holder.traverseVisible((o) => {
       if (!o.isMesh) return
@@ -93,6 +98,8 @@ export function trayDrives({ base, items, draw, meshes, owners, changed }) {
     if (closing) return
     changed({
       ready: [...attached.keys()],
+      drives: [...attached.values()].map((a) => a.drive).filter(Boolean),
+      displaced: [...new Set([...attached.values()].flatMap((a) => a.displaced))],
       pending: units.length - attached.size - failures.size,
       failed: [...failures],
     })

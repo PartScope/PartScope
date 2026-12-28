@@ -1,3 +1,5 @@
+import { SignalPlug } from './specs-signal.js'
+import { gpu16Lead } from './specs-power.js'
 import { compactRoutes, perimeterRoutes } from './compact-routes.js'
 import { bankReturns, inletReturns, reserveBank } from './routing-bank.js'
 import { elbowOptions, pairedOutlets, fittedLine } from './power-elbows.js'
@@ -912,7 +914,7 @@ function findPaths(spec, scene, budget) {
     }
   }
   if (!allowSlack && spec.h.bundle) spreadHoses(spec, side, collect, budget > 1000)
-  if (allowSlack && spec.h.family === 'pwm' && (!choices.length || budget > 1000))
+  if (allowSlack && SignalPlug.is(spec.h.family, SignalPlug.PWM) && (!choices.length || budget > 1000))
     fanApproaches(spec, (points) => collect(skeleton(points, spec)), budget > 1000)
   if (!choices.length && budget > 1000)
     perimeterRoutes(spec, scene.bounds, (points) => collect(skeleton(points, spec)))
@@ -1646,7 +1648,7 @@ function solveRoutes(lines, world) {
       const plug = line.commonPlug || line.plugs?.at(-1)
       if (plug?.keyed) {
         row.matingAxis = plug.axis
-        if (!candidate && (line.termination === 'gpu16' || line.termination === 'gpu-twin')) {
+        if (!candidate && gpu16Lead(line.termination)) {
           row.noVerifiedElbow = true
           if (line.angledReferences?.length) row.angledReferences = line.angledReferences
           const wall = axialSpace(plug, scene.bounds)
@@ -1666,7 +1668,7 @@ function solveRoutes(lines, world) {
         psuPort: line.psuPort,
         partSource: line.partSource,
       })
-    if (line?.family === 'pwm') {
+    if (SignalPlug.is(line?.family, SignalPlug.PWM)) {
       row.hub = line.hub
       row.control = line.control
       const {

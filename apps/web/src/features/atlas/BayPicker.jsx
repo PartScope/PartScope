@@ -92,7 +92,10 @@ export function useBayPicker(p, products = []) {
         type === 'undo' ? state.previous : editBay(catalog, units, { type, tray: target.key, drive })
       if (!items) return
       const saved = saveBay(catalog.id, items)
-      request(type === 'insert' || type === 'remove' ? 'tray' : 'trays', {
+      // On a card the socket close-up can be only a few millimetres wide.
+      // Show the whole mounting area on a swap. Focus remains an explicit command.
+      const detail = !catalog.card && (type === 'insert' || type === 'remove')
+      request(detail ? 'tray' : 'trays', {
         active: target.key,
         items,
         saved,
@@ -101,6 +104,7 @@ export function useBayPicker(p, products = []) {
     }
     return {
       id: catalog.id,
+      card: catalog.card,
       units,
       seats: catalog.seats,
       banks: bayBanks(catalog, units),
@@ -122,7 +126,7 @@ export function useBayPicker(p, products = []) {
   }, [catalog, state, units, focus, request])
 }
 
-function DiskOption({ row, mounted, commit }) {
+function DiskOption({ row, mounted, commit, locate }) {
   const selected = mounted?.row.id === row.id
   const label = selected ? '已装' : mounted ? '替换' : '装入'
   return (
@@ -132,11 +136,12 @@ function DiskOption({ row, mounted, commit }) {
       data-bay-drive={row.id}
       aria-pressed={selected}
       aria-label={$t(label + ' ' + row.brand + ' ' + row.name)}
-      aria-description={
-        $t(row.info.form + ' · ' + row.info.height + ' mm' + (row.product ? '' : ' · 尺寸参考，无实体模型'))
-      }
+      aria-description={$t(
+        row.info.form + ' · ' + row.info.height + ' mm' + (row.product ? '' : ' · 尺寸参考，无实体模型'),
+      )}
       onClick={() => {
-        if (!selected) commit('insert', row.id)
+        if (selected) locate()
+        else commit('insert', row.id)
       }}
     >
       {row.product ? (
@@ -151,7 +156,7 @@ function DiskOption({ row, mounted, commit }) {
           {$t(row.brand)} · {$t(row.info.form)} · {$t(row.info.height)} mm
         </small>
         <strong>{$t(row.name)}</strong>
-        {!row.product && <em>{$t("尺寸参考，无实体模型")}</em>}
+        {!row.product && <em>{$t('尺寸参考，无实体模型')}</em>}
       </span>
       <span className="bayChoose">
         {selected && <Check size={13} />}
@@ -165,8 +170,22 @@ export function BayPicker({ picker }) {
   if (!picker) return null
   const { seats, units, target, active, focus, mounted, commit, open, canUndo, skipped, banks } = picker
   const { seat, compatible, excluded } = target
+  const { card } = picker
+  const single = card && seats.length === 1
+  const title = card ? '硬盘试装' : '托盘试装'
   const usage = banks.find((b) => b.bank === seat.bank?.id)
   const height = seat.heights?.length ? seat.heights.join(' / ') + ' mm' : '限高 ' + seat.maxHeight + ' mm'
+  const limits = card
+    ? seat.formats
+        .map((form) => {
+          const allowed = seat.tray.heightsByForm?.[form]
+          return (
+            form + (allowed?.length ? ' ' + allowed.join(' / ') + ' mm' : seat.maxHeight ? ' ' + height : '')
+          )
+        })
+        .join(' · ')
+    : [...new Set([bayLabel(seat), ...seat.bus]), height].join(' · ')
+  const note = mounted?.tray.note ?? seat.tray.note
   const shortage = banks.some((b) => b.shortage)
   function overview(event) {
     picker.overview()
@@ -179,48 +198,62 @@ export function BayPicker({ picker }) {
     }
   }
   return (
-    <section className="bayPicker" aria-label={$t("托盘试装")} data-bay-picker={picker.id}>
+    <section
+      className="bayPicker"
+      aria-label={$t(title)}
+      data-bay-picker={picker.id}
+      data-card={card || undefined}
+    >
       <header>
-        <h2>{$t("托盘试装")}</h2>
+        <h2>{$t(title)}</h2>
         <span role="status">
-          {$t("已装")} {units.length} {$t("· 空位")} {seats.length - units.length}
+          {$t('已装')} {units.length} {$t('· 空位')} {seats.length - units.length}
         </span>
-        <button type="button" className="bayOverview" title={$t("单独查看全部托盘和已装硬盘")} onClick={overview}>
+        <button
+          type="button"
+          className="bayOverview"
+          title={$t(card ? '查看扩展卡和已装硬盘' : '单独查看全部托盘和已装硬盘')}
+          onClick={overview}
+        >
           <LayoutGrid size={14} />
-          {$t(units.length ? '查看装盘' : '看全部托盘')}
+          {$t(units.length ? '查看装盘' : card ? '查看盘位' : '看全部托盘')}
         </button>
       </header>
-      <div
-        className="bayTrays"
-        role="group"
-        aria-label={$t("选择托盘")}
-        style={{ '--bay-cols': Math.min(seats.length, 8) }}
-      >
-        {seats.map(({ key, seat, index }) => {
-          const drive = units.find((u) => u.key === key)?.row
-          const desc = seat.label + ' · ' + (drive ? '已装 ' + drive.name : '空位')
-          return (
-            <button
-              type="button"
-              key={key}
-              aria-pressed={key === active}
-              title={$t(desc)}
-              aria-label={$t(desc)}
-              data-bay-tray={key}
-              data-loaded={!!drive}
-              onClick={() => focus(key)}
-            >
-              {drive ? <HardDrive size={15} /> : <Plus size={14} />}
-              <span>{index + 1}</span>
-            </button>
-          )
-        })}
-      </div>
+      {!single && (
+        <div
+          className="bayTrays"
+          role="group"
+          aria-label={$t(card ? '选择盘位' : '选择托盘')}
+          style={{ '--bay-cols': Math.min(seats.length, 8) }}
+        >
+          {seats.map(({ key, seat, index }) => {
+            const drive = units.find((u) => u.key === key)?.row
+            const desc = seat.label + ' · ' + (drive ? '已装 ' + drive.name : '空位')
+            return (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={key === active}
+                title={$t(desc)}
+                aria-label={$t(desc)}
+                data-bay-tray={key}
+                data-loaded={!!drive}
+                onClick={() => focus(key)}
+              >
+                {drive ? <HardDrive size={15} /> : <Plus size={14} />}
+                <span>{index + 1}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
       <div className="bayTarget">
         <button
           type="button"
-          title={$t("定位所选托盘")}
+          title={$t(card ? '定位所选盘位' : '定位所选托盘')}
           aria-label={$t('定位 ' + seat.label)}
+          data-bay-tray={single ? active : undefined}
+          data-loaded={single ? !!mounted : undefined}
           onClick={() => focus(active)}
         >
           <LocateFixed size={14} />
@@ -229,25 +262,40 @@ export function BayPicker({ picker }) {
         {mounted ? (
           <button type="button" onClick={() => commit('remove')}>
             <Minus size={13} />
-            {$t("取出")}
+            {$t('取出')}
           </button>
         ) : (
-          <span>{$t("空位")}</span>
+          <span>{$t('空位')}</span>
         )}
       </div>
-      <div className="bayInterface">{$t([...new Set([bayLabel(seat), ...seat.bus]), height].join(' · '))}</div>
+      <div className="bayInterface">{$t(limits)}</div>
+      {card && mounted && (
+        <p className="bayStatus" role="status">
+          {$t('此位已占用，选择其他硬盘会替换当前盘。')}
+        </p>
+      )}
       {compatible.length > 0 ? (
         <div className="bayDisks" role="group" aria-label={$t('为' + seat.label + '选择硬盘')}>
           {compatible.map((row) => (
-            <DiskOption key={row.id} {...{ row, mounted, commit }} />
+            <DiskOption key={row.id} {...{ row, mounted, commit }} locate={() => focus(active)} />
           ))}
         </div>
       ) : (
-        <p className="bayCaution">{$t("库内暂时没有适配此托盘的盘。")}</p>
+        <p className="bayCaution">
+          {$t(card ? '库内暂时没有适配此盘位的硬盘。' : '库内暂时没有适配此托盘的盘。')}
+        </p>
+      )}
+      {card && note && (
+        <p className={mounted ? 'bayCaution' : 'bayStatus'} aria-live="polite">
+          {$t(note)}
+          {mounted && seat.tray.noteByForm?.[mounted.row.info.form] && (
+            <span> {$t('所列净空仅适用于说明中的型号，其他型号需另行核对。')}</span>
+          )}
+        </p>
       )}
       {(units.length > 0 || canUndo || skipped > 0) && (
         <div className="bayActions">
-          {mounted && (
+          {mounted && !single && (
             <button
               type="button"
               className="bayFill"
@@ -256,38 +304,41 @@ export function BayPicker({ picker }) {
               title={$t('仅在可用空位装入 ' + mounted.row.name + '，保留其他硬盘')}
             >
               <Layers size={15} />
-              {$t(open.length
-                ? '填满空位 · ' + open.length + ' 个'
-                : units.length === seats.length
-                  ? '托盘已满'
-                  : '其余空位不适用此盘')}
+              {$t(
+                open.length
+                  ? '填满空位 · ' + open.length + ' 个'
+                  : units.length === seats.length
+                    ? '托盘已满'
+                    : '其余空位不适用此盘',
+              )}
             </button>
           )}
           <button
             type="button"
-            aria-label={$t("撤销上次试装")}
-            title={$t("撤销上次试装")}
+            aria-label={$t('撤销上次试装')}
+            title={$t('撤销上次试装')}
             disabled={!canUndo}
             onClick={() => commit('undo')}
           >
             <Undo2 size={15} />
-            {$t("撤销")}
+            {$t('撤销')}
           </button>
           <button
             type="button"
-            aria-label={$t("清空托盘")}
+            aria-label={$t(card ? '清空盘位' : '清空托盘')}
             disabled={!units.length && !skipped}
             onClick={() => commit('clear')}
           >
             <Trash2 size={13} />
-            {$t("清空")}
+            {$t('清空')}
           </button>
         </div>
       )}
       {excluded.length > 0 && (
         <details className="bayExcluded">
           <summary>
-            {$t("不适配此位 ·")} {excluded.length} {$t("款")}<ChevronDown size={14} />
+            {$t('不适配此位 ·')} {excluded.length} {$t('款')}
+            <ChevronDown size={14} />
           </summary>
           {excluded.map(({ row, reason }) => (
             <div key={row.id} data-bay-excluded={row.id}>
@@ -302,14 +353,20 @@ export function BayPicker({ picker }) {
       {seat.bank && (
         <details className="bayBus">
           <summary>
-            {$t("背板与安装要求")}
+            {$t('背板与安装要求')}
             <ChevronDown size={14} />
           </summary>
           <p>{$t(seat.bank.label)}</p>
           {usage?.lanes > 0 && (
             <p>
-              {$t('已选 ' + usage.drives.length + ' 盘，目标 PCIe ×' + usage.lanes +
-                (Number.isFinite(usage.max) ? '，背板 ×' + usage.max : '') + '。')}
+              {$t(
+                '已选 ' +
+                  usage.drives.length +
+                  ' 盘，目标 PCIe ×' +
+                  usage.lanes +
+                  (Number.isFinite(usage.max) ? '，背板 ×' + usage.max : '') +
+                  '。',
+              )}
             </p>
           )}
           {seat.tray.note && <p>{$t(seat.tray.note)}</p>}
@@ -317,15 +374,21 @@ export function BayPicker({ picker }) {
       )}
       {shortage && (
         <p className="bayCaution" role="alert">
-          {$t("所选盘需要的 PCIe 通道超过背板容量。")}
+          {$t('所选盘需要的 PCIe 通道超过背板容量。')}
         </p>
       )}
-      {skipped > 0 && <p className="bayCaution">{$t("有")} {$t(skipped)} {$t("条记录不再匹配当前型号或盘位，已跳过。")}</p>}
+      {skipped > 0 && (
+        <p className="bayCaution">
+          {$t('有')} {$t(skipped)} {$t('条记录不再匹配当前型号或盘位，已跳过。')}
+        </p>
+      )}
       <p className="baySave">
-        {$t(picker.saved === false
-          ? '浏览器未能保存，本次选择仅在当前页面有效。'
-          : '仅保存在本机图鉴，不改动装机清单。')}
-        {' '}{$t("每位限装一块，主机链路和供电需另核对。")}
+        {$t(
+          picker.saved === false
+            ? '浏览器未能保存，本次选择仅在当前页面有效。'
+            : '仅保存在本机图鉴，不改动装机清单。',
+        )}{' '}
+        {$t('每位限装一块，主机链路和供电需另核对。')}
       </p>
     </section>
   )

@@ -700,14 +700,17 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
     if (!loaded) return
     straighten()
     if (pose) positionCase?.(pose)
-    const internal = view === 'inside'
     state.yaw =
       userYaw +
       (layout?.yaw ??
         (view === 'back' || (view === 'detail' && parts.get(target)?.side === 'back') ? 170 : 0))
     if (!transition || !motion.staged) place(amount)
-    for (const e of items.values()) e.on = false
     articulate(layout?.linkage, layout?.joint)
+    applyVisibility()
+  }
+  function applyVisibility() {
+    const internal = view === 'inside'
+    for (const e of items.values()) e.on = false
     for (const q of meshes) {
       const p = parts.get(q.owner)
       const detail = view === 'detail' && target !== q.owner
@@ -721,10 +724,14 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
       const sample = q.mark?.partscopeMarkId === state.sample && !!state.sample
       const showMark =
         q.mark?.partscopeMark === 'sample' ? sample : q.mark?.partscopeMark === 'installed' ? !sample : true
+      // Only a successfully attached drive can displace stock hardware.
+      // Inspecting a removed part temporarily hides its conflicting drive.
       const alternate =
+        (target !== q.owner && trayStatus?.displaced.includes(q.owner)) ||
+        q.trayInstance?.displaced.includes(target) ||
         pose?.hidden.has(q.owner) ||
         (!pose?.alternatives.has(q.owner) &&
-          !layout?.inserts &&
+          !layout?.inserts?.has(q.owner) &&
           target !== q.owner &&
           data.skill?.defaultHidden?.includes(q.owner))
       const insert = data.brackets?.[layout?.plate]
@@ -761,7 +768,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
             if (closed) return
             trayStatus = { ...status, serial: ++traySerial }
             if (!transition) apply()
-            else scene.updateMatrixWorld(true)
+            else applyVisibility()
             emit()
             render()
           },

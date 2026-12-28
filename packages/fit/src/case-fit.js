@@ -1,3 +1,8 @@
+import { boardFit, boardOrigin } from './specs-board.js'
+import { CpuSocket } from './specs-platform.js'
+import { DriveForm, CardLayout, PegMount } from './specs-storage.js'
+export { boardOrigin }
+import { PsuForm } from './specs-power.js'
 import { fanDepthLimit, railConflict } from './attachment-limits.js'
 import { profileCheckKey } from './case-profiles.js'
 // One millimetre-space solver feeds both the rule list and 3D mounting.
@@ -27,12 +32,7 @@ const xy = (a, b) =>
     .slice(0, 2)
     .every((v) => v > 0.01)
 const fmt = (v) => mm(v) + ' mm'
-export function boardOrigin(h, b) {
-  const { at, holes } = h.mounts.board
-  const top = holes.reduce((n, a) => n + a[2], 0) / holes.length
-  const depth = bearingDepth(h.mounts.board, b?.mount)
-  return [at[0], at[1], depth ? top + depth : at[2]]
-}
+
 export function psuSeat(seat, p) {
   const { into, across, at } = seat,
     depth = p.size[0]
@@ -153,7 +153,7 @@ function gpuPowerAxis(b, h, g, origin, lift = 0) {
     seat =
       b.rules?.frame?.seats?.[b.expansionSlots?.find((s) => s.primary)?.id ?? b.mount?.peg?.id ?? b.peg]?.at
   if (
-    h.layout !== 'direct' ||
+    !CardLayout.is(h.layout, CardLayout.DIRECT) ||
     (b.rules?.frame?.turns && b.rules.frame.pciSpace !== 'installed') ||
     !xyz(socket?.at) ||
     !xyz(socket?.out) ||
@@ -237,7 +237,7 @@ export function coolerParts(v, config, origin) {
 export function topOffset(cpu, board, part) {
   const planes = packagePlanes(cpu)
   if (planes) return planes.height + seatOffset(board, part)
-  return cpu?.socket === 'LGA1851' ? 4.12 : cpu ? 5.12 : 6
+  return CpuSocket.is(cpu?.socket, CpuSocket.LGA1851) ? 4.12 : cpu ? 5.12 : 6
 }
 // Fit data belongs to one exact board revision and contact plane. Substituting
 // a cooler fan, another socket stack or a different shell invalidates that part.
@@ -324,7 +324,7 @@ function matingSample(v, rows, config, study = matchingSurvey(rows, 'cooler', v.
     !sameRelease(rows.board, study.board) ||
     config.fanSlot === 'cooler' ||
     !v.cpu ||
-    v.cpu.socket !== v.board?.socket
+    !CpuSocket.same(v.cpu.socket, v.board?.socket)
   )
     return
   const base = coldPlate(v, [0, 0, 0])
@@ -590,7 +590,7 @@ export function expansionChoice(v, config, fit, rows) {
           fit.storage.units
             .filter(
               (u) =>
-                (u.row?.info.form === 'SATA' && b.rules?.sataNote) ||
+                (DriveForm.is(u.row?.info.form, DriveForm.SATA) && b.rules?.sataNote) ||
                 ext.slots?.includes(u.position || u.choice.slot),
             )
             .map((u) => u.role),
@@ -599,7 +599,7 @@ export function expansionChoice(v, config, fit, rows) {
     : ['drive', 'second'].filter(
         (k) =>
           v[k] &&
-          ((v[k].form === 'SATA' && b.rules?.sataNote) ||
+          ((DriveForm.is(v[k].form, DriveForm.SATA) && b.rules?.sataNote) ||
             ext.slots?.includes(fit[k]?.slot?.name || config[k + 'Slot'])),
       )
   const result = { name: ext.name, mode, uses, omitted: mode === 'off', hits: [], coolerHits: [] }
@@ -608,8 +608,8 @@ export function expansionChoice(v, config, fit, rows) {
   if (
     !result.omitted &&
     relative &&
-    (!v.cpu || v.cpu.socket === b.socket) &&
-    v.cooler.sockets.includes(b.socket)
+    (!v.cpu || CpuSocket.same(v.cpu.socket, b.socket)) &&
+    CpuSocket.has(v.cooler.sockets, b.socket)
   ) {
     const sample = matingSample(v, rows, config)
     if (sample && Number.isFinite(sample.extensionGap) && sample.extensionGap >= 0) {
@@ -634,8 +634,8 @@ export function expansionChoice(v, config, fit, rows) {
   if (
     h?.mounts?.psu &&
     powerKnown(p) &&
-    h.power.includes(p.factor) &&
-    h.formats.includes(b.shape) &&
+    PsuForm.has(h.power, p.factor) &&
+    boardFit(h, b).fits &&
     p.size[0] <= h.maxPsu &&
     matchesPowerPosition(powerPosition(h, config, p), p)
   ) {
@@ -692,15 +692,15 @@ export function parkedHardware(h, selected, installed) {
   return hidden
 }
 export const powerKnown = (p) =>
-  typeof p?.factor === 'string' &&
-  p.factor.trim().length > 0 &&
+  PsuForm.of(p?.factor) !== undefined &&
   Array.isArray(p.size) &&
   p.size.length === 3 &&
   p.size.every((n) => Number.isFinite(n) && n > 0)
 export function matchesPowerPosition(position, p) {
   const depth = p?.size?.[0]
   return (
-    (!position?.factors?.length || position.factors.includes(p?.factor)) &&
+    PsuForm.of(p?.factor) !== undefined &&
+    (!position?.factors?.length || PsuForm.has(position.factors, p.factor)) &&
     (!position?.depth || (depth >= position.depth[0] && depth <= position.depth[1]))
   )
 }
@@ -709,10 +709,10 @@ export function matchesPowerPosition(position, p) {
 export function powerPosition(h, config, p) {
   const choices = powerPositions(h)
   const requested = choices.find((m) => m.id === config.psuMount)
-  if (requested || !p?.factor) return requested || choices[0]
+  if (requested || PsuForm.of(p?.factor) === undefined) return requested || choices[0]
   return (
     choices.find((m) => matchesPowerPosition(m, p)) ||
-    choices.find((m) => m.factors?.includes(p.factor)) ||
+    choices.find((m) => PsuForm.has(m.factors, p.factor)) ||
     choices[0]
   )
 }
@@ -729,7 +729,7 @@ export function mountFor(h, config, p) {
       position,
     }
   }
-  const alt = base.variants?.find((m) => m.id === config.psuMount && m.factors.includes(p?.factor))
+  const alt = base.variants?.find((m) => m.id === config.psuMount && PsuForm.has(m.factors, p?.factor))
   return alt || base
 }
 export function checkCase({ v, rows, fit, config, add, unplaced }) {
@@ -739,7 +739,7 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
   const rearSockets = h && checkRearConnectors({ board: b, chassis: h, origin, fit, add, unplaced })
   if (!m) return
   const url = rows.chassis.url
-  if (h.layout === 'direct' && b?.pegMount?.kind !== 'rear-direct')
+  if (CardLayout.is(h.layout, CardLayout.DIRECT) && !PegMount.is(b?.pegMount?.kind, PegMount.REAR_DIRECT))
     add(
       'note',
       ['chassis', 'board'],
@@ -797,8 +797,8 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
     if (!Number.isFinite(used) || !Number.isFinite(limit)) return
     c.metrics.push({ label, key, used: mm(used), limit: mm(limit), free: mm(limit - used), comment })
   }
-  if (h.layout === 'riser') checkRiser({ v, rows, fit, config, add, unplaced })
-  if (h.layout === 'bkb') checkRearDirect({ v, fit, add, unplaced })
+  if (CardLayout.is(h.layout, CardLayout.RISER)) checkRiser({ v, rows, fit, config, add, unplaced })
+  if (CardLayout.is(h.layout, CardLayout.BKB)) checkRearDirect({ v, fit, add, unplaced })
   // A full-resolution check can detect a lip or a screw that is absent from
   // the fast envelopes. It never substitutes for fit calculations.
   if (Array.isArray(h.observedContacts)) {
@@ -814,7 +814,7 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
   // A physical opening, the moving edge and the fastener registration
   // must refer to the same slot, even when the board starts on window 2.
   const registerPlate = (id, role, first, seat, tip, plate, profile) => {
-    if (!mounted || !m.gpu.receiver || (h.layout === 'bkb' && role !== 'gpu')) return
+    if (!mounted || !m.gpu.receiver || (CardLayout.is(h.layout, CardLayout.BKB) && role !== 'gpu')) return
     // A front AIC does not reach the rear GPU's screws, even when both
     // banks have an opening numbered one. The rear seat is fixed.
     const r = c.riser || c.rearDirect
@@ -844,7 +844,7 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
       role,
     )
   }
-  if (g?.size && (h.layout === 'direct' || c.riser || c.rearDirect)) {
+  if (g?.size && (CardLayout.is(h.layout, CardLayout.DIRECT) || c.riser || c.rearDirect)) {
     // The rear GPU and front expansion cards of a back-to-back build
     // have independent openings. Only the GPU receiver selects this plate.
     const wanted = m.gpu.receiver?.profile ?? (m.gpu.lowProfile ? 'low' : 'full')
@@ -1031,7 +1031,7 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
   if (powerKnown(p)) {
     metric('电源深度', p.size[0], h.maxPsu, 'psu', h.psuLengthBasis === 'reference' ? '为参考值' : '')
     const position = c.powerMount
-    if (!unplaced.has('psu') && position?.factors?.length && !position.factors.includes(p.factor)) {
+    if (!unplaced.has('psu') && position?.factors?.length && !PsuForm.has(position.factors, p.factor)) {
       add(
         'check',
         ['psu', 'chassis'],
@@ -1039,7 +1039,7 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
         '当前支架按 ' +
           position.factors.join(' / ') +
           ' 孔位定位。' +
-          (h.power.includes(p.factor) ? '机箱标称支持 ' + p.factor + '，' : '') +
+          (PsuForm.has(h.power, p.factor) ? '机箱标称支持 ' + p.factor + '，' : '') +
           '尚未定位该规格的固定孔或转接件，暂不装入。',
         position.url || h.manual,
         'psu',
@@ -1654,7 +1654,7 @@ function checkUnit({ v, rows, fit, config, add, unplaced, c, details }) {
             'chassis',
           )
         }
-        if (seat.requirePsu?.length && p && !seat.requirePsu.includes(p.factor)) {
+        if (seat.requirePsu?.length && p && !PsuForm.has(seat.requirePsu, p.factor)) {
           unplaced.add('fan')
           add(
             'bad',

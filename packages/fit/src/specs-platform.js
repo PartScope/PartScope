@@ -1,0 +1,253 @@
+import { defineSpec } from './spec-enum.js'
+
+// Keep revisions, keying and package variants distinct, even at the same pin count.
+// The short forms below expand spelling variants only for explicitly listed parts.
+// Intel socket revisions: https://www.intel.com/content/www/us/en/support/articles/000055173/processors.html
+const amd = (name, ...aliases) => [
+  name,
+  'Socket ' + name,
+  'Socket' + name,
+  'AMD ' + name,
+  'AMD Socket ' + name,
+  ...aliases,
+]
+const lga = (code, ...aliases) => [
+  'LGA' + code,
+  'LGA ' + code,
+  'LGA-' + code,
+  'FCLGA' + code,
+  'FCLGA ' + code,
+  'FCLGA-' + code,
+  'Intel LGA' + code,
+  'Intel LGA ' + code,
+  'Intel LGA-' + code,
+  'Socket LGA' + code,
+  'Socket LGA ' + code,
+  'Socket LGA-' + code,
+  'Intel Socket LGA' + code,
+  'Intel Socket LGA ' + code,
+  'Intel Socket LGA-' + code,
+  ...aliases,
+]
+// Some mobile/embedded catalogs use "socket" to identify a soldered package.
+// Preserve the specific package identifier without implying a replaceable CPU.
+const bga = (pins) => ['FCBGA' + pins, 'FCBGA ' + pins, 'BGA' + pins, 'BGA ' + pins]
+
+export const CpuSocket = defineSpec({
+  // AMD desktop, workstation and server
+  AM1: amd('AM1', 'FS1b', 'Socket FS1b'),
+  AM2: amd('AM2'),
+  AM2_PLUS: amd('AM2+', 'AM2 Plus', 'Socket AM2 Plus'),
+  AM3: amd('AM3'),
+  AM3_PLUS: amd('AM3+', 'AM3 Plus', 'Socket AM3 Plus', 'AM3b', 'Socket AM3b'),
+  AM4: amd('AM4', 'PGA1331', 'PGA 1331'),
+  AM5: amd('AM5', 'LGA1718', 'LGA 1718', 'LGA-1718'),
+  FM1: amd('FM1'),
+  FM2: amd('FM2'),
+  FM2_PLUS: amd('FM2+', 'FM2 Plus', 'Socket FM2 Plus'),
+  TR4: amd('TR4', 'sTR4', 'Socket sTR4', 'SP3r2', 'Socket SP3r2'),
+  STRX4: amd('sTRX4', 'TRX4', 'Socket TRX4'),
+  SWRX8: amd('sWRX8', 'WRX8', 'Socket WRX8'),
+  STR5: amd('sTR5', 'TR5', 'Socket TR5'),
+  SP3: amd('SP3'),
+  SP5: amd('SP5'),
+  SP6: amd('SP6'),
+  SP7: amd('SP7'),
+  SP8: amd('SP8'),
+  C32: amd('C32'),
+  G34: amd('G34', 'LGA1944'),
+  SOCKET_F: ['Socket F', 'Socket 1207', 'AMD Socket F'],
+  SOCKET_F_PLUS: ['Socket F+', 'Socket 1207+', 'AMD Socket F+'],
+  SOCKET_A: ['Socket A', 'Socket 462', 'PGA462', 'AMD Socket A'],
+  SOCKET_563: ['Socket 563', 'PGA563'],
+  SOCKET_754: ['Socket 754', 'PGA754'],
+  SOCKET_939: ['Socket 939', 'PGA939'],
+  SOCKET_940: ['Socket 940', 'PGA940'],
+
+  // AMD mobile and embedded platforms
+  S1: amd('S1'),
+  S1G1: amd('S1g1', 'S1 (S1g1)'),
+  S1G2: amd('S1g2', 'S1 (S1g2)'),
+  S1G3: amd('S1g3', 'S1 (S1g3)'),
+  S1G4: amd('S1g4', 'S1 (S1g4)'),
+  FS1: amd('FS1'),
+  FS1R2: amd('FS1r2'),
+  FT1: amd('FT1'),
+  FT3: amd('FT3'),
+  FT3B: amd('FT3b'),
+  FT4: amd('FT4'),
+  FT5: amd('FT5'),
+  FT6: amd('FT6'),
+  FP2: amd('FP2'),
+  FP3: amd('FP3'),
+  FP4: amd('FP4'),
+  FP5: amd('FP5'),
+  FP6: amd('FP6'),
+  FP7: amd('FP7'),
+  FP7R2: amd('FP7r2'),
+  FP8: amd('FP8'),
+  FL1: amd('FL1'),
+  FP11: amd('FP11'),
+
+  // Intel desktop, HEDT and Xeon. A missing suffix does not select a revision.
+  LGA771: lga('771', 'Socket J'),
+  LGA775: lga('775', 'Socket T', 'Socket 775'),
+  LGA1150: lga('1150', 'Socket H3'),
+  LGA1151: lga('1151', 'Socket H4'),
+  LGA1151_V1: lga('1151-v1', 'LGA1151v1', 'LGA1151 v1', 'LGA 1151 v1', 'LGA1151-1'),
+  LGA1151_V2: lga('1151-v2', 'LGA1151v2', 'LGA1151 v2', 'LGA 1151 v2', 'LGA1151-2'),
+  LGA1155: lga('1155', 'Socket H2'),
+  LGA1156: lga('1156', 'Socket H'),
+  LGA1200: lga('1200', 'Socket H5'),
+  LGA1356: lga('1356', 'Socket B2'),
+  LGA1356_3: lga('1356-3'),
+  LGA1366: lga('1366', 'Socket B'),
+  LGA1567: lga('1567', 'Socket LS'),
+  LGA1700: lga('1700', 'Socket V0'),
+  LGA1851: lga('1851'),
+  LGA1954: lga('1954'),
+  LGA2011: lga('2011', 'Socket R'),
+  LGA2011_0: lga('2011-0'),
+  LGA2011_1: lga('2011-1', 'Socket R2'),
+  LGA2011_3: lga('2011-3', 'LGA2011v3', 'LGA2011-v3', 'LGA2011 v3', 'LGA 2011 v3', 'Socket R3'),
+  LGA2066: lga('2066', 'Socket R4'),
+  LGA3647: lga('3647'),
+  LGA3647_0: lga('3647-0'),
+  LGA3647_1: lga('3647-1'),
+  LGA4189: lga('4189'),
+  LGA4189_4: lga('4189-4'),
+  LGA4189_5: lga('4189-5'),
+  LGA4677: lga('4677'),
+  LGA4710: lga('4710'),
+  LGA4710_2: lga('4710-2'),
+  LGA7529: lga('7529'),
+  LGA7529_1: lga('7529-1'),
+
+  // Earlier desktop, server and replaceable mobile processors
+  SOCKET_1: 'Socket 1',
+  SOCKET_2: 'Socket 2',
+  SOCKET_3: 'Socket 3',
+  SOCKET_4: 'Socket 4',
+  SOCKET_5: 'Socket 5',
+  SOCKET_6: 'Socket 6',
+  SOCKET_7: 'Socket 7',
+  SUPER_SOCKET_7: ['Super Socket 7', 'Super 7'],
+  SOCKET_8: 'Socket 8',
+  SLOT_1: ['Slot 1', 'Intel Slot 1'],
+  SLOT_2: ['Slot 2', 'Intel Slot 2'],
+  SLOT_A: ['Slot A', 'AMD Slot A'],
+  SOCKET_370: ['Socket 370', 'PGA370'],
+  SOCKET_423: ['Socket 423', 'PGA423'],
+  SOCKET_478: ['Socket 478', 'Socket N', 'mPGA478B'],
+  SOCKET_479: ['Socket 479', 'mPGA479M'],
+  SOCKET_495: 'Socket 495',
+  SOCKET_603: ['Socket 603', 'PGA603'],
+  SOCKET_604: ['Socket 604', 'PGA604'],
+  SOCKET_M: ['Socket M', 'mPGA478MT'],
+  SOCKET_P: ['Socket P', 'mPGA478MN'],
+  SOCKET_G1: ['Socket G1', 'rPGA988A', 'PGA988A'],
+  SOCKET_G2: ['Socket G2', 'rPGA988B', 'PGA988B'],
+  SOCKET_G3: ['Socket G3', 'rPGA946B', 'FCPGA946'],
+  FCBGA1023: bga(1023),
+  FCBGA1168: bga(1168),
+  FCBGA1170: bga(1170),
+  FCBGA1288: bga(1288),
+  FCBGA1356: bga(1356),
+  FCBGA1364: bga(1364),
+  FCBGA1440: bga(1440),
+  FCBGA1449: bga(1449),
+  FCBGA1515: bga(1515),
+  FCBGA1526: bga(1526),
+  FCBGA1528: bga(1528),
+  FCBGA1598: bga(1598),
+  FCBGA1744: bga(1744),
+  FCBGA1781: bga(1781),
+  FCBGA1964: bga(1964),
+  FCBGA2049: bga(2049),
+  FCBGA2114: bga(2114),
+  FCBGA2833: bga(2833),
+})
+
+// The DRAM interface and the module construction are independent dimensions.
+// No suffix, transfer rate or channel count is discarded to force a match.
+const ddr = (generation) => {
+  const name = 'DDR' + generation
+  return [name, 'DDR ' + generation, 'DDR-' + generation, name + ' SDRAM', name + '-SDRAM']
+}
+const lpddr = (generation) => [
+  'LPDDR' + generation,
+  'LPDDR ' + generation,
+  'LPDDR-' + generation,
+  'LP-DDR' + generation,
+]
+export const MemoryType = defineSpec({
+  FPM: ['FPM DRAM', 'FPM', 'FPM-DRAM'],
+  EDO: ['EDO DRAM', 'EDO', 'EDO-DRAM'],
+  SDRAM: 'SDRAM',
+  SDR: ['SDR SDRAM', 'SDR', 'SDR-SDRAM'],
+  RDRAM: ['RDRAM', 'Rambus DRAM'],
+  DDR: ['DDR', ...ddr('1'), 'DDR SDRAM', 'DDR-SDRAM'],
+  DDR2: ddr('2'),
+  DDR3: ddr('3'),
+  DDR3L: ddr('3L'),
+  DDR3U: ddr('3U'),
+  DDR4: ddr('4'),
+  DDR5: ddr('5'),
+  LPDDR: ['LPDDR', ...lpddr('1'), 'Mobile DDR', 'mDDR'],
+  LPDDR2: lpddr('2'),
+  LPDDR3: lpddr('3'),
+  LPDDR4: lpddr('4'),
+  LPDDR4X: [...lpddr('4X'), 'LPDDR4-X'],
+  LPDDR5: lpddr('5'),
+  LPDDR5X: [...lpddr('5X'), 'LPDDR5-X'],
+  LPDDR5T: [...lpddr('5T'), 'LPDDR5-T'],
+  LPDDR6: lpddr('6'),
+})
+
+// Preserve explicit ECC, clock-driver and buffering distinctions. A generic
+// DIMM label alone never implies a UDIMM, RDIMM or any specific capability.
+// https://www.kingston.com/en/blog/system-builder/understanding-memory-modules-cudimm-csodimm-camm2-mrdimm-video
+export const MemoryForm = defineSpec({
+  SIMM: 'SIMM',
+  SIMM_30: ['30-pin SIMM', 'SIMM 30-pin'],
+  SIMM_72: ['72-pin SIMM', 'SIMM 72-pin'],
+  RIMM: 'RIMM',
+  SORIMM: ['SO-RIMM', 'SORIMM', 'SO RIMM'],
+  DIMM: 'DIMM',
+  UDIMM: ['UDIMM', 'U-DIMM', 'U DIMM', 'Unbuffered DIMM', 'Unregistered DIMM'],
+  ECC_UDIMM: ['ECC UDIMM', 'UDIMM ECC', 'ECC U-DIMM', 'ECC Unbuffered DIMM', 'Unbuffered ECC DIMM'],
+  CUDIMM: ['CUDIMM', 'CU-DIMM', 'Clocked UDIMM', 'Clocked Unbuffered DIMM'],
+  ECC_CUDIMM: ['ECC CUDIMM', 'CUDIMM ECC', 'ECC CU-DIMM'],
+  RDIMM: ['RDIMM', 'R-DIMM', 'Registered DIMM'],
+  ECC_RDIMM: ['ECC RDIMM', 'RDIMM ECC', 'ECC R-DIMM', 'Registered ECC DIMM', 'ECC Registered DIMM'],
+  LRDIMM: ['LRDIMM', 'LR-DIMM', 'Load Reduced DIMM', 'Load-Reduced DIMM'],
+  ECC_LRDIMM: ['ECC LRDIMM', 'LRDIMM ECC', 'ECC LR-DIMM'],
+  MRDIMM: ['MRDIMM', 'MR-DIMM', 'Multiplexed Rank DIMM', 'Multiplexed-Rank DIMM'],
+  ECC_MRDIMM: ['ECC MRDIMM', 'MRDIMM ECC', 'ECC MR-DIMM'],
+  FBDIMM: ['FB-DIMM', 'FBDIMM', 'Fully Buffered DIMM'],
+  SODIMM: ['SO-DIMM', 'SODIMM', 'SO DIMM', 'Small Outline DIMM'],
+  ECC_SODIMM: ['ECC SO-DIMM', 'ECC SODIMM', 'SO-DIMM ECC', 'SODIMM ECC'],
+  CSODIMM: ['CSODIMM', 'C-SODIMM', 'CSO-DIMM', 'Clocked SO-DIMM', 'Clocked SODIMM'],
+  ECC_CSODIMM: ['ECC CSODIMM', 'CSODIMM ECC', 'ECC CSO-DIMM'],
+  MICRODIMM: ['MicroDIMM', 'Micro-DIMM', 'Micro DIMM'],
+  MINI_UDIMM: ['Mini-UDIMM', 'Mini UDIMM'],
+  MINI_RDIMM: ['Mini-RDIMM', 'Mini RDIMM'],
+  CAMM: 'CAMM',
+  CAMM2: ['CAMM2', 'CAMM 2', 'CAMM-2'],
+  LPCAMM2: ['LPCAMM2', 'LP-CAMM2', 'LP CAMM2', 'LPCAMM 2'],
+  NVDIMM: 'NVDIMM',
+  NVDIMM_N: ['NVDIMM-N', 'NVDIMM N'],
+  NVDIMM_F: ['NVDIMM-F', 'NVDIMM F'],
+  NVDIMM_P: ['NVDIMM-P', 'NVDIMM P'],
+  SOLDERED: ['Soldered', 'Soldered memory', 'Onboard memory', 'Memory down'],
+})
+
+// Explicit module keying takes precedence over legacy DIMM class defaults.
+export function acceptsMemory(board, module) {
+  if (!MemoryType.same(module?.type, board?.type)) return false
+  if (Array.isArray(board.memoryForms)) return MemoryForm.has(board.memoryForms, module.kind)
+  const forms = board.buffered
+    ? [MemoryForm.RDIMM, MemoryForm.ECC_RDIMM]
+    : [MemoryForm.UDIMM, MemoryForm.CUDIMM]
+  return !!module.buffered === !!board.buffered && MemoryForm.has(forms, module.kind)
+}

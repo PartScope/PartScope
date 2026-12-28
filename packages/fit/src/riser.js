@@ -2,6 +2,7 @@
 // ribbon follow a chassis setting, including when the card has been removed.
 import { Box3, Matrix3, Vector3 } from 'three'
 import { OBB } from 'three/addons/math/OBB.js'
+import { CardLayout, PegDatum, PegMount } from './specs-storage.js'
 import { x16Size } from './pcie.js'
 const point = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)
 const axis = (p) => point(p) && Math.abs(Math.hypot(...p) - 1) < 1e-4
@@ -69,7 +70,7 @@ export function riserIssue(gpu) {
     return '显卡转接线需要主板端和卡端各自的定位点与实体'
   if (!cardAxes(r)) return '转接座的长度轴与插拔轴需要相互正交的单位向量'
   if (
-    (r.face ?? 'pegTip') !== 'pegTip' ||
+    !PegDatum.is(r.face ?? PegDatum.PEG_TIP, PegDatum.PEG_TIP) ||
     !Number.isInteger(r.gen) ||
     r.gen <= 0 ||
     ![1, 2, 4, 8, 16].includes(r.lanes)
@@ -127,16 +128,16 @@ export function riserIssue(gpu) {
 export function registeredCase(h) {
   if (!h?.mounts) return false
   const gpu = h.mounts.gpu
-  if (h.layout === 'bkb') return !rearDirectIssue(gpu)
+  if (CardLayout.is(h.layout, CardLayout.BKB)) return !rearDirectIssue(gpu)
   if (gpu?.rearDirect) return false
-  if (h.layout === 'riser') return !riserIssue(gpu)
-  return h.layout === 'direct' && !gpu?.riser
+  if (CardLayout.is(h.layout, CardLayout.RISER)) return !riserIssue(gpu)
+  return CardLayout.is(h.layout, CardLayout.DIRECT) && !gpu?.riser
 }
 
 // A merged, lightweight chassis cannot move its socket independently.
 // Require the full owner set or ask the assembly loader for the original.
 export function riserOwners(h) {
-  if (h?.layout !== 'riser' || !registeredCase(h)) return []
+  if (!CardLayout.is(h?.layout, CardLayout.RISER) || !registeredCase(h)) return []
   const { riser: r, covers } = h.mounts.gpu
   return [
     ...new Set([
@@ -153,7 +154,7 @@ export function riserOwners(h) {
 }
 
 export function riserPosition(h, config) {
-  if (h?.layout !== 'riser') return
+  if (!CardLayout.is(h?.layout, CardLayout.RISER)) return
   const positions = h.mounts?.gpu?.riser?.positions
   if (!Array.isArray(positions)) return
   return positions.find((p) => p.id === config?.riserMount) || positions[0]
@@ -222,7 +223,7 @@ function boardTip(b, origin) {
 // A right-angle slot has its own insertion direction. The point is a
 // drawing coordinate (+Y down), the two directions are physical (+Y up).
 export function rearPeg(b, origin = zero) {
-  if (b?.pegMount?.kind !== 'rear-direct') return
+  if (!PegMount.is(b?.pegMount?.kind, PegMount.REAR_DIRECT)) return
   const axes = cardAxes(b.pegMount),
     at = boardTip(b, origin)
   if (!axes || !point(at) || at[2] >= origin[2]) return
@@ -235,15 +236,15 @@ export function rearPeg(b, origin = zero) {
       a[1] = x * Math.sin(t) + y * Math.cos(t)
     }
   }
-  return { at, axes, face: 'pegTip' }
+  return { at, axes, face: PegDatum.PEG_TIP }
 }
 
 // Run even without a registered chassis. A rear board still has a real
 // connector on the bench, but a conventional tray cannot receive it.
 export function checkPegMount({ v, rows, fit, add: report, unplaced }) {
   const { chassis: h, board: b, gpu: g } = v
-  const rear = b?.pegMount?.kind === 'rear-direct'
-  const bkb = h?.layout === 'bkb'
+  const rear = PegMount.is(b?.pegMount?.kind, PegMount.REAR_DIRECT)
+  const bkb = CardLayout.is(h?.layout, CardLayout.BKB)
   const primary = fit.expansion?.slots?.find((s) => s.primary || s.id === b?.peg)
   if (g && b && fit.pegWidth)
     fit.pegWidth = Math.min(
@@ -317,8 +318,9 @@ export function rearPowerAxis(h, g, seat) {
   const socket = g.powerSocket
   if (!axis(socket?.out)) return
   let offset
-  if (point(socket.offset) && socket.datum === 'pegTip') offset = socket.offset
-  else if (point(socket.offset) && socket.datum === 'peg') offset = add(socket.offset, [0, x16Size[1] / 2, 0])
+  if (point(socket.offset) && PegDatum.is(socket.datum, PegDatum.PEG_TIP)) offset = socket.offset
+  else if (point(socket.offset) && PegDatum.is(socket.datum, PegDatum.PEG))
+    offset = add(socket.offset, [0, x16Size[1] / 2, 0])
   else if (point(socket.at) && point(g.edge?.tip)) offset = diff(socket.at, g.edge.tip)
   if (!offset) return
   const at = add(seat.at, mapAxis(seat.axes, offset))
@@ -430,7 +432,7 @@ export function checkRiser({ v, rows, fit, config, add: report, unplaced }) {
     ...position,
     owner: r.owner,
     host: r.host,
-    face: 'pegTip',
+    face: PegDatum.PEG_TIP,
     axes,
     corner,
     at,

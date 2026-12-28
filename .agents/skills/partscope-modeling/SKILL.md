@@ -5,6 +5,8 @@ description: Research and model a hardware product in the PartScope workshop, fi
 
 # PartScope hardware modeling
 
+Before modeling and release, read the [visual review checklist](../../../docs/partscope-modeling/references/visual-review.md). Apply common, category, included module and defect checks. Overview sheets are an initial screen only. For new and revised models provide matched references, details and independent review in the local proof/visual.json for the final export.
+
 Read [the full modeling guide](../../../docs/partscope-modeling/SKILL.md) and the linked product-specific reference. Read [mounting](../../../docs/partscope-modeling/references/mounting.md) for assembly and [routing](../../../docs/partscope-modeling/references/wiring.md) for wiring changes.
 
 Before drafting geometry, search installed products, sibling model sources and active stations with `node tools/ps-products.mjs` in apps/workshop. Document reuse, revision and any gaps.

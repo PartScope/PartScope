@@ -1,3 +1,5 @@
+import { CardLayout, DriveSize } from '@partscope/fit/specs-storage'
+import { PsuForm } from '@partscope/fit/specs-power'
 // Mechanical data travel with the edition that produced the GLB. The station
 // never guesses a tray from a product name or from overall case dimensions.
 import { z } from 'zod'
@@ -114,6 +116,13 @@ const captive = {
   radius: z.number().min(0.4).lt(6).optional(),
 }
 const fanLead = z.object({
+  chain: z
+    .object({
+      family: id,
+      order: z.number().int().positive().max(64),
+      limit: z.number().int().min(2).max(16),
+    })
+    .optional(),
   ...captive,
   device: name.optional(),
   pins: z.number().int().positive().max(12),
@@ -522,7 +531,7 @@ const chassis = z.object({
   assemblyGuide: z.array(guide).max(16).optional(),
   rearOptions: z.array(rearOption).max(12).optional(),
   version: z.literal(1),
-  layout: z.enum(['direct', 'riser', 'bkb']),
+  layout: z.enum(CardLayout.values),
   revision: name,
   sideInnerZ: z
     .object({ positive: mm, negative: mm })
@@ -532,6 +541,7 @@ const chassis = z.object({
   center: point,
   formats: z.array(name).min(1),
   maxW: length.optional(),
+  trialEnvelope: z.object({ width: length, height: length }).strict().optional(),
   maxH: length.optional(),
   maxAir: length,
   maxGpu: length,
@@ -665,7 +675,7 @@ export function inspectChassis(input, p) {
   if (error) return { issues: error.issues.map((x) => '机箱 · ' + x.path.join('.') + ' · ' + x.message) }
   const ids = new Set(p.components.map((c) => c.id))
   const issues = inspectSpec(body, ids)
-  if (body.profiles || body.layout === 'bkb' || input.activeProfile !== undefined)
+  if (body.profiles || CardLayout.is(body.layout, CardLayout.BKB) || input.activeProfile !== undefined)
     checkFields(input, body, '', issues)
   if (body.profiles) {
     const seen = new Set()
@@ -750,13 +760,13 @@ function inspectSpec(body, ids) {
       if (!rule.owners.includes(solid.owner)) issues.push('刚体检查区域归属不匹配 · ' + solid.owner)
   }
   for (const key of ['board', 'gpu', 'psu']) verify(key, m[key], 'mounts.' + key)
-  if (body.layout === 'bkb') {
+  if (CardLayout.is(body.layout, CardLayout.BKB)) {
     const issue = rearDirectIssue(m.gpu)
     if (issue) issues.push('mounts.gpu.rearDirect · ' + issue)
     if (m.gpu.rearDirect) verify('mounts.gpu.rearDirect.at', m.gpu.rearDirect)
   } else if (m.gpu.rearDirect) issues.push('mounts.gpu.rearDirect · 只有背面直插布局可使用此基准')
   if (body.layout !== 'riser' && m.gpu.riser) issues.push('mounts.gpu.riser · 非转接布局不能声明转接座')
-  if (body.layout === 'riser') {
+  if (CardLayout.is(body.layout, CardLayout.RISER)) {
     const r = m.gpu.riser,
       issue = riserIssue(m.gpu)
     if (issue) issues.push('mounts.gpu.riser · ' + issue)
@@ -1010,7 +1020,12 @@ function inspectSpec(body, ids) {
     bayIds.add(bay.id)
     if (bay.stack != null || bay.order != null) {
       const rung = bay.stack + '/' + bay.order
-      if (!bay.stack || bay.order == null || !bay.formats.includes('5.25') || stackIds.has(rung))
+      if (
+        !bay.stack ||
+        bay.order == null ||
+        !DriveSize.has(bay.formats, DriveSize.D525) ||
+        stackIds.has(rung)
+      )
         issues.push('光驱位列编号缺失或重复 · ' + bay.id)
       stackIds.add(rung)
     }
@@ -1028,7 +1043,7 @@ function inspectSpec(body, ids) {
       if (Math.abs(base.normal.reduce((n, v, i) => n + v * base.along[i], 0)) > 1e-4)
         issues.push(bay.label + ' 底面与宽度轴不正交')
       if (
-        !bay.formats.includes(format) ||
+        !DriveSize.has(bay.formats, format) ||
         [...base.hide, ...base.show].some((id) => !ids.has(id)) ||
         base.show.some((k) => base.hide.includes(k))
       )
@@ -1038,14 +1053,15 @@ function inspectSpec(body, ids) {
     for (const o of bay.donors || []) {
       if (
         o.factors &&
-        (new Set(o.factors).size !== o.factors.length || o.factors.some((f) => !body.power.includes(f)))
+        (new Set(o.factors.map(PsuForm.of)).size !== o.factors.length ||
+          o.factors.some((f) => !PsuForm.has(body.power, f)))
       )
         issues.push(bay.label + ' 盘架要求的电源规格未知或重复')
       for (const k of o.psuMount) {
         if (!positions.has(k) || occupied.has(k)) issues.push('盘架调配引用的挂位无效或重复 · ' + k)
         const mount = m.psu.positions?.find((p) => p.id === k)
         if (
-          (mount?.factors && o.factors && !o.factors.some((f) => mount.factors.includes(f))) ||
+          (mount?.factors && o.factors && !o.factors.some((f) => PsuForm.has(mount.factors, f))) ||
           (mount?.depth && o.maxPsuDepth < mount.depth[0])
         )
           issues.push(bay.label + ' 盘架的电源条件与挂位不相容 · ' + k)

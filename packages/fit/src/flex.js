@@ -2,7 +2,7 @@ import { compactRoutes, perimeterRoutes } from './compact-routes.js'
 import { bankReturns, inletReturns, reserveBank } from './routing-bank.js'
 import { elbowOptions, pairedOutlets, fittedLine } from './power-elbows.js'
 export { fittedLine } from './power-elbows.js'
-import { gpuPlugIssue, supplyBlocked } from './routing-plug.js'
+import { axialSpace, gpuPlugIssue, supplyBlocked } from './routing-plug.js'
 import { crossedSections } from './threading.js'
 import { packSplitPower } from './split-power.js'
 import { alignBank } from './align-bank.js'
@@ -545,7 +545,7 @@ function inspect(c, spec, scene, blocked) {
     const e = spec.fitting?.elbow
     sharedHeads.set(segments, {
       id: spec.h.bundle,
-      pose: e ? [e.side, e.rise, e.roll, e.reference?.length].join('/') : 'straight',
+      pose: e ? [e.side, e.rise].join('/') : 'straight',
     })
   }
   if (spec.fitting) {
@@ -759,36 +759,6 @@ function findPaths(spec, scene, budget) {
   const collect = (curve) => {
     const c = evaluate(curve)
     if (c) choices.push(c)
-  }
-  // Leave the keyed end along its prescribed tangent. In a narrow slot
-  // a pair may need to move sideways together before the next obstacle.
-  // A tangent S bend displaces the run by one insulated cable diameter.
-  // Rebuild the complete curve and check its actual sweep and length.
-  const sideExit = spec.fitting?.elbow
-  if (sideExit?.roll && !spec.jog && allowSlack && minR > 0) {
-    const width = Math.ceil(2 * spec.h.radius)
-    const angle = Math.acos(1 - Math.min(1, width / (2 * minR)))
-    const trim = minR * Math.tan(angle / 2),
-      run = 2 * minR * Math.sin(angle)
-    const cross = point(sideExit.up).cross(tb).normalize()
-    for (const sign of [-1, 1]) {
-      const v = bv
-        .clone()
-        .addScaledVector(tb, run)
-        .addScaledVector(cross, sign * width)
-      const probe = {
-        ...spec,
-        bv: v,
-        b: v.clone().addScaledVector(tb, -spec.end),
-        free: free - run,
-        jog: true,
-      }
-      const far = v.clone().addScaledVector(tb, -trim)
-      const near = bv.clone().addScaledVector(tb, trim)
-      for (const q of findPaths(probe, scene, budget).choices) {
-        if (q.control) collect(skeleton([...q.control.slice(0, -1), far, near, bv], spec))
-      }
-    }
   }
   choices.push(...compactRoutes(spec, scene, (points) => evaluate(skeleton(points, spec), true)))
   const panelLead = spec.h.owner === 'chassis' && spec.h.usage === 'chassis'
@@ -1662,10 +1632,19 @@ function solveRoutes(lines, world) {
     }
     // The card-local key defines insertion, independent of case rotation
     // or where the cable leaves the back of the plug.
-    if (candidate && line?.family === 'gpu' && line.toAxis) {
+    if (line?.family === 'gpu' && line.toAxis) {
       const plug = line.commonPlug || line.plugs?.at(-1)
       if (plug?.keyed) {
         row.matingAxis = plug.axis
+        if (!candidate && (line.termination === 'gpu16' || line.termination === 'gpu-twin')) {
+          row.noVerifiedElbow = true
+          if (line.angledReferences?.length) row.angledReferences = line.angledReferences
+          const wall = axialSpace(plug, scene.bounds)
+          if (wall != null && wall < plug.depth) {
+            row.axisToWall = round(wall)
+            row.straightDepth = plug.depth
+          }
+        }
         if (line.socketTilt > 0.01 && line.socketTilt < 89.99) row.socketTilt = round(line.socketTilt)
       }
     }

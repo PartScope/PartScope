@@ -36,11 +36,27 @@ const leads = {
     // One 12+4 end on two Type 5 plugs. Combined test and cable table:
     // https://hwbusters.com/psus/corsair-sf1000-atx-v3-1-psu-review/2/
     twinLength: 400,
-    sideCable: {
-      length: 650,
-      source:
-        'https://www.corsair.com/eu/en/p/pc-components-accessories/cp-8920349/corsair-type-5-psu-90-12v-2x6-style-a-cable-cp-8920349',
-    },
+    // Reference only. The vendor specifies the cable length and which side
+    // of the 90° bend the clip is on, but not the installed backshell depth.
+    // https://www.corsair.com/ww/en/explorer/diy-builder/power-supply-units/corsair-12v-2x6-90-degree-angled-gpu-power-cable/
+    angledReferences: [
+      {
+        sku: 'CP-8920349',
+        style: 'A',
+        exit: 'opposite-latch',
+        length: 650,
+        source:
+          'https://www.corsair.com/eu/en/p/pc-components-accessories/cp-8920349/corsair-type-5-psu-90-12v-2x6-style-a-cable-cp-8920349',
+      },
+      {
+        sku: 'CP-8920350',
+        style: 'B',
+        exit: 'latch',
+        length: 650,
+        source:
+          'https://www.corsair.com/ww/en/p/pc-components-accessories/cp-8920350/corsair-type-5-psu-90-12v-2x6-style-b-cable-cp-8920350',
+      },
+    ],
     singles: 3,
     overallLength: 400,
     source:
@@ -111,7 +127,7 @@ export function twinOutlets(data, dc, outlet) {
     new Set(),
   )
   if (ports.length < 2) return
-  return { ports, length: spec.twinLength, source: spec.source, sideCable: spec.sideCable }
+  return { ports, length: spec.twinLength, source: spec.source, angledReferences: spec.angledReferences }
 }
 function outlets(spec, dc, outlet, used) {
   const choices = []

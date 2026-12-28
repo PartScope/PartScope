@@ -63,7 +63,7 @@ function pack(n) {
 // A factory side exit keeps the packed bundle all the way into its
 // ferrules. The wider keyed pin grid belongs to the mating face only.
 export function elbowOutlet(n, p) {
-  if (p.elbow && (n === 6 || n === 8 || n === 10 || n === 18 || (n === 16 && p.elbow.top)))
+  if (p.elbow && (n === 6 || n === 8 || n === 10 || n === 18))
     return { ...p.elbow, holes: pack(n), inset: 0.4 }
 }
 

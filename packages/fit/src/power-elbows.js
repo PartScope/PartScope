@@ -14,7 +14,17 @@ const profiles = {
 const finite3 = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite)
 const v = (a) => new Vector3(...a)
 
+// Both branches terminate in a single keyed 12+4 housing. Catalog photos
+// establish the exit side but not the installed envelope. A generic boot
+// cannot substitute for the complete cable, at either end.
+const keyedGpuLead = (line) =>
+  line.termination === 'gpu-twin' ||
+  line.termination === 'gpu16' ||
+  line.commonPlug?.pins === 16 ||
+  (line.family === 'gpu' && line.cores === 16)
+
 export function fittedLine(h, report) {
+  if (keyedGpuLead(h) && (report?.elbow || report?.sourceElbow)) return h
   if (report?.outlet) {
     const { from, fromAxis, psuPort, at } = report.outlet
     h = { ...h, from, fromAxis, psuPort, plugs: [{ ...h.plugs[0], at }, ...h.plugs.slice(1)] }
@@ -33,10 +43,6 @@ export function fittedLine(h, report) {
   if (e) {
     if (h.commonPlug) next.commonPlug = { ...h.commonPlug, elbow: e }
     else plugs[plugs.length - 1] = { ...plugs.at(-1), elbow: e }
-    if (e.reference) {
-      next.overall = e.reference.length
-      next.source = e.reference.source
-    }
     next.to = e.at
     next.toAxis = e.axis
   }
@@ -74,7 +80,7 @@ function hull(p, offset, w, h, start, end) {
 function fittingRoom(bodies, scene, seat) {
   let room = Infinity
   const box = new Box3()
-  for (const { obb, min, max, mating } of bodies) {
+  for (const { obb, min, max } of bodies) {
     if (scene.bounds) {
       for (let i = 0; i < 3; i++)
         room = Math.min(room, min[i] - scene.bounds.min[i], scene.bounds.max[i] - max[i])
@@ -86,7 +92,6 @@ function fittingRoom(bodies, scene, seat) {
     fitted.halfSize.addScalar(-0.01)
     for (const b of scene.obstacles) {
       if (seat && b.outlet === seat.line) continue
-      if (mating && mating === b.host) continue
       if (
         seat?.id &&
         b.label?.startsWith(seat.id + ' · ') &&
@@ -163,6 +168,7 @@ export function elbowOptions(line, scene) {
     line?.kind !== 'wire' ||
     line.lengthMode !== 'maximum' ||
     !line.termination ||
+    keyedGpuLead(line) ||
     line.module ||
     !line.plugs
   )
@@ -171,58 +177,25 @@ export function elbowOptions(line, scene) {
   const src = [],
     dst = []
   for (const source of [false, true]) {
-    for (const { p, elbow, signal, gpu } of [
-      ...sideExits(line, source),
-      ...(source ? rimOptions(line) : []),
-    ]) {
+    for (const { p, elbow, signal } of [...sideExits(line, source), ...(source ? rimOptions(line) : [])]) {
       const { reach, top, size } = elbow
       const [w, h] = p.size
-      const cap = hull(
-        p,
-        gpu ? h / 2 - 5 : signal ? 0 : 0.6,
-        w,
-        h + (signal || gpu ? 0 : 1.2),
-        gpu ? 7.85 : 0,
-        top,
-      )
+      const cap = hull(p, signal ? 0 : 0.6, w, h + (signal ? 0 : 1.2), 0, top)
       if (elbow.shared) cap.shared = line.bundle
-      const stem = hull(elbow, 0, ...size, -(elbow.stem ?? reach), 0)
-      const bodies = [cap, stem]
-      if (gpu) {
-        const nose = [
-          hull(p, 0, 18.85, 6.85, 0, 8.1),
-          hull(p, -4.045, 9.36, 1.91, 0, 8.1),
-          hull(p, 4.92, 3.85, 3.42, 0, 8.9),
-        ]
-        for (const body of nose) {
-          body.shared = cap.shared
-          body.mating = 'gpu'
-        }
-        bodies.push(...nose)
-      }
+      const bodies = [cap, hull(elbow, 0, ...size, -reach, 0)]
       for (const body of bodies) body.source = source
       const wall = fittingRoom(bodies, scene, { line, id: p.socketId || p.id, axis: p.axis, at: p.at })
       if (wall == null) continue
-      const cost = (elbow.travel ?? elbow.rise) + reach - p.depth
+      const cost = elbow.rise + reach - p.depth
       ;(source ? src : dst).push({ bodies, wall, cost, elbow })
     }
   }
   function add(a, b) {
-    const reference =
-      b &&
-      !a &&
-      line.termination === 'gpu-twin' &&
-      b.elbow.side.endsWith('y') &&
-      line.sideCable?.length > line.overall &&
-      line.sideCable.length <= 10000
-        ? line.sideCable
-        : undefined
-    const length =
-      line.length - (a?.cost || 0) - (b?.cost || 0) + (reference ? reference.length - line.overall : 0)
+    const length = line.length - (a?.cost || 0) - (b?.cost || 0)
     if (!(length > 0)) return
     const data = {
       sourceElbow: a?.elbow,
-      elbow: b && reference ? { ...b.elbow, reference } : b?.elbow,
+      elbow: b?.elbow,
       available: line.budget == null ? null : length,
       lengthLimit: length,
     }

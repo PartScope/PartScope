@@ -55,6 +55,16 @@ Test different PSU factors and lengths, then change mount positions. Verify that
 3. Pair `layout: "bkb"` with a [rear-slot board](board.md) without a riser. In `mounts.gpu`, use `at/slots/covers` for the rear bank. Set `rearDirect.at` to the expected installed finger tip and `along/up` to the card length and extraction directions. Register `frontSlots`, separate `frontCovers` and optional `frontLowProfile/frontMaxLength` on `rearDirect`. For a receiver whose up axis differs from +Z, supply the 3D bearing point at `receiver.windows[].lock.bearingAt`.
 4. Set `caseProfile` in each build file. From `apps/workshop`, run `node tools/ps-rig.mjs <product.json> --config <build.json> --out <report.json>` per layout. Save window, plug and closed-panel clearances. Test an overlong card or thicker front fan, switch back, then compare screws, posts and covers in both full and lightweight meshes.
 
+## Wire the installed hardware
+
+Register each harness at the point where the cable leaves its housing in installed case coordinates. Use a unit exit `axis` and an HTTPS `source`. Keep the free route out of the model. An optional `fixed` polyline covers only the captive segment and ends at `at`. Use `hide` only for IDs of parked cable geometry replaced in the builder. Keep the sockets, tie-downs, grommets and tray walls in the collision model.
+
+- Add one `frontIO` record per physical lead. Two USB-A receptacles on a single 19-pin cable share one `usb3` record. Other types are `typeE`, `usb2`, `audio`, `argb` and `panel`. Set `pins` to 2 only on a separate power switch. Record `length` for the free span only when measured. Reserve display-controller headers before front USB and test with the motherboard daughtercard removed.
+- On an occupied fan seat register `installed` part IDs and a `lead` (or a matching entry in `fanLeads`). Include the pin count, voltage, rated current and `wireLength` when documented. For stock motors with a fixed run the solver reserves that run and the plug from this length. Identify the speed feedback port with `tach` on a powered fan hub. Test the board return and SATA cable with the first motor removed, then with all motors removed. Check again after mounting a radiator over the seat.
+- For each layout list native PSU formats in `power`, then specify `factors` and the depth interval on each position. Test SFX and SFX-L separately. Document the bracket face, offset, AC lead and fasteners. An ATX adapter preview cannot establish the actual hole pattern. Test changing the power supply and reopening an old list with a conflicting pinned mount.
+
+Compare the open side and the back with cable display enabled. Count actual header claims, follow the route through the tray openings and check both ends of every solved lead. Flag unknown plugs, ratings and cable lengths for review.
+
 ## Compare and test
 
 Inspect front, rear, oblique, underside, bare frame and rear bracket macro under studio lighting. Check hole walls, seams, fasteners, surface grain and highlights against the same views of the case. Probe the export with sections and rays through posts, panel holes, slots and fan rails. Check screw tails, tools, plug insertion and closure.

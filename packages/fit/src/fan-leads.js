@@ -1,3 +1,6 @@
+import { factorySeats, leadRoot } from './case-equipment.js'
+import { replacedFans } from './liquid.js'
+import { parkedHardware } from './case-fit.js'
 import { Vector3 as V, Matrix4, Quaternion, Box3 } from 'three'
 import { verifiedRotorTrial } from '@partscope/fit/cooling-fans'
 
@@ -102,6 +105,46 @@ function portsFor(result, layout, assets, headers) {
         axis,
         up: up.applyQuaternion(b.q),
         usage: 'chassis',
+        pins: 4,
+        source: board?.manual,
+      })
+    }
+  }
+  // Legacy ps.fan-4 upright guides on editable boards. Reject look-alike
+  // power sockets, side-facing parts and assemblies without the measured pin row.
+  if (
+    !headers.length &&
+    !board?.headers?.length &&
+    !ports.length &&
+    !data?.hash?.startsWith('v-') &&
+    b.point &&
+    b.q
+  ) {
+    for (const part of data?.components || []) {
+      if (
+        !/^(CPU_FAN|SYS_FAN|PUMP_SYS)\d*$/.test(part.id) ||
+        hidden.has(part.id) ||
+        !xyz(part.center) ||
+        !xyz(part.size)
+      )
+        continue
+      const [x, y, z] = part.size
+      if (
+        Math.abs(Math.max(x, y) - 10.69) > 0.01 ||
+        Math.abs(Math.min(x, y) - 5.79) > 0.01 ||
+        Math.abs(z - 12.8426) > 0.01
+      )
+        continue
+      const axis = new V(0, 0, part.side === 'back' ? -1 : 1).applyQuaternion(b.q)
+      ports.push({
+        id: part.id,
+        seat: b
+          .point(part.center)
+          .add(center)
+          .addScaledVector(axis, z / 2 - 7.44264),
+        axis,
+        up: (x > y ? new V(0, -1, 0) : new V(1, 0, 0)).applyQuaternion(b.q),
+        usage: part.id.startsWith('CPU') ? 'cpu' : part.id.startsWith('PUMP') ? 'pump' : 'chassis',
         pins: 4,
         source: board?.manual,
       })
@@ -512,6 +555,29 @@ function installed(result, layout, config) {
     if (!cooler.fanLeads && leads?.version === 1)
       inputs.push(...loopInputs(result, config, frame, removed, leads))
   }
+  // A preinstalled motor is part of the enclosure mesh, not plan.fan.
+  // Use the same occupancy result as rendering, including rejected swaps.
+  const h = result.v.chassis
+  if (h?.mounts?.fans?.length && result.fit.case && !result.unplaced?.has('chassis')) {
+    const unplaced = result.unplaced || new Set()
+    const hidden = parkedHardware(h, result.fit.case.powerMount, !!layout.plan.psu)
+    for (const id of replacedFans(h, result.fit, unplaced)) hidden.add(id)
+    for (const { seat, lead } of factorySeats(result, hidden)) {
+      const live = xyz(lead?.at) && xyz(lead?.axis)
+      inputs.push({
+        owner: 'chassis',
+        slot: seat.id,
+        usage: 'chassis',
+        lead: lead || {},
+        device: lead?.device,
+        location: seat.label,
+        source: lead?.source || h.manual,
+        ...(live
+          ? { at: vec(lead.at), axis: vec(lead.axis).normalize() }
+          : { problem: '原装风扇接口或出线位置待核，未占用主板插座' }),
+      })
+    }
+  }
   const priority = { cpu: 0, pump: 1, chassis: 2 }
   return groupSlides(inputs).sort(
     (a, b) => priority[a.usage] - priority[b.usage] || String(a.slot).localeCompare(String(b.slot)),
@@ -543,7 +609,8 @@ function request(input, ports, number) {
   const base = {
     kind: 'wire',
     family: 'pwm',
-    cores: 4,
+    cores: input.control && lead.cores === 2 ? 2 : 4,
+    fixed: leadRoot(lead),
     owner,
     slot,
     slots,
@@ -569,7 +636,9 @@ function request(input, ports, number) {
   }
   const title = input.control
     ? input.location
-    : 'PWM ' + number + (slots?.length > 1 ? ' × ' + slots.length : '')
+    : input.problem && owner === 'chassis'
+      ? '原装风扇'
+      : 'PWM ' + number + (slots?.length > 1 ? ' × ' + slots.length : '')
   const fail = (unavailable, unassessed = true) => ({
     options: [],
     failure: {
@@ -610,7 +679,13 @@ function request(input, ports, number) {
           : input.at.distanceTo(fit.tip)
       // A case-supplied extension replaces the accessory lead. It is never
       // added a second time or borrowed from another occupied output.
-      const local = native && p.hub && p.extensionLength != null ? native + p.extensionLength : budget
+      const available = native && p.hub && p.extensionLength != null ? native + p.extensionLength : budget
+      // Reserve the captive arm and housing before solving the free span.
+      const fixed = base.fixed?.reduce(
+        (sum, pt, i, list) => (i ? sum + vec(pt).distanceTo(vec(list[i - 1])) : 0),
+        0,
+      )
+      const local = available && fixed ? Math.max(0.001, available - fixed - fit.plug.depth) : available
       const preferred = p.hub && p.slots.some((k) => (slots || [slot]).includes(k))
       return {
         p,
@@ -804,6 +879,9 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
     if (control && xyz(hub.control?.at) && xyz(hub.control?.axis)) {
       const lead = {
         wireLength: hub.control.length,
+        cores: hub.control.cores,
+        at: hub.control.at,
+        fixed: hub.control.fixed,
         exitGrade: 'inferred',
         note: '该线传递 PWM 调速和转速反馈。风扇电流由集线器的 SATA 供电口承担。',
       }
@@ -835,9 +913,18 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
   for (let attempt = 0; attempt <= ordered.length; attempt++) {
     const fans = attached(rows)
     if (!fans.length) break
+    if (bank.some((p) => p.tach) && !fans.some((row) => row.match.p.tach)) {
+      const alternate = fans
+        .flatMap((row) => row.options.filter((o) => o.p.tach && !o.short).map((option) => ({ row, option })))
+        .sort((a, b) => a.option.span - b.option.span)[0]
+      if (alternate) alternate.row.match = alternate.option
+    }
     const sum = round(fans.reduce((n, r) => n + (r.base.amps || 0), 0))
     if (!positive(hub.ratedAmps) || sum <= hub.ratedAmps) {
       const note =
+        (bank.some((p) => p.tach) && !fans.some((row) => row.match.p.tach)
+          ? '测速口空置，无法回传转速。'
+          : '') +
         '集线器合计' +
         (fans.some((r) => r.base.amps == null)
           ? '已知负载 ' + sum + ' A，部分风扇电流待核'

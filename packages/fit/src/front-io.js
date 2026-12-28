@@ -1,0 +1,144 @@
+import { Vector3 } from 'three'
+import { leadRoot } from './case-equipment.js'
+
+// Housing envelopes, not pinouts. Registered typed fixtures override these
+// older vertical/right-angle socket drawings. Type-E is distinct from USB19.
+// width, height, projection past the socket rim, cable radius
+const types = {
+  usb3: ['usb19', 'USB-A · 19-pin', 23, 9, 17, 2.7, [19, 20]],
+  typeE: ['type-e', 'USB-C · Type-E', 14, 7, 14, 2.35, [20]],
+  panel: ['panel', 'F_PANEL', 12.7, 5.3, 7, 1.43, [9, 10, 20]],
+  audio: ['audio', 'HD AUDIO', 13, 5.5, 7, 1.56, [9, 10]],
+  usb2: ['usb2', 'USB 2.0', 13, 5.5, 7, 1.75, [9, 10]],
+  argb: ['argb', 'ARGB · 5 V', 10.5, 3.5, 7, 1.38, [3, 4]],
+}
+const archived = {
+  'v-f592a2c4b76b45': {
+    typeE: ['JUSBC1'],
+    usb3: ['USBC4'],
+    panel: ['JFP1'],
+    audio: ['JAUD1'],
+    argb: ['JARGB_V2_1'],
+  },
+  'v-6c27fd56a60444': {
+    typeE: ['JUSBC1', 'JUSBC2'],
+    usb3: ['JUSB2', 'JUSB3'],
+    panel: ['JFP1'],
+    audio: ['JAUD1'],
+    argb: ['JARGB_V2_1'],
+  },
+  'v-be210c6dcf8943': { typeE: ['FU3C_10G'], usb3: ['FU3A_5G'], panel: ['F_PANEL'], audio: ['F_AUDIO'] },
+  'v-21affb6816414d': { typeE: ['FU3C_10G'], usb3: ['FU3A_5G'], panel: ['F_PANEL'], audio: ['F_AUDIO'] },
+  'v-62b4d476063349': { typeE: ['U32G2X2_C6'], usb3: ['U32G1_1011'], panel: ['F_PANEL'], audio: ['AAFP'] },
+  'v-cae3243b3ecd4b': { panel: ['panel'] },
+  'v-40fb58e48fc84c': { typeE: ['usb-c-front'], usb3: ['usb23'], audio: ['audio-fp'] },
+}
+// The older editable boards have no viewer digest. Only recognize the
+// individual keyed housing IDs and dimensions of their internal headers.
+const legacy = {
+  typeE: ['JUSBC1', 'FU3C_20G_1', 'FU3C_20G_2', 'F_U32C'],
+  usb3: ['F_U32_1', 'JUSB1', 'JUSB2', 'FU3A_5G'],
+  audio: ['JAUD1', 'F_AUDIO'],
+  panel: ['JFP1', 'F_PANEL'],
+  argb: ['JARGB_V2_1', 'JARGB_V2_2', 'ARGB_V2_1', 'ADD_GEN2_3'],
+  usb2: ['FUSB', 'USB_2829', 'USB_1617', 'USB_1415', 'JUSB3', 'JUSB4'],
+}
+const xyz = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)
+function housingTargets(kind, data, layout) {
+  const { b, hidden, center } = layout
+  const result = []
+  if (!b?.valid || !b.point || !b.q || !Array.isArray(data?.components)) return result
+  const bank = archived[data.hash] || (data.hash?.startsWith('v-') ? {} : legacy)
+  for (const id of bank[kind] || []) {
+    const part = data.components.find((c) => c.id === id)
+    if (!xyz(part?.size) || !xyz(part.center) || hidden.has(id)) continue
+    const [x, y, z] = part.size
+    const side = part.side === 'back' ? -1 : 1
+    const right = (id === 'U32G1_1011' && x > 14 && y > 22) || (x > 9 && z < 10 && y >= 10)
+    const vertical = z >= 9.5 && z < 18
+    if (!right && !vertical) continue
+    const width = right ? y : Math.max(x, y)
+    const thickness = right ? z : Math.min(x, y)
+    const adapter = id === 'USBC4'
+    if (kind === 'usb3' && !adapter && (width < 22 || width > 26)) continue
+    if (kind === 'typeE' && (width < 13 || width > 16)) continue
+    if (kind === 'panel' && (width > 16 || thickness > 7)) continue
+    if ((kind === 'audio' || kind === 'usb2') && (width < 12 || width > 17)) continue
+    const axis = (right ? new Vector3(1, 0, 0) : new Vector3(0, 0, side)).applyQuaternion(b.q)
+    const up = (
+      right ? new Vector3(0, 0, 1) : x > y ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)
+    ).applyQuaternion(b.q)
+    const at = b
+      .point(part.center)
+      .add(center)
+      .addScaledVector(axis, (right ? x : z) / 2)
+    result.push({ id, at, axis, up, adapter })
+  }
+  return result
+}
+export function frontLines(result, layout, assets, config, ports, used, wire) {
+  const h = result.v.chassis
+  if (!Array.isArray(h?.frontIO) || result.unplaced?.has('chassis')) return []
+  const rows = []
+  for (const lead of h.frontIO.slice(0, 16)) {
+    if (!Object.hasOwn(types, lead?.type)) continue
+    const kind = lead.type
+    const [type, label, w, t, depth, defaultRadius, pins] = types[kind]
+    const power = kind === 'panel' && lead.pins === 2
+    const name = power ? 'PWR SW' : label
+    const base = {
+      owner: 'chassis',
+      kind: 'wire',
+      family: type,
+      id: name,
+      usage: 'chassis',
+      chassisCircuit: name,
+      partSource: lead.source || h.manual,
+      datumGrade: 'inferred',
+    }
+    const fail = (reason) => rows.push({ ...base, unassessed: true, unavailable: reason })
+    if (!xyz(lead.at) || !xyz(lead.axis) || !new Vector3(...lead.axis).lengthSq()) {
+      fail('机箱出线口待核')
+      continue
+    }
+    const src = { at: new Vector3(...lead.at), axis: new Vector3(...lead.axis).normalize(), depth: 0 }
+    const known = result.v.board?.headers?.some((h) => h.type === type)
+    const candidates =
+      known || ports[type]?.length
+        ? (ports[type] || []).filter((p) => pins.includes(p.pins))
+        : housingTargets(kind, assets.board?.data, layout)
+    const target =
+      !result.unplaced?.has('board') &&
+      layout.b?.valid &&
+      candidates
+        .filter((p) => !used.has(p.id) && !layout.hidden.has(p.id))
+        .sort((a, b) => a.at.distanceTo(src.at) - b.at.distanceTo(src.at))[0]
+    if (!target) {
+      fail('没有可用且已定位的同类主板接口')
+      continue
+    }
+    used.add(target.id)
+    const dst = { ...target, depth, plug: power ? [5.08, 2.7] : target.adapter ? [10, 5.6] : [w, t] }
+    const radius =
+      Number.isFinite(lead.radius) && lead.radius >= 0.4 && lead.radius < 6 ? lead.radius : defaultRadius
+    rows.push({
+      ...base,
+      ...wire(
+        type,
+        name + ' → ' + target.id,
+        src,
+        dst,
+        { radius, length: lead.length, source: base.partSource, fromStraight: 4, toStraight: 5 },
+        config.wireBend,
+      ),
+      header: target.id,
+      fixed: leadRoot(lead),
+      note: target.adapter
+        ? '需使用主板随附的前置 USB 分线转接线，转接段按外形估算。'
+        : kind === 'panel'
+          ? '按面板线束估算路径，安装前核对开关和指示灯针脚。'
+          : '按接口外形估算插头和出线方向。',
+    })
+  }
+  return rows
+}

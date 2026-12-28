@@ -103,6 +103,34 @@ const carrier = z
     steps: z.array(name).max(8),
   })
   .refine(validCarrier, '长槽需要包含原点的凸截面和有效夹持厚度')
+// Coordinates refer to the installed case, in millimetres. Only a
+// captive run may be authored. The solver owns the free span.
+const captive = {
+  at: point,
+  axis,
+  source: webLink,
+  fixed: z.array(point).min(2).max(96).optional(),
+  hide: bracket.optional(),
+  radius: z.number().min(0.4).lt(6).optional(),
+}
+const fanLead = z.object({
+  ...captive,
+  device: name.optional(),
+  pins: z.number().int().positive().max(12),
+  volts: length.optional(),
+  pitch: length.optional(),
+  wireLength: length.optional(),
+  amps: length.optional(),
+  ratedAmps: length.optional(),
+  startingCurrent: length.optional(),
+  note: name.optional(),
+})
+const frontLead = z.object({
+  ...captive,
+  type: z.enum(['usb3', 'typeE', 'usb2', 'panel', 'audio', 'argb']),
+  pins: z.literal(2).optional(),
+  length: length.optional(),
+})
 const fanMount = seat.extend({
   ...changeParts,
   id,
@@ -118,6 +146,7 @@ const fanMount = seat.extend({
   maxThickness: length.optional(),
   installedThickness: length.optional(),
   installed: bracket.optional(),
+  lead: fanLead.optional(),
   flow: z.enum(['intake', 'exhaust']).optional(),
   outside: z.boolean().optional(),
 })
@@ -390,6 +419,7 @@ const fanHub = z.object({
         id,
         label: name,
         slots: bracket.default([]),
+        tach: z.boolean().optional(),
         extensionLength: mm.nonnegative().optional(),
         amps: length.optional(),
       }),
@@ -440,6 +470,8 @@ const rearDirect = z.strictObject({
 const chassis = z.object({
   rigidGuards: rigidGuard.optional(),
   fanHub: fanHub.optional(),
+  frontIO: z.array(frontLead).max(16).optional(),
+  fanLeads: z.record(id, fanLead).optional(),
   removable: z
     .array(
       z.object({
@@ -827,6 +859,25 @@ function inspectSpec(body, ids) {
       if (!ids.has(key)) issues.push(f.label + ' 预装风扇分件缺失 · ' + key)
     faces.add(f.id)
   }
+  const checkLead = (lead, label) => {
+    if (lead.fixed && lead.fixed.at(-1).some((x, i) => Math.abs(x - lead.at[i]) >= 0.01))
+      issues.push(label + ' 固定线段终点与出线口不一致')
+    for (const key of lead.hide || []) if (!ids.has(key)) issues.push(label + ' 收纳线分件缺失 · ' + key)
+  }
+  for (const lead of body.frontIO || []) {
+    checkLead(lead, lead.type)
+    if (lead.pins && lead.type !== 'panel') issues.push('双针开关只能登记为面板线')
+  }
+  for (const [key, lead] of Object.entries(body.fanLeads || {})) {
+    const seat = m.fans.find((f) => f.id === key)
+    if (!seat?.installed?.length || seat.lead) issues.push('预装扇线束缺少对应风扇或重复登记 · ' + key)
+    checkLead(lead, key)
+  }
+  for (const f of m.fans)
+    if (f.lead) {
+      if (!f.installed?.length) issues.push('预装扇线束缺少对应风扇 · ' + f.id)
+      checkLead(f.lead, f.id)
+    }
   if (body.fanHub) {
     const hub = body.fanHub
     if (hub.adjustment) {

@@ -1,3 +1,5 @@
+import { replacedFans } from './liquid.js'
+import { factorySeats } from './case-equipment.js'
 import { mountedBay } from './mount-moves.js'
 import { matchesPowerPosition, powerKnown, powerPosition } from './case-fit.js'
 import { backplaneBudget, carrierOf, frontGap, frontSeat, stackAt, stackCheck, trayLink } from './optical.js'
@@ -804,7 +806,12 @@ export function finishSataBudget({ v, fit, rows, unplaced, add }) {
   const panel = h?.pixelDisplay
   const accessories = []
   if (panel?.leads?.power || /S-?ATA/i.test(panel?.power || '')) accessories.push('机箱点阵')
-  if (h?.fanHub?.power && fit.case?.fans?.length) accessories.push(h.fanHub.label)
+  if (
+    h?.fanHub?.power &&
+    (fit.case?.fans?.length ||
+      factorySeats({ v, fit, unplaced }, new Set(replacedFans(h, fit, unplaced))).length)
+  )
+    accessories.push(h.fanHub.label)
   const disks = status.drivePower
   const used = disks + accessories.length
   if (!used) return

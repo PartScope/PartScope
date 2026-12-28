@@ -728,13 +728,25 @@ function findPaths(spec, scene, budget) {
     if (c) choices.push(c)
   }
   choices.push(...compactRoutes(spec, scene, (points) => evaluate(skeleton(points, spec), true)))
+  const panelLead = spec.h.owner === 'chassis' && spec.h.usage === 'chassis'
   const finish = () => {
     const freeChoices = [...choices].sort((a, b) => a.score - b.score)
     choices.push(
       ...trayRoutes(spec, scene, (points) => evaluate(skeleton(points, spec), true), budget > 1000),
     )
     choices.push(...tryGuides(spec, (curve) => evaluate(curve, true), budget))
-    choices.sort((a, b) => Number(!!b.guide) - Number(!!a.guide) || a.score - b.score)
+    const panel = scene.tray && panelLead
+    if (panel)
+      for (const c of choices) {
+        const run = rearTravel(c.segments, scene.tray.plane)
+        if (run > Math.min(60, dist * 0.25)) c.backRun = run
+      }
+    choices.sort(
+      (a, b) =>
+        (panel && Number(!!b.backRun) - Number(!!a.backRun)) ||
+        Number(!!b.guide) - Number(!!a.guide) ||
+        a.score - b.score,
+    )
     const label = [...guidedHits].sort((a, b) => b[1] - a[1])[0]?.[0]
     spec.guideReason = choices.some((c) => c.guide)
       ? '与其他管线共同排布后改道'
@@ -755,7 +767,8 @@ function findPaths(spec, scene, budget) {
   side.normalize()
   const up = side.clone().cross(axis).normalize()
   const band = Math.sqrt(Math.max(0, free * free - dist * dist)) * 0.5
-  const goal = budget > 1000 ? 26 : 10
+  const compact = !scene.tray?.windows?.length && spec.h.family === 'atx'
+  const goal = panelLead || compact ? (budget > 1000 ? 110 : 26) : budget > 1000 ? 26 : 10
   // Between coaxial ports, a clover of three tangent arcs gives an
   // exact symmetric offset, even when both straight tails are prescribed.
   // D=4R sin(a); L=4Ra. A single bow has no need for a made-up waypoint.
@@ -1005,16 +1018,19 @@ function pack(choices, requests) {
     )
     return new Map([...active].map(([i, c]) => [viable[i], c]))
   }
+  const preferRear = (i) => {
+    const h = requests[i]?.h
+    return h?.family === 'atx' || (h?.owner === 'chassis' && h.usage === 'chassis')
+  }
   // Prefer a complete set behind the tray. Keep front exits for cases
   // where a rear assignment cannot be made for the whole assembly.
   if (
     choices.some(
-      ({ choices: c }, i) =>
-        requests[i]?.h.family === 'atx' && c.some((v) => v.backRun) && c.some((v) => !v.backRun),
+      ({ choices: c }, i) => preferRear(i) && c.some((v) => v.backRun) && c.some((v) => !v.backRun),
     )
   ) {
     const rear = choices.map(({ choices: c }, i) => ({
-      choices: requests[i]?.h.family === 'atx' && c.some((v) => v.backRun) ? c.filter((v) => v.backRun) : c,
+      choices: preferRear(i) && c.some((v) => v.backRun) ? c.filter((v) => v.backRun) : c,
     }))
     const full = packSet(rear, requests)
     if (full.size === choices.length) return full
@@ -1382,6 +1398,21 @@ function solveRoutes(lines, world) {
   scene.bank = reserveBank(requests, scene)
   const candidates = requests.map((s, i) => exitPaths(s, scene, 480, blocked.get(i)))
   let selected = pack(candidates, requests)
+  // If every circuit already fits, spend extra samples only on panel
+  // leads still crossing the display side. Keep the complete set on failure.
+  const panel = (s) => s?.h.owner === 'chassis' && s.h.chassisCircuit && s.h.usage === 'chassis'
+  const rearCount = (m) => [...m].filter(([i, c]) => panel(requests[i]) && c.backRun).length
+  if (
+    selected.size === lines.length &&
+    scene.tray?.windows?.length &&
+    [...selected].some(([i, c]) => panel(requests[i]) && !c.backRun)
+  ) {
+    const alternatives = candidates.map((entry, i) =>
+      panel(requests[i]) ? exitPaths(requests[i], scene, 4000, blocked.get(i)) : entry,
+    )
+    const next = pack(alternatives, requests)
+    if (next.size === selected.size && rearCount(next) > rearCount(selected)) selected = next
+  }
   if (selected.size < lines.length) {
     for (const [i, s] of requests.entries()) {
       if (
@@ -1393,7 +1424,8 @@ function solveRoutes(lines, world) {
         continue
       candidates[i] = exitPaths(s, scene, 4000, blocked.get(i))
     }
-    selected = pack(candidates, requests)
+    const expanded = pack(candidates, requests)
+    if (expanded.size >= selected.size) selected = expanded
   }
   // The larger choice set can exhaust a bounded joint search sooner.
   // Fall back to the unguided set if that connects more lines.
@@ -1405,6 +1437,54 @@ function solveRoutes(lines, world) {
     const quality = (m) =>
       m.size + [...m.values()].filter((c) => !c.spec.allowSlack).length * (lines.length + 1)
     if (quality(baseline) > quality(selected)) selected = baseline
+  }
+  // If a panel lead prevents a complete assignment, find a feasible
+  // backbone first. A peripheral must not displace power or a sealed loop.
+  if (
+    requests.some(panel) &&
+    requests.some((s, i) => s && !panel(s) && candidates[i].choices.length && !selected.has(i))
+  ) {
+    // Drop a peripheral that cannot coexist with a fixed, scarce exit.
+    // Keep the original candidate lists for diagnostics.
+    const scarce = candidates.filter(
+      (c, i) => !panel(requests[i]) && c.choices.length > 0 && c.choices.length <= 12,
+    )
+    const skip = new Set()
+    const viable = viableRows(candidates, requests)
+    for (const i of viable) {
+      if (!panel(requests[i])) continue
+      if (
+        scarce.some(
+          (bank) =>
+            !bank.choices.some((a) =>
+              candidates[i].choices.some((b) => clearanceTest(a.segments, b.segments)),
+            ),
+        )
+      )
+        skip.add(i)
+    }
+    const subset = skip.size
+      ? pack(
+          candidates.map((c, i) => (skip.has(i) ? { choices: [] } : c)),
+          requests,
+        )
+      : null
+    if (subset && subset.size === viable.length - skip.size) selected = subset
+    else {
+      const reduced = candidates.map((c, i) => (panel(requests[i]) ? { choices: [] } : c))
+      const core = pack(reduced, requests)
+      if (core.size > [...selected.keys()].filter((i) => !panel(requests[i])).length) {
+        const locked = [...core.values()]
+        const open = candidates.map((c, i) =>
+          !panel(requests[i])
+            ? { choices: [] }
+            : {
+                choices: c.choices.filter((p) => locked.every((q) => clearanceTest(p.segments, q.segments))),
+              },
+        )
+        selected = new Map([...core, ...pack(open, requests)])
+      }
+    }
   }
   if (selected.size < requests.length) selected = recoverPower(selected, candidates, requests, scene, blocked)
   const check = (s, points) => {

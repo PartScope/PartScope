@@ -1,0 +1,93 @@
+import { factoryDrawing } from './factory-drawings.js'
+
+// Never mutate the catalog, which is shared by the picker, previews and saved lists.
+// Native metadata wins. Legacy registrations only apply to the measured geometry.
+export function caseEquipment(h, hash, p) {
+  const drawing = factoryDrawing(hash)
+  const frontIO = h.frontIO ?? drawing?.layouts?.[h.activeProfile?.id] ?? drawing?.frontIO
+  const fanLeads = h.fanLeads ?? drawing?.fanLeads
+  const fanHub = h.fanHub ?? drawing?.fanHub
+  const shell = drawing ? { ...h, frontIO, fanLeads, fanHub } : h
+  const psu = h.mounts?.psu
+  if (!psu?.positions?.length || !['SFX', 'SFX-L'].includes(p?.factor)) return shell
+  const face = psu.sfxFace ?? drawing?.sfxFace
+  const native = h.power?.includes(p.factor)
+  if (!face && (!drawing || native)) return shell
+  // The small PSU is mounted to a separate centred conversion plate only
+  // on an ordinary ATX rear opening, never on straps or a sideways extension.
+  const positions = psu.positions.map((m) => {
+    if (!m.factors?.includes('ATX') || m.factors.includes(p.factor)) return m
+    const delta = face?.delta?.[m.id]
+    if (
+      native &&
+      p.factor === 'SFX' &&
+      Array.isArray(delta) &&
+      delta.length === 3 &&
+      delta.every(Number.isFinite)
+    ) {
+      const off = face.hide || []
+      return {
+        ...m,
+        factors: [...m.factors, p.factor],
+        seatDelta: delta.map((a, i) => a + (m.into || psu.into)[i]),
+        estimatedFace: true,
+        hide: [...(m.hide || []), ...off],
+        show: (m.show || []).filter((k) => !off.includes(k)),
+        url: face.source || m.url,
+        note: '按共用支架的 SFX 孔位估算，请复核螺孔与交流插头净空。',
+      }
+    }
+    const into = m.into || psu.into
+    if (native || face || !drawing || h.power?.length !== 1 || into?.[0] !== 1 || m.adapter === false)
+      return m
+    return {
+      ...m,
+      factors: [...m.factors, p.factor],
+      adapter: true,
+      seatDelta: into.map((a) => a * 1.5),
+      note: '按居中转接框试装，需核对实际偏置、螺孔、进风面和线长。',
+    }
+  })
+  return { ...shell, mounts: { ...h.mounts, psu: { ...psu, positions } } }
+}
+
+export function factorySeats(result, hidden) {
+  const h = result.v.chassis
+  if (!h?.mounts || result.unplaced?.has('chassis')) return []
+  const seen = new Set(),
+    active = []
+  for (const seat of h.mounts.fans || []) {
+    if (!seat.installed?.length || seat.installed.some((id) => hidden.has(id) || seen.has(id))) continue
+    for (const id of seat.installed) seen.add(id)
+    const lead = seat.lead ?? (Object.hasOwn(h.fanLeads || {}, seat.id) ? h.fanLeads[seat.id] : null)
+    active.push({ seat, lead })
+  }
+  return active
+}
+
+const point = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)
+export function leadRoot(lead) {
+  const fixed = lead?.fixed
+  if (
+    !Array.isArray(fixed) ||
+    fixed.length < 2 ||
+    fixed.length > 96 ||
+    !fixed.every(point) ||
+    !point(lead.at) ||
+    !fixed.at(-1).every((x, i) => Math.abs(x - lead.at[i]) < 0.01)
+  )
+    return
+  return fixed
+}
+
+export function displayLeads(h) {
+  const keys = new Set()
+  const add = (lead) => {
+    if (Array.isArray(lead?.hide)) for (const id of lead.hide) if (typeof id === 'string') keys.add(id)
+  }
+  if (Array.isArray(h?.frontIO)) for (const lead of h.frontIO) add(lead)
+  for (const seat of h?.mounts?.fans || [])
+    if (seat.installed?.length) add(seat.lead ?? h.fanLeads?.[seat.id])
+  add(h?.fanHub?.control)
+  return keys
+}

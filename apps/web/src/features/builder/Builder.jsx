@@ -162,7 +162,7 @@ export default function Builder({products,route,revision,notify,trial=false}){
      if(!next){choose(k);notify('没有可直接使用的空位，请先选择要替换的安装位');history.replaceState(null,'','#build');return}
      change(next);choose({role:'fan',slot:next.fans.at(-1).slot})
    }else{
-     const chosen=k==='chassis'?caseCandidate(index,config,tab,route.caseProfile).choice:config[k]===tab?config:replace(config,k,tab)
+     const chosen=k==='chassis'?caseCandidate(index,config,tab,route.caseProfile).choice:config[k]===tab?config:replace(config,k,tab,index)
      if(k==='drive'&&chosen!==config){
        const slot=availableDriveSlot(result.fit.storage,row.info,'system')
        if(slot)chosen.driveSlot=slot

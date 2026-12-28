@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+const load = (name: string) => import('../packages/fit/src/' + name + '.js')
+const three = 'three'
+const { Vector3: V, Quaternion } = await import(three)
+const { caseEquipment, displayLeads, leadRoot } = await load('case-equipment')
+const { powerPosition, matchesPowerPosition, mountFor } = await load('case-fit')
+const { fanLeadLines } = await load('fan-leads')
+const { frontLines } = await load('front-io')
+const { replace } = await load('selection')
+const { solveFlexible } = await load('flex')
+type Circuit = { header?: string; control?: boolean; unassessed?: boolean }
+
+const small = { factor: 'SFX', size: [100, 63.5, 125] }
+const large = { factor: 'ATX', size: [150, 86, 150] }
+const psu = {
+  at: [1, 2, 3],
+  into: [1, 0, 0],
+  across: [0, 0, 1],
+  positions: [
+    { id: 'full', label: 'Full', factors: ['ATX'], depth: [120, 160] },
+    { id: 'slim', label: 'Slim', factors: ['SFX', 'SFX-L'], depth: [90, 130] },
+  ],
+}
+test('explicit PSU replacement releases only incompatible pins and never edits the saved snapshot', () => {
+  const frame = { power: ['ATX', 'SFX', 'SFX-L'], mounts: { psu } }
+  const index = {
+    lookup: new Map([
+      ['case', { info: frame }],
+      ['small', { info: small }],
+      ['large', { info: large }],
+    ]),
+  }
+  const saved = { chassis: 'case', psu: 'large', psuMount: 'full' }
+  const choice = replace(saved, 'psu', 'small', index)
+  assert.equal(choice.psuMount, undefined)
+  assert.equal(powerPosition(frame, choice, small).id, 'slim')
+  assert.equal(powerPosition(frame, saved, small).id, 'full')
+  assert(!matchesPowerPosition(powerPosition(frame, saved, small), small))
+  assert.equal(replace({ ...saved, psuMount: 'slim' }, 'psu', 'small', index).psuMount, 'slim')
+  assert.equal(replace({ ...choice, psuMount: 'slim' }, 'psu', 'large', index).psuMount, undefined)
+})
+
+test('ATX conversion previews are scoped to ordinary rear mounts and known revisions', () => {
+  const h = {
+    power: ['ATX'],
+    mounts: {
+      psu: {
+        ...psu,
+        positions: [
+          { ...psu.positions[0], depth: [1, 200] },
+          { id: 'side', label: 'Side', into: [0, 0, 1], factors: ['ATX'] },
+        ],
+      },
+    },
+  }
+  assert.strictEqual(caseEquipment(h, 'unknown', small), h)
+  const frame = caseEquipment(h, 'v-13bf6afcc2c247', small)
+  assert.equal(powerPosition(frame, {}, small).adapter, true)
+  assert.deepEqual(mountFor(frame, {}, small).at, [2.5, 2, 3])
+  assert(!matchesPowerPosition(powerPosition(frame, { psuMount: 'side' }, small), small))
+  assert.deepEqual(h.mounts.psu.positions[0]?.factors, ['ATX'])
+  assert.equal(frame.frontIO.length, 5)
+  assert(displayLeads(frame).has('front-wires'))
+})
+
+const vec = [0, 0, 1]
+const layout = {
+  plan: {},
+  b: { valid: true, q: new Quaternion(), point: (p: number[]) => new V(...p) },
+  hidden: new Set(),
+  center: new V(),
+}
+const head = {
+  id: 'SYS',
+  seat: new V(70, 10, 0),
+  axis: new V(0, 0, 1),
+  up: new V(0, 1, 0),
+  usage: 'chassis',
+  pins: 4,
+  amps: 1,
+}
+const chassis = {
+  mounts: {
+    fans: [
+      {
+        id: 'stock',
+        label: 'Front',
+        installed: ['motor'],
+        lead: {
+          at: [0, 0, 0],
+          fixed: [
+            [0, 0, -10],
+            [0, 0, 0],
+          ],
+          axis: vec,
+          pins: 4,
+          amps: 0.35,
+          wireLength: 500,
+        },
+      },
+    ],
+  },
+}
+function state(h: unknown = chassis, c: unknown = {}) {
+  return { rows: {}, v: { board: {}, chassis: h }, fit: { case: c }, unplaced: new Set<string>() }
+}
+test('a stock motor takes a real PWM socket, reserves its captive lead, and disappears on removal', () => {
+  const fans = fanLeadLines(state(), layout, {}, {}, [head])
+  assert.equal(fans.length, 1)
+  assert.equal(fans[0].header, 'SYS')
+  assert.equal(fans[0].budget, 477.3)
+  assert.equal(solveFlexible(fans)[0].report.ok, true)
+  assert.equal(fanLeadLines(state(chassis, { removedFans: ['stock'] }), layout, {}, {}, [head]).length, 0)
+  assert.equal(
+    fanLeadLines(state(chassis, { fans: [chassis.mounts.fans[0]] }), layout, {}, {}, [head]).length,
+    0,
+  )
+  assert.equal(fanLeadLines(state(), layout, {}, {}, [{ ...head, amps: 0.1 }])[0].header, undefined)
+  assert.equal(fanLeadLines(state(), layout)[0].unassessed, true)
+  assert.equal(
+    leadRoot({
+      at: [0, 0, 1],
+      fixed: [
+        [0, 0, 1],
+        [1, 1, 1],
+      ],
+    }),
+    undefined,
+  )
+})
+
+test('an occupied controller reserves one board return and moves a surviving fan to the feedback socket', () => {
+  const hub = {
+    label: 'PWM hub',
+    id: 'hub',
+    ports: [
+      { label: 'FG', at: [0, 50, 0], axis: vec, up: [0, 1, 0], tach: true },
+      { label: 'Free', slots: ['stock'], at: [0, 40, 0], axis: vec, up: [0, 1, 0] },
+    ],
+    control: { at: [50, 40, 0], axis: vec },
+  }
+  const h = { ...chassis, fanHub: hub }
+  const lines = fanLeadLines(state(h), layout, {}, {}, [head])
+  assert.deepEqual(lines.map((l: Circuit) => l.header).sort(), ['PWM hub FG', 'SYS'])
+  assert.equal(lines.filter((l: Circuit) => l.control).length, 1)
+  assert.equal(fanLeadLines(state(h, { removedFans: ['stock'] }), layout, {}, {}, [head]).length, 0)
+})
+
+test('panel circuits cannot borrow reserved or hidden ports, 12 V RGB or a different USB type', () => {
+  const frontIO = ['typeE', 'usb3', 'usb2', 'audio', 'argb', 'panel', 'panel'].map((type) => ({
+    type,
+    at: [0, 90, 0],
+    axis: vec,
+  }))
+  const port = { ...head, at: head.seat }
+  const ports = {
+    'type-e': [{ ...port, id: 'C', pins: 20 }],
+    usb2: [{ ...port, id: 'hub', pins: 9 }],
+    audio: [{ ...port, id: 'A', pins: 9 }],
+    rgb: [port],
+    panel: [{ ...port, id: 'FP', pins: 9 }],
+  }
+  const rows = frontLines(
+    state({ frontIO }),
+    { ...layout, hidden: new Set(['A']) },
+    {},
+    {},
+    ports,
+    new Set(['hub']),
+    () => ({}),
+  )
+  assert.deepEqual(
+    rows.map((l: Circuit) => l.header),
+    ['C', undefined, undefined, undefined, undefined, 'FP', undefined],
+  )
+  assert.equal(rows.filter((l: Circuit) => l.unassessed).length, 5)
+})
+
+test('a registered horizontal 19-pin socket faces the board edge, not the GPU', () => {
+  const h = { frontIO: [{ type: 'usb3', at: [100, 20, 0], axis: vec }] }
+  const data = {
+    hash: 'v-62b4d476063349',
+    components: [{ id: 'U32G1_1011', center: [10, 20, 3], size: [15.62, 23.41, 12.425] }],
+  }
+  const rows = frontLines(
+    state(h),
+    layout,
+    { board: { data } },
+    {},
+    {},
+    new Set(),
+    (_type: string, _id: string, _a: unknown, b: { axis: { toArray: () => number[] } }) => ({
+      direction: b.axis.toArray(),
+    }),
+  )
+  assert.deepEqual(rows[0].direction, [1, 0, 0])
+})
+
+test('straight opposing ports with a tray use the direct early exit safely', () => {
+  const wire = {
+    owner: 'chassis',
+    kind: 'wire',
+    family: 'panel',
+    usage: 'chassis',
+    id: 'PWR SW',
+    radius: 1.5,
+    length: 150,
+    lengthMode: 'maximum',
+    from: [0, 0, 0],
+    fromAxis: [1, 0, 0],
+    to: [100, 0, 0],
+    toAxis: [-1, 0, 0],
+  }
+  const [result] = solveFlexible([wire], {
+    tray: { windows: [], channel: { depth: 20, at: [0, 0, -20] }, plane: -10 },
+  })
+  assert.equal(result.report.ok, true)
+})

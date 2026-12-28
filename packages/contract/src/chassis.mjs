@@ -137,6 +137,8 @@ const radiatorMount = seat.extend({
     .min(1)
     .max(16)
     .optional(),
+  // A lip (e.g. a front I/O cover) can block only the longer tanks.
+  stepClearance: z.strictObject({ above: length, minFan: length }).optional(),
   sandwich: z.object({ sheet: length, maxRadiator: length, maxFan: length }).optional(),
   id,
   label: name,
@@ -554,6 +556,7 @@ const chassis = z.object({
     power: bracket.default([]),
     back: bracket.default([]),
     looseCable: bracket.default([]),
+    accessories: bracket.optional(),
   }),
   notes: z.array(z.string().max(1200)).max(50).default([]),
 })
@@ -859,6 +862,9 @@ function inspectSpec(body, ids) {
   const rails = new Set()
   for (const [index, rail] of (m.radiators || []).entries()) {
     checkSeat(rail, 'mounts.radiators.' + index)
+    const step = rail.stepClearance
+    if (step && (!(step.above < rail.maxLength) || !(step.minFan < rail.limit) || rail.sandwich))
+      issues.push(rail.label + ' 冷排避让台阶与安装范围不符')
     for (const [i, step] of (rail.stackSteps || []).entries()) {
       if (i && step.limit <= rail.stackSteps[i - 1].limit) issues.push(rail.label + ' 厚度分档须从薄到厚')
       const moved = new Set()

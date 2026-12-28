@@ -41,6 +41,30 @@ export function portBounds(to, toAxis, sections, owner, label) {
   }
   return collar
 }
+// The rail can have a shallow obstruction above the shorter tank envelope.
+// Only accept the longer assembly when its *mounted* fan bank is between
+// the mating plane and the core. A deep pull fan on the far side cannot help.
+function steppedBank(r, seat) {
+  const step = seat.stepClearance
+  if (!step || r.size[0] <= step.above) return
+  const gap = dot(sub(r.center, r.at), r.into) - r.size[2] / 2
+  const fans = r.fans || []
+  const depth = (f) => f.frameDepth ?? f.thickness ?? f.mountDepth ?? r.stackDepth - r.size[2]
+  const thin = r.stackDepth - r.size[2] < step.minFan || fans.some((f) => depth(f) < step.minFan)
+  const seated =
+    !thin &&
+    gap >= step.minFan - 0.001 &&
+    Math.abs(r.stackDepth - gap - r.size[2]) < 0.1 &&
+    fans.length > 0 &&
+    fans.every(
+      (f) =>
+        Array.isArray(f.center) &&
+        Math.abs(depth(f) - gap) < 0.1 &&
+        Math.abs(dot(sub(f.center, r.at), r.into) - gap / 2) < 0.1,
+    )
+  return { seated, thin, minFan: step.minFan, gap }
+}
+
 export function radiatorPose(r, seat, flip = false, railOffset) {
   const fixture = mountPattern(r, seat, flip, railOffset)
   if (fixture.ok) seat = { ...seat, at: fixture.at }
@@ -72,13 +96,17 @@ export function radiatorPose(r, seat, flip = false, railOffset) {
   }
   // Tube nipples can extend past an end tank. The base point belongs to
   // the hole grid, not necessarily to the middle of the aluminium block.
-  const center = shift(point(r.center), seat.into, (r.stackDepth + gap - r.size[2]) / 2)
+  const step = steppedBank(r, seat)
+  const offset = step?.seated ? -step.gap : r.stackDepth + gap - r.size[2]
+  const center = shift(point(r.center), seat.into, offset / 2)
   const size = extent([r.size[0], r.size[1], r.stackDepth + gap], dst)
   return {
     id: seat.id,
+    ...(step ? { step } : {}),
     fixture,
     moves: seat.moves,
     hide: seat.hide,
+    retain: seat.retain,
     inspect: seat.carrier?.inspect,
     steps: seat.carrier?.steps,
     label: seat.label,
@@ -101,7 +129,9 @@ export function radiatorPose(r, seat, flip = false, railOffset) {
           const pos = point(f.center)
           const depth = f.mountDepth ?? r.stackDepth - r.size[2]
           if (!depth) return null
-          const at = shift(pos, seat.into, r.size[2] + gap + depth / 2 - dot(sub(pos, datum), seat.into))
+          const at = step?.seated
+            ? pos
+            : shift(pos, seat.into, r.size[2] + gap + depth / 2 - dot(sub(pos, datum), seat.into))
           return {
             label: '冷排风扇',
             ...bounds(
@@ -130,7 +160,9 @@ export function replacedFans(chassis, fit, unplaced) {
   const where = fit.case
   const fans = where?.fans || []
   const attachments = chassis?.mounts?.fans || []
-  const removed = new Set()
+  // A conversion rail is supplied loose. Only a successful installation
+  // can claim it. The renderer, rigid tests and cable solver share this set.
+  const removed = new Set(chassis?.groups?.accessories || [])
   for (const seat of attachments)
     if (where?.removedFans?.includes(seat.id)) for (const part of seat.installed || []) removed.add(part)
   if (!unplaced.has('fan'))
@@ -314,6 +346,51 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
   }
   const pose = radiatorPose(r, target, !!flip, offset)
   const mount = (c[graphics ? 'gpuLoopFit' : 'loopFit'] = pose.fixture)
+  function checkLimits() {
+    const railLimit = c.powerMount?.radiatorLimits?.find((rule) => rule.ids.includes(target.id))
+    for (const [name, used, limit, note] of [
+      ['挂位允许排体厚度', r.size[2], railLimit?.maxRadiator, railLimit?.note],
+      ['冷排全长', r.size[0], target.maxLength],
+      ['冷排宽度', r.size[1], target.maxWidth],
+      [
+        '含扇厚度',
+        r.stackDepth,
+        Math.min(target.limit ?? Infinity, target.stackSteps?.at(-1)?.limit ?? Infinity),
+      ],
+      ['夹层外侧排体厚度', r.size[2], target.sandwich?.maxRadiator],
+      ['夹层内侧风扇与护网', r.stackDepth - r.size[2], target.sandwich?.maxFan],
+    ]) {
+      if (!Number.isFinite(limit)) continue
+      const free = fixed(limit - used)
+      c.metrics.push({ label: name, used, limit, free, key: role })
+      if (free < 0) {
+        unplaced.add(role)
+        show(
+          'bad',
+          name + '超出 ' + mm(-free),
+          target.label + ' 限制 ' + mm(limit) + '，所选组件为 ' + mm(used) + '。' + (note || ''),
+        )
+      }
+    }
+  }
+  if (pose.step && !pose.step.seated) {
+    checkLimits()
+    if (unplaced.has(role)) return
+    const { thin, minFan } = pose.step
+    show(
+      thin ? 'bad' : 'check',
+      thin ? '风扇厚度不足以避开台阶' : '长冷排需确认风扇安装面',
+      '排体长 ' +
+        mm(r.size[0]) +
+        '，超过 ' +
+        mm(target.stepClearance.above) +
+        ' 时需要在支架和排体之间安装至少 ' +
+        mm(minFan) +
+        ' 厚的风扇。请核实风扇位置及长螺钉。',
+    )
+    unplaced.add(role)
+    return
+  }
   if (!mount.ok) {
     show(
       r.mount && target.carrier ? 'bad' : 'check',
@@ -396,31 +473,7 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
       }
     }
   }
-  const railLimit = c.powerMount?.radiatorLimits?.find((rule) => rule.ids.includes(target.id))
-  for (const [name, used, limit, note] of [
-    ['挂位允许排体厚度', r.size[2], railLimit?.maxRadiator, railLimit?.note],
-    ['冷排全长', r.size[0], target.maxLength],
-    ['冷排宽度', r.size[1], target.maxWidth],
-    [
-      '含扇厚度',
-      r.stackDepth,
-      Math.min(target.limit ?? Infinity, target.stackSteps?.at(-1)?.limit ?? Infinity),
-    ],
-    ['夹层外侧排体厚度', r.size[2], target.sandwich?.maxRadiator],
-    ['夹层内侧风扇与护网', r.stackDepth - r.size[2], target.sandwich?.maxFan],
-  ]) {
-    if (!Number.isFinite(limit)) continue
-    const free = fixed(limit - used)
-    c.metrics.push({ label: name, used, limit, free, key: role })
-    if (free < 0) {
-      unplaced.add(role)
-      show(
-        'bad',
-        name + '超出 ' + mm(-free),
-        target.label + ' 限制 ' + mm(limit) + '，所选组件为 ' + mm(used) + '。' + (note || ''),
-      )
-    }
-  }
+  checkLimits()
   for (const [key, b, label] of [
     ['psu', c.psu?.box, '电源'],
     ['gpu', c.gpu, '显卡'],

@@ -35,6 +35,8 @@ Generate `chassis.json` alongside the GLB using the same inputs. `tools/ps/chass
 | `mounts.gpu` | `at` is the rear, board-side origin at the start of card thickness. For front direct insertion, length is +X, thickness −Y and height +Z. Store `slots` and retention `owner`. Cross-check the PEG slot. |
 | `mounts.psu` | Center `at` on the AC face. Unit vector `into` points inside, `across` is the orthogonal width axis. Set `owner` to the supporting mount. |
 | `mounts.fans[]` | Each physical site needs `id, label, owner, size, pitch, at, into`. Use four-hole centers. Check alternate pitches, mutually exclusive holes, pads, frame depth and leads. |
+| `groups.accessories` | List loose parts such as alternate fan rails. A fan or radiator seat claims parts with `retain` and removes stock parts with `hide`. Check fallback after a failed installation, removal and reselection. In the atlas expose the matching alternatives through `modules`. |
+| `mounts.radiators[].stepClearance` | Where a cover protrudes, use `above` for the tank length threshold and `minFan` for required frame thickness in mm. Longer assemblies require a verified fan bank between the mounting face and core. Record `maxLength` and total stack `limit` separately. Check radiators with the same nominal size but different tank lengths. |
 | `groups` | Provide `open, frame, top, front, back, bottom, sideBracket, rearBracket, power, looseCable` by ID. Put parents first. Give complete hide lists for open and frame. Side fans follow their bracket. Disable loose inlet leads after seating the PSU. |
 | `manual, desc, notes` | Manual link, layout and limits. List estimated hardware, openings and guide paths. |
 

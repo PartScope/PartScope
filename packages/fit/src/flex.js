@@ -1,3 +1,5 @@
+import { swivelPair } from './swivel.js'
+import { dressPanel, edgeRoutes, shareOpening, leanOverRim } from './visibility.js'
 import { upperReturn, accessoryReturn, headerReturn } from './upper-return.js'
 import { arcWallGap, tryUpperHoses } from './upper-hoses.js'
 import { crossedHoseRoutes } from './crossed-hose-routes.js'
@@ -340,6 +342,8 @@ function spacing(p, q, margin) {
 }
 // Unlike a sliding fan tap, each elbow candidate occupies different space.
 // Carry its two housings with this route through packing and refinement.
+const arms = new WeakMap()
+const flexibleLeads = new WeakSet()
 const housings = new WeakMap()
 const sharedHeads = new WeakMap()
 function housingGap(p, q) {
@@ -349,6 +353,13 @@ function housingGap(p, q) {
   const a = housings.get(p),
     b = housings.get(q)
   let d = Infinity
+  const arm = arms.get(p),
+    other = arms.get(q)
+  if (arm && other) d = Math.min(d, spacing(arm, other, 10))
+  if (arm) for (const segment of q) d = Math.min(d, spacing(arm, segment, 10))
+  if (other) for (const segment of p) d = Math.min(d, spacing(other, segment, 10))
+  if (arm && b) for (const box of b) d = Math.min(d, boxGap(arm, box))
+  if (other && a) for (const box of a) d = Math.min(d, boxGap(other, box))
   if (a)
     for (const box of a) {
       for (const t of q) d = Math.min(d, boxGap(t, box))
@@ -367,6 +378,7 @@ function housingGap(p, q) {
 }
 function between(p, q, skipAdjacent = false) {
   let min = skipAdjacent ? Infinity : housingGap(p, q)
+  if (!skipAdjacent && flexibleLeads.has(p) && flexibleLeads.has(q)) return min
   for (let i = 0; i < p.length; i++) {
     const a = p[i]
     for (let j = skipAdjacent ? i + 1 : 0; j < q.length; j++) {
@@ -598,6 +610,13 @@ function inspect(c, spec, scene, blocked) {
       clearance = Math.min(clearance, dist)
     }
   }
+  if (spec.arm) {
+    for (const segment of segments)
+      if (segment.s >= spec.arm.r + segment.r && spacing(spec.arm, segment, 10) < gap)
+        return blocked('自身回折')
+    arms.set(segments, spec.arm)
+  }
+  if (spec.h.kind === 'wire' && !spec.h.joint && !spec.h.module) flexibleLeads.add(segments)
   if (between(segments, segments, true) < gap) return blocked('自身回折')
   if (spec.h.commonPlug && spec.h.bundle) {
     const e = spec.fitting?.elbow
@@ -1067,6 +1086,7 @@ function runBoxes(segs) {
 }
 function clearanceTest(a, b, margin = gap) {
   if (housingGap(a, b) < margin) return false
+  if (flexibleLeads.has(a) && flexibleLeads.has(b)) return true
   const p = runBoxes(a),
     q = runBoxes(b)
   for (const u of p)
@@ -1383,6 +1403,7 @@ function report(spec, c, reason, selected) {
   return {
     ...base,
     ok: true,
+    ...(spec.arm && { swivel: { ...h.swivel, angle: h.swivelAngle, from: h.from, fromAxis: h.fromAxis } }),
     length: round(c.path.length),
     ...(c.gravity ? { gravity: c.gravity } : {}),
     ...(c.backRun ? { backRun: round(c.backRun) } : {}),
@@ -1728,7 +1749,53 @@ function solveRoutes(lines, world) {
     return primary
   })
   scene.bank = reserveBank(requests, scene)
-  const candidates = requests.map((s, i) => exitPaths(s, scene, 480, blocked.get(i)))
+  const candidates = requests.map((s, i) => {
+    const bank = exitPaths(s, scene, 480, blocked.get(i))
+    if (!s || bank.choices.length || bank.terminal || blocked.get(i)) return bank
+    const edge = (model) => {
+      const found = []
+      edgeRoutes(model, scene.tray, (points) => {
+        if (found.length >= 96) return
+        const path = skeleton(points, model)
+        const alt = path && inspect(path, model, scene, () => null)
+        if (alt) {
+          alt.backRun = rearTravel(alt.segments, scene.tray.plane)
+          found.push(alt)
+        }
+      })
+      if (found.length) {
+        bank.choices = found.sort((a, b) => a.path.length - b.path.length).slice(0, 12)
+        bank.terminal = true
+      }
+    }
+    edge(s)
+    // Static loose cores can turn independently once clear of the plug.
+    // Only relax an inferred tail, never a specified boot or bend limit.
+    const { h } = s
+    if (
+      !bank.choices.length &&
+      h.looseTail &&
+      h.kind === 'wire' &&
+      !h.boot &&
+      !h.joint &&
+      !h.module &&
+      !h.minBendRadius &&
+      !h.maxBendDegPer10 &&
+      ['pwm', 'argb', 'panel'].includes(h.family)
+    ) {
+      const coreDiameter = Math.min(1.3, h.radius * 0.75)
+      const compact = parse({
+        ...h,
+        minBendRadius: 4 * coreDiameter,
+        bendGrade: 'inferred',
+        toStraight: Math.min(1, s.end),
+      })
+      compact.guides = s.guides
+      edge(compact)
+    }
+    return bank
+  })
+  swivelPair(requests, candidates, scene, { parse, point, skeleton, inspect, clearanceTest, boxGap, valid })
   let selected = pack(candidates, requests)
   // If every circuit already fits, spend extra samples only on panel
   // leads still crossing the display side. Keep the complete set on failure.
@@ -1849,8 +1916,11 @@ function solveRoutes(lines, world) {
   dressRoutes(selected, scene, check, separation, gap, longestConductor)
   strapRoutes(selected, scene, tools)
   returnAtEdge(selected, requests, scene, check, clearanceTest)
+  leanOverRim(selected, requests, candidates, scene, { ...tools, check })
+  shareOpening(selected, candidates, scene, { ...tools, crossedSections })
   const tooLong = checkLoomLength(selected, candidates)
   backfeed(selected, candidates, requests, scene, blocked, check)
+  dressPanel(selected, candidates, scene, { ...tools, check })
   return requests.map((s, i) => {
     const candidate = selected.get(i)
     const reason =

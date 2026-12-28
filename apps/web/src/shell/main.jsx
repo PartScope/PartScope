@@ -79,7 +79,8 @@ export default function App({revision,catalogPending}){
  const [[p,selected,siteIndex],setActive]=useState(fromHash)
  const bayPicker=useBayPicker(p,products)
  const [plates,pickPlate]=useState({})
- const plate=p.rig?.info?.brackets?.[plates[p.id]]?.profile||p.rig?.info?.profile
+ const nativePlate=p.rig?.info?.profile
+ const plate=p.rig?.info?.brackets?.[plates[p.id]]?.profile||(p.rig?.info?.brackets?.[nativePlate]?'original':nativePlate)
  const choosePlate=next=>pickPlate(prior=>({...prior,[p.id]:next}))
  const [route,navigate]=useState(currentArea)
  const inCatalog=route.area==='catalog'

@@ -439,7 +439,8 @@ test('a blocked modular row can feed both ATX branches and EPS simultaneously af
       assert.ok(report.ok, report.reason)
       assert.ok(report.length <= line.length)
       assert.ok(report.tightestRadius >= report.minBendRadius)
-      assert.ok(report.clearance >= 0 && report.side >= 0 && report.separation >= 0.6)
+      assert.ok(report.clearance >= 0 && report.side >= 0)
+      assert.equal(report.separation, null) // Only compliant sleeves remain in this fixture.
       close(path.getPoint(0).toArray(), line.from)
       close(path.getPoint(1).toArray(), line.to)
       assert.equal(fitting(line.cores, line.plugs[0]).pitch, 3)
@@ -536,4 +537,87 @@ test('an outward-facing fan lead follows an open rim in either direction and res
     obstacles.push({ min: [-178, 225, -2], max: [178, 245, 0] })
     assert.equal(solveFlexible([line], { bounds, obstacles })[0].report.ok, false)
   }
+})
+
+test('rotating pump fittings move with both hose starts and preserve pair clearance', () => {
+  const lines = [0, 1].map((i) => ({
+    id: 'inlet-' + i,
+    kind: 'hose',
+    family: 'hose',
+    bundle: 'cooler-loop',
+    from: [i ? -61.806 : -38.606, 88.76, 53.7965],
+    to: [i ? -76.361 : -124.361, 233.2, -57.8575],
+    fromAxis: [0, 0, 1],
+    toAxis: [0, 0, 1],
+    radius: 6.23,
+    length: 400,
+    minBendRadius: 41.67,
+    fromOwner: 'collar-' + i,
+    swivel: {
+      pivot: [i ? -61.806 : -38.606, 88.76, 31.5665],
+      axis: [0, -1, 0],
+      min: i ? -20 : -75,
+      max: i ? 75 : 20,
+      radius: 7.57,
+      parts: ['collar-' + i],
+    },
+  }))
+  const room = {
+    bounds: { min: [-183.811, -267, -105.2975], max: [219.639, 267, 101.7025] },
+    obstacles: [{ min: [-170, -120, -4.3], max: [40, 226.5, -0.3] }],
+  }
+  const solved = solveFlexible(lines, room)
+  for (const [i, { report, path }] of solved.entries()) {
+    const h = lines[i]!,
+      v = report.swivel
+    assert.ok(report.ok && v && v.angle >= h.swivel.min && v.angle <= h.swivel.max)
+    const pivot = new Vector3(...h.swivel.pivot),
+      axis = new Vector3(...h.swivel.axis)
+    const expected = new Vector3(...h.from)
+      .sub(pivot)
+      .applyAxisAngle(axis, (v.angle * Math.PI) / 180)
+      .add(pivot)
+    close(path.getPoint(0).toArray(), expected.toArray())
+    close(path.getPoint(1).toArray(), h.to)
+    assert.ok(report.separation >= 0.6 && Math.abs(path.length - h.length) < 0.001)
+  }
+  for (let j = 0; j <= 100; j++) {
+    const p = solved[0].path.getPoint(j / 100)
+    for (let k = 0; k <= 100; k++)
+      assert.ok(p.distanceTo(solved[1].path.getPoint(k / 100)) >= 2 * lines[0]!.radius)
+  }
+  const blocked = solveFlexible(lines, {
+    ...room,
+    obstacles: [{ min: [-185, -267, -20], max: [220, 267, 0] }],
+  })
+  assert.ok(blocked.every((c: { path: unknown }) => !c.path))
+})
+test('two flexible signal leads can cross but a solid ribbon remains a keepout', () => {
+  const a = {
+    id: 'aux',
+    family: 'pwm',
+    kind: 'wire',
+    length: 100,
+    lengthMode: 'maximum',
+    radius: 1,
+    from: [0, 0, 0],
+    to: [100, 0, 0],
+    fromAxis: [1, 0, 0],
+    toAxis: [-1, 0, 0],
+  }
+  const b = {
+    ...a,
+    id: 'control',
+    from: [50, -50, 0],
+    to: [50, 50, 0],
+    fromAxis: [0, 1, 0],
+    toAxis: [0, -1, 0],
+  }
+  const both = solveFlexible([a, b], {})
+  assert.ok(both.every((r: { report: { ok: boolean } }) => r.report.ok))
+  assert.equal(both[0].report.separation, null)
+  const blocked = solveFlexible([a], {
+    obstacles: [{ label: 'ribbon', min: [45, -20, -20], max: [55, 20, 20] }],
+  })
+  assert.equal(blocked[0].report.ok, false)
 })

@@ -195,6 +195,52 @@ export function riserIssue(gpu) {
     if (Math.hypot(...diff(moved.get(r.owner) || zero, p.offset)) > 0.001)
       return p.label + ' 的转接座实体与金手指定位点位移不一致'
   }
+  if (r.ribbon !== undefined) {
+    const q = r.ribbon
+    if (
+      !direct ||
+      !q ||
+      !group(q.stock) ||
+      !q.stock?.length ||
+      !Array.isArray(q.paths) ||
+      !q.paths.length ||
+      q.paths.length > 16 ||
+      !Number.isFinite(q.length) ||
+      q.length <= 0
+    )
+      return '转接排线缺少原装分件、长度或替代走法'
+    const used = new Set(q.stock)
+    const reserved = new Set([
+      r.owner,
+      r.host.owner,
+      ...blanks,
+      ...r.positions.flatMap((p) => [
+        ...(p.show || []),
+        ...(p.hide || []),
+        ...(p.moves || []).flatMap((m) => m.ids),
+      ]),
+    ])
+    if (used.size !== q.stock.length || q.stock.some((k) => reserved.has(k)))
+      return '转接排线分件重复或与固定件冲突'
+    for (const p of q.paths) {
+      if (
+        !owner(p?.owner) ||
+        reserved.has(p.owner) ||
+        used.has(p.owner) ||
+        follow?.ids.includes(p.owner) ||
+        !ids.has(p.mount) ||
+        !Number.isInteger(p.window) ||
+        p.window < 1 ||
+        p.window > direct.slots ||
+        !Number.isFinite(p.offset) ||
+        !(stops || [{ offset: 0 }]).some((s) => Math.abs(s.offset - p.offset) < 0.01) ||
+        ![p.bend, p.front, p.rear].every((n) => Number.isFinite(n) && n > 0) ||
+        p.front + p.rear > q.length + 0.01
+      )
+        return '转接排线档位、后窗、分件或长度无效'
+      used.add(p.owner)
+    }
+  }
 }
 
 export function registeredCase(h) {
@@ -216,6 +262,8 @@ export function riserOwners(h) {
       r.owner,
       r.host.owner,
       ...(r.host.follow?.ids || []),
+      ...(r.ribbon?.stock || []),
+      ...(r.ribbon?.paths.map((p) => p.owner) || []),
       ...(r.host.covers || []).flatMap((c) => c.ids),
       ...(covers?.flat() || []),
       ...(r.direct?.covers.flat() || []),
@@ -532,6 +580,80 @@ export function checkRearDirect({ v, fit, add: report, unplaced }) {
   }
 }
 
+// Compare the actual card stack at its installed depth with the active
+// ribbon. A different bend must reach both mounts and clear every card.
+export function chooseRiserRibbon(h, board, origin, mount, cards) {
+  const r = h.mounts.gpu.riser,
+    ribbon = r.ribbon
+  if (!ribbon || !cards.length) return
+  const at = riserHostAt(r.host, boardTip(board, origin))
+  if (!at) return
+  const shift = diff(at, r.host.at)
+  const offset = r.host.follow ? dot(shift, r.host.follow.axis) : 0
+  const boxes = []
+  for (const { info, seat, tip, lift, bracket } of cards) {
+    if (!point(tip) || !point(seat?.at)) continue
+    const [x, y, z] = seat.at
+    const base = add(origin, [x, -y, z + lift])
+    const axis = seat.axis || [1, 0, 0]
+    const source = cardAxes({ along: info.edge.along || [1, 0, 0], up: info.edge.up || [0, 1, 0] })
+    const target = cardAxes({ along: [axis[0], -axis[1], axis[2]], up: [0, 0, 1] })
+    if (!source || !target) continue
+    const from = new Matrix3().fromArray(source.flat()).transpose()
+    const to = new Matrix3().fromArray(target.flat()).multiply(from)
+    const skip = new Set([...(info.fitHidden || []), bracket?.replaces, ...(bracket?.hide || [])])
+    for (const part of [...(info.keepouts || []), bracket]) {
+      if (!part || skip.has(part.id) || part.kind === 'intake' || !point(part.min) || !point(part.max))
+        continue
+      const b = new Box3()
+      for (let i = 0; i < 8; i++) {
+        const corner = tip.map((n, k) => (i & (1 << k) ? part.max[k] : part.min[k]) - n)
+        b.expandByPoint(new Vector3(...corner).applyMatrix3(to).add(new Vector3(...base)))
+      }
+      boxes.push(b)
+    }
+  }
+  function clear(ids) {
+    const solids = (h.keepouts || []).filter((p) => ids.includes(p.owner))
+    return (
+      ids.every((id) => solids.some((p) => p.owner === id)) &&
+      solids.every((p) => {
+        const delta = r.host.follow?.ids.includes(p.owner) ? shift : zero
+        const zone = new Box3(new Vector3(...add(p.min, delta)), new Vector3(...add(p.max, delta)))
+        return boxes.every((b) => !zone.intersectsBox(b))
+      })
+    )
+  }
+  if (clear(ribbon.stock)) return
+  const paths = ribbon.paths.filter(
+    (p) =>
+      Math.abs(p.offset - offset) < 0.01 &&
+      cards.some((c) => c.window === p.window) &&
+      p.front + p.rear <= ribbon.length + 0.01 &&
+      clear([p.owner]),
+  )
+  const route = paths.find((p) => p.mount === mount.id)
+  if (route) {
+    // Warn when even one millimetre of handling clearance is unavailable
+    // in the measured envelopes. Do not infer a cable manufacturer's bend limit.
+    const tight = h.keepouts.some(
+      (p) =>
+        p.owner === route.owner &&
+        boxes.some((b) =>
+          new Box3(new Vector3(...p.min), new Vector3(...p.max)).expandByScalar(1).intersectsBox(b),
+        ),
+    )
+    return { route: { ...route, tight } }
+  }
+  const alternative = r.positions.find((p) => paths.some((q) => q.mount === p.id))
+  const reason = alternative
+    ? '当前档位的 PCIe 延长线与扩展卡重叠。请将前置显卡移到「' +
+      alternative.label +
+      '」，再沿卡身外侧重弯排线。'
+    : 'PCIe 延长线与扩展卡重叠。当前主板端位置和卡身组合没有可用的排线走法，请调整转接线或减少扩展卡。'
+  return { reason }
+}
+
 export function checkRiser({ v, rows, fit, config, add: report, unplaced }) {
   const { chassis: h, board: b } = v
   const card = fit.expansion?.oriented
@@ -568,6 +690,29 @@ export function checkRiser({ v, rows, fit, config, add: report, unplaced }) {
   c.firstSlot = position.firstSlot
   const show = (level, label, text, keys = ['gpu', 'chassis']) =>
     report(level, keys, label, text, position.url || h.manual, 'chassis')
+  if (
+    fit.expansion?.ribbon &&
+    fit.expansion.cards.some((a) => a.place && a.first + 1 === fit.expansion.ribbon.window) &&
+    !unplaced.has('board')
+  ) {
+    const q = fit.expansion.ribbon
+    seat.ribbon = q.owner
+    show(
+      'check',
+      'PCIe 排线绕过半高卡',
+      position.label +
+        '，第 ' +
+        q.window +
+        ' 后窗。主板端排线绕过卡身外缘，再穿入原护套。估算总长 ' +
+        round(q.front + q.rear) +
+        ' mm，主仓弯曲半径约 ' +
+        q.bend +
+        ' mm。' +
+        (q.tight ? '排线与卡身包络间距不足 1 mm，弯折较紧，不能据此确认实物可装。' : '') +
+        '请核对实物余量、折弯限度和外接插头净空。',
+      ['chassis', 'aic', 'gpu'],
+    )
+  }
   if (config.riserMount && config.riserMount !== position.id)
     show('check', '转接座档位已更新', '清单中的档位在此版本不可用，暂用' + position.label + '。')
   show(
@@ -641,8 +786,13 @@ export function checkRiser({ v, rows, fit, config, add: report, unplaced }) {
 // and the offline triangle review. Spare covers stay on the chassis.
 export function riserHidden(h, c, span = 0) {
   const s = c?.riser
-  if (!s) return []
+  if (!s) return h?.mounts?.gpu?.riser?.ribbon?.paths?.map((p) => p.owner) || []
   const hidden = new Set(s.hide)
+  const ribbon = h.mounts.gpu.riser.ribbon
+  if (ribbon) {
+    for (const p of ribbon.paths) if (p.owner !== s.ribbon) hidden.add(p.owner)
+    if (s.ribbon) for (const id of ribbon.stock) hidden.add(id)
+  }
   const host = h.mounts.gpu.riser.host
   if (host.covers) {
     const d = host.follow ? dot(diff(s.host.at, host.at), host.follow.axis) : 0

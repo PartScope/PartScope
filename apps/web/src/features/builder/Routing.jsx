@@ -185,9 +185,10 @@ function Route({row,index}){
      <dt>{$t(row.family==='pwm'?'预接延长线':'机箱侧')}</dt><dd>{$t(mm(row.joint.end))}{$t(row.joint.after>0?' / '+mm(row.joint.after):' · 待核')}</dd>
    </>}
    {wire&&!row.joint&&row.nativeLength>0&&<><dt>{$t(used>row.nativeLength?'需要延长线':'原线可达')}</dt><dd>{$t(mm(row.nativeLength))}{$t(used>row.nativeLength?' + '+mm(row.available-row.nativeLength):'')}</dd></>}
+   {row.swivel&&<><dt>{$t("弯头转角（估算）")}</dt><dd>{deg(row.swivel.angle)}</dd></>}
    <dt>{$t("最大折弯 / 限制")}</dt><dd>{$t(deg(row.bendDegPer10))} / {$t(deg(row.maxBendDegPer10))}</dd>
    {Number.isFinite(row.tightestRadius)&&<><dt>{$t("最小弯曲半径")}</dt><dd>{$t(mm(row.tightestRadius))}</dd></>}
-   {Number.isFinite(row.separation)&&<><dt>{$t("与其他管线间距 ≥")}</dt><dd>{$t(mm(row.separation))}</dd></>}
+   {Number.isFinite(row.separation)&&<><dt>{$t(wire?"与水管及硬接头间距 ≥":"与其他管线间距 ≥")}</dt><dd>{$t(mm(row.separation))}</dd></>}
   </dl>:row.axisToWall!=null?<p>{$t('直头沿插座轴线还差约')} {mm(row.straightDepth-row.axisToWall)}</p>:row.unassessed?<p>{$t(row.reason)}。</p>:<p>{$t(row.reason)}。{$t(row.reason==='长度不足'?'可用长度 '+mm(row.lengthLimit)+'，端点直距 '+mm(row.distance)+'。':row.noVerifiedElbow?'':wire?'请检查接头方向或调整安装位置。':'请尝试调转水室或冷头出管方向。')}</p>}
   {row.noVerifiedElbow&&<small>{$t('缺少弯头装入后的尺寸，未计入接通。')}</small>}
   {row.angledReferences?.length>0&&<details className="routeGuide" data-angled-reference="">

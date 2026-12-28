@@ -515,3 +515,40 @@ test('missing or corrupt declarations cannot reduce card length or substitute a 
     assert.match(cardConflict(state.slots[1], info, state, 'c1'), /半高/)
   }
 })
+
+test('same-height replacement keeps original trials and requires its own measured clear interval', () => {
+  const t = fixture()
+  const clear = { 'board@1': { AUX: { windows: [[3.6, 4.8]], obstacles: [] } } }
+  t.aic.shellOff.keepouts.push(Object.assign(solid('bracket'), { kind: 'bracket' }))
+  const alternate = {
+    id: 'bracket-short-fold',
+    profile: 'low',
+    replaces: 'bracket',
+    url: 'pkg:/low.glb',
+    hide: ['bracket'],
+    mountChecks: { stock: clear, bare: clear },
+  }
+  Object.assign(t.aic.brackets, { low: alternate })
+  Object.assign(t.aic.shellOff, { lowProfileChecks: obstacle })
+  const fitted = t.run()
+  assert.equal(fitted.card.bracket.id, alternate.id)
+  assert.equal(fitted.card.insertion.depth, 3.65)
+  assert.ok(fitted.place.hide.includes('bracket'))
+  assert.ok(!fitted.place.hide.includes(alternate.id))
+  assert.ok(fitted.place.hide.includes('bracket-full'))
+  Object.assign(t.aic.shellOff, { lowProfileChecks: clear })
+  assert.equal(t.run().card.bracket, null)
+  Object.assign(t.aic.shellOff, { lowProfileChecks: obstacle })
+  for (const change of [
+    { mountChecks: { stock: clear } },
+    { mountChecks: { stock: clear, bare: obstacle } },
+    { mountChecks: { stock: clear, bare: { 'board@2': clear['board@1'] } } },
+    { hide: ['pcb'] },
+    { hide: ['pcb'], replaces: 'pcb' },
+    { url: '' },
+    { id: 'bracket' },
+  ]) {
+    Object.assign(t.aic.brackets, { low: { ...alternate, ...change } })
+    assert.match(t.run().card.reason, /case-wall/)
+  }
+})

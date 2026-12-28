@@ -14,8 +14,8 @@ const flip = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)
 
 // The connector direction is measured along +X. A kit built from the other
 // face reverses both its length and its front, never its insertion axis.
-export function memoryRotation(rot, info) {
-  return info.edgeTurn === 2 ? rot.clone().multiply(flip) : rot
+export function memoryRotation(rot, info, measuredTurn) {
+  return (info.edgeTurn ?? measuredTurn) === 2 ? rot.clone().multiply(flip) : rot
 }
 
 function kitValid(info) {

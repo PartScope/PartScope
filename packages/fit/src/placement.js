@@ -7,7 +7,7 @@ import { powerMoves, hardwareTransform } from './mount-moves.js'
 import { caseFanQuaternion, rotorQuaternion } from './fan-pose.js'
 import { mountExpansion } from './expansion-pose.js'
 import { packagePlanes, packageTurn, seatOffset, socketCovers, loadPlateSeat } from './cpu-seat.js'
-import { CpuSocket } from './specs-platform.js'
+import { CpuSocket, MemoryType } from './specs-platform.js'
 import { topOffset } from './case-fit.js'
 import { memoryMeasurements, memoryRotation, mountMemoryKit } from './memory-bridge.js'
 import { rearPeg, riserHidden } from './riser.js'
@@ -90,6 +90,49 @@ const metric = (center, rot = axis(0, 0, 0), shift = vec(), size, ref = false) =
 })
 const added = (v, x, y, z) => v.clone().add(vec(x, y, z))
 
+// Older DDR5 packages retain the gold comb but omit edgeTurn. Identify the
+// break between the 75 and 69 contacts in the *assembled* module frame.
+// Its midpoint (±2.55) differs from the mechanical key centre (±1.425).
+export function memoryEdgeTurn(edge, bounds, info) {
+  if (info?.edgeTurn != null || !edge || !MemoryType.is(info?.type, MemoryType.DDR5)) return
+  if (Math.abs(bounds.getSize(vec()).x - 127.25) > 0.1) return
+  const center = bounds.getCenter(vec()),
+    point = vec()
+  const gaps = [1, -1].map((sign) => ({ sign, radius: Infinity }))
+  edge.traverse((mesh) => {
+    const positions = mesh.isMesh && mesh.geometry.getAttribute('position')
+    if (!positions) return
+    for (let i = 0; i < positions.count; i++) {
+      const x = point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld).x - center.x
+      if (Math.abs(x) > 6) continue
+      for (const gap of gaps) gap.radius = Math.min(gap.radius, Math.abs(x - gap.sign * 2.55))
+    }
+  })
+  const [small, large] = gaps.sort((a, b) => a.radius - b.radius)
+  if (small.radius < 0.45 && Math.abs(large.radius - 2.675) < 0.1) return large.sign < 0 ? 2 : 0
+}
+
+// Unregistered sockets from the common full-height fixture. The 5.1 mm
+// card stop is measured from the base. The latch projects 12.167 mm above
+// it and the single-ended latch shifts the centre of the bounding box.
+function legacyMemorySeat(type, size, center, along) {
+  const [width, length, height] = size
+  const span = Math.max(width, length)
+  if (MemoryType.is(type, MemoryType.DDR5) && Math.abs(height - 17.25) < 0.2) {
+    if (Math.abs(span - 144.915) < 0.01) return center.setZ(5.1).addScaledVector(along, -0.3625)
+    const overhang = 146.669 - span
+    if (overhang >= -0.01 && overhang <= 1.15) {
+      center.z += height / 2 - 12.167
+      center.addScaledVector(along, Math.max(0, overhang / 2))
+      // A metal sleeve adds width on one side of the single-latch body.
+      if (overhang > 1 && Math.abs(Math.min(width, length) - 7.369) < 0.01)
+        center.addScaledVector(along.clone().cross(vec(...Z)), 0.0405)
+      return center
+    }
+  }
+  return added(center, 0, 0, Math.max(0, height / 2 - 5))
+}
+
 export function boardFrame(asset, info) {
   const components = asset.data?.components || [],
     node = (id) => components.find((c) => c.id === id)
@@ -135,14 +178,15 @@ export function boardFrame(asset, info) {
       components.find((c) => /^(dimm|ddr5)/i.test(c.id) && norm(c.id) === norm(name)) ||
       components.find((c) => c.label?.replace(/^DIMM/, '').split(' ')[0] === name)
     if (m) {
-      const ax = frame?.seats?.[m.id]?.axis
+      const seat = frame?.seats?.[name] || frame?.seats?.[m.id]
+      const ax = seat?.axis
       const a = (
         Array.isArray(ax) && ax.length === 3 && ax.every(Number.isFinite) && !ax[2] && Math.hypot(...ax) > 0
           ? from(ax).normalize()
           : vec(...(m.size[0] > m.size[1] ? X : [0, -1, 0]))
       ).applyQuaternion(q)
       return metric(
-        fixture(m) || added(center(m), 0, 0, Math.max(0, m.size[2] * 0.5 - 5)),
+        fixture({ id: name }) || fixture(m) || legacyMemorySeat(info.type, m.size, center(m), a),
         basis(a, vec(...Z), a.clone().cross(vec(...Z))),
       )
     }
@@ -526,7 +570,7 @@ export function plan(result, assets, config) {
         const shift = vec(0, 0, 87 + 30 * i)
         if (assets.memory)
           (plan.memory ??= []).push({
-            ...metric(pos(m.center), memoryRotation(m.rot, v.memory), shift),
+            ...metric(pos(m.center), memoryRotation(m.rot, v.memory, assets.memory.anchors?.edgeTurn), shift),
             face: 'edge',
           })
         else if (!rows.memory.product)

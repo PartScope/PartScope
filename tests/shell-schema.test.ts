@@ -332,3 +332,29 @@ test('the bracket datum, fixed contacts, rotor sets and measured bare tail canno
   ] as const)
     await assert.rejects(inspect(await delivery(root, { shell: { ...off, ...patch } })), reason)
 })
+
+test('replacement bracket sweeps require matching owners, height and versioned travel', () => {
+  const plate = {
+    id: 'offset',
+    profile: 'low',
+    hide: ['plate'],
+    replaces: 'plate',
+    url: 'pkg:/offset.glb',
+    mountChecks: { stock: checks, bare: checks },
+  }
+  const valid = (delta: object) =>
+    assemblySchema.safeParse({ info: { ...stock, shellOff: off, brackets: { low: { ...plate, ...delta } } } })
+      .success
+  assert.ok(valid({}))
+  for (const change of [
+    { mountChecks: { bare: checks } },
+    { mountChecks: { stock: checks, bare: { unversioned: { SLOT: trial } } } },
+    { mountChecks: { stock: { 'test-board@1.0.0': { SLOT: { ...trial, windows: [[3, 2]] } } } } },
+    { id: 'plate' },
+    { url: '' },
+    { profile: 'full' },
+    { hide: ['plate', 'pcb'] },
+    { replaces: 'pcb' },
+  ])
+    assert.equal(valid(change), false)
+})

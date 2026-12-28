@@ -1,8 +1,8 @@
 // Expansion devices are independent instances. Neither the PCIe opening
 // in the chassis nor a populated motherboard slot is a spare drive bay.
 import { CardLayout, CardProfile, PegMount, isPcieBus, pcieLanes, specEntry } from './specs-storage.js'
-import { insertionDepth, x16Size } from './pcie.js'
-import { riserPosition } from './riser.js'
+import { insertionDepth, x16Size, plateRegistration, alternatePlate } from './pcie.js'
+import { riserPosition, chooseRiserRibbon } from './riser.js'
 import { boardOrigin } from './specs-board.js'
 const token = (v) => typeof v === 'string' && /^[a-z0-9_.-]{1,60}$/i.test(v)
 export function cardList(c) {
@@ -214,18 +214,40 @@ export function cardSummary(info) {
 }
 
 // Older packages identify the replacement profile by its map key alone.
-function bracketFor(info, wanted) {
+function bracketFor(info, wanted, slot, state) {
   const b = specEntry(CardProfile, info?.brackets, wanted)
   if (
     wanted &&
-    !CardProfile.same(info.profile, wanted) &&
     token(b?.id) &&
     (b.profile == null || CardProfile.same(b.profile, wanted)) &&
     Array.isArray(b.hide) &&
     b.hide.length &&
     b.hide.every(token)
-  )
-    return b
+  ) {
+    if (!CardProfile.same(info.profile, wanted)) return b
+    // Two plates can have the same height but different return flanges.
+    // Keep the supplied plate wherever it fits. A swap requires a measured
+    // insertion for both plates on this board revision and housing state.
+    if (
+      !slot ||
+      !state ||
+      !token(b.replaces) ||
+      b.hide.length !== 1 ||
+      b.hide[0] !== b.replaces ||
+      b.id === b.replaces ||
+      typeof b.url !== 'string' ||
+      !b.url.trim() ||
+      !Array.isArray(info.keepouts) ||
+      !info.keepouts.some((part) => part?.id === b.replaces && part.kind === 'bracket') ||
+      !CardProfile.same(b.profile, wanted)
+    )
+      return
+    const stock = plateTrial(slot, info, state, info.profile)
+    if (stock?.interference?.length && !stock.interference.some((hit) => hit.key === b.replaces)) return
+    const alternate = b.mountChecks && plateTrial(slot, info, state, wanted, b)
+    const depth = (trial) => insertionDepth(slot.seat?.engagement, slot.seat?.at?.[2], trial)
+    if (depth(stock)?.blocked && Number.isFinite(depth(alternate)?.depth)) return b
+  }
 }
 
 // The catalog's card-edge datum is centered on the host contacts. An x16
@@ -356,10 +378,14 @@ export function slotCovers(slots, plan) {
 // taller PCB. Use the plate that will actually be installed, even on a
 // bench. Legacy packages carry just one undifferentiated trial table.
 export function cardTrial(s, info, state) {
-  const wanted = state.bracketProfile
-  const plate = bracketFor(info, wanted) ? wanted : info?.profile
-  const checks =
-    CardProfile.is(plate, CardProfile.LOW) && info?.lowProfileChecks !== undefined
+  const wanted = state.bracketProfile ?? info?.profile
+  const replacement = bracketFor(info, wanted, s, state)
+  return plateTrial(s, info, state, replacement ? wanted : info?.profile, replacement)
+}
+function plateTrial(s, info, state, plate, replacement) {
+  const checks = replacement?.mountChecks
+    ? replacement.mountChecks[info.shellOff && info.keepouts === info.shellOff.keepouts ? 'bare' : 'stock']
+    : CardProfile.is(plate, CardProfile.LOW) && info?.lowProfileChecks !== undefined
       ? info.lowProfileChecks
       : info?.boardChecks
   const trial = checks?.[state.boardKey]?.[s.id]
@@ -694,6 +720,42 @@ export function expansionLayout({ index, config, v, rows, add, unplaced }) {
         '请核对处理器、插槽布线和 BIOS 拆分模式，未启用所需的通道拆分时部分硬盘可能无法识别。',
       )
     }
+    if (state.riser?.ribbon && isVec(slot.seat?.at) && isVec(cardEdgeAt(info, slot.mechanical))) {
+      const origin = boardOrigin(v.chassis, v.board)
+      const ribbons = [...state.cards.filter((other) => other.place), { row, socket: slot }].map((other) => {
+        const socket = other.socket,
+          device = other.row.info,
+          first = socket.position - state.firstPosition
+        const tip = cardEdgeAt(device, socket.mechanical)
+        const bracket = bracketFor(device, state.bracketProfile ?? device.profile, socket, state)
+        const trial = cardTrial(socket, device, state)
+        const lock = plateRegistration(
+          direct.receiver,
+          first,
+          origin,
+          socket.seat,
+          tip,
+          alternatePlate(bracket) || device.rearPlate,
+          trial,
+        )
+        return {
+          info: device,
+          seat: socket.seat,
+          window: first + 1,
+          tip,
+          bracket,
+          lift: lock?.lift ?? travelAt(socket, device, state)?.lift ?? 0,
+        }
+      })
+      const decision = chooseRiserRibbon(v.chassis, v.board, origin, riser, ribbons)
+      if (decision?.reason) {
+        c.reason = decision.reason
+        c.place = false
+        issue('bad', slot.id + ' · PCIe 排线干涉', decision.reason, true)
+        continue
+      }
+      state.ribbon = decision?.route
+    }
     c.socket = slot
     c.insertion = travelAt(slot, info, state)
     c.first = slot.position - state.firstPosition
@@ -702,8 +764,8 @@ export function expansionLayout({ index, config, v, rows, add, unplaced }) {
     if (!isVec(slot.seat?.at) || !isVec(cardEdgeAt(info, slot.mechanical)))
       issue('check', slot.id + ' · 仅占位', '缺少安装基准，保留插槽和挡片，不显示悬空的卡。')
     else c.place = true
-    const wanted = state.bracketProfile
-    c.bracket = bracketFor(info, wanted) || null
+    const wanted = state.bracketProfile ?? info.profile
+    c.bracket = bracketFor(info, wanted, slot, state) || null
     if (c.bracket)
       issue(
         c.bracket.evidenceKind === 'design' ? 'check' : 'note',
@@ -894,7 +956,8 @@ export function reconcileExpansion(fit, used, add, unplaced) {
       continue
     }
     const warn = slotWarning(s, info, state, false)
-    if (state.direct) issue('check', s.id + ' · 试装提醒', '需核对扩展卡与转接排线的净空。', ['chassis'])
+    if (state.direct && !state.ribbon)
+      issue('check', s.id + ' · 试装提醒', '需核对扩展卡与转接排线的净空。', ['chassis'])
     if (c.insertion?.lift)
       issue('note', s.id + ' · 插入深度可调', '已测得可避开板上部件的插入位置。机箱挡片的固定孔另行检查。')
     if (warn) issue('check', s.id + ' · 试装提醒', warn + '。')

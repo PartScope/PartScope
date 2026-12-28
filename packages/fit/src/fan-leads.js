@@ -889,6 +889,7 @@ function line(row, config) {
     to: fit.tip.toArray(),
     toAxis: p.axis.toArray(),
     toStraight: lead.toStraight ?? 5,
+    looseTail: lead.toStraight == null && !input.boot,
     ...(input.rim && !input.module && !input.boot ? { rim: input.rim } : {}),
     termination: SignalPlug.PWM,
     plugs: [fit.plug],

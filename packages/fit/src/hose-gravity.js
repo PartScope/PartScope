@@ -156,6 +156,7 @@ function suspended(s, m, solve, evaluate, options) {
 export function settleHoses(selected, choices, scene, { skeleton, inspect, clearanceTest, passesThrough }) {
   const groups = new Map()
   for (const [index, c] of selected) {
+    if (c.spec.arm) continue
     const { h, allowSlack } = c.spec
     if (allowSlack || (h.kind && !['hose', 'gpu-hose'].includes(h.kind))) continue
     const key = h.bundle ?? index

@@ -26,6 +26,7 @@ const keyedGpuLead = (line) =>
   gpu16Lead(line.termination) || line.commonPlug?.pins === 16 || (line.family === 'gpu' && line.cores === 16)
 
 export function fittedLine(h, report) {
+  if (report?.swivel && h.swivel) return { ...h, from: report.swivel.from, fromAxis: report.swivel.fromAxis }
   if (keyedGpuLead(h) && (report?.elbow || report?.sourceElbow)) return h
   if (report?.outlet) {
     const { from, fromAxis, psuPort, at } = report.outlet

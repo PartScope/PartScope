@@ -332,19 +332,25 @@ export function routingSpace(result, layout, assets = {}, exclude) {
     // A raised bridge occupies the space above the modules, including its
     // offset overhang. Leave the actual channel between the sticks open.
     if (!unplaced.has('memory')) for (const m of layout.plan?.memory || []) if (m.memoryBridge) add(m.box)
-    for (const id of fit.dimm || []) {
+    // The catalog bounds describe a single module only on a single-stick
+    // model. A paired kit includes its bridge and has its own bar dimensions.
+    const single = !info.memory?.modules && !info.memory?.bridge
+    const moduleSize = single && (result.rows?.memory?.product?.assembly || assets.memory?.data?.dimensions)
+    const edge =
+      single && assets.memory?.data?.components?.find((p) => /^(edge|contacts|interface)$/i.test(p.id))
+    for (const [index, id] of (fit.dimm || []).entries()) {
       if (unplaced.has('memory') || !info.memory?.height) break
       const m = frame.memory(id)
       if (!m) continue
       const at = m.center.clone().add(layout.center)
+      const rot = layout.plan?.memory?.[index]?.rot || m.rot
+      // On a single-sided stick the PCB need not bisect its overall depth.
+      if (moduleSize?.width && xyz(edge?.center))
+        at.add(v([moduleSize.width / 2 - edge.center[0], 0, -edge.center[2]]).applyQuaternion(rot))
       at.z += info.memory.height * 0.5
-      add(
-        box(
-          at.toArray(),
-          extent([info.memory.length || 133.35, info.memory.height, info.memory.thickness || 7], m.rot),
-          id,
-        ),
-      )
+      const length = info.memory.length || moduleSize?.width || 133.35
+      const depth = info.memory.thickness || moduleSize?.depth || 7
+      add(box(at.toArray(), extent([length, info.memory.height, depth], rot), id))
     }
   }
   return space
@@ -365,6 +371,15 @@ export function waterLines(result, layout, config, role = 'cooler') {
     bundle: r.hoses.length === 2 ? role + '-loop' : undefined,
     kind: gpu ? 'gpu-hose' : 'hose',
     family: gpu ? 'gpu-hose' : 'hose',
+    ...(h.swivel &&
+      xyz(h.swivel.pivot) &&
+      xyz(h.swivel.axis) && {
+        swivel: {
+          ...h.swivel,
+          pivot: at(h.swivel.pivot),
+          axis: v(h.swivel.axis).applyQuaternion(p.rot).normalize().toArray(),
+        },
+      }),
     from: at(h.from),
     fromAxis: v(h.fromAxis).applyQuaternion(p.rot).normalize().toArray(),
     maxBendDegPer10: config.hoseBend ?? h.maxBendDegPer10,
@@ -405,6 +420,7 @@ function wire(family, id, source, dest, rule, angle) {
     to: b.toArray(),
     fromStraight: rule.fromStraight,
     toStraight: rule.toStraight,
+    ...(rule.looseTail && { looseTail: true }),
     fromAxis: source.axis.toArray(),
     toAxis: dest.axis.toArray(),
     plugs: [source, dest]

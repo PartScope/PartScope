@@ -8,7 +8,15 @@ import { fanDepthLimit, railConflict } from './attachment-limits.js'
 import { profileCheckKey } from './case-profiles.js'
 // One millimetre-space solver feeds both the rule list and 3D mounting.
 // Never infer a board origin from the outer box, which includes pins & feet.
-import { insertAt, compatibleSeat, fanGroup, fanExhaust, radiatorChoices } from './cooling.js'
+import {
+  insertAt,
+  compatibleSeat,
+  fanPitchLabel,
+  matchesFanPitch,
+  fanGroup,
+  fanExhaust,
+  radiatorChoices,
+} from './cooling.js'
 import { blockFan, finishFans, pairedSpeed } from './fan-bank.js'
 import { fanBounds, inletAway, removedFanKeys, fanContact } from './fan-pose.js'
 import { packagePlanes, seatOffset } from './cpu-seat.js'
@@ -36,6 +44,7 @@ const xy = (a, b) =>
     .slice(0, 2)
     .every((v) => v > 0.01)
 const fmt = (v) => mm(v) + ' mm'
+const pitchText = (p) => (Array.isArray(p) ? p.map(mm).join(' × ') + ' mm' : fmt(p))
 
 export function psuSeat(seat, p) {
   const { into, across, at } = seat,
@@ -117,7 +126,7 @@ function exchange(v, config) {
     s?.fans?.includes(config.fan) &&
     f.diameter === s.diameter &&
     f.thickness === s.thickness &&
-    Math.abs(f.pitch - s.pitch) < 0.05 &&
+    matchesFanPitch(f, s.pitch) &&
     xyz(s.at) &&
     xyz(s.into)
     ? s
@@ -169,10 +178,10 @@ export function fanChoices(h, f, v, config) {
     (f && h?.mounts?.fans.filter((a) => a.size === f.diameter))?.map(
       (a) => rear?.fans.find((g) => g.id === a.id) || a,
     ) || []
-  if (v?.cooler?.radiator) {
-    const rails = radiatorChoices(h, v.cooler.radiator)
+  if (v?.cooler?.radiator || f?.mountPatterns) {
+    const rails = v?.cooler?.radiator ? radiatorChoices(h, v.cooler.radiator) : []
     const busy = rails.find((r) => r.id === config?.rail) || rails[0]
-    const cost = (a) => (busy?.fanIds.includes(a.id) ? 2 : 0) + (compatibleSeat(a, f, v.psu) ? 0 : 1)
+    const cost = (a) => (busy?.fanIds.includes(a.id) ? 2 : 0) + (compatibleSeat(a, f, v?.psu) ? 0 : 1)
     options.sort((a, b) => cost(a) - cost(b))
   }
   if (v && config?.fanSlot === 'cooler' && exchange(v, config))
@@ -1724,7 +1733,7 @@ export function checkStockGpu({ v, fit, unplaced, add }, replacedFans) {
   }
 }
 
-function checkUnit({ v, rows, fit, config, add, unplaced, c, details }) {
+function checkUnit({ v, rows, fit, config, add, unplaced, c, details, quarter }) {
   const { chassis: h, fan: f, psu: p, cooler: t } = v
   const url = rows.chassis.url
   if (f && config.fanSlot === 'cooler') {
@@ -1764,13 +1773,17 @@ function checkUnit({ v, rows, fit, config, add, unplaced, c, details }) {
         rows.fan.url,
         'fan',
       )
-    } else if (slot?.pitch && f.pitch && Math.abs(slot.pitch - f.pitch) > 0.05) {
+    } else if (slot?.pitch && (f.pitch || f.mountPatterns) && !matchesFanPitch(f, slot.pitch, quarter)) {
       unplaced.add('fan')
       add(
         'bad',
         ['fan', 'chassis'],
         '风扇孔距不符',
-        '外框尺寸相同，但安装孔距分别为 ' + fmt(f.pitch) + ' 和 ' + fmt(slot.pitch) + '。',
+        '外框尺寸相同，但安装孔距分别为 ' +
+          (fanPitchLabel(f) || '—') +
+          ' mm 和 ' +
+          pitchText(slot.pitch) +
+          '。',
         h.manual,
       )
     } else if (
@@ -1817,7 +1830,7 @@ function checkUnit({ v, rows, fit, config, add, unplaced, c, details }) {
           ' × ' +
           f.thickness +
           ' mm 风扇。' +
-          (f.pitch ? '孔距 ' + fmt(f.pitch) + '，请复核支架。' : ''),
+          (f.pitch ? '孔距 ' + pitchText(slot.pitch ?? f.pitch) + '，请复核支架。' : ''),
         h.manual,
         'fan',
       )
@@ -1924,6 +1937,7 @@ function checkFanBank({ v, rows, fit, config, add, unplaced, c, details }) {
     const invalid = new Set(unplaced)
     invalid.delete('fan')
     checkUnit({
+      quarter: o.quarter,
       v: { ...v, fan: info },
       rows: { ...rows, fan: row },
       fit,

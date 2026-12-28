@@ -62,3 +62,51 @@ test('installed fan clearances are shared across consumers and do not mutate reg
   assert.equal(caseEquipment(adjusted).mounts.fans[0].installedThickness, 39.36)
   assert.equal(seat.installedThickness, 40)
 })
+
+function mountPattern(x: number, y: number) {
+  return {
+    pitch: [x, y],
+    holes: [-1, 1].flatMap((u) => [-1, 1].map((v) => [3 + (u * x) / 2, -5 + (v * y) / 2, 7])),
+  }
+}
+test('a multi-pattern fan requires four actual bores from the same layout', async () => {
+  const fan = {
+    diameter: 200,
+    thickness: 32,
+    padDepth: 2,
+    pitch: 154,
+    center: [3, -5, 7],
+    mountPatterns: [mountPattern(154, 154), mountPattern(170, 170), mountPattern(110, 180)],
+  }
+  const base = { size: 200, pitch: 170, maxThickness: 30 }
+  assert.ok(compatibleSeat(base, fan))
+  assert.ok(compatibleSeat({ ...base, pitch: 154 }, fan))
+  assert.ok(!compatibleSeat({ ...base, maxThickness: 25.5 }, fan))
+  assert.ok(!compatibleSeat({ ...base, pattern: 'dedicated' }, fan))
+  assert.ok(!compatibleSeat({ ...base, pitch: 165 }, fan))
+  assert.ok(!compatibleSeat({ ...base, pitch: 110 }, fan))
+  assert.ok(!compatibleSeat({ ...base, pitch: [154, 170] }, fan))
+  assert.ok(compatibleSeat({ ...base, pitch: [110, 180] }, fan))
+  assert.ok(!compatibleSeat({ ...base, pitch: [180, 110] }, fan))
+  assert.ok(compatibleSeat({ ...base, pitch: [180, 110], quarter: 1 }, fan))
+  const invalid = mountPattern(170, 170)
+  invalid.holes[1] = invalid.holes[0]!
+  assert.ok(!compatibleSeat(base, { ...fan, mountPatterns: [invalid] }))
+  assert.ok(!compatibleSeat(base, { ...fan, mountPatterns: [{ pitch: [170, 170] }] }))
+  const { replacement } = await load('cooling-fans')
+  const host = {
+    ...base,
+    id: 'seat',
+    mount: 'screw',
+    stockThickness: 30,
+    at: [0, 0, 0],
+    into: [0, 0, 1],
+    up: [0, 1, 0],
+    flow: [0, 0, -1],
+    fanParts: ['stock'],
+  }
+  const row = { role: 'fan', product: {}, info: fan }
+  assert.equal(replacement(host, row).reason, undefined)
+  assert.ok(replacement({ ...host, pitch: 165 }, row).reason)
+  assert.ok(replacement({ ...host, maxThickness: 25.5 }, row).reason)
+})

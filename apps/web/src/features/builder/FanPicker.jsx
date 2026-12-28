@@ -2,7 +2,7 @@ import { $t } from '@partscope/i18n'
 import FinishPicker from '../FinishPicker.jsx'
 import React,{useEffect,useMemo,useState} from 'react'
 import {Check,RotateCw,ChevronRight,ChevronDown,ArrowDownToLine,ArrowUpFromLine,Plus,Layers,AlertCircle,LockKeyhole,Fan,Trash2,Search,X} from 'lucide-react'
-import {fanGroup,fanExhaust,fanAccessory} from '@partscope/fit/cooling'
+import {fanGroup,fanExhaust,fanAccessory,fanPitchLabel} from '@partscope/fit/cooling'
 import {evaluate} from '@partscope/fit/selection'
 import {fanVariant,applyFanKit,pairedSpeed,selectedFans,withFans} from '@partscope/fit/fan-bank'
 import {fanFaceName,stockFanAt,toggleStockFan} from './fan-face.js'
@@ -169,7 +169,7 @@ export default function FanPicker({result,index,config,change,choose,fanFocus,Ph
    {locked?<div className="fanHint"><LockKeyhole/><span>{$t(locked.lock)}{$t("占用")}{$t(group.name)}{$t("孔位")}</span><button onClick={()=>choose(locked.role)}>{$t("调整")}<ChevronRight/></button></div>
     :otherSize.length?<div className="fanHint"><AlertCircle/><span>{$t("本组支架已装")} {otherSize.length} {$t("把其他尺寸风扇")}</span><button onClick={()=>apply(without(otherSize.map(o=>o.slot)))}>{$t("移除本组")}</button></div>
     :<div className="fanStatus">
-     <span>{$t(picked.length>1?'已选 '+picked.length+' 个位置，将一起更换':cooler?'另配 '+result.v.cooler.swapMount?.clip+' 扣具':active.label+(active.outside?' · 外侧固定':'')+(active.pitch?' · 孔距 '+active.pitch:''))}</span>
+     <span>{$t(picked.length>1?'已选 '+picked.length+' 个位置，将一起更换':cooler?'另配 '+result.v.cooler.swapMount?.clip+' 扣具':active.label+(active.outside?' · 外侧固定':'')+(active.pitch?' · 孔距 '+(Array.isArray(active.pitch)?active.pitch.join(' × '):active.pitch):''))}</span>
      {stock&&!current&&<button data-stock-fan={stock.id} aria-pressed={stock.removed}
       onClick={()=>edit({removedFans:toggleStockFan(active,config.removedFans)})}>{$t(stock.removed?'装回':'拆下')}{$t("原装扇")}</button>}
     </div>}
@@ -198,7 +198,7 @@ export default function FanPicker({result,index,config,change,choose,fanFocus,Ph
      onClick={()=>{if(!included||strip)commit(assign)}}>
      <Photo row={r} Icon={Fan}/><span className="fitMeta">
      <small>{$t(r.brand)}{$t(r.product?.assembly?.hash?' · 实体模型':r.product?.recipe?' · 参数模型':'')}</small><strong>{$t(r.name)}</strong>
-     <span>{$t(r.info.diameter)} × {$t(nmm(fanVariant(r.info,strip||(included&&current?.bare)).thickness))} mm{$t(r.info.pitch?' · 孔距 '+r.info.pitch:'')}{$t(r.info.rpm?' · '+r.info.rpm+' RPM':'')}</span>
+     <span>{$t(r.info.diameter)} × {$t(nmm(fanVariant(r.info,strip||(included&&current?.bare)).thickness))} mm{$t(r.info.pitch?' · 孔距 '+fanPitchLabel(r.info):'')}{$t(r.info.rpm?' · '+r.info.rpm+' RPM':'')}</span>
      {(bad||note)&&<span className={'fitSummary lvl-'+(bad?'bad':'check')}>{$t(bad||note)}</span>}</span>
      {included?<Check/>:!bad?<Plus/>:<AlertCircle/>}
     </button>)}

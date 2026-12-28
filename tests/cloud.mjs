@@ -54,13 +54,26 @@ try {
     if (!r.failure().errorText.includes('ABORTED') && !(offline && r.url() === registry))
       errors.push([r.failure().errorText, r.url()])
   })
+  async function waitForModel(item) {
+    // Software WebGL can queue a long frame while the previous context
+    // is torn down on reload. Poll the DOM independently of that frame.
+    await page.waitForFunction(
+      (id) => {
+        const canvas = document.querySelector(
+          '[data-stage=ready][data-product="' + CSS.escape(id) + '"] canvas',
+        )
+        if (!canvas || getComputedStyle(canvas).visibility !== 'visible') return false
+        const box = canvas.getBoundingClientRect()
+        return box.width > 0 && box.height > 0
+      },
+      item.id,
+      { polling: 200, timeout: process.env.CI ? 180000 : 60000 },
+    )
+    assert.equal(await page.locator('.app').getAttribute('data-version'), item.version)
+  }
   async function open(item) {
     await page.goto(base + '#' + item.id, { waitUntil: 'domcontentloaded' })
-    await page
-      .locator('[data-stage=ready][data-product="' + item.id + '"] canvas')
-      .first()
-      .waitFor()
-    assert.equal(await page.locator('.app').getAttribute('data-version'), item.version)
+    await waitForModel(item)
     // The service worker must include partner marks even for models the user
     // has never opened online. Unregistered manufacturers can still use text.
     if (offline) {
@@ -157,10 +170,7 @@ try {
     offline = true
     await context.setOffline(true)
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await page
-      .locator('[data-stage=ready][data-product="' + start.id + '"] canvas')
-      .first()
-      .waitFor()
+    await waitForModel(start)
     // Decode the actual offline images. Waiting for the next animation
     // frame can stall behind a high-detail software WebGL frame on CI.
     const offlineCovers = await page.evaluate(async (prefix) => {
@@ -211,7 +221,16 @@ try {
     assert.deepEqual(errors, [])
     console.log('Verified offline reload', full ? entries.length : 1, 'products')
   } catch (e) {
-    await page.screenshot({ path: join(dir, 'error.png') }).catch(() => {})
+    const status = await page
+      .locator('[data-product][data-stage]')
+      .evaluateAll((nodes) =>
+        nodes
+          .slice(0, 4)
+          .map((el) => [el.dataset.product, el.dataset.stage, el.querySelectorAll('canvas').length]),
+      )
+      .catch(() => [])
+    console.error('Renderer state', status)
+    await page.screenshot({ path: join(dir, 'error.png'), timeout: 10000 }).catch(() => {})
     console.error('Current model', page.url(), errors.slice(0, 10))
     throw e
   }

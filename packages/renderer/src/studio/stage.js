@@ -3,6 +3,7 @@ import { bindCasePose } from './case-pose.js'
 import { trayDrives } from './tray-drives.js'
 import { surfaceOptions } from './finish-options.js'
 import * as T from 'three'
+import { orbitVertical, syncOrbitUp } from './orbit-frame.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { boardOptics, productOptics } from './product-optics.js'
@@ -498,6 +499,9 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
     if (view === 'side' || ports) camera.up.set(0, 0, 1)
     if (layout?.up) camera.up.fromArray(layout.up)
     if (layout?.tilt) camera.up.applyAxisAngle(direction, layout.tilt)
+    camera.up.normalize()
+    if (V().crossVectors(camera.up, direction).lengthSq() < 1e-12)
+      camera.up.set(0, Math.abs(direction.y) > 0.9 ? 0 : 1, Math.abs(direction.y) > 0.9 ? 1 : 0)
     const right = V().crossVectors(camera.up, direction).normalize(),
       up = V().crossVectors(direction, right).normalize()
     const tan = Math.tan(T.MathUtils.degToRad(camera.fov / 2))
@@ -569,6 +573,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
     camera.lookAt(center)
     camera.updateMatrixWorld()
     shifting = true
+    syncOrbitUp(controls)
     controls.update()
     shifting = false
     fitAgain = !!layout || exhibit || !closeUp
@@ -630,6 +635,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
     startDir.normalize()
     endDir.normalize()
     const rotation = new T.Quaternion().setFromUnitVectors(startDir, endDir),
+      verticalAt = orbitVertical(startDir, endDir, vertical, endUp, rotation),
       q = new T.Quaternion()
     straighten()
     const moved = previous
@@ -646,7 +652,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
       camera.position
         .copy(controls.target)
         .addScaledVector(ray, Math.exp(Math.log(d1) * (1 - a) + Math.log(d2) * a))
-      camera.up.lerpVectors(vertical, endUp, a).normalize()
+      verticalAt(camera.up, ray, a)
       shifted()
       straighten()
       if (offsets) place(from + (amount - from) * a, offsets, a)
@@ -670,6 +676,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
     camera.lookAt(controls.target)
     camera.updateMatrixWorld()
     shifting = true
+    syncOrbitUp(controls)
     controls.update()
     shifting = false
   }

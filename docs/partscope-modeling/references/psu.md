@@ -28,7 +28,9 @@ Use `power.json` in the product folder.
 | `links` | Supply `from, to, label`. Mark sensing, feedback and speed control `kind: "control"`. Keep control loops out of the main power path. |
 | `note` | State the supported topology, inferred groups and unverified electrical or spatial details. |
 
-List only rotor IDs in `spin`. Set each matching `shafts` value to `[x,y]` in millimeters from the final product's top left for a face-on axis. Recalculate after any change in bounds. Check oblique axis support separately. Test start, stop, cover removal and explosion with static frame, braces and fixed labels.
+For every fan, declare the moving part IDs, center in final GLB millimeters, unit axis and sign in `rig.info.rotors`. Confirm that the published viewer and assembly use the same values. Viewed from the positive end of the axis, +1 is counterclockwise and −1 is clockwise. Legacy `spin` and `shafts` only identify parts and their 2D pivot.
+
+Name the viewing side, intake, exhaust and direction evidence. Prefer a rotation arrow or same-revision video. If inferred, check the leading edge near the root, middle and tip. Track signed blade motion in adjacent frames in the atlas and both builder detail levels. Check again after remounting and transform back to local space. Confirm that the frame, braces and fixed labels stay still. Test stopping, cover removal and explosion separately.
 
 ## Review and example
 

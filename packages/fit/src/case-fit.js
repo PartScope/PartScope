@@ -836,6 +836,29 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
     )
   }
   if (g?.size && (h.layout === 'direct' || c.riser || c.rearDirect)) {
+    // The rear GPU and front expansion cards of a back-to-back build
+    // have independent openings. Only the GPU receiver selects this plate.
+    const wanted = m.gpu.receiver?.profile ?? (m.gpu.lowProfile ? 'low' : 'full')
+    let plate = g.rearPlate
+    if (g.rearPlates) {
+      const { current } = insertAt(g.modules, wanted)
+      const option = current?.id === wanted && g.rearPlates[wanted]
+      if (option && option.profile === wanted && current.ids.length) {
+        c.gpuBracket = wanted
+        plate = option
+        add(
+          'note',
+          ['gpu', 'chassis'],
+          '显卡挡板',
+          wanted === 'low' ? '已按机箱开口选用半高挡板。' : '已按机箱开口选用全高挡板。',
+          url,
+          'gpu',
+        )
+      } else {
+        add('bad', ['gpu', 'chassis'], '显卡挡板不匹配', '显卡缺少与机箱开口对应的挡板。', url)
+        unplaced.add('gpu')
+      }
+    }
     const directSeat = fit.expansion?.occupied.find((s) => s.key === 'gpu')
     const oriented = c.riser || c.rearDirect
     if (!oriented) c.firstSlot = Math.max(0, (directSeat?.position ?? 1) - 1)
@@ -895,7 +918,7 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
       const seat =
         b?.rules?.frame?.seats?.[b?.expansionSlots?.find((s) => s.primary)?.id ?? b?.mount?.peg?.id ?? b?.peg]
       const profile = seat?.engagement?.profiles?.[rows.gpu.id + '@' + rows.gpu.product?._bundle?.version]
-      registerPlate('gpu', 'gpu', c.firstSlot, seat, g.edge?.tip, g.rearPlate, profile)
+      registerPlate('gpu', 'gpu', c.firstSlot, seat, g.edge?.tip, plate, profile)
       if (mounted)
         c.gpuFeed = c.rearDirect
           ? rearPowerAxis(h, g, c.rearDirect)

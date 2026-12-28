@@ -9,6 +9,7 @@ import {MeshoptEncoder,MeshoptSimplifier,MeshoptDecoder} from 'meshoptimizer'
 import sharp from 'sharp'
 import {Box3,Matrix4,Vector3} from 'three'
 import validator from 'gltf-validator'
+import {moduleOptions} from '@partscope/fit/cooling'
 import {socketCovers} from '@partscope/fit/cpu-seat'
 import {reference,x16Size} from '@partscope/fit/pcie'
 
@@ -173,6 +174,9 @@ export async function buildFitAsset(bytes,kind,profile,removable=[],data){
   if(c.id&&c.material==='pcb'&&(c.kind==='base'||c.kind==='pcb'))accurate.add(c.id)
  const rearBoard=kind==='board'&&removable.includes(profile?.targets?.peg)
  if(rearBoard)for(const owner of removable)accurate.add(owner)
+ // Each rear bracket is an independent mesh, even in a reduced GPU.
+ if(kind==='gpu')for(const option of moduleOptions(data?.inserts))
+  for(const id of option.ids)accurate.add(id)
  const rotating=new Set([...(data?.spin||[]),...(data?.rotors||[]).flatMap(r=>r.ids||[])])
  const separate=new Set([...accurate,...removable,...rotating,...socketCovers(data,profile),'x16','X16','pcie-adapter-edge','edge','EDGE','contacts','interface',...(profile?.drives||[]).flatMap(d=>[d.cover,...(d.coverParts||[])]).filter(Boolean)])
  // A complete DIMM kit has several edge datums. Retain their owners,

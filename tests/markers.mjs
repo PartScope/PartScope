@@ -1,4 +1,7 @@
 import test from 'node:test'
+import { PerspectiveCamera, Vector3, Quaternion } from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { orbitVertical, syncOrbitUp } from '../packages/renderer/src/studio/orbit-frame.js'
 import { sataFace } from '../packages/renderer/src/boards/board.js'
 import { chassisMarkers } from '../packages/renderer/src/boards/chassis-markers.js'
 import { assemblyProfile } from '../packages/renderer/src/boards/assembly-profile.js'
@@ -140,4 +143,50 @@ test('SATA hit rectangles respect independently keyed in-plane orientations', ()
   assert.deepEqual(sataFace(d, 1), { normal: d.sataAxis, across: [0, 1, 0], up: [-1, 0, 0] })
   assert.deepEqual(sataFace(d, 2), sataFace({ sataAxis: [0, 0, 1] }, 0))
   assert.deepEqual(sataFace({}, 0), { normal: [1, 0, 0], across: [0, 1, 0], up: [0, 0, 1] })
+})
+
+test('atlas orbit follows the up axis of every new shot without reversing pitch', () => {
+  const camera = new PerspectiveCamera()
+  const controls = new OrbitControls(camera)
+  controls.target.set(0.1, -0.2, 0.3)
+  for (const up of [
+    [0, 0, 1],
+    [0, 0, -1],
+    [1, 0, 0],
+    [0, 1, 0],
+    [1, 1, 0],
+  ]) {
+    camera.up.fromArray(up).normalize()
+    const eye = new Vector3(-0.88, 0.94, 1.15).normalize()
+    camera.position.copy(eye).add(controls.target)
+    syncOrbitUp(controls)
+    controls.update()
+    controls.rotateLeft(0.27)
+    const expected = eye.clone().applyAxisAngle(camera.up, -0.27)
+    assert.ok(expected.distanceTo(camera.position.clone().sub(controls.target)) < 1e-8)
+    controls.rotateLeft(-0.27)
+    assert.ok(camera.position.clone().sub(controls.target).distanceTo(eye) < 1e-8)
+    controls.rotateUp(0.12)
+    assert.ok(camera.position.clone().sub(controls.target).dot(camera.up) > eye.dot(camera.up))
+    assert.ok(Math.abs(camera.position.distanceTo(controls.target) - 1) < 1e-8)
+  }
+})
+test('opposite shot up axes interpolate without a zero vertical or roll discontinuity', () => {
+  const a = new Vector3(-0.81, -0.88, 0.99).normalize()
+  const b = new Vector3(0.03, 1, 0.01).normalize()
+  const arc = new Quaternion().setFromUnitVectors(a, b)
+  const from = new Vector3(0, 0, -1)
+  const to = new Vector3(0, 0, 1)
+  const interp = orbitVertical(a, b, from, to, arc)
+  let previous = from
+  for (let i = 0; i <= 100; ++i) {
+    const t = i / 100
+    const ray = a.clone().applyQuaternion(new Quaternion().slerp(arc, t))
+    const up = interp(new Vector3(), ray, t)
+    assert.ok(Math.abs(up.length() - 1) < 1e-8)
+    assert.ok(Math.abs(up.dot(ray)) < 0.9999)
+    assert.ok(up.dot(previous) > 0.98)
+    previous = up
+  }
+  assert.ok(previous.equals(to))
 })

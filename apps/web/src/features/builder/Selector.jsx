@@ -118,12 +118,13 @@ function CaseAccessories({result,edit}){
    </div>)}
    {hub?.adjustment&&<AdjustableHub key={hub.id+'/'+hub.offset.join('/')} hub={hub} edit={edit}/>}
    {panels.length>0&&<div className="trayControls">
+      {items.some(p=>p.forCable)&&<small>{$t("已为电源线的弯折空间自动取下空盘托。")}</small>}
       {panels.map(p=>{
         const occupied=p.bays.some(k=>used.has('case/'+k))
         const off=selected.includes(p.id)
         const patch=off?selected.filter(k=>k!==p.id):[...selected,p.id]
         return <div key={p.id}><span>{$t(p.label)}</span><button title={$t(occupied?'先移走托盘上的设备':p.note)}
-          aria-label={$t((off?'装回':'取下')+p.label)} disabled={occupied&&!off} onClick={()=>edit({removedTrays:patch.length?patch:undefined})}>
+          aria-label={$t((off?'装回':'取下')+p.label)} disabled={occupied&&!off} onClick={()=>edit({removedTrays:patch.length||panels.some(t=>t.cableClearance)?patch:undefined})}>
           {$t(off?'装回':occupied?'已装盘':'取下')}</button></div>
       })}
       <small>{$t("取下空盘托后会同时释放背线空间并停用对应盘位。")}<Ref url={panels[0].source}>{$t("拆装说明")}</Ref></small>

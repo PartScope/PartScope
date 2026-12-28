@@ -37,3 +37,12 @@ Represent individual power conductors through to their pins. Group them at real 
 ## Review
 
 Replay the cited shots. Compare both faces, connector close-ups and the closed case in the GLB, assembly data and builder. Save a reproducible configuration, script, source record and the output of `apps/workshop/tools/ps-wiring.mjs`. Report per-run length, bend, clearance, guide choice and remaining uncertainty. A failed search describes the current bounds and budget only.
+
+
+## Factory fan hubs and prewired leads
+
+Trace every included fan from the motor to its connector in same-revision rear build footage. Record the source, timestamp, factory state and optional kits. Distinguish direct headers, passive chains and a powered hub. A hub badge or an ARGB controller alone does not establish PWM support.
+
+- For a powered PWM hub register `fanHub`, all keyed ports with position, axis, up, occupancy, tach and documented current limits, one `control` return to a real motherboard header and a `power` SATA inlet. Record lighting separately. Keep the SATA pigtail visible when stowing demonstration leads. Leave unverified limits unknown.
+- Use `ports[].slots` for preferences. Bind each prewired fan with `ports[].factory` containing its unique `slot`, `source`, `grade` (observed or inferred) and `via` waypoints in installed case millimetres. Match both plug tangents after straight sections. Register the captive segment as `lead.fixed` up to `lead.at`. Keep the PSU cable bend volume and occupied trays explicit.
+- Inspect both sides in the shipped viewer, with and without the radiator, fan swaps, disconnection, hub movement and blocked passages. Verify keyed seating and sweep full wire diameters through grommets, straps, hinges, tray walls and the top rail. Reuse a factory path only when the installed geometry, bends, length and neighbouring wires permit it. Prove a single board return and independent SATA power, release empty ports and report failed and unverified links separately.

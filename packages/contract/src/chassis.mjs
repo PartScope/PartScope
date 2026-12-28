@@ -462,6 +462,15 @@ const fanHub = z.object({
         id,
         label: name,
         slots: bracket.default([]),
+        // A factory harness is separate from the optional seats recommended for this port.
+        factory: z
+          .object({
+            slot: id,
+            source: webLink,
+            grade: z.enum(['observed', 'inferred']),
+            via: z.array(point).min(2).max(32).optional(),
+          })
+          .optional(),
         tach: z.boolean().optional(),
         extensionLength: mm.nonnegative().optional(),
         amps: length.optional(),
@@ -469,7 +478,7 @@ const fanHub = z.object({
     )
     .min(1)
     .max(64),
-  control: plugEnd,
+  control: plugEnd.extend({ fixed: z.array(point).min(2).max(96).optional(), hide: bracket.optional() }),
   power: plugEnd,
   ratedAmps: length.optional(),
 })
@@ -537,6 +546,7 @@ const chassis = z.object({
         label: name,
         owners: bracket.min(1),
         bays: bracket.min(1),
+        cableClearance: z.object({ mount: id, bodyLimit: length }).optional(),
         note: name,
         source: webLink,
       }),
@@ -986,6 +996,17 @@ function inspectSpec(body, ids) {
     }
   if (body.fanHub) {
     const hub = body.fanHub
+    checkLead(hub.control, hub.label)
+    const wired = new Set()
+    for (const port of hub.ports) {
+      const harness = port.factory
+      if (!harness) continue
+      const seat = m.fans.find((f) => f.id === harness.slot)
+      const lead = seat?.lead ?? body.fanLeads?.[harness.slot]
+      if (!seat?.installed?.length || !lead || lead.chain || !port.up || wired.has(harness.slot))
+        issues.push('集线器预接须对应唯一的独立原装扇、线束和有方向的端口 · ' + port.label)
+      wired.add(harness.slot)
+    }
     if (hub.adjustment) {
       const { owners, min, max } = hub.adjustment
       if (
@@ -1150,6 +1171,7 @@ function inspectSpec(body, ids) {
   for (const item of body.removable || []) {
     if (
       optionalIds.has(item.id) ||
+      (item.cableClearance && !m.psu?.positions?.some((p) => p.id === item.cableClearance.mount)) ||
       item.bays.some((k) => !bayIds.has(k)) ||
       new Set(item.bays).size !== item.bays.length
     )

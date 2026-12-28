@@ -876,5 +876,14 @@
   "请切换散热器装向或更换内存。": "Rotate the cooler or change the memory.",
   "电源模组口": "Modular PSU port",
   "原装 120 mm 风扇使用随附扣夹。需使用套装内的 25 mm 风扇线扣，折弯路径按实物示意。换装后总高约 77 mm。": "The stock 120 mm fan uses the supplied clips. For a thicker fan, use the supplied 25 mm clips. The wire shape is approximate. Overall height rises to about 77 mm.",
-  "需使用套装内的 25 mm 风扇线扣，折弯路径按实物示意。换装后总高约 77 mm。仅校验孔距、方向和安装空间。": "Use the supplied 25 mm fan clips. The wire shape is approximate. Overall height rises to about 77 mm. Only hole spacing, orientation and clearance are checked."
+  "需使用套装内的 25 mm 风扇线扣，折弯路径按实物示意。换装后总高约 77 mm。仅校验孔距、方向和安装空间。": "Use the supplied 25 mm fan clips. The wire shape is approximate. Overall height rises to about 77 mm. Only hole spacing, orientation and clearance are checked.",
+  "已为电源线的弯折空间自动取下空盘托。": "An empty tray was removed automatically for cable bend clearance.",
+  "直头无法在背线通道内完成转弯": "A straight plug cannot complete the turn into the rear channel",
+  "机箱风扇集线器": "Case fan hub",
+  "原装预接": "Factory wiring",
+  "复用预接路径": "Preset paths used",
+  "主板调速": "Motherboard control",
+  "SATA 取电": "SATA power",
+  "当前端口分配和走线为推定，安装前请核对实物。": "Port assignment and routing are inferred. Check the physical harness before assembly.",
+  "已重新布线": "Rerouted"
 }

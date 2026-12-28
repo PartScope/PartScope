@@ -51,6 +51,8 @@
 | `mounts.gpu` | `at` 为卡体机尾端、靠主板侧、厚度起点。普通正面直插沿 +X 延伸、−Y 增厚、+Z 增高。登记 `slots` 和压条 `owner`，另核主板的 PEG 位置。 |
 | `mounts.psu` | `at` 为 AC 面中心。`into` 是从交流面进入机身的单位向量，`across` 是与之正交的宽度轴，`owner` 指向悬架。 |
 | `mounts.fans[]` | 每个物理位置分别写 `id,label,owner,size,pitch,at,into`。外框、孔距和安装厚度分开核验。同支架多组孔互斥，用四孔中心确定安装面。风扇裸框、双面防振垫、线束不能混为同一尺寸。 |
+| `groups.accessories` | 登记随箱提供、原装状态未装入的导轨等附件。风扇位、冷排位用 `retain` 启用相应零件，用 `hide` 拆走原装件。检查安装失败、拆下和重选后的复位。图鉴用 `modules` 切换对应部件。 |
+| `mounts.radiators[].stepClearance` | 有凸出的接口罩时，用 `above` 记录开始避让的含水室长度，用 `minFan` 记录最小扇框厚度，单位毫米。超过阈值需验证风扇在支架与排体之间。另记含水室最长尺寸 `maxLength` 和总厚 `limit`，用同标称规格、不同端箱长度的冷排复测。 |
 | `groups` | 按实体 ID 定义 `open,frame,top,front,back,bottom,sideBracket,rearBracket,power,looseCable`。每组主体在前，固定件和子件随后。open 和 frame 是两个状态各自完整的隐藏清单。装入电源后停用仅适用于空箱的线和插头。侧扇跟所属支架一起拆。 |
 | `manual`、`desc`、`notes` | 手册链接、布局说明和限制数组。所有推定的风扇位、隐藏五金、线缆路径和未证实的开孔单独列出。 |
 

@@ -1,3 +1,4 @@
+import { checkLoop, replacedFans } from '../packages/fit/src/liquid.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Quaternion, Vector3 as V, MeshStandardMaterial, Box3 } from 'three'
@@ -202,4 +203,114 @@ test('Six separate contacts and two strain-relief orientations are finite and no
       mesh.material.dispose()
     }
   }
+})
+
+test('auxiliary rails follow installed fans and radiators, including rollback', () => {
+  const h = {
+    groups: { accessories: ['rail', 'support'] },
+    mounts: { fans: [{ id: 'base', installed: ['fan', 'hub'] }] },
+  }
+  const replacement = { hide: ['fan', 'hub'], retain: ['rail'] }
+  const fit = { case: { fans: [] } }
+  const hidden = (...ids) => replacedFans(h, fit, new Set(ids)).sort()
+  assert.deepEqual(hidden(), ['rail', 'support'])
+  fit.case.fans = [replacement]
+  assert.deepEqual(hidden(), ['fan', 'hub', 'support'])
+  assert.deepEqual(hidden('fan'), ['rail', 'support'])
+  fit.case.fans = []
+  fit.case.gpuLoop = { ...replacement, fanIds: ['base'] }
+  assert.deepEqual(hidden(), ['fan', 'hub', 'support'])
+  assert.deepEqual(hidden('gpu'), ['rail', 'support'])
+  fit.case.removedFans = ['base']
+  assert.deepEqual(hidden('gpu'), ['fan', 'hub', 'rail', 'support'])
+})
+
+test('stepped rail checks the tank, mounted frame and complete stack separately', () => {
+  const axis = [0, 0, 1],
+    origin = [0, 0, 0],
+    holes = [
+      [-60, -50],
+      [-60, 50],
+      [60, 50],
+      [60, -50],
+    ]
+  const seat = {
+    id: 'rack',
+    label: 'Rack',
+    at: origin,
+    into: axis,
+    along: [1, 0, 0],
+    size: 280,
+    maxLength: 310,
+    limit: 73,
+    stepClearance: { above: 285, minFan: 21 },
+    fanIds: [],
+    retain: ['bar'],
+    carrier: {
+      version: 1,
+      sheet: 1,
+      headroom: 5,
+      travel: [0, 0],
+      profile: [
+        [-5, -2],
+        [5, -2],
+        [5, 2],
+        [-5, 2],
+      ],
+      slots: holes.map((at) => ({ at, owner: 'bar' })),
+    },
+  }
+  const fitBank = (length, fan, front, core = 27) => {
+    const r = {
+      at: origin,
+      into: axis,
+      along: seat.along,
+      center: [0, 0, (front ? fan : 0) + core / 2],
+      span: 280,
+      size: [length, 140, core],
+      stackDepth: fan + core,
+      parts: ['core'],
+      fans: [-70, 70].map((x) => ({ center: [x, 0, (front ? 0 : core) + fan / 2], mountDepth: fan })),
+      mount: {
+        version: 1,
+        depth: 6,
+        bore: 3.5,
+        holes,
+        fastener: { shaft: 3, major: 3, head: 7, height: 2, insert: 3 },
+      },
+      hoses: ['a', 'b'].map((id) => ({
+        id,
+        from: origin,
+        to: origin,
+        fromAxis: axis,
+        toAxis: axis,
+        radius: 5,
+        length: 400,
+      })),
+    }
+    const issues = [],
+      unplaced = new Set(),
+      fit = { case: { fans: [], metrics: [] } }
+    checkLoop({
+      rows: { chassis: {}, cooler: {} },
+      v: { chassis: { manual: 'guide', mounts: { fans: [], radiators: [seat] } }, cooler: { radiator: r } },
+      config: {},
+      fit,
+      unplaced,
+      add: (level, keys, msg) => issues.push([level, msg]),
+    })
+    return { installed: !unplaced.has('cooler'), loop: fit.case.loop, issues }
+  }
+  const short = fitBank(285, 15, false)
+  assert.equal(short.installed, true, JSON.stringify(short.issues))
+  assert.deepEqual(short.loop.retain, ['bar'])
+  assert.equal(fitBank(286, 20, true).installed, false)
+  assert.equal(fitBank(310, 25, false).installed, false)
+  const flush = fitBank(310, 21, true, 52)
+  assert.equal(flush.installed, true, JSON.stringify(flush.issues))
+  assert.equal(flush.loop.box.min[2], 0)
+  assert.equal(flush.loop.solids[0].min[2], 21)
+  assert.equal(flush.loop.solids[1].max[2], 21)
+  assert.equal(fitBank(310, 25, true, 49).installed, false)
+  assert.equal(fitBank(311, 25, true).installed, false)
 })

@@ -217,7 +217,6 @@ export function routingSpace(result, layout, assets = {}, exclude) {
   // which physical parts remain after fitting the board and expansion cards.
   const hidden = parkedHardware(h, c.powerMount, !!layout?.plan?.psu?.length && !unplaced.has('psu'))
   for (const id of replacedFans(h, fit, unplaced)) hidden.add(id)
-  for (const id of displayLeads(h)) hidden.add(id)
   for (const id of storageHidden(fit)) hidden.add(id)
   for (const id of layout?.riserParts || []) hidden.add(id)
   for (const id of layout?.expansionParts || []) hidden.add(id)
@@ -236,6 +235,9 @@ export function routingSpace(result, layout, assets = {}, exclude) {
       ),
     )
   }
+  // Replacing a display harness with routed wires does not remove the
+  // installed fan. Only physical removals above disable its swept volume.
+  for (const id of displayLeads(h)) hidden.add(id)
   if (Array.isArray(h?.keepouts) || h?.routing) {
     // Each profile already supplies fit-space solids and openings. Apply
     // only subsequent rail, mounting and accessory adjustments here.

@@ -274,7 +274,11 @@ const riser = z.object({
   face: z.literal('pegTip').default('pegTip'),
   gen: z.number().int().positive(),
   lanes: z.union([1, 2, 4, 8, 16].map((n) => z.literal(n))),
-  host: z.object({ owner: id, at: point }),
+  host: z.object({
+    owner: id,
+    at: point,
+    follow: z.object({ ids: bracket.min(1), axis, min: mm.max(0), max: mm.min(0) }).optional(),
+  }),
   positions: z
     .array(
       z.object({
@@ -282,6 +286,8 @@ const riser = z.object({
         id: position.shape.id,
         label: name,
         offset: point.default([0, 0, 0]),
+        maxGpu: length.optional(),
+        gpuD: length.optional(),
         firstSlot: z.number().int().nonnegative().default(0),
         show: bracket.optional(),
         url: position.shape.url,
@@ -492,6 +498,21 @@ const chassis = z.object({
   fanHub: fanHub.optional(),
   frontIO: z.array(frontLead).max(16).optional(),
   fanLeads: z.record(id, fanLead).optional(),
+  boardSlides: z
+    .array(
+      z.object({
+        id,
+        label: name,
+        owners: bracket.min(1),
+        axis,
+        baseWidth: length,
+        travel: length,
+        source: webLink,
+      }),
+    )
+    .min(1)
+    .max(16)
+    .optional(),
   removable: z
     .array(
       z.object({
@@ -773,7 +794,15 @@ function inspectSpec(body, ids) {
     else {
       verify('转接座', r, 'mounts.gpu.riser')
       verify('转接线主板端', r.host, 'mounts.gpu.riser.host')
+      const follow = r.host.follow
+      if (follow) {
+        for (const key of follow.ids) if (!ids.has(key)) issues.push('主板端引用不存在的转接件 · ' + key)
+        for (const d of [follow.min, follow.max])
+          verify('转接线行程', { at: r.host.at.map((v, i) => v + follow.axis[i] * d) })
+      }
       for (const pos of r.positions) {
+        if (pos.maxGpu > body.maxGpu || pos.gpuD > body.gpuD)
+          issues.push('转接座档位超过机箱总限值 · ' + pos.label)
         verify(pos.label, { at: r.at.map((x, i) => x + pos.offset[i]) })
         verify(pos.label + ' · 卡尾', { at: m.gpu.at.map((x, i) => x + pos.offset[i]) })
         for (const key of [
@@ -1094,6 +1123,24 @@ function inspectSpec(body, ids) {
     for (const bay of body.storage?.bays || [])
       if (item.owners.includes(bay.owner) && !item.bays.includes(bay.id))
         issues.push('可拆件缺少受影响的盘位 · ' + bay.id)
+  }
+  const slideOwners = new Set([
+    ...optionalOwners,
+    ...(m.gpu.riser?.host.follow?.ids || []),
+    ...(body.fanHub?.adjustment?.owners || []),
+    ...(m.gpu.riser?.positions || []).flatMap((p) => (p.moves || []).flatMap((x) => x.ids)),
+    ...(m.psu.positions || []).flatMap((p) => (p.moves || []).flatMap((x) => x.ids)),
+    ...(m.fans || []).flatMap((s) => s.installed || []),
+  ])
+  for (const slide of body.boardSlides || []) {
+    if (optionalIds.has(slide.id)) issues.push('滑轨标识重复 · ' + slide.id)
+    optionalIds.add(slide.id)
+    if (!body.keepouts?.some((k) => slide.owners.includes(k.owner)))
+      issues.push('滑轨缺少随动占位 · ' + slide.label)
+    for (const key of slide.owners) {
+      if (!ids.has(key) || slideOwners.has(key)) issues.push('滑轨引用未知或冲突实体 · ' + key)
+      slideOwners.add(key)
+    }
   }
   const limits = new Set(),
     removable = new Set()

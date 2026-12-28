@@ -85,6 +85,20 @@ export function riserIssue(gpu) {
   )
     return '转接座缺少安装档位'
   if (!coversMatch(gpu.covers, gpu.slots)) return '转接座的挡片组与机箱槽位不一致'
+  const follow = r.host.follow
+  if (
+    follow != null &&
+    (!axis(follow.axis) ||
+      !group(follow.ids) ||
+      !follow.ids?.includes(r.host.owner) ||
+      follow.ids.includes(r.owner) ||
+      new Set(follow.ids).size !== follow.ids.length ||
+      ![follow.min, follow.max].every((n) => Number.isFinite(n) && Math.abs(n) <= 5000) ||
+      follow.min > 0 ||
+      follow.max < 0 ||
+      follow.max <= follow.min)
+  )
+    return '转接线主板端随动件或行程无效'
   const ids = new Set()
   for (const p of r.positions) {
     if (
@@ -98,6 +112,8 @@ export function riserIssue(gpu) {
     )
       return '转接座档位标识重复或定位数据缺失'
     ids.add(p.id)
+    if ([p.maxGpu, p.gpuD].some((n) => n !== undefined && !(Number.isFinite(n) && n > 0 && n <= 5000)))
+      return p.label + ' 的显卡限值无效'
     if (!Number.isInteger(p.firstSlot) || p.firstSlot < 0 || p.firstSlot >= gpu.slots)
       return p.label + ' 的起始挡片超出机箱槽位'
     if (
@@ -105,7 +121,8 @@ export function riserIssue(gpu) {
       !group(p.hide) ||
       p.show?.some((id) => p.hide?.includes(id)) ||
       p.hide?.includes(r.owner) ||
-      p.hide?.includes(r.host.owner)
+      p.hide?.includes(r.host.owner) ||
+      follow?.ids.some((k) => p.hide?.includes(k) || p.show?.includes(k))
     )
       return p.label + ' 的转接件拆装冲突'
     if (p.moves != null && (!Array.isArray(p.moves) || p.moves.length > 64))
@@ -115,7 +132,7 @@ export function riserIssue(gpu) {
       if (!point(move?.translation) || !move.ids?.length || !group(move.ids))
         return p.label + ' 的转接座位移缺少实体或坐标'
       for (const id of move.ids) {
-        if (moved.has(id) || p.hide?.includes(id) || id === r.host.owner)
+        if (moved.has(id) || p.hide?.includes(id) || id === r.host.owner || follow?.ids.includes(id))
           return p.label + ' 的移动件冲突或包含主板端 · ' + id
         moved.set(id, move.translation)
       }
@@ -143,6 +160,7 @@ export function riserOwners(h) {
     ...new Set([
       r.owner,
       r.host.owner,
+      ...(r.host.follow?.ids || []),
       ...(covers?.flat() || []),
       ...r.positions.flatMap((p) => [
         ...(p.show || []),
@@ -205,7 +223,20 @@ export function cardOverlaps(c, other, tolerance = 0) {
 }
 export { cardOverlaps as riserOverlaps }
 
-function boardTip(b, origin) {
+// A flexible cable permits travel along its registered rail only. A small
+// residual tolerance is still required in all three directions.
+export function riserHostAt(host, tip) {
+  if (!point(host?.at) || !point(tip)) return
+  const f = host.follow
+  if (!f) return host.at
+  if (!axis(f.axis)) return
+  const d = Math.min(f.max, Math.max(f.min, dot(diff(tip, host.at), f.axis)))
+  return add(
+    host.at,
+    f.axis.map((n) => n * d),
+  )
+}
+export function boardTip(b, origin) {
   const f = b?.rules?.frame
   const seat =
     f?.seats?.[b.expansionSlots?.find((s) => s.primary)?.id ?? b.mount?.peg?.id] || f?.seats?.[b.peg]
@@ -468,7 +499,13 @@ export function checkRiser({ v, rows, fit, config, add: report, unplaced }) {
     if (!point(tip)) stop('转接线主板端待定位', '主板缺少 PEG 插槽内的金手指末端坐标，暂不装入显卡。')
     else {
       seat.hostAt = tip
-      seat.hostError = round(Math.hypot(...diff(tip, r.host.at)))
+      const at = riserHostAt(r.host, tip)
+      const translation = diff(at, r.host.at)
+      seat.hostError = round(Math.hypot(...diff(tip, at)))
+      if (seat.hostError <= 0.5 && translation.some((n) => Math.abs(n) > 1e-6)) {
+        seat.host = { ...r.host, at }
+        seat.moves = [...(position.moves || []), { ids: r.host.follow.ids, translation }]
+      }
       if (seat.hostError > 0.5)
         stop(
           '转接线与主板插槽未对齐',

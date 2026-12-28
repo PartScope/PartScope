@@ -1,3 +1,4 @@
+import { slideKeepouts } from './case-adjustments.js'
 import { CardLayout } from './specs-storage.js'
 import { fitToWorld } from './case-profiles.js'
 import { fanBounds } from './fan-pose.js'
@@ -16,7 +17,12 @@ export function supportSeat(h, c, s, extra = []) {
     fitToWorld(h).elements[5] < 0.9999
   )
     return
-  const obstacles = [...(h.keepouts || []), c.psu?.box, ...(c.fans || []).map((f) => f.box), ...extra]
+  const obstacles = [
+    ...slideKeepouts(h.keepouts || [], c.boardSlides),
+    c.psu?.box,
+    ...(c.fans || []).map((f) => f.box),
+    ...extra,
+  ]
   for (const f of h.mounts?.fans || []) {
     if (!f.installedThickness || !f.installed?.length) continue
     const center = f.at.map((n, i) => n + (f.into[i] * f.installedThickness) / 2)

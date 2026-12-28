@@ -7,7 +7,7 @@ import { caseEquipment } from './case-equipment.js'
 import { matchesPowerPosition, powerPositions } from './case-fit.js'
 import { arrangeRotors, packRotors, rotorList } from './cooling-fans.js'
 import { caseProfiles, changeCaseProfile, selectCaseProfile, validProfileId } from './case-profiles.js'
-import { checkPegMount } from './riser.js'
+import { checkPegMount, riserPosition } from './riser.js'
 import { adjustChassis, chassisSettings } from './case-adjustments.js'
 import { finishId } from './finishes.js'
 import { expansionLayout, packCards, withCards, reconcileExpansion } from './expansion.js'
@@ -535,6 +535,14 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
       rows.chassis?.product?.assembly?.hash,
       v.psu,
     )
+    const position = riserPosition(v.chassis, config)
+    if (position && (position.maxGpu || position.gpuD)) {
+      const h = v.chassis
+      v.chassis = { ...h }
+      for (const field of ['maxGpu', 'gpuD'])
+        if (Number.isFinite(position[field]) && position[field] > 0)
+          v.chassis[field] = Math.min(h[field], position[field])
+    }
     if (config.caseProfile && v.chassis.activeProfile?.id !== config.caseProfile)
       add(
         'check',

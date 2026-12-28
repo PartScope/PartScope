@@ -272,3 +272,77 @@ test('整模接触记录只提醒同一版本、同一实际档位，不改装�
     assert.ok(inspectChassis({...shell,observedContacts:bad},owners).issues.length)
   }
 })
+
+// The reference width is deliberately unrelated to a named motherboard class.
+test('board width drives only registered hardware, keeping routing and rendering in sync',()=>{
+  const setup=(h)=>{
+    h.keepouts.push({owner:'side',label:'rail',min:[13,5,10],max:[20,20,16]})
+    h.boardSlides=[{id:'cover',label:'slide',owners:['side','back'],baseWidth:137,travel:66,axis:unit,source:h.manual}]
+  }
+  const {result,c,layout}=run({},setup)
+  assert.equal(c.boardSlides[0].offset,33)
+  const moved=caseMatrices(c)
+  for(const id of ['side','back'])close(new Vector3().applyMatrix4(moved.get(id)).toArray(),[33,0,0])
+  assert.equal(moved.has('tray'),false)
+  close(routingSpace(result,layout,assets).obstacles.find(z=>z.label==='rail').min,[46,5,10])
+  assert.equal(result.v.chassis.keepouts.at(-1).min[0],13)
+  assert.equal(caseMatrices(c,new Set(['board'])).has('side'),false)
+  assert.equal(run({board:undefined},setup).c.boardSlides,undefined)
+  const before=run({},h=>{setup(h);h.boardSlides[0].baseWidth=194})
+  assert.equal(caseMatrices(before.c).has('side'),false)
+  const end=run({},h=>{setup(h);Object.assign(h.boardSlides[0],{axis:down,travel:13})})
+  close(end.c.boardSlides[0].translation,[0,-13,0])
+  assert.equal(end.c.boardSlides[0].limited,true)
+  assert.equal(issue(end.result,'滑轨已到限位'),true)
+  for (const invalid of [{owners:['ghost']},{owners:['side','side']},{axis:[1,1,0]},{travel:-2}]){
+    const h=structuredClone(shell)
+    setup(h)
+    Object.assign(h.boardSlides[0],invalid)
+    assert.ok(inspectChassis(h,owners).issues.length)
+  }
+})
+
+test('hiding stock wires keeps the rotor obstacle until the fan is physically removed',()=>{
+  const {result,c,layout}=run()
+  const h=result.v.chassis
+  h.mounts.fans=[{id:'intake',label:'air',installed:['rotor','lead'],installedThickness:40,size:120,
+    at:[180,0,0],into:[-1,0,0],up:[0,1,0],lead:{hide:['lead']}}]
+  h.keepouts.push({owner:'lead',label:'lead',min:[150,0,1],max:[155,10,3]})
+  const solids=()=>routingSpace(result,layout,assets).obstacles
+  close(solids().find(z=>z.label==='air').min,[140,-60,-60])
+  assert.equal(solids().some(z=>z.label==='lead'),false)
+  c.removedFans=['intake']
+  assert.equal(solids().some(z=>z.label==='air'),false)
+  c.removedFans=[]
+  c.fans=[{...h.mounts.fans[0],installed:['rotor','lead'],box:{min:[155,-60,-60],max:[180,60,60]}}]
+  assert.equal(solids().some(z=>z.label==='air'&&z.min[0]===140),false)
+})
+
+test('flexible host end travels only within its registered range, GPU end retains its own limits',()=>{
+  const change=(h)=>{
+    const r=h.mounts.gpu.riser
+    r.host.at[1]+=20.32
+    r.host.follow={ids:['host','back'],axis:[0,1,0],min:-21,max:0}
+    Object.assign(r.positions[1],{maxGpu:235,gpuD:38})
+  }
+  const {result,c}=run({},change)
+  assert.equal(result.unplaced.has('gpu'),false)
+  assert.equal(c.riser.hostError,0)
+  close(c.riser.host.at,[-73,-104,10])
+  for(const id of ['host','back'])close(new Vector3().applyMatrix4(caseMatrices(c).get(id)).toArray(),[0,-20.32,0])
+  const outer=run({riserMount:'outer'},change)
+  assert.equal(outer.result.unplaced.has('gpu'),true)
+  assert.equal(outer.result.v.chassis.gpuD,38)
+  assert.equal(outer.result.fit.gpuMargin,-5)
+  for(const axis of [0,1,2]){
+    const {result,c}=run({},h=>{change(h);h.mounts.gpu.riser.host.at[axis]+=2})
+    assert.ok(result.unplaced.has('gpu'))
+    assert.equal(caseMatrices(c).has('host'),false)
+  }
+  for(const ids of [['seat','host'],['one'],['host','missing'],['host','lock']]){
+    const h=structuredClone(shell)
+    change(h)
+    h.mounts.gpu.riser.host.follow.ids=ids
+    assert.ok(inspectChassis(h,owners).issues.length)
+  }
+})

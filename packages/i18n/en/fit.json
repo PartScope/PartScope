@@ -1206,5 +1206,9 @@
   "托垫中心缺少平整承压面": "No flat bearing surface at the pad centre",
   "托垫与显卡接触面积不足": "Insufficient contact between pad and graphics card",
   "内存外形待核实": "Check memory form factor",
-  "未登记内存条外形，仅检查代际、缓冲类型和尺寸。": "Module form factor missing. Only generation, buffering and dimensions were checked."
+  "未登记内存条外形，仅检查代际、缓冲类型和尺寸。": "Module form factor missing. Only generation, buffering and dimensions were checked.",
+  "滑轨已到限位": "Slide at travel limit",
+  "按主板宽度调整": "Adjusted to board width",
+  "主板宽度": "Board width",
+  "自动移位 / 总行程": "Auto offset / full travel"
 }

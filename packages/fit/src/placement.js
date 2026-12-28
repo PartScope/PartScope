@@ -53,6 +53,7 @@ export function caseMatrices(c, unplaced = new Set(), withProfile = true) {
     ...bank.flatMap((s) => s?.moves || []),
     ...powerMoves(position),
     ...(c?.accessoryMoves || []),
+    ...(!unplaced.has('board') ? c?.boardSlides?.filter((s) => s.offset > 0) || [] : []),
     ...(c?.riser?.moves || []),
     ...(!unplaced.has('board') ? c?.posts?.moves || [] : []),
   ]) {

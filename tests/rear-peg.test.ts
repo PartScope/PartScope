@@ -491,3 +491,30 @@ test('inconsistent rear registrations fail closed and profile-only parts stay hi
   Object.assign(t.mount, { riser: {} })
   assert.equal(registeredCase(t.chassis), false)
 })
+
+test('a dual-height GPU uses its own opening and keeps the PCIe tip fixed', () => {
+  const t = trial()
+  const full = standardPlate(t.gpu.edge.tip)
+  const low = { ...full, profile: 'low' }
+  const options = [
+    { id: 'full', label: 'Full height', ids: ['rear-bracket'] },
+    { id: 'low', label: 'Half height', ids: ['rear-short'] },
+  ]
+  Object.assign(t.gpu, {
+    rearPlate: full,
+    rearPlates: { full, low },
+    modules: { default: 'full', options },
+  })
+  const a = t.build({ cards })
+  assert.equal(t.rear.frontLowProfile, true)
+  assert.equal(a.fit.case.gpuBracket, 'full')
+  Object.assign(t.mount, { lowProfile: true })
+  const b = t.build({ cards })
+  assert.equal(b.fit.case.gpuBracket, 'low')
+  assert.deepEqual(a.plan.gpu[0].center, b.plan.gpu[0].center)
+  assert.deepEqual(a.expansionParts, b.expansionParts)
+  options.pop()
+  const missing = t.build()
+  assert.ok(missing.unplaced.has('gpu'))
+  assert.equal(missing.plan.gpu, undefined)
+})

@@ -599,6 +599,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       if (cardLoop) assets.gpu.fitLoop?.reset?.()
       toggleParts(assets.gpu, [
         ...removedStock('gpu'),
+        ...insertAt(result.v.gpu?.modules, result.fit.case?.gpuBracket).hidden,
         ...(cardLoop ? result.v.gpu.radiator.hoses.map((h) => h.mesh || h.id) : []),
       ])
     }

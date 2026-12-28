@@ -24,3 +24,5 @@ Build frames, hubs, swept blades, pads, supports and leads. Verify handedness an
 Anchor the assembled PCB and I/O bracket. Move pads, cooler, fans and shroud outward on +Z in layers. Move rear pads, plate and retaining bracket toward −Z. Keep packages on the right face. Confirm the closed assembly has no artificial gaps.
 
 Capture the front, back, I/O end, top power edge, complete explosion and die or memory detail. Compare silhouettes, terminal seating, component grids, both gold faces, blade rotation and markings. Verify interactive die regions and label all `inferred` internals.
+
+For a swappable bracket, author separate full-height and low-profile meshes at the same PCIe tip. Declare exclusive `full` and `low` options in `rig.info.modules`. Key the measured hold-downs in `rig.info.rearPlates` by the same IDs and keep the stock `rearPlate` for existing readers. Swap in the atlas without moving display connectors. Verify that the builder uses the GPU receiver independently of the front expansion bank. Test both detail levels, the fastener holes, connector openings and a missing plate.

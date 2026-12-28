@@ -1,6 +1,7 @@
 import { modelBuffer, modelJSON } from '../remote.js'
 import { resourceQueue } from './resource-queue.js'
 import { point3, tongueSize } from '@partscope/fit/pcie'
+import { moduleOptions } from '@partscope/fit/cooling'
 import { measuredFan } from '@partscope/fit/installed-ports'
 import { caseProfiles } from '@partscope/fit/case-profiles'
 import { riserOwners } from '@partscope/fit/riser'
@@ -111,6 +112,7 @@ export async function readModel(p, signal, draw, { compact = false, aniso = 8, b
       ...(motion?.spin || []),
       ...(motion?.rotors?.flatMap((r) => r.ids) || []),
       ...owners,
+      ...moduleOptions(data?.inserts).flatMap((o) => o.ids),
       ...Object.values(data?.brackets || {}).flatMap((b) => b.hide),
       ...riserOwners(p.chassis),
       ...caseProfiles(p.chassis).flatMap(({ spec, hide, moves }) => [

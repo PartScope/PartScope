@@ -292,7 +292,10 @@ export async function inspect(dir: string): Promise<Validated> {
     Object.keys(privateExtras).every((k) => ['optics', 'opticsUrl', 'studyUrl', 'ink'].includes(k)),
     '扩展资料字段无效',
   )
-  if (['fan', 'cooler', 'psu', 'board', 'aic', 'gpu'].includes(m.category) && m.adapter !== 'recipe') {
+  if (
+    ['fan', 'cooler', 'psu', 'board', 'aic', 'gpu', 'support'].includes(m.category) &&
+    m.adapter !== 'recipe'
+  ) {
     const bundle = shape(product._bundle, '模型版本')
     bundle.geometrySha256 = await geometryDigest(join(dir, e.geometry))
   }

@@ -1,3 +1,4 @@
+import { fitSupport } from './gpu-support.js'
 import { caseEquipment } from './case-equipment.js'
 import { matchesPowerPosition, powerPositions } from './case-fit.js'
 import { arrangeRotors, packRotors, rotorList } from './cooling-fans.js'
@@ -76,6 +77,12 @@ export function sanitize(value) {
   for (const k of ['drive', 'second'])
     if (out[k] && typeof value[k + 'Slot'] === 'string' && diskSlot(value[k + 'Slot']))
       out[k + 'Slot'] = value[k + 'Slot']
+  if (out.board && value.boardCards && typeof value.boardCards === 'object') {
+    const entries = Object.entries(value.boardCards)
+      .filter(([id, on]) => slotName.test(id) && typeof on === 'boolean')
+      .slice(0, 8)
+    if (entries.length) out.boardCards = Object.fromEntries(entries)
+  }
   if (out.board && typeof value.omitCard === 'boolean') out.omitCard = value.omitCard
   if (out.chassis && typeof value.rearMount === 'string' && slotName.test(value.rearMount))
     out.rearMount = value.rearMount
@@ -172,6 +179,7 @@ export function replace(value, k, id, index) {
     delete next.dimmPair
     if (next.memoryBridge !== 'off') delete next.memoryBridge
     delete next.omitCard
+    delete next.boardCards
     if (!next.driveSlot?.includes('/')) delete next.driveSlot
     if (!next.disks && !next.secondSlot?.includes('/')) delete next.secondSlot
     delete next.fullM2
@@ -288,11 +296,13 @@ function mountDisks(ctx) {
       continue
     }
     const manual = u.choice.slot
-    const disabled = (key) => config.omitCard && b.extension?.slots.includes(key)
+    const disabled = (key) =>
+      (config.omitCard && b?.extension?.slots.includes(key) && b.extension) ||
+      fit.expansion.accessories.find((ex) => ex.omitted && ex.slots.includes(key))
     const daughter = manual
-      ? state.positions.find((p) => p.card && p.id === manual)
+      ? state.positions.find((p) => p.card && p.m2 && p.id === manual)
       : !b?.slots?.some((s) => supports(d, s) && !disabled(s.name) && !used.has(s.name)) &&
-        state.positions.find((p) => p.card && !used.has(p.id) && !mismatch(p, d))
+        state.positions.find((p) => p.card && p.m2 && !used.has(p.id) && !mismatch(p, d))
     if (daughter) {
       const slot = daughter.m2
       const reason = used.has(slot.name) ? '该卡位已有硬盘。' : mismatch(daughter, d)
@@ -331,7 +341,7 @@ function mountDisks(ctx) {
       else if (candidates.length) error = '合适的盘位已占用，调整另一块盘的位置。'
       else if (d.sata && !b.slots.some((s) => s.sata)) error = '此板没有支持 SATA 协议的 M.2 盘位。'
       else error = '本板没有可用的 ' + d.format + ' 固定点和协议组合。'
-    } else if (disabled(slot.name)) error = slot.name + ' 位于已取下的 ' + b.extension.name + ' 上。'
+    } else if (disabled(slot.name)) error = slot.name + ' 位于已取下的 ' + disabled(slot.name).name + ' 上。'
     else if (used.has(slot.name)) error = slot.name + ' 已装另一块盘。'
     else if (!slot.formats.includes(d.format))
       error = slot.name + ' 仅支持 ' + slot.formats.join(' / ') + '，不能固定 ' + d.format + '。'
@@ -603,6 +613,20 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
   }
   fit.expansion = expansionLayout({ index, config, v, rows, add })
   mountDisks({ v, b, rows, index, fit, config, add, unplaced })
+  for (const ex of fit.expansion.accessories) {
+    ex.uses = fit.storage.units.filter((u) => ex.slots.includes(u.position))
+    if (ex.place && ex.primaryWidth && fit.pegWidth && ex.primaryWidth < fit.pegWidth) {
+      fit.pegWidth = ex.primaryWidth
+      if (v.gpu)
+        add(
+          'warn',
+          ['board', 'gpu'],
+          ex.name + ' · ' + ex.socket,
+          '与显卡共享通道，主槽可用 ×' + ex.primaryWidth + '。',
+          ex.url,
+        )
+    }
+  }
   checkPegMount({ v, rows, fit, config, add, unplaced })
   fit.extension = expansionChoice(v, config, fit, rows)
   if (fit.coolerTurn != null && !t?.radiator && fit.extension) {
@@ -1279,6 +1303,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
   }
   finishBayClearance({ v, fit, unplaced, add })
   finishSataBudget({ v, fit, rows, unplaced, add })
+  fitSupport({ v, fit, rows, unplaced, add })
   const priority = { bad: 0, check: 1, warn: 2, ok: 3, note: 4 }
   issues.sort((a, b) => priority[a.level] - priority[b.level])
   const counts = Object.fromEntries(

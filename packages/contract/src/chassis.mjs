@@ -132,6 +132,8 @@ const frontLead = z.object({
   length: length.optional(),
 })
 const fanMount = seat.extend({
+  railGroup: id.optional(),
+  railFace: id.optional(),
   ...changeParts,
   id,
   label: name,
@@ -144,6 +146,12 @@ const fanMount = seat.extend({
   note: name.optional(),
   reducesGpuLength: z.boolean().optional(),
   maxThickness: length.optional(),
+  thicknessByGpuSlots: z
+    .array(z.object({ slots: length, max: mm.nonnegative() }))
+    .min(1)
+    .max(16)
+    .refine((a) => a.every((x, i) => !i || x.slots > a[i - 1].slots), '显卡槽宽须递增')
+    .optional(),
   installedThickness: length.optional(),
   installed: bracket.optional(),
   lead: fanLead.optional(),
@@ -151,6 +159,8 @@ const fanMount = seat.extend({
   outside: z.boolean().optional(),
 })
 const radiatorMount = seat.extend({
+  railGroup: id.optional(),
+  railFace: id.optional(),
   ...changeParts,
   carrier: carrier.optional(),
   stackSteps: z
@@ -302,6 +312,7 @@ const storage = z.object({
         note: name.optional(),
         excludes: bracket.optional(),
         fanSlots: bracket.optional(),
+        requiresGpu: z.object({ maxDepth: length, slot: z.number().int().min(1).max(16) }).optional(),
         rails: bracket.optional(),
         external: z.boolean().optional(),
         side: z.boolean().optional(),
@@ -489,6 +500,17 @@ const chassis = z.object({
   fanKits: z.array(fanKit).min(1).max(12).optional(),
   storage: storage.optional(),
   routing: wiringSpec.optional(),
+  supportSurfaces: z
+    .array(
+      z
+        .object({ label: name, min: point, max: point, magnetic: z.boolean().optional() })
+        .refine(
+          (s) => s.min[1] === s.max[1] && s.max[0] > s.min[0] && s.max[2] > s.min[2],
+          '支撑面必须水平且具有面积',
+        ),
+    )
+    .max(16)
+    .optional(),
   keepouts: z
     .array(
       z
@@ -515,6 +537,9 @@ const chassis = z.object({
   maxGpu: length,
   gpuH: length,
   gpuD: length,
+  // Direct PCIe windows in ATX position order. Zero means no opening.
+  gpuDepthBySlot: z.array(mm.nonnegative()).min(1).max(16).optional(),
+  maxAirWithSideBracket: length.optional(),
   gpuSupport: z.array(name).max(128).default([]),
   psuLengthBasis: z.enum(['reference', 'published', 'measured']).default('reference'),
   maxPsu: length,
@@ -560,6 +585,7 @@ const chassis = z.object({
       at: point,
       lowProfile: z.boolean().optional(),
       slots: z.number().int().positive(),
+      firstPosition: z.number().int().min(1).max(16).optional(),
       owner: id.optional(),
       covers: z.array(bracket).max(24).optional(),
       riser: riser.optional(),
@@ -568,6 +594,7 @@ const chassis = z.object({
       obstructions: z.array(obstruction).max(32).optional(),
     }),
     psu: seat.extend({
+      positionLabel: name.optional(),
       across: axis,
       fasteners: screws.optional(),
       inspect: bracket.optional(),
@@ -601,6 +628,7 @@ const profile = z.strictObject({
   note: name.optional(),
   url: profileUrl.optional(),
   rotation: z.tuple([turn, turn, turn]),
+  worldRotation: z.tuple([turn, turn, turn]).optional(),
   hide: bracket,
   moves: z
     .array(

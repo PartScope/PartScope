@@ -131,7 +131,7 @@ async function validateFit(bytes){
 // Exporters must retain the owner IDs that the installed view can hide.
 export function removableOwners(info){
  const owners=new Set([
-  ...(info?.extension?.members||[]),...(info?.coolerClips||[]),...(info?.shellOff?.ids||[]),
+  ...(info?.extension?.members||[]),...(info?.extensions||[]).flatMap(e=>e.members||[]),...(info?.coolerClips||[]),...(info?.shellOff?.ids||[]),
   ...(info?.expansionSlots||[]).flatMap(s=>s.coverParts||[])
  ])
  // Different faces may use the same slot number. Keep the physical IDs.
@@ -178,7 +178,7 @@ export async function buildFitAsset(bytes,kind,profile,removable=[],data){
  if(kind==='gpu')for(const option of moduleOptions(data?.inserts))
   for(const id of option.ids)accurate.add(id)
  const rotating=new Set([...(data?.spin||[]),...(data?.rotors||[]).flatMap(r=>r.ids||[])])
- const separate=new Set([...accurate,...removable,...rotating,...socketCovers(data,profile),'x16','X16','pcie-adapter-edge','edge','EDGE','contacts','interface',...(profile?.drives||[]).flatMap(d=>[d.cover,...(d.coverParts||[])]).filter(Boolean)])
+ const separate=new Set([...accurate,...removable,...rotating,...(data?.skill?.defaultHidden||[]),...(data?.views?.defaultHidden||[]),...socketCovers(data,profile),'x16','X16','pcie-adapter-edge','edge','EDGE','contacts','interface',...(profile?.drives||[]).flatMap(d=>[d.cover,...(d.coverParts||[])]).filter(Boolean)])
  // A complete DIMM kit has several edge datums. Retain their owners,
  // including the fasteners whose separation follows the selected sockets.
  const memoryOwners=kind==='ram'&&Array.isArray(profile?.modules)?
@@ -187,7 +187,7 @@ export async function buildFitAsset(bytes,kind,profile,removable=[],data){
  // Meshes in a perforated case are shared across hole rows. Flattening
  // destroys sharing, and decimation can close the holes or move their lips.
  // Keep the reviewed instances and named removable subassemblies verbatim.
- if(['chassis','cooler','fan','bay','aic'].includes(kind)){
+ if(['chassis','cooler','fan','bay','aic','support'].includes(kind)){
   const ids=new Set()
   let triangles=0,primitives=0
   scene.traverse(node=>{

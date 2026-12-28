@@ -67,7 +67,9 @@ test('各主板 M.2 固定点、协议与竖卡限制，非 M.2 必须说明线�
   const accept=x=>x.formats.includes(d.format)&&(!d.sata||x.sata)&&(!d.dual||!x.singleOnly)&&(!d.heatsink||!x.noSink)
   assert.equal(!!result.fit.drive,b.slots.some(accept),board+'/'+drive)
   for(const s of b.slots){
-   const candidate=run({board,drive,driveSlot:s.name})
+   const adapter=b.extensions?.find(e=>e.defaultOff&&e.slots.includes(s.name))
+   if(adapter)assert.equal(run({board,drive,driveSlot:s.name}).fit.drive,undefined)
+   const candidate=run({board,drive,driveSlot:s.name,...(adapter?{boardCards:{[adapter.id]:true}}:{})})
    assert.equal(!!candidate.fit.drive,!!accept(s),[board,drive,s.name].join('/'))
    if(accept(s))assert.equal(candidate.fit.drive.slot,s)
   }

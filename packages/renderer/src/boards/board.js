@@ -728,7 +728,7 @@ export function validateProfile(def, product) {
             Array.isArray(q.axis) &&
             [2, 3].includes(q.axis.length) &&
             q.axis.every(numeric) &&
-            !q.axis[2] &&
+            (!q.axis[2] || (q.across && q.normal)) &&
             Math.abs(Math.hypot(...q.axis) - 1) < 1e-4,
           'axis',
           q.key,

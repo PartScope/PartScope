@@ -61,6 +61,13 @@ export function profileBasis(h, id) {
   return hardwareTransform({ rotation: caseProfile(h, id)?.rotation, translation: [0, 0, 0] })
 }
 
+// Keep the internal fit in board coordinates. A case standing on another
+// face changes both the physical view and the local direction of gravity.
+export function fitToWorld(h, id) {
+  const upright = hardwareTransform({ rotation: caseProfile(h, id)?.worldRotation, translation: [0, 0, 0] })
+  return upright.multiply(profileBasis(h, id).invert())
+}
+
 // Only fittings tied to the old frame are reset. Preserve chosen components,
 // fan assignments and drive locations so an unresolved seat is visible.
 export function changeCaseProfile(config, h, id) {

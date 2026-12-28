@@ -29,7 +29,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "oxlint --deny-warnings apps/api/src apps/web/src/platform apps/web/src/features/packages packages tools tests",
     "format:check": "prettier --check apps/api/src apps/web/src/platform apps/web/src/features/packages packages tools tests apps/web/vite.config.ts",
-    "test": "node --test --test-concurrency=2 tests/*.test.ts tests/assembly-render.mjs tests/pcie-travel.mjs tests/board-posts.mjs tests/fan-rail.mjs tests/power-depth.mjs tests/fit-tangents.mjs tests/fit-surfaces.mjs tests/markers.mjs tests/pixel-display.mjs tests/atlas-ux.mjs",
+    "test": "node --test --test-concurrency=2 tests/*.test.ts tests/assembly-render.mjs tests/assembly-datums.mjs tests/pcie-travel.mjs tests/board-posts.mjs tests/fan-rail.mjs tests/power-depth.mjs tests/fit-tangents.mjs tests/fit-surfaces.mjs tests/markers.mjs tests/pixel-display.mjs tests/atlas-ux.mjs",
     "test:viewer": "npm run test -w @partscope/web",
     "test:studio": "npm run test:contracts -w @partscope/workshop",
     "test:browser": "node tests/browser.mjs",

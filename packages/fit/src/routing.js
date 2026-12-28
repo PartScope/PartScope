@@ -1,3 +1,4 @@
+import { fanBounds } from './fan-pose.js'
 import { installedStock } from './installed-ports.js'
 import { displayLeads } from './case-equipment.js'
 export { displayLeads }
@@ -18,7 +19,7 @@ import { carrierBox } from './optical.js'
 // stationary envelopes. All coordinates passed to it are world millimetres.
 import { Vector3 as V, Matrix4, Quaternion, Box3 } from 'three'
 import { casePatterns } from './route-patterns.js'
-import { profileBasis } from './case-profiles.js'
+import { fitToWorld } from './case-profiles.js'
 import { normalGravity } from './hose-gravity.js'
 import { parkedHardware } from './case-fit.js'
 import { caseMatrices } from './placement.js'
@@ -109,7 +110,7 @@ export function routingSpace(result, layout, assets = {}, exclude) {
   // alone follows the physical shell, independently of the viewer camera.
   if (h?.activeProfile || h?.profiles)
     space.gravity = new V(0, -1, 0)
-      .transformDirection(profileBasis(h))
+      .transformDirection(fitToWorld(h).invert())
       .multiplyScalar(normalGravity)
       .toArray()
       .map((n) => (Math.abs(n) < 1e-10 ? 0 : n))
@@ -128,23 +129,27 @@ export function routingSpace(result, layout, assets = {}, exclude) {
       obstacles.push(...portBounds(h.from, h.fromAxis, h.inletCollar, h.fromOwner, '显卡水管压环'))
     }
   }
+  if (fit.support) add(fit.support.box, '显卡支架', 'support')
   if (!unplaced.has('psu')) add(c.psu?.box, '电源', 'psu')
   if (!unplaced.has('fan')) for (const f of c.fans || []) add(f.box, f.label)
   if (!unplaced.has('cooler')) {
     obstacles.push(...fastenerBounds(c.loop?.fixture))
     for (const s of c.loop?.solids || []) add(s)
     for (const p of c.loop?.ports || []) for (const z of p.collar || []) obstacles.push(z)
+    const collars = c.loop ? waterLines(result, layout, {}) : []
+    for (const h of collars)
+      obstacles.push(...portBounds(h.from, h.fromAxis, h.inletCollar, h.fromOwner, '冷头水管压环'))
     if (c.coolerZones?.length) {
-      const collars = c.loop ? waterLines(result, layout, {}) : []
       for (const z of coolerCableZones(result, layout)) {
         if (z.id?.startsWith('port-') && c.loop) {
           // The sleeve starts inside its own ferrule, never another run's.
           const end = collars.find(
             (h) =>
               h.from.every((v, i) => v >= z.min[i] - 0.02 && v <= z.max[i] + 0.02) &&
-              h.fromAxis.some(
-                (v, i) => Math.abs(v) > 0.999 && Math.abs(h.from[i] - (v > 0 ? z.max[i] : z.min[i])) < 0.02,
-              ),
+              (h.fromOwner === z.id ||
+                h.fromAxis.some(
+                  (v, i) => Math.abs(v) > 0.999 && Math.abs(h.from[i] - (v > 0 ? z.max[i] : z.min[i])) < 0.02,
+                )),
           )
           obstacles.push({ min: z.min, max: z.max, label: z.label, port: end?.fromOwner })
         } else add(z)
@@ -153,7 +158,7 @@ export function routingSpace(result, layout, assets = {}, exclude) {
   }
   for (const disk of fit.storage?.units || []) {
     const seat = disk.place
-    if (!seat || !disk.dimensions || unplaced.has('chassis')) continue
+    if (!seat?.normal || !seat?.along || !seat?.at || !disk.dimensions || unplaced.has('chassis')) continue
     const n = v(seat.normal),
       x = v(seat.along),
       y = n.clone().cross(x)
@@ -224,7 +229,7 @@ export function routingSpace(result, layout, assets = {}, exclude) {
     add(
       box(
         seat.at.map((x, i) => x + t * 0.5 * seat.into[i]),
-        seat.into.map((x) => (Math.abs(x) > 0.99 ? t : seat.size)),
+        fanBounds(seat, {}, seat.size, t),
         seat.label,
       ),
     )
@@ -530,10 +535,16 @@ export function powerLines(result, layout, assets, config) {
   if (!c || blocked?.has('chassis')) return lines
   const psu = !blocked?.has('psu') && plan.psu?.[0],
     gpu = !blocked?.has('gpu') && !blocked?.has('board') && plan.gpu?.[0],
-    socket = info.gpu?.powerSocket,
+    feeds =
+      Array.isArray(info.gpu?.powerSockets) && info.gpu.powerSockets.length
+        ? info.gpu.powerSockets.slice(0, 4)
+        : [info.gpu?.powerSocket],
+    socket = feeds[0],
     g = installedFeed(socket, gpu, info.chassis, c.gpuFeed),
     power = installedStock(info.psu, assets.psu?.data),
     lead = power?.gpuLead
+  const inputs = feeds.map((item, i) => (i ? installedFeed(item, gpu, info.chassis) : g))
+  const requested = Math.min(4, Math.max(0, Math.trunc(fit.gpuCable?.demand || info.gpu?.gpu8 || 0)))
   const socketTilt =
     xyz(socket?.out) && g && g.grade !== 'inferred'
       ? (Math.acos(Math.min(1, Math.abs(v(socket.out).normalize().y))) * 180) / Math.PI
@@ -572,9 +583,40 @@ export function powerLines(result, layout, assets, config) {
         : undefined
     const ac = acFeed(psu, assets.psu, frame, config.wireBend)
     if (ac) lines.push(ac)
-    const dc = localPorts(data).filter((p) => p.kind === 'connector' && p.center[0] < size.width * 0.3)
+    const outlets = power?.outlets
+    const dc = localPorts(data).filter((p) => {
+      if (!outlets) return p.kind === 'connector' && p.center[0] < size.width * 0.3
+      const o = outlets[p.id]
+      return (
+        xyz(o?.at) &&
+        xyz(o.axis) &&
+        xyz(o.up) &&
+        Math.abs(Math.hypot(...o.axis) - 1) < 0.001 &&
+        Math.abs(Math.hypot(...o.up) - 1) < 0.001 &&
+        Math.abs(v(o.axis).dot(v(o.up))) < 0.001 &&
+        o.depth > 0 &&
+        o.depth <= 100 &&
+        o.plug?.length === 2 &&
+        Array.isArray(o.plug) &&
+        o.plug.every((x) => x > 0 && x < 150)
+      )
+    })
     const occupied = new Set()
     function outlet(part) {
+      // The outlet datum is at the pin-row centre in the original GLB.
+      // Reuse the body-centre transform, including for an offset L-shaped shell.
+      const o = outlets?.[part.id]
+      if (o)
+        return {
+          at: v(o.at).sub(assets.psu.anchors.center).applyQuaternion(psu.rot).add(psu.center),
+          axis: v(o.axis).applyQuaternion(psu.rot),
+          up: v(o.up).applyQuaternion(psu.rot),
+          plug: o.plug,
+          depth: o.depth,
+          id: part.id,
+          keyed: o.role === 'gpu16',
+          registered: true,
+        }
       const axis = new V(-1, 0, 0).applyQuaternion(psu.rot)
       const p = new V(
         part.center[0] - 0.5 * (part.size[0] + size.width),
@@ -590,42 +632,64 @@ export function powerLines(result, layout, assets, config) {
         up: new V(0, 0, 1).applyQuaternion(psu.rot),
       }
     }
-    if (
-      g &&
-      !gpu8 &&
-      socket?.type !== 'pcie8' &&
-      socket?.pins !== 8 &&
-      fit.gpuCable?.demand === 1 &&
-      power?.gpu16Ports === 1
-    ) {
-      const source = dc.find((t) =>
-        lead?.part ? t.id === lead.part : /12v(hpwr|[-_ ]?2x6)/i.test(t.label || t.name),
-      )
-      if (source) {
+    if (!gpu8 && fit.gpuCable?.demand && power?.gpu16Ports === 1) {
+      const supply = Math.min(requested, power.gpu16 ?? 1, power.gpu16Sockets ?? Infinity)
+      const seen = []
+      for (let i = 0; i < supply; i++) {
+        const input = inputs[i],
+          key = feeds[i]
+        if (
+          !input ||
+          key?.type === 'pcie8' ||
+          key?.pins === 8 ||
+          seen.some((p) => p.distanceTo(input.at) < 1)
+        )
+          continue
+        const rule = power.gpuLeads?.[i] ?? lead
+        const source = dc.find(
+          (t) =>
+            !occupied.has(t.id) &&
+            (rule?.part
+              ? t.id === rule.part
+              : outlets
+                ? outlets[t.id]?.role === 'gpu16'
+                : /12v(hpwr|[-_ ]?2[x×]6)/i.test(t.label || t.name)),
+        )
+        if (!source) continue
         const dest = {
-          at: g.at,
-          axis: g.axis,
+          at: input.at,
+          axis: input.axis,
           depth: 25,
           plug: gpuPlugSize,
-          up: g.up,
-          keyed: g.grade !== 'inferred',
+          up: input.up,
+          keyed: input.grade !== 'inferred',
         }
         occupied.add(source.id)
+        seen.push(input.at)
         const src = outlet(source)
-        const mating =
-          source.id === 'gpu-hp' && data.hash === 'v-95255591457c4f'
-            ? { ...gpuPlug(src, { datum: 'housing', upSide: 'sense' }), plug: gpuPlugSize, keyed: true }
-            : src
+        const housing =
+          (source.id === 'gpu-hp' && data.hash === 'v-95255591457c4f') ||
+          (['gpu-a', 'gpu-b'].includes(source.id) && data.hash === 'v-3e1b062e22b94b')
+        const mating = housing
+          ? { ...gpuPlug(src, { datum: 'housing', upSide: 'sense' }), plug: gpuPlugSize, keyed: true }
+          : src
+        const id = requested > 1 ? gpuName + ' · ' + (i + 1) : gpuName
         lines.push({
-          socketTilt,
-          datumGrade: g.grade,
+          socketTilt:
+            i === 0
+              ? socketTilt
+              : xyz(key?.out)
+                ? (Math.acos(Math.min(1, Math.abs(v(key.out).normalize().y))) * 180) / Math.PI
+                : undefined,
+          datumGrade: input.grade,
+          psuPort: source.id,
           ...(dest.keyed ? { termination: 'gpu16' } : {}),
           ...wire(
             'gpu',
-            gpuName,
+            id,
             mating,
             dest,
-            { radius: 5.4, fromStraight: 21, toStraight: 17, ...lead },
+            { radius: 5.4, fromStraight: 21, toStraight: 17, ...rule },
             config.wireBend,
           ),
         })
@@ -708,7 +772,11 @@ export function powerLines(result, layout, assets, config) {
       const eps = epsPorts.length
         ? epsPorts.filter((p) => p.pins === 8)
         : upright.filter((p) => /^(cpu_?pwr|eps|atx_?12v)\d*$/i.test(p.id) && /8\s*针|8\s*pin/i.test(p.label))
-      const available = dc.filter((p) => /^(cpu|cpu-pcie|eps)-?\d+$/i.test(p.id) && /cpu|eps/i.test(p.label))
+      const available = dc.filter(
+        (p) =>
+          ['cpu-pcie', 'eps'].includes(outlets?.[p.id]?.role) ||
+          (/^(cpu|cpu-pcie|eps)-?\d+$/i.test(p.id) && /cpu|eps/i.test(p.label)),
+      )
       const used = fit.gpuCable?.shared && !blocked?.has('gpu') ? fit.gpuCable.demand * fit.gpuCable.ports : 0
       if (used) for (const p of available.slice(-used)) occupied.add(p.id)
       const cpuLead = { radius: 3.7, fromStraight: 12, toStraight: 4, ...power?.cpuLead }
@@ -783,7 +851,7 @@ export function powerLines(result, layout, assets, config) {
             'ATX · ' + (i ? '10' : '18') + ' 针分支',
             port,
             dest,
-            { radius: i ? 4 : 5.2, fromStraight: 14, toStraight: 12, ...power.boardLead },
+            { radius: i ? 4 : 5.2, fromStraight: 14, toStraight: 12, ...(power.boardLead ?? power.atxLead) },
             config.wireBend,
           )
           link.termination = 'atx24'
@@ -806,28 +874,32 @@ export function powerLines(result, layout, assets, config) {
     sockets = { ...sockets, dc, outlet, occupied }
   }
   // A reference card can register demand without any physical socket.
-  // Only one keyed PCIe input with a real seat can use a single 6+2 lead.
-  if (
-    eight &&
-    gpu8 === 1 &&
-    psu &&
-    g &&
-    g.grade !== 'inferred' &&
-    xyz(socket?.up) &&
-    (!socket.type || socket.type === 'pcie8') &&
-    (socket.pins == null || socket.pins === 8)
-  )
-    sockets.gpu8 = {
-      row: { kind: 'wire', family: 'gpu', owner: 'gpu', id: gpuName, datumGrade: g.grade },
-      dest: {
-        at: g.at,
-        axis: g.axis,
-        up: g.up,
-        depth: 16,
-        plug: twoRowPlug(8),
-        keyed: g.grade !== 'inferred',
-      },
+  // Allocate one independent cable for each physically located 6+2 input.
+  if (eight && psu) {
+    sockets.gpu8 = []
+    for (const [i, input] of inputs.slice(0, gpu8).entries()) {
+      const key = feeds[i]
+      if (
+        !input ||
+        input.grade === 'inferred' ||
+        !xyz(key?.up) ||
+        (key.type && key.type !== 'pcie8') ||
+        (key.pins != null && key.pins !== 8) ||
+        sockets.gpu8.some((s) => s.dest.at.distanceTo(input.at) < 1)
+      )
+        continue
+      sockets.gpu8.push({
+        row: {
+          kind: 'wire',
+          family: 'gpu',
+          owner: 'gpu',
+          id: gpu8 > 1 ? gpuName + ' · ' + (i + 1) : gpuName,
+          datumGrade: input.grade,
+        },
+        dest: { at: input.at, axis: input.axis, up: input.up, depth: 16, plug: twoRowPlug(8), keyed: true },
+      })
     }
+  }
   lines.push(...expansionLeads(result, layout, assets, config, sockets))
   const fans =
     layout.b?.valid || info.chassis?.fanHub || info.chassis?.mounts?.fans?.some((f) => f.installed?.length)
@@ -852,7 +924,7 @@ export function powerLines(result, layout, assets, config) {
     (eight || fit.gpuCable?.demand) &&
     (gpu || (!blocked?.has('board') && proxy('gpu'))) &&
     (psu || proxy('psu')) &&
-    !lines.some((line) => line.family === 'gpu')
+    (requested > 1 || !lines.some((line) => line.family === 'gpu'))
   ) {
     const twin = !eight && power?.gpu16Ports === 2
     const reason = twin
@@ -867,13 +939,17 @@ export function powerLines(result, layout, assets, config) {
         Number(distance.toFixed(1)) +
         ' mm，需核对插头长度和出线方向'
       : ''
-    lines.push({
-      kind: 'wire',
-      family: 'gpu',
-      id: gpuName,
-      unassessed: true,
-      unavailable: reason + detail,
-    })
+    for (let i = 0; i < Math.max(1, requested); i++) {
+      const id = requested > 1 ? gpuName + ' · ' + (i + 1) : gpuName
+      if (lines.some((line) => line.family === 'gpu' && line.id === id)) continue
+      lines.push({
+        kind: 'wire',
+        family: 'gpu',
+        id,
+        unassessed: true,
+        unavailable: reason + (i === 0 ? detail : ''),
+      })
+    }
   }
   if (psu && plan.board?.length && !blocked?.has('board') && info.board?.eps > 0) {
     const count = lines.filter((line) => line.family === 'eps').length

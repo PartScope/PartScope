@@ -8,7 +8,19 @@ import { registeredCase } from './riser.js'
 import { liquidDrawing, recipeLoop } from './recipe-loop.js'
 import { baySet, storageSpecs } from './storage.js'
 import { installedDemos } from './demos.js'
-export const roles = ['board', 'cpu', 'memory', 'drive', 'gpu', 'cooler', 'psu', 'chassis', 'second', 'fan']
+export const roles = [
+  'board',
+  'cpu',
+  'memory',
+  'drive',
+  'gpu',
+  'cooler',
+  'psu',
+  'chassis',
+  'second',
+  'fan',
+  'support',
+]
 export const category = [
   'board',
   'cpu',
@@ -21,6 +33,7 @@ export const category = [
   'cooler',
   'bay',
   'aic',
+  'support',
 ]
 export const title = {
   board: '主板',
@@ -35,6 +48,7 @@ export const title = {
   fan: '机箱风扇',
   bay: '光驱扩展',
   aic: '扩展卡',
+  support: '显卡支架',
 }
 export const names = {
   t1: 'formd-t1-reference',
@@ -596,6 +610,8 @@ function describe(row) {
       ]
         .filter(Boolean)
         .join(' · ')
+    case 'support':
+      return v.minHeight + ' – ' + v.maxHeight + ' mm · ' + v.size.join(' × ') + ' mm'
     case 'aic':
       return cardSummary(v)
     case 'fan':

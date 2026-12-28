@@ -106,10 +106,10 @@ async function createEdition({dir,p,bytes,meta,result,sockets},{site,lib,store,v
  const previousMark=previous&&old('catalog').brandMark
  const notice=await markNotice(entry,site,!!customMark||!!previousMark?.src?.startsWith('pkg:/'))
  if(notice)result.warnings.unshift(notice)
- if(['board','ram','gpu','cpu','psu','chassis','cooler','fan','bay','aic'].includes(p.category)){
+ if(['board','ram','gpu','cpu','psu','chassis','cooler','fan','bay','aic','support'].includes(p.category)){
   try{
    const {buildFitAsset,removableOwners}=await import('../../engine/stock/fit-asset.mjs')
-   const {asset,stats}=await buildFitAsset(bytes,p.category,profile||entry.chassis||(['cooler','fan','bay','aic','ram'].includes(p.category)?info:null),removableOwners(info),data)
+   const {asset,stats}=await buildFitAsset(bytes,p.category,profile||entry.chassis||(['cooler','fan','bay','aic','support','ram'].includes(p.category)?info:null),removableOwners(info),data)
    entry.fitUrl=put('fit.glb.gz',asset)
    result.fit=stats
   }catch(error){

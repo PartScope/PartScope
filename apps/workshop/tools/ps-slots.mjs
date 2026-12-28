@@ -75,7 +75,14 @@ await run(async()=>{
     const next=content.map(m=>m.role==='user'&&!m.readAt?{...m,readAt:now()}:m)
     atomic(join(dir,'messages.json'),JSON.stringify(next,null,2)+'\n')
    }
-   return output({dir,state:stateOf(row),messages:content})
+   const reuse={command:'node tools/ps-products.mjs <series> <sku> --hash'}
+   try {
+    if(['chassis','psu','gpu','cooler','fan'].includes(row.category)){
+     const {searchProducts}=await import('./ps-products.mjs')
+     reuse.fans=searchProducts([],{category:'fan'}).filter(p=>p.id!==row.id&&p.geometry).map(p=>[p.source,p.id,p.version,p.diameter,p.thickness])
+    }
+   } catch(e){reuse.warning=String(e.message)}
+   return output({dir,state:stateOf(row),messages:content,reuse})
   }
   throw Error(help)
  }finally{lib.close()}

@@ -1,3 +1,4 @@
+import { pressureTabs } from './pressure-tabs.js'
 import { installSparePosts, removeSparePosts } from './board-posts.js'
 import { InstalledWorld } from './installed-world.js'
 import { motionLenses } from './lenses.js'
@@ -6,7 +7,7 @@ import { fanInstallation } from '@partscope/fit/fan-bank'
 import { productFinish } from '@partscope/fit/finishes'
 import { instanceOptions } from '../studio/finish-options.js'
 import { radiatorFasteners } from './radiator-fasteners.js'
-import { profileBasis } from '@partscope/fit/case-profiles'
+import { profileBasis, fitToWorld } from '@partscope/fit/case-profiles'
 import { storageHidden } from '@partscope/fit/storage'
 import { trayMoves, trayTarget } from './trays.js'
 import * as T from 'three'
@@ -545,7 +546,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     empty()
     const toFit = profileBasis(result.v.chassis)
     const physical = toFit.clone().invert()
-    world.quaternion.setFromRotationMatrix(physical)
+    world.quaternion.setFromRotationMatrix(fitToWorld(result.v.chassis))
     world.updateMatrixWorld(true)
     const assets = {},
       bad = [],
@@ -594,6 +595,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       ...(result.fit.case?.loop ? cold.radiator.hoses.map((h) => h.id) : []),
       ...(swapped ? [...cold.fanParts, ...cold.clipParts] : []),
     ])
+    if (assets.support) toggleParts(assets.support, result.v.support?.fitHidden || [])
     const cardLoop = result.fit.case?.gpuLoop
     if (assets.gpu) {
       if (cardLoop) assets.gpu.fitLoop?.reset?.()
@@ -679,7 +681,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
         if (place.owner && hide.has(place.owner)) continue
         if (place.roof)
           gpuHoses = asset.fitLoop?.(place, routingSpace(result, layout, assets, 'gpu'), config.hoseBend)
-        const copy = !place.memoryIds && used.has(asset),
+        const copy = k === 'support' || (!place.memoryIds && used.has(asset)),
           root = place.memoryIds
             ? memorySection(asset, place.memoryIds, clones, mirrors)
             : copy
@@ -703,6 +705,17 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
           root.traverse((o) => {
             if (o.isInstancedMesh) clones.push(o)
             if (o.isPointLight) mirrors.push([lamps.shift(), o])
+          })
+        }
+        if (k === 'support' && place.lift) {
+          const moving = new Set(place.moving.map((id) => id.toLowerCase()))
+          root.updateMatrixWorld(true)
+          root.traverse((node) => {
+            if (!moving.has((node.userData.partscopeId || node.name || '').toLowerCase())) return
+            const local = node.parent.matrixWorld.clone().invert().multiply(root.matrixWorld)
+            node.position.add(
+              new T.Vector3(0, place.lift, 0).applyMatrix4(local).sub(new T.Vector3().applyMatrix4(local)),
+            )
           })
         }
         const selective = k === 'aic' || k === 'bay' || !!place.hide
@@ -793,6 +806,18 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
         wrap.quaternion.copy(place.rot)
         if (place.scale) wrap.scale.copy(place.scale)
         wrap.position.copy(place.center)
+        if (k === 'board' && place.pressureTabs && assets.cpu && layout.plan.cpu?.[0]) {
+          const tabs = pressureTabs(place.pressureTabs)
+          const inverse = place.rot.clone().invert()
+          tabs.position
+            .copy(layout.plan.cpu[0].center)
+            .sub(place.center)
+            .applyQuaternion(inverse)
+            .divide(wrap.scale)
+          tabs.quaternion.copy(inverse).multiply(layout.plan.cpu[0].rot)
+          wrap.add(tabs)
+          aux.push(tabs)
+        }
         if (k === 'cooler' && cold.radiator && result.fit.case?.loop) {
           installLoop(asset, wrap, cold.radiator, result.fit.case.loop, rearUndo, cold.contact)
           pump = wrap

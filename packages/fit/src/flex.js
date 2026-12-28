@@ -239,6 +239,16 @@ function boxGap({ a, b, u, r, flat }, box) {
     z = axisGap(a.z, b.z, min[2], max[2])
   const quick = Math.max(x, y, z) - r
   if (quick >= 0) return quick
+  // The AABB of a tilted ferrule protrudes beyond its mating plane.
+  // Its axial slab is an additional separating test, also for other runs.
+  if (box.collarPlane) {
+    const { center, axis, half } = box.collarPlane
+    const n = point(axis)
+    const mid = n.dot(point(center))
+    const radial = flat ? r * Math.sqrt(Math.max(0, 1 - flat.dot(n) ** 2)) : r
+    const gap = axisGap(a.dot(n), b.dot(n), mid - half, mid + half) - radial
+    if (gap >= -epsilon) return Math.max(0, gap)
+  }
   if (box.inverse) {
     const local = (p) => p.clone().sub(box.obb.center).applyMatrix3(box.inverse)
     return boxGap(

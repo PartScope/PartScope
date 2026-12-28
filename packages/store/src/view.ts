@@ -61,6 +61,14 @@ const physical: Record<Category, (v: Product) => boolean> = {
       (t) => surface(t) && strings(t.bus) && positive(t.maxHeight) && (t.dock == null || vector(t.dock)),
     ) &&
     (v.banks == null || distinct(v.banks, (b) => text(b.label))),
+  support: (v) =>
+    size(v.size) &&
+    positive(v.minHeight) &&
+    positive(v.maxHeight) &&
+    Number(v.maxHeight) >= Number(v.minHeight) &&
+    vector(v.base) &&
+    vector(v.pad) &&
+    strings(v.moving),
   aic: (v) =>
     [1, 2, 4, 8, 16].includes(Number(v.mechanical)) &&
     positive(v.lanes) &&
@@ -77,7 +85,23 @@ const physical: Record<Category, (v: Product) => boolean> = {
           text(s.label) &&
           Array.isArray(s.formats) &&
           s.formats.length > 0 &&
-          s.formats.every(positive),
+          (s.dock === undefined
+            ? s.formats.every(positive)
+            : vector(s.dock) &&
+              strings(s.bus) &&
+              s.formats.every((k) => ['E1.S', 'E3.S'].includes(k)) &&
+              s.formats.every((k: string) => {
+                const values = obj(s.heightsByForm) && s.heightsByForm[k]
+                const hide = obj(s.hideByForm) && s.hideByForm[k]
+                const normal = obj(s.normalByForm) && s.normalByForm[k]
+                return (
+                  Array.isArray(values) &&
+                  values.length > 0 &&
+                  values.every(positive) &&
+                  (!hide || (Array.isArray(hide) && hide.every(text))) &&
+                  (!normal || surface({ ...s, normal }))
+                )
+              })),
         32,
         true,
       )),

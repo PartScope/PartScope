@@ -76,7 +76,7 @@ function Daughtercard({card,selection,edit}){
  return <div className="fitOptions" role="group" aria-label={$t(card.name)}>
    <span>{$t(card.name)}</span>
    {[[false,'装入'],[true,'取下']].map(([omit,label])=><button key={label} aria-pressed={selection.omitted===omit} onClick={()=>edit({omitCard:omit})}>{$t(label)}</button>)}
-   {selection.omitted?<small>{$t("竖卡已取下。")}{$t(card.removal)}</small>:selection.uses.length>0&&<small>{$t("已选硬盘使用该竖卡。")}</small>}
+   {selection.reason?<small>{selection.reason}</small>:selection.omitted?<small>{$t("竖卡已取下。")}{$t(card.removal)}</small>:selection.uses.length>0&&<small>{$t("已选硬盘使用该竖卡。")}</small>}
   </div>
 }
 function AdjustableHub({hub,edit}){
@@ -151,8 +151,8 @@ function PowerBracket({result,edit,config,showGuide}){
    {psu?.factor&&<span data-ready={mode==='原生安装'}>{psu.factor} · {psu.size?.[0]} mm · {$t(mode)}</span>}
   </div>}
   {position&&<>
-   <div className="powerPositions" role="group" aria-label={$t('电源挂位')}>
-    <header><strong>{$t('电源挂位')}</strong><Ref url={position.url||frame.manual}>{$t('安装依据')}</Ref></header>
+   <div className="powerPositions" role="group" aria-label={$t(frame?.mounts?.psu?.positionLabel||'电源挂位')}>
+    <header><strong>{$t(frame?.mounts?.psu?.positionLabel||'电源挂位')}</strong><Ref url={position.url||frame.manual}>{$t('安装依据')}</Ref></header>
     {list.length>0&&choices.length>1&&<button data-position="auto" aria-pressed={!pinned&&!invalid}
       onClick={()=>edit({psuMount:undefined})}>{$t('自动匹配')}</button>}
     {list.map(o=><button key={o.id} data-position={o.id} aria-pressed={o.id===position.id&&!invalid&&(!psu||!!pinned||choices.length===1)}
@@ -232,25 +232,30 @@ function Options({config,result,edit,k,choose}){
  const disk=own?.m2,choices=isDisk&&fit.storage.positions.filter(b=>b.m2)
  const format=isDisk&&storageText(fit)
  const rear=rearOptions(v.chassis)
- const inlet=rear.length>0&&fit.case&&<div className="fitOptions" role="group" aria-label={$t("后板交流入口")}>
-   <span>{$t("交流入口")}</span>
-   <button aria-pressed={!fit.case.rear} onClick={()=>edit({rearMount:undefined})}>{$t("下置")}</button>
+ const reverseFan=!!rear[0]?.fans?.length&&!rear[0].moves?.some(m=>m.ids?.includes('ac-inlet'))
+ const inlet=rear.length>0&&fit.case&&<div className="fitOptions" role="group" aria-label={$t(reverseFan?'后扇框':'后板交流入口')}>
+   <span>{$t(reverseFan?'后扇框':'交流入口')}</span>
+   <button aria-pressed={!fit.case.rear} onClick={()=>edit({rearMount:undefined})}>{$t(reverseFan?'外置':'下置')}</button>
    {rear.map(r=><button key={r.id} aria-pressed={fit.case.rear?.id===r.id} onClick={()=>edit({rearMount:r.id})}>{$t(r.label)}</button>)}
    <Ref url={fit.case.rear?.url||rear[0]?.url||v.chassis.manual}>{$t("后架图")}</Ref>
  </div>
  if(k==='chassis'&&fit.case)return <>{$t(inlet)}<RiserBracket {...{result,edit}}/><PowerBracket {...{result,edit,config}} showGuide/><CaseAccessories key={config.chassis+config.caseProfile} {...{result,edit}}/><FactoryFans {...{result,edit}}/><Clearances {...{result,choose}}/><StackStudy {...{result,edit}}/></>
- const extension=<Daughtercard card={v.board?.extension} selection={fit.extension} edit={edit}/>
+ const extension=<><Daughtercard card={v.board?.extension} selection={fit.extension} edit={edit}/>
+  {fit.expansion?.accessories?.map(ex=><Daughtercard key={ex.id} card={ex} selection={{...ex,omitted:!ex.requested}} edit={({omitCard})=>edit({boardCards:{...config.boardCards,[ex.id]:!omitCard}})}/>)}</>
  if(k==='cooler'&&v.cooler?.radiator){
    const loop=v.cooler.radiator
    const options=moduleOptions(v.cooler.modules)
    const turns=v.cooler.mountTurns||[0]
+   const center=v.cooler.contact||[0,0]
+   const [x,y]=(loop.hoses||[]).reduce(([x,y],{from})=>from?[x+from[0]-center[0],y+from[1]-center[1]]:[x,y],[0,0])
+   const home=Math.round(Math.atan2(y,x)*2/Math.PI)
    return <>
     {!!options.length&&<div className="fitOptions" role="group" aria-label={$t(v.cooler.modules.label)}><span>{$t(v.cooler.modules.label)}</span>
      {options.map(o=><button key={o.id} aria-pressed={o.id===fit.insert?.id} onClick={()=>edit({insert:o.id})}>{$t(o.label)}</button>)}
     </div>}
     <div className="fitOptions" role="group" aria-label={$t("水冷安装")}>
      {turns.length>1&&<><span>{$t("冷头出管")}</span>
-       {turns.map(n=><button key={n} aria-pressed={fit.coolerTurn===n} onClick={()=>edit({pumpTurn:n,coolerTurn:undefined})}>{$t(['朝内存','朝上','朝后板','朝显卡'][n])}</button>)}</>}
+       {turns.map(n=><button key={n} aria-pressed={fit.coolerTurn===n} onClick={()=>edit({pumpTurn:n,coolerTurn:undefined})}>{$t(['朝内存','朝上','朝后板','朝显卡'][(n+home+4)%4])}</button>)}</>}
      <small>{$t("冷头高")} {+v.cooler.size[2].toFixed(2)} mm · {$t(loop.span)} {$t("mm 冷排 · 排体")} {$t(loop.size.join(' × '))} {$t("mm · 含扇")} {+loop.stackDepth.toFixed(2)} mm</small>
      <RailOptions {...{loop,fit,edit,v}}/>
     </div>

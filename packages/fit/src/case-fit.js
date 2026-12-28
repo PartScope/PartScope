@@ -1,9 +1,10 @@
+import { fanDepthLimit, railConflict } from './attachment-limits.js'
 import { profileCheckKey } from './case-profiles.js'
 // One millimetre-space solver feeds both the rule list and 3D mounting.
 // Never infer a board origin from the outer box, which includes pins & feet.
 import { insertAt, compatibleSeat, fanGroup, fanExhaust, radiatorChoices } from './cooling.js'
 import { blockFan, finishFans, pairedSpeed } from './fan-bank.js'
-import { inletAway, removedFanKeys, fanContact } from './fan-pose.js'
+import { fanBounds, inletAway, removedFanKeys, fanContact } from './fan-pose.js'
 import { packagePlanes, seatOffset } from './cpu-seat.js'
 import { gpuLimits, occupiedFan } from './bay-clearance.js'
 import { cardOverlaps, checkRearDirect, checkRiser, directCardEnvelope, rearPowerAxis } from './riser.js'
@@ -73,9 +74,9 @@ export function fanSeat(seat, f, config) {
     Number.isFinite(f.frameWidth) && f.frameWidth >= f.pitch && f.frameWidth <= f.diameter + 5
       ? f.frameWidth
       : f.diameter
-  const size = seat.into.map((v) => (Math.abs(v) > 0.99 ? f.thickness : width))
-  const center = along(seat.at, seat.into, f.thickness / 2)
   const exhaust = fanExhaust(seat, config)
+  const size = fanBounds({ ...seat, exhaust }, f, width, f.thickness)
+  const center = along(seat.at, seat.into, f.thickness / 2)
   // A grille protrudes on one side only. Anchor at the middle of the
   // actual frame while using the complete envelope for clearances.
   const hub = along(
@@ -750,7 +751,7 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
   const board = b?.mount
   const thickness = bearingDepth(m.board, board)
   const mounted = b && !unplaced.has('board')
-  const c = (fit.case = { origin, fans: [], metrics: [] })
+  const c = (fit.case = { origin, fans: [], metrics: [], accessories: fit.expansion?.accessories })
   if (h.activeProfile) c.activeProfile = h.activeProfile
   if (h.caseParts) c.accessoryMoves = h.caseParts.moves
   const removed = (m.fans || []).filter(
@@ -869,7 +870,37 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
     }
     const directSeat = fit.expansion?.occupied.find((s) => s.key === 'gpu')
     const oriented = c.riser || c.rearDirect
-    if (!oriented) c.firstSlot = Math.max(0, (directSeat?.position ?? 1) - 1)
+    const position = directSeat?.position ?? 1
+    const start = m.gpu.firstPosition ?? 1
+    if (!oriented) c.firstSlot = Math.max(0, position - start)
+    const slotLimit = !oriented ? h.gpuDepthBySlot?.[position - 1] : undefined
+    const depthLimit = oriented?.depth ?? Math.min(slotLimit ?? h.gpuD, h.gpuD)
+    if (!oriented && (position < start || slotLimit === 0 || g.size[2] > depthLimit)) {
+      add(
+        'bad',
+        ['gpu', 'chassis'],
+        position < start || slotLimit === 0 ? '该插槽没有对应显卡开口' : '显卡厚度超出该槽限值',
+        '主板第 ' +
+          position +
+          ' 槽，显卡厚 ' +
+          fmt(g.size[2]) +
+          '，当前允许 ' +
+          fmt(position < start ? 0 : depthLimit) +
+          '。',
+        url,
+        'gpu',
+      )
+      unplaced.add('gpu')
+    } else if (!oriented && h.gpuDepthBySlot && slotLimit == null) {
+      add(
+        'check',
+        ['gpu', 'chassis'],
+        '显卡槽位限厚待核',
+        '机箱未列出主板第 ' + position + ' 槽的厚度限制。',
+        url,
+        'gpu',
+      )
+    }
     const capacity = oriented?.capacity ?? Math.max(0, m.gpu.slots - c.firstSlot)
     // A two-window cutout can lead into a deeper cooling chamber. Only
     // explicit bracket data can reduce the number of required openings.
@@ -904,11 +935,16 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
     }
     metric('卡长', g.size[0], limits.length, 'gpu', removalNote('length'))
     metric('卡高', g.size[1], limits.width, 'gpu', removalNote('width'))
-    const thicknessNote = oriented?.depth < h.gpuD ? '按当前档位测至侧板内平面，未计挡片及侧板折边' : ''
+    const thicknessNote =
+      slotLimit != null
+        ? '主板第 ' + position + ' 槽'
+        : oriented?.depth < h.gpuD
+          ? '按当前档位测至侧板内平面，未计挡片及侧板折边'
+          : ''
     metric(
       '卡厚',
       g.size[2],
-      oriented?.depth ?? h.gpuD,
+      depthLimit,
       'gpu',
       [g.slotEnvelope ? '按 ' + g.slots + ' 槽包络估算' : '', thicknessNote].filter(Boolean).join('，'),
     )
@@ -931,7 +967,7 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
         c.gpuFeed = c.rearDirect
           ? rearPowerAxis(h, g, c.rearDirect)
           : gpuPowerAxis(b, h, g, origin, c.rearLocks?.gpu?.lift)
-      const clearance = [limits.length, limits.width, oriented?.depth ?? h.gpuD]
+      const clearance = [limits.length, limits.width, depthLimit]
       if (xyz(g.installation) && g.installation.some((n, i) => n > clearance[i])) {
         add(
           'check',
@@ -1060,7 +1096,11 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
         h.manual,
       )
     }
-    const parts = board.outliers.filter((a) => !(config.omitCard && b.extension?.members.includes(a.id)))
+    const parts = board.outliers.filter(
+      (a) =>
+        !c.accessories?.some((e) => e.omitted && e.members.includes(a.id)) &&
+        !(config.omitCard && b.extension?.members.includes(a.id)),
+    )
     if (Number.isFinite(trayZ)) {
       // Rear sockets have their own aperture report, including the deepest
       // projection in the absence of drawings. Keep checking other outliers.
@@ -1294,7 +1334,11 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
         if (!unplaced.has('cooler')) {
           const rail = m.fans.filter((s) => h.groups?.sideBracket?.includes(s.owner) && s.into[2] < -0.99)
           const railZ = Math.min(...rail.map((a) => a.at[2]))
-          if (c.cooler.max[2] > railZ && rail.some((s) => xy(c.cooler, box(s.at, [s.size, s.size, 1])))) {
+          const exceedsSide = Number.isFinite(h.maxAirWithSideBracket) && fit.air > h.maxAirWithSideBracket
+          if (
+            exceedsSide ||
+            (c.cooler.max[2] > railZ && rail.some((s) => xy(c.cooler, box(s.at, [s.size, s.size, 1]))))
+          ) {
             const occupied = c.fans.some((s) => h.groups.sideBracket.includes(s.owner))
             c.removeSideBracket = true
             add(
@@ -1302,7 +1346,7 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
               ['chassis', 'cooler', ...(occupied ? ['fan'] : [])],
               occupied ? '侧扇需要已移除的支架' : '拆下侧面风扇支架',
               '鳍片超出支架所在平面约 ' +
-                fmt(c.cooler.max[2] - railZ) +
+                fmt(exceedsSide ? fit.air - h.maxAirWithSideBracket : c.cooler.max[2] - railZ) +
                 '。试装保留机箱侧网，取下侧支架和固定件。' +
                 (occupied ? '请移除侧扇或另选安装位。' : '该位置不能再装侧扇或冷排。'),
               h.manual,
@@ -1587,13 +1631,14 @@ function checkUnit({ v, rows, fit, config, add, unplaced, c, details }) {
       )
       for (const seat of c.fans) {
         if (occupiedFan(fit, seat, add, h.manual)) unplaced.add('fan')
-        if (seat.maxThickness < f.thickness) {
+        const depth = fanDepthLimit(seat, v.gpu)
+        if (depth < f.thickness) {
           unplaced.add('fan')
           add(
             'bad',
             ['fan', 'chassis'],
             seat.label + ' 厚度超限',
-            '该位置最多 ' + fmt(seat.maxThickness) + '，当前厚 ' + fmt(f.thickness) + '。',
+            '该位置最多 ' + fmt(depth) + '，当前厚 ' + fmt(f.thickness) + '。',
             h.manual,
             'fan',
           )
@@ -1701,6 +1746,10 @@ function checkFanBank({ v, rows, fit, config, add, unplaced, c, details }) {
       continue
     }
     const seat = state.fans[0]
+    if (c.fans.some((other) => railConflict(other, seat))) {
+      consider('bad', ['fan', 'chassis'], '安装导轨已占用', '同一组导轨只能安装在一个面。', h.manual)
+      continue
+    }
     const hit = c.fans.find(
       (s) =>
         s.id === seat.id ||

@@ -17,7 +17,16 @@ const legacySockets = new Map([
     },
   ],
 ])
+const primeNative = {
+  hash: 'v-3e1b062e22b94b',
+  gpu16Ports: 1,
+  gpu16Sockets: 2,
+  gpuLead: 700,
+  source: 'https://www.enostech.com/seasonic-prime-tx-1600-noctua-edition-review/',
+}
 const leadLengths = new Map([
+  ['prime-tx-1600-noctua-edition@1.0.1', primeNative],
+  ['prime-tx-1600-noctua-edition@1.1.1', primeNative],
   [
     'corsair-sf1000@1.1.2',
     {
@@ -133,8 +142,9 @@ export function installedStock(info, data) {
   return info
 }
 function applyStock(info, sizes) {
+  for (const key of ['gpu16Ports', 'gpu16Sockets']) if (sizes[key]) info[key] ??= sizes[key]
   for (const key of ['boardLead', 'cpuLead', 'gpuLead']) {
-    if (!info[key]) info[key] = { overallLength: sizes[key], source: sizes.source }
+    if (!info[key] && sizes[key]) info[key] = { overallLength: sizes[key], source: sizes.source }
   }
 }
 export function portMeasurements(p, info) {

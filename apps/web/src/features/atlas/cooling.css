@@ -1,5 +1,10 @@
 .stage:has(.coolingDock) .guide{display:none}
 @container (max-width:530px){
+ .stage[data-insert-id]:not([data-case-profile]) .coolingDock{left:calc(50% + 7px);max-width:calc(100% - 136px);bottom:10px}
+ .stage[data-insert-id]:not([data-case-profile]) .coolingDock>div{gap:2px}
+ .stage[data-insert-id]:not([data-case-profile]) .coolingDock span{display:none}
+ .stage[data-insert-id]:not([data-case-profile]) .coolingDock button{min-width:0;padding-inline:5px;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance}
+ .stage[data-insert-id]:not([data-case-profile]) .coolingDock>div:has(button[data-insert-id]:nth-of-type(-n+3):last-child){display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
  .stage[data-case-profile] .coolingDock{left:calc(50% + 10px);max-width:calc(100% - 132px);bottom:10px}
  .stage[data-case-profile] .coolingDock>div{gap:2px}
  .stage[data-case-profile] .coolingDock span{display:none}
@@ -26,5 +31,3 @@
 .coolingDock button[aria-pressed=true]{color:#65e9d6;background:#54daca24;box-shadow:inset 0 0 0 1px #54daca38}
 .coolingDock button:focus-visible{outline:2px solid #54daca;outline-offset:1px}
 @media(max-width:760px){.coolingDock{max-width:calc(100% - 84px);left:calc(50% - 22px);bottom:14px}.coolingDock span{display:none}.coolingDock button{padding-inline:7px}}
-/* Leave room for the controls that replace the gesture hints. */
-.stage:has(.coolingDock) .guide{display:none}

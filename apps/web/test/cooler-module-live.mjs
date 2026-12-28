@@ -45,8 +45,8 @@ const index=inventory(choices)
 const board=choices.find(p=>p.id===example.board)
 const assets={board:JSON.parse(readInstalled(board.viewerUrl)),cpu:{},cooler:{},chassis:{},memory:{},psu:{},gpu:{}}
 const motors=meta.rotors.filter(r=>!r.module||r.module===stock.id).length
-const validate=(insert)=>{
- const config={...example,insert}
+const validate=(insert,flipRail=example.flipRail)=>{
+ const config={...example,insert,flipRail}
  const r=evaluate(index,config),layout=plan(r,assets,config)
  assert.ok(!r.unplaced.has('cooler'))
  assert.equal(r.fit.insert.id,insert||stock.id)
@@ -60,13 +60,19 @@ const validate=(insert)=>{
    assert.ok(r.fit.case.coolerZones.some(z=>extra.zones.some(add=>add.id===z.id)))
    if(accessory.header) {
     const space=routingSpace(r,layout,assets)
-    const solved=solveFlexible([...waterLines(r,layout,config),accessory],space)
-    for(const {report:s} of solved)console.log(s.id,s.ok,s.reason,s.length)
+    const solved=solveFlexible([...waterLines(r,layout,config),...wires],space)
+    const required=solved.filter(({report:s})=>s.family==='hose'||s.slot===accessory.slot)
+    for(const {report:s} of required)console.log('flipRail',!!flipRail,s.name,s.ok,s.reason,s.length)
+    return required.length===3&&required.every(({report:s})=>s.ok)
    }
  }
 }
 validate()
-validate(extra.id)
+const connected=validate(extra.id)
+if(id==='noctua-nl-lc1-36'){
+ const flipped=validate(extra.id,!example.flipRail)
+ assert.ok(connected||flipped,'At least one rail orientation should fit both hoses and the extra fan lead')
+}
 if(process.argv.includes('--fit-only'))process.exit(0)
 const text=process.env.PS_COOLER_TEXT
 const bilingual=existsSync(join(projectRoot,'packages/i18n/src/index.ts'))
@@ -127,6 +133,36 @@ const builderReady=async(o,n)=>{
  },[o.id,n],{timeout:90000})
  assert.equal(await page.locator('.rig').getAttribute('data-failed'),'')
 }
+const evidence={id,example,defaultModule:stock.id,extraModule:extra.id,lengthUnit:'mm',currentUnit:'A',cases:{}}
+const report=async(tag)=>{
+ const {flipRail}=decode(page.url().split('/').at(-1))
+ const data=await page.locator('.rig').evaluate(n=>({
+   insert:n.dataset.insert,
+   active:JSON.parse(n.dataset.drives).cooler,
+   wires:JSON.parse(n.dataset.wires||'[]').filter(w=>w.slot?.startsWith('cooler/')||w.slot?.startsWith('hub/')).map(({slot,device,header,headerAmps,amps,ratedAmps,ampBasis,ok,length,available,reason,note})=>({slot,device,header,headerAmps,amps,ratedAmps,ampBasis,ok,length,available,reason,note})),
+   hoses:JSON.parse(n.dataset.hoses||'[]').map(({name,ok,length,available,reason})=>({name,ok,length,available,reason}))
+ }))
+ evidence.cases[tag]={flipRail:!!flipRail,...data}
+ if(qa){
+   mkdirSync(qa,{recursive:true})
+   writeFileSync(join(qa,'builder-report.json'),JSON.stringify(evidence,null,2)+'\n')
+ }
+ console.log(tag,'flipRail',!!flipRail,'active',data.active,'hoses',data.hoses.map(w=>w.ok?w.length:w.reason),'wires',data.wires.map(w=>[w.slot,w.header,w.ok?w.length:w.reason]))
+ if(id==='noctua-nl-lc1-36'){
+   const accessory=data.wires.find(w=>w.slot==='cooler/'+extra.id)
+   assert.equal(!!accessory,data.insert===extra.id)
+   if(accessory){
+     assert.equal(accessory.available,550)
+     assert.equal(accessory.amps,.08)
+     if(flipRail){
+       assert.ok(accessory.ok&&accessory.length<=accessory.available)
+       assert.equal(data.hoses.length,2)
+       assert.ok(data.hoses.every(h=>h.ok))
+     }
+   }
+ }
+ return data
+}
 try {
  await page.goto(origin+'/?lang=zh-CN')
  await current(stock)
@@ -162,23 +198,43 @@ try {
  }
  await page.goto(origin+'/?lang=zh-CN&rig=1'+encode(example))
  await builderReady(stock,motors)
+ await report('stock')
  await page.locator('[data-component="cooler"]').first().click()
+ if(id==='noctua-nl-lc1-36'){
+   const turn=async flipped=>{
+     await page.getByRole('button',{name:flipped?'调转 180°':'标准方向',exact:true}).first().click()
+     await page.waitForTimeout(300)
+     await builderReady(stock,motors)
+   }
+   await turn(!example.flipRail)
+   await report('stock/reversed')
+   await turn(!!example.flipRail)
+ }
  const option=o=>page.locator('.fitOptions button').filter({hasText:o.label}).first()
  await option(extra).click()
  await builderReady(extra,motors+1)
  assert.equal(decode(page.url().split('/').at(-1)).insert,extra.id)
  await page.getByRole('button',{name:'风扇慢转',exact:true}).click()
+ await report('optional')
  await shot('builder')
  await page.getByRole('button',{name:'停止慢转',exact:true}).click()
  await page.reload()
  await builderReady(extra,motors+1)
  await page.locator('[data-component="cooler"]').first().click()
+ if(id==='noctua-nl-lc1-36'){
+   await page.getByRole('button',{name:!example.flipRail?'调转 180°':'标准方向',exact:true}).first().click()
+   await page.waitForTimeout(300)
+   await builderReady(extra,motors+1)
+   await report('optional/reversed')
+ }
  await option(stock).click()
  await builderReady(stock,motors)
  assert.deepEqual(errors,[])
  console.log('Atlas, photo, spin, persistence, builder and return to stock passed')
 } catch(error) {
- console.error(await page.locator('.stage,.rig').evaluateAll(nodes=>nodes.map(n=>n.dataset)))
+ console.error(await page.locator('.stage,.rig').evaluateAll(nodes=>nodes.map(n=>({
+   current:n.dataset.insert||n.dataset.insertId,drives:n.dataset.drives,failed:n.dataset.failed
+ }))))
  await shot('last')
  throw error
 } finally {

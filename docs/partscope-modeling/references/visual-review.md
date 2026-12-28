@@ -12,6 +12,8 @@
 
 From `apps/workshop` run `node tools/ps-visual.mjs path/product.json --init` on the final GLB to create `proof/visual.json`. Extend checks with distinct keys for options, subassemblies, layouts and reported defects. Record status (pass, fail, na), source locator, observation (difference or reason for absence) and images (station-relative paths, including a current render). Set reviewer after independent review. Archive the old file and initialize again after geometry changes. The command refuses overwrite. Run without --init to verify. New fixed stations and migrated stations require a complete record for release. Previews stay available. Migrate legacy stations before revising them.
 
+Keep a distinct detail image for every applicable product region. Overviews may be shared. Renaming identical images adds no evidence. At least one product region must apply. For crossing braces, trace each member through the junction. Use a reverse view or a section to distinguish openings, fillets and blind recesses. Check the rear roof folds, crossmember, fasteners, panel joints and stamped screw seats. Count perforations separately for each zone. For pump accessories, verify the supplied parts, removal path, default cover, detached parts, installed option, rotation and wiring in a build.
+
 ## All products · common
 
 - `identity` Match SKU, revision, finish and included parts. Mark differences from siblings and unknown areas on each face.

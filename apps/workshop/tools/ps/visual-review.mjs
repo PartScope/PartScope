@@ -16,7 +16,7 @@ export function visualIssues(dir,p,bytes,record){
  if(record?.id!==p.id||record.category!==p.category||record.sha256!==expected.sha256)return ['Visual review does not match this GLB']
  if(!filled(record.reviewer))issues.push('Missing independent reviewer')
  if(!Array.isArray(record.checks))return ['Missing visual checks']
- const seen=new Set(), files=new Set(),notes=new Set(),root=realpathSync(dir)
+ const details=new Map(),seen=new Set(),files=new Map(),notes=new Set(),root=realpathSync(dir)
  for(const row of record.checks){
   const k=row?.key
   if(!filled(k)||seen.has(k)){issues.push('Invalid or duplicate review region '+k);continue}
@@ -26,6 +26,8 @@ export function visualIssues(dir,p,bytes,record){
   if(row.status==='na'&&!regions.common.includes(k))continue
   if(row.status!=='pass')issues.push(k+' has not passed')
   if(!Array.isArray(row.images)||!row.images.length){issues.push(k+' missing view');continue}
+  const refs=new Set()
+  if(regions[p.category].includes(k))details.set(k,refs)
   for(const name of row.images){
    try{
     if(!filled(name)||isAbsolute(name)||!/[.](jpg|jpeg|webp|png)$/i.test(name))throw Error()
@@ -34,13 +36,30 @@ export function visualIssues(dir,p,bytes,record){
     if(!files.has(path)){
      const b=readFileSync(path)
      if(!(b.length>64&&(b.readUInt16BE()===0xffd8||b.readUInt32BE()===0x89504e47||b.toString('ascii',8,12)==='WEBP')))throw Error()
-     files.add(path)
+     files.set(path,hash(b))
     }
+    refs.add(files.get(path))
    }catch{issues.push(k+' invalid local image '+name)}
   }
  }
  for(const {key}of expected.checks)if(!seen.has(key))issues.push('Missing region '+key)
- if(files.size<2)issues.push('Include local details as well as overview evidence')
+ // Shared overviews are fine. Each applicable product region must also
+ // have a distinct image, even when several files have the same contents.
+ if(!details.size)issues.push('No applicable product regions')
+ const owners=new Map()
+ function assign(key,visited){
+  for(const digest of details.get(key)){
+   if(visited.has(digest))continue
+   visited.add(digest)
+   if(!owners.has(digest)||assign(owners.get(digest),visited)){
+    owners.set(digest,key)
+    return true
+   }
+  }
+  return false
+ }
+ for(const key of details.keys())if(!assign(key,new Set()))issues.push(key+' needs a distinct regional view')
+ if(new Set(files.values()).size<2)issues.push('Include local details as well as overview evidence')
  return issues
 }
 export function visualGate(dir,p,bytes,required){

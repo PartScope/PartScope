@@ -324,6 +324,47 @@ export function registerStackSteps(v, config, excluded) {
   }
   return pending
 }
+// For a remote radiator facing the board, its two stubs have to reach
+// the tray opening. Respect an explicit zero just like any manual slide.
+export function clearPortSlide(r, target, flip, offset, obstacles) {
+  const initial = radiatorPose(r, target, flip, offset)
+  if (offset != null || !initial.fixture?.ok || !r.hoses.some((h) => h.swivel) || !obstacles?.length)
+    return initial
+  const obstructed = (pose) =>
+    pose.ports.some(({ to, toAxis }, i) => {
+      const axis = toAxis.findIndex((x) => Math.abs(x) > 0.99999)
+      if (axis < 0) return false
+      const radius = r.hoses[i].radius + 0.45
+      return obstacles.some((b) => {
+        if (!b.min || !b.max) return false
+        // Only check sheets that must be crossed before reaching the board side.
+        const t = toAxis[axis]
+        if (
+          axis !== 2 ||
+          t * to[axis] >= 0 ||
+          (t > 0 ? b.max[axis] < to[axis] || b.min[axis] > 0 : b.min[axis] > to[axis] || b.max[axis] < 0)
+        )
+          return false
+        return Math.hypot(...to.slice(0, 2).map((v, j) => Math.max(b.min[j] - v, v - b.max[j], 0))) < radius
+      })
+    })
+  if (!obstructed(initial)) return initial
+  const { slide, ranges } = initial.fixture
+  const points = new Set()
+  for (const [lo, hi] of ranges || []) {
+    points.add(lo)
+    points.add(hi)
+    const step = Math.max(0.2, (hi - lo) / 96)
+    for (let j = 1; j <= 96 && lo + j * step < hi; j++)
+      points.add(+(Math.ceil(lo / step) * step + (j - 1) * step).toFixed(3))
+  }
+  for (const x of [...points].sort((a, b) => Math.abs(a - slide) - Math.abs(b - slide))) {
+    const pose = radiatorPose(r, target, flip, x)
+    if (pose.fixture.ok && !obstructed(pose)) return pose
+  }
+  return initial
+}
+
 export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }, role = 'cooler') {
   const h = v.chassis,
     r = v[role]?.radiator,
@@ -384,7 +425,7 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
     unplaced.add(role)
     return
   }
-  const pose = radiatorPose(r, target, !!flip, offset)
+  const pose = clearPortSlide(r, target, !!flip, offset, h.keepouts)
   const mount = (c[graphics ? 'gpuLoopFit' : 'loopFit'] = pose.fixture)
   function checkLimits() {
     const railLimit = c.powerMount?.radiatorLimits?.find((rule) => rule.ids.includes(target.id))

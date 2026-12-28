@@ -152,6 +152,16 @@ const trial = z.strictObject({
     .optional(),
 })
 const insertionChecks = z.record(boardRevision, z.record(partId, trial))
+const replacementPlate = z
+  .looseObject({
+    id: partId,
+    profile: z.enum(['low', 'full']),
+    hide: z.tuple([partId]),
+    replaces: partId,
+    url: z.string().trim().min(1),
+    mountChecks: z.strictObject({ stock: insertionChecks, bare: insertionChecks.optional() }),
+  })
+  .refine((p) => p.hide[0] === p.replaces && p.id !== p.replaces, '替件须且仅能替换原挡片')
 const solid = z
   .strictObject({ min: corner, max: corner })
   .refine((s) => s.min.every((v, i) => v < s.max[i]!), '子包围盒无效')
@@ -205,6 +215,25 @@ export const assemblySchema = z.strictObject({
   finishes: finishSchema.optional(),
   name: short.optional(),
   info: assemblyInfoSchema.superRefine((info, ctx) => {
+    if (info.brackets && typeof info.brackets === 'object') {
+      for (const [profile, plate] of Object.entries(info.brackets)) {
+        if (!plate || typeof plate !== 'object' || !('mountChecks' in plate)) continue
+        const checks = replacementPlate.safeParse(plate)
+        if (!checks.success)
+          for (const issue of checks.error.issues)
+            ctx.addIssue({
+              code: 'custom',
+              path: ['brackets', profile, ...issue.path],
+              message: issue.message,
+            })
+        else if (checks.data.profile !== profile)
+          ctx.addIssue({
+            code: 'custom',
+            path: ['brackets', profile, 'profile'],
+            message: '替换挡片高度与登记项不一致',
+          })
+      }
+    }
     if (info.lowProfileChecks !== undefined) {
       const low = insertionChecks.safeParse(info.lowProfileChecks)
       if (!low.success)

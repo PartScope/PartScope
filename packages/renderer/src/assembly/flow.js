@@ -389,3 +389,32 @@ export function loom() {
   assemble.dispose = planner.dispose
   return assemble
 }
+
+// Hose sweeps are in installation millimetres, as is the radiator pose.
+// Apply exactly the same hinge transform to both the port and its ferrule.
+export function installSwivels(assets, hoses, undo) {
+  for (const { ok, swivel: s, kind } of hoses) {
+    if (!ok || !s?.angle) continue
+    const asset = assets[kind === 'gpu-hose' ? 'gpu' : 'cooler']
+    if (!asset?.parts) continue
+    const move = new T.Matrix4()
+      .makeTranslation(...s.pivot)
+      .multiply(new T.Matrix4().makeRotationAxis(V(s.axis), (s.angle * Math.PI) / 180))
+      .multiply(new T.Matrix4().makeTranslation(...s.pivot.map((x) => -x)))
+    const nodes = new Set(s.parts.map((id) => asset.parts.get(id.toLowerCase())).filter(Boolean))
+    for (const node of nodes) {
+      let nested = false
+      node.traverseAncestors((p) => {
+        if (nodes.has(p)) nested = true
+      })
+      if (nested || !node.parent) continue
+      // Work in the wrapper's installation frame, before the stage's
+      // centring / exploded-view transform is applied.
+      const base = node.matrix.clone()
+      undo.push({ node, base })
+      node.matrix.copy(node.parent.matrixWorld).invert().multiply(move).multiply(node.matrixWorld)
+      node.matrix.decompose(node.position, node.quaternion, node.scale)
+      node.matrixWorldNeedsUpdate = true
+    }
+  }
+}

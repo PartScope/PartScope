@@ -6,7 +6,10 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { brotliCompressSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
-import { Box3 } from 'three'
+import { Box3, BufferGeometry, Float32BufferAttribute, Group, Mesh, Quaternion, Vector3 } from 'three'
+import { boardFrame, memoryEdgeTurn } from '../packages/fit/src/placement.js'
+import { memoryRotation } from '../packages/fit/src/memory-bridge.js'
+import { routingSpace } from '../packages/fit/src/routing.js'
 import { loadPlateSeat } from '../packages/fit/src/cpu-seat.js'
 import { pressureTabs } from '../packages/renderer/src/assembly/pressure-tabs.js'
 import { fanDepthLimit, railConflict } from '../packages/fit/src/attachment-limits.js'
@@ -136,4 +139,72 @@ test('reuse search reads active revisions and compares decoded geometry', () => 
   db.close()
   assert.equal(search().length, 1)
   assert.equal(search()[0].glbSha256, createHash('sha256').update('test').digest('hex'))
+})
+
+test('DDR5 seating follows the card stop and key through board rotation and slot aliases', () => {
+  const pcb = { id: 'PCB', center: [100, 125, -1], size: [200, 250, 2] }
+  const slot = { id: 'DIMM_A', center: [180, 92.3625, 8.6835], size: [7.31, 144.915, 17.391] }
+  const asset = { data: { components: [pcb, slot], dimensions: { width: 200, height: 250 } } }
+  const frame = {}
+  const info = { w: 200, h: 250, type: 'DDR5', rules: { frame } }
+  const check = (center, direction) => {
+    const seat = boardFrame(asset, info).memory('A')
+    assert.ok(seat.center.distanceTo(new Vector3(...center)) < 1e-5)
+    assert.ok(new Vector3(1, 0, 0).applyQuaternion(seat.rot).distanceTo(new Vector3(...direction)) < 1e-5)
+    assert.ok(new Vector3(0, 1, 0).applyQuaternion(seat.rot).distanceTo(new Vector3(0, 0, 1)) < 1e-5)
+  }
+  check([80, 33, 5.1], [0, -1, 0])
+  slot.size = [7.288, 145.526, 17.173]
+  slot.center = [180, 91.4285, 8.6805]
+  check([80, 33, 5.1], [0, -1, 0])
+  frame.turns = 1
+  check([-33, 80, 5.1], [1, 0, 0])
+  frame.seats = { A: { at: [179, 93, 1.91], axis: [0, -1, 0] } }
+  check([-32, 79, 1.91], [-1, 0, 0])
+})
+
+test('DDR5 edge polarity follows transformed contact banks unless explicitly registered', () => {
+  const edge = new Group()
+  const points = []
+  for (let i = 0; i < 144; i++) {
+    const x = i < 75 ? -63.325 + 0.85 * i : 5.525 + 0.85 * (i - 75)
+    points.push(x - 0.3, 0, 0, x + 0.3, 0, 0)
+  }
+  const geom = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3))
+  const contacts = new Mesh(geom)
+  edge.add(contacts)
+  edge.position.x = 3.5
+  for (const turn of [0, 2]) {
+    contacts.rotation.y = (turn * Math.PI) / 2
+    edge.updateWorldMatrix(true, true)
+    const bounds = new Box3().setFromObject(edge, true)
+    assert.equal(memoryEdgeTurn(edge, bounds, { type: 'DDR5' }), turn)
+    assert.equal(memoryEdgeTurn(edge, bounds, { type: 'DDR4' }), undefined)
+    assert.equal(memoryEdgeTurn(edge, bounds, { type: 'DDR5', edgeTurn: 0 }), undefined)
+  }
+  const base = new Quaternion()
+  assert.equal(memoryRotation(base, { edgeTurn: 0 }, 2), base)
+  const flipped = memoryRotation(base, {}, 2)
+  assert.ok(new Vector3(1, 0, 0).applyQuaternion(flipped).x < -0.999)
+  assert.equal(new Vector3(0, 1, 0).applyQuaternion(flipped).y, 1)
+})
+
+test('memory routing covers each spreader and retains the board offset on single-sided sticks', () => {
+  const result = {
+    v: { memory: { height: 40 } },
+    fit: { case: {}, dimm: ['A'] },
+    rows: { memory: { product: { assembly: { width: 140, depth: 8 } } } },
+    unplaced: new Set(),
+  }
+  const rot = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2)
+  const memory = () => ({ center: new Vector3(0, 0, 5), rot })
+  const layout = { center: new Vector3(), plan: {}, b: { valid: true, w: 244, h: 305, memory } }
+  const assets = { memory: { data: { components: [{ id: 'edge', center: [70, 39, -0.5] }] } } }
+  const bounds = () => routingSpace(result, layout, assets).obstacles.find((q) => q.label === 'A')
+  const one = bounds()
+  assert.ok(new Vector3(...one.min).distanceTo(new Vector3(-70, -4.5, 5)) < 1e-6)
+  assert.ok(new Vector3(...one.max).distanceTo(new Vector3(70, 3.5, 45)) < 1e-6)
+  result.v.memory = { height: 40, modules: [{}, {}], length: 136, thickness: 6 }
+  const kit = bounds()
+  assert.ok(new Vector3(...kit.max).distanceTo(new Vector3(68, 3, 45)) < 1e-6)
 })

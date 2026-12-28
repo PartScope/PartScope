@@ -487,6 +487,8 @@
   "原线可达": "Stock cable reaches",
   "最大折弯 / 限制": "Max. bend / limit",
   "最小弯曲半径": "Min. bend radius",
+  "弯头转角（估算）": "Elbow rotation (est.)",
+  "与水管及硬接头间距 ≥": "Hoses and rigid fittings ≥",
   "与其他管线间距 ≥": "Other lines ≥",
   "长度不足": "Too short",
   "可用长度": "Available length",

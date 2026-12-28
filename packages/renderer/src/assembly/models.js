@@ -10,7 +10,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { packagePlanes } from '@partscope/fit/cpu-seat'
 import { profileFor } from '../boards/index.js'
-import { powerDatum } from '@partscope/fit/placement'
+import { memoryEdgeTurn, powerDatum } from '@partscope/fit/placement'
 import { bindShafts } from './flow.js'
 import { radiatorKit } from './radiator.js'
 import { surfaceLibrary } from '../studio/surface.js'
@@ -329,7 +329,9 @@ export async function readModel(p, signal, draw, { compact = false, aniso = 8, b
     }
     if (p.type === 3) {
       const edge = parts.get('edge') || parts.get('contacts') || parts.get('interface')
-      const point = edge ? box(edge).getCenter(v()) : new T.Vector3(0, 0, 0)
+      const contacts = edge && box(edge)
+      const point = contacts ? contacts.getCenter(v()) : new T.Vector3(0, 0, 0)
+      anchors.edgeTurn = memoryEdgeTurn(edge, contacts, p.rig?.info)
       point.y = bounds.min.y
       anchors.edge = point
     }

@@ -19,7 +19,7 @@ import { pixelDisplay } from '../studio/pixel-display.js'
 import { conductor, studioPreset } from './sync.js'
 import { caseGauges, projectGauge } from './gauge.js'
 import { routingSpace, displayLeads } from '@partscope/fit/routing'
-import { loom, installLoop, motorSet, placeVisibility, visibleBounds } from './flow.js'
+import { loom, installLoop, installSwivels, motorSet, placeVisibility, visibleBounds } from './flow.js'
 import { insertAt } from '@partscope/fit/cooling'
 import { replacedFans } from '@partscope/fit/liquid'
 import { parkedHardware } from '@partscope/fit/case-fit'
@@ -926,6 +926,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       'routes',
       waiting.length ? 'loading' : routed.pending ? 'pending' : 'finished',
     )
+    installSwivels(assets, routed.hoses || [], rearUndo)
     wiring = routed.holder
     const hoses = [...(routed.hoses || []), ...(gpuHoses || [])],
       wires = routed.wires || []

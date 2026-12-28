@@ -277,12 +277,33 @@ const riser = z.object({
   face: z.literal('pegTip').default('pegTip'),
   gen: z.number().int().positive(),
   lanes: z.union([1, 2, 4, 8, 16].map((n) => z.literal(n))),
+  ribbon: z
+    .strictObject({
+      stock: bracket.min(1),
+      length,
+      paths: z
+        .array(
+          z.strictObject({
+            owner: id,
+            mount: id,
+            window: z.int().min(1).max(16),
+            offset: mm,
+            bend: length,
+            front: length,
+            rear: length,
+          }),
+        )
+        .min(1)
+        .max(16),
+    })
+    .optional(),
   direct: z
     .strictObject({
       slots: z.int().min(1).max(16),
       firstPosition: z.int().min(1).max(16).default(1),
       covers: z.array(bracket.min(1)).min(1).max(16),
       lowProfile: z.boolean(),
+      receiver: receiver.optional(),
       maxLength: length.optional(),
     })
     .optional(),
@@ -826,6 +847,11 @@ function inspectSpec(body, ids) {
         if (!ids.has(id)) issues.push('后窗引用不存在的挡片 · ' + id)
       for (const cover of r.host.covers || [])
         for (const id of cover.ids) if (!ids.has(id)) issues.push('主板端引用不存在的挡片 · ' + id)
+      if (r.ribbon) {
+        for (const key of [...r.ribbon.stock, ...r.ribbon.paths.map((p) => p.owner)])
+          if (!ids.has(key) || !body.keepouts?.some((p) => p.owner === key))
+            issues.push('转接排线缺少实体或走线禁区 · ' + key)
+      }
       const follow = r.host.follow
       if (follow) {
         for (const key of follow.ids) if (!ids.has(key)) issues.push('主板端引用不存在的转接件 · ' + key)
@@ -846,27 +872,42 @@ function inspectSpec(body, ids) {
       }
     }
   }
-  if (m.gpu.receiver) {
-    const { profile, pitch, out, up, across, windows } = m.gpu.receiver
+  // A front riser may have its own bank of direct motherboard windows.
+  for (const [bank, path] of [
+    [m.gpu, 'mounts.gpu'],
+    [m.gpu.riser?.direct, 'mounts.gpu.riser.direct'],
+  ]) {
+    if (!bank?.receiver) continue
+    const { profile, pitch, out, up, across, windows } = bank.receiver
     const dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0)
     if (Math.abs(dot(out, up)) + Math.abs(dot(out, across)) + Math.abs(dot(up, across)) > 1e-4)
       issues.push('PCIe 后窗坐标轴不正交')
     if (Math.abs(pitch - 20.32) > 0.03) issues.push('PCIe 槽距应为 20.32 mm')
-    if ((profile === 'low') !== !!m.gpu.lowProfile) issues.push('PCIe 挡板规格与后窗不一致')
-    if (windows.length !== m.gpu.slots || !m.gpu.owner || !m.gpu.covers)
+    if ((profile === 'low') !== !!bank.lowProfile) issues.push('PCIe 挡板规格与后窗不一致')
+    if (windows.length !== bank.slots || (bank === m.gpu && !bank.owner) || !bank.covers)
       issues.push('PCIe 后窗缺少对应槽、实体或挡片')
+    // A rear lock shelf can fold outside the rated enclosure. Allow up
+    // to one pitch along the outward axis, measured from the opening.
+    const verifyLock = (title, w, at) => {
+      const depth = dot(
+        at.map((v, j) => v - w.at[j]),
+        out,
+      )
+      const extension = bank === m.gpu ? 0 : Math.min(pitch, Math.max(0, depth))
+      verify(title, { at: at.map((v, j) => v - extension * out[j]) })
+    }
     const used = new Set()
     for (const [i, w] of windows.entries()) {
-      const title = 'mounts.gpu.receiver.windows.' + i
+      const title = path + '.receiver.windows.' + i
       verify(title, w)
-      verify(title + ' 固定点', w.lock)
+      verifyLock(title + ' 固定点', w, w.lock.at)
       const { radius, shankRadius, headRadius, bearingAt, bearingZ, screws, axis } = w.lock
       // The scalar bearing plane is meaningful only along the legacy +Z axis.
       if (dot(axis, up) < 0.9999) issues.push(title + '.lock.axis · 固定螺钉应沿后窗上轴')
       if (!bearingAt && (up[2] <= 0.99999 || bearingZ == null))
         issues.push(title + '.lock.bearingAt · 缺少承压点三坐标')
       if (bearingAt) {
-        verify(title + '.lock.bearingAt', { at: bearingAt })
+        verifyLock(title + '.lock.bearingAt', w, bearingAt)
         if (bearingZ != null && Math.abs(bearingZ - bearingAt[2]) > 0.001)
           issues.push(title + '.lock.bearingZ · 与承压点不一致')
       }
@@ -877,7 +918,7 @@ function inspectSpec(body, ids) {
         issues.push(title + '.lock.screws · 螺钉缺失、重复或与挡片不对应')
       if (
         w.position !== i + 1 ||
-        w.cover.join() !== m.gpu.covers?.[i]?.join() ||
+        w.cover.join() !== bank.covers?.[i]?.join() ||
         w.cover.some((k) => used.has(k))
       )
         issues.push(title + ' 序号或挡片不对应')

@@ -70,10 +70,11 @@ export function ProductInfo({caseLayout,chooseProfile,shellLayout,visibility,fin
      {bayPicker&&<BayPicker picker={bayPicker}/>}
      {p.rig?.info?.brackets&&choosePlate&&<div className="platePicker">
        <div className="plateTitle"><strong>{$t("PCIe 挡片")}</strong><span>{$t("图鉴试装")}</span></div>
-       <div role="group" aria-label={$t("挡片高度")}>{['low','full'].map(key=>{
-         const b=p.rig.info.brackets[key]
+       <div role="group" aria-label={$t("挡片高度")}>{(p.rig.info.brackets[p.rig.info.profile]?['original','low','full']:['low','full']).map(choice=>{
+         const key=choice==='original'?p.rig.info.profile:choice
+         const b=choice==='original'?null:p.rig.info.brackets[key]
          if(!b&&p.rig.info.profile!==key)return null
-         return <button key={key} aria-pressed={plate===key} onClick={()=>choosePlate(key)}>
+         return <button key={choice} aria-pressed={plate===choice} onClick={()=>choosePlate(choice)}>
           <svg viewBox="0 0 22 32" width="19" height="29" fill="none" stroke="currentColor" strokeWidth="1.45" aria-hidden="true">
            <path d={key==='low'?'M5 11h12v16h-2v3H7v-3H5z M3 11v-2h16v2':'M5 5h12v22h-2v3H7v-3H5z M3 5V3h16v2 M8 9h6v3H8z'}/>
            <path d="M8 15h6v3H8z M8 21h6v3H8z"/>

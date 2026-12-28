@@ -238,6 +238,9 @@ function fanInput(result, layout, s) {
   if ([lead.center, lead.exit, lead.exitAxis].every(xyz)) {
     entry.at = world(vec(lead.exit).sub(vec(lead.center)).toArray(), s)
     entry.axis = direction(lead.exitAxis, s)
+    // A captive lead can leave the rim along either edge of the fan.
+    if (!lead.rail && !lead.boot && !lead.fromStraight)
+      entry.rim = direction([0, 0, 1], s).cross(entry.axis).normalize().toArray()
     const rail = lead.rail
     if (
       typeof rail?.family === 'string' &&
@@ -813,6 +816,8 @@ function line(row, config) {
     to: fit.tip.toArray(),
     toAxis: p.axis.toArray(),
     toStraight: lead.toStraight ?? 5,
+    ...(input.rim && !input.module && !input.boot ? { rim: input.rim } : {}),
+    termination: 'pwm',
     plugs: [fit.plug],
   }
 }

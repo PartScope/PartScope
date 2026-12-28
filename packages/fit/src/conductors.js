@@ -63,7 +63,8 @@ function pack(n) {
 // A factory side exit keeps the packed bundle all the way into its
 // ferrules. The wider keyed pin grid belongs to the mating face only.
 export function elbowOutlet(n, p) {
-  if (p.elbow && (n === 6 || n === 8)) return { ...p.elbow, holes: pack(n), inset: 0.4 }
+  if (p.elbow && (n === 6 || n === 8 || n === 10 || n === 18 || (n === 16 && p.elbow.top)))
+    return { ...p.elbow, holes: pack(n), inset: 0.4 }
 }
 
 export function localBasis(p) {
@@ -131,7 +132,8 @@ export function conductorPaths(path, h, insideShell = true) {
   const plug = h.commonPlug || h.plugs[1] || h.tail
   if (!plug?.up || !h.plugs[0].up) return
   const outlet = elbowOutlet(n, plug)
-  const head = localBasis(h.plugs[0]),
+  const origin = elbowOutlet(n, h.plugs[0])
+  const head = localBasis(origin || h.plugs[0]),
     tail = localBasis(outlet || plug)
   // Rotate the whole cross section by parallel transport. Reinitializing
   // the normal at each corner twists the leads at close-to-vertical runs.
@@ -163,10 +165,15 @@ export function conductorPaths(path, h, insideShell = true) {
   // across the vertical axis of the receiving plug.
   const end = frames.at(-1)
   const turn = Math.atan2(-tail.x.dot(end.y), -tail.x.dot(end.x))
-  const first = assign(layout, entries(n, h.plugs[0], false))
+  const first = assign(layout, origin?.holes || entries(n, h.plugs[0], false))
+  const twin = n === 8 && plug.pins === 16 && h.commonPlug
+  const offset = twin && !outlet ? vec(h.to).sub(vec(plug.at)).dot(tail.x) : 0
+  const endPins = offset
+    ? gpuPlugPins.filter(([x]) => x * offset > 0).map(([x, y]) => [x - offset, y])
+    : entries(n, plug, !!h.commonPlug)
   const final = assign(
     layout,
-    (outlet?.holes || entries(n, plug, !!h.commonPlug)).map(([x, y]) => [-x, y]),
+    (outlet?.holes || endPins).map(([x, y]) => [-x, y]),
   )
   const radii = layout.map((_, i) => (n === 16 ? gpuWireRadius(i) : n === 18 ? 0.81 : 0.852))
   const scale = Math.min(1, h.radius / Math.max(...layout.map(([x, y], i) => Math.hypot(x, y) + radii[i])))
@@ -201,19 +208,21 @@ export function conductorPaths(path, h, insideShell = true) {
       )
     }
   }
+  if (insideShell && origin)
+    for (const { points } of tracks) points.unshift(points[0].clone().addScaledVector(head.z, -origin.inset))
   if (insideShell && outlet) {
     for (const { points } of tracks) points.push(points.at(-1).clone().addScaledVector(tail.z, -outlet.inset))
   }
-  if (insideShell && n === 16) {
+  if (insideShell && (n === 16 || twin)) {
     // Extend the insulated conductors inside the rigid exit allowance.
     // These runs are axial, remain within the reserved connector box,
     // and do not extend the solved path or change either bend constraint.
     const start = h.plugs[0].depth,
       finish = plug.depth
     for (const { points } of tracks) {
-      if (start > gpuShell(start))
+      if (!origin && n === 16 && start > gpuShell(start))
         points.unshift(points[0].clone().addScaledVector(head.z, gpuShell(start) - start - 0.16))
-      if (finish > gpuShell(finish))
+      if (!outlet && finish > gpuShell(finish))
         points.push(
           points
             .at(-1)

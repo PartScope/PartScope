@@ -19,6 +19,17 @@ const legacySockets = new Map([
 ])
 const leadLengths = new Map([
   [
+    'corsair-sf1000@1.1.2',
+    {
+      hash: 'v-3a90238a668346',
+      boardLead: 300,
+      cpuLead: 400,
+      gpuLead: 400,
+      source:
+        'https://www.corsair.com/uk/bp/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/',
+    },
+  ],
+  [
     'fsp-hydro-ti-pro-1000w@1.0.0',
     {
       source: 'https://hwbusters.com/psus/fsp-hydro-ti-pro-1000w-psu-review/2/',
@@ -109,6 +120,23 @@ function lowerFrame(p, info) {
       Math.abs(zone?.max?.[i] - fanCenter?.[i] - span / 2) < 0.05,
   )
 }
+// A workshop preview may have only the installed viewer fingerprint.
+// Match the exact revision and preserve any measurements supplied by the pack.
+export function installedStock(info, data) {
+  if (!info || !data?.hash) return info
+  for (const [key, sizes] of leadLengths) {
+    if (sizes.hash !== data.hash || key.split('@')[0] !== data.id) continue
+    const stock = { ...info }
+    applyStock(stock, sizes)
+    return stock
+  }
+  return info
+}
+function applyStock(info, sizes) {
+  for (const key of ['boardLead', 'cpuLead', 'gpuLead']) {
+    if (!info[key]) info[key] = { overallLength: sizes[key], source: sizes.source }
+  }
+}
 export function portMeasurements(p, info) {
   if (p.type === 5) {
     const spec = measuredFan(p)
@@ -122,10 +150,7 @@ export function portMeasurements(p, info) {
     if (!info.size) Object.assign(info, measured)
   }
   const sizes = leadLengths.get(p.id + '@' + p._bundle?.version)
-  if (p.type === 6 && sizes)
-    for (const key of ['boardLead', 'cpuLead', 'gpuLead']) {
-      if (!info[key]) info[key] = { overallLength: sizes[key], source: sizes.source }
-    }
+  if (p.type === 6 && sizes) applyStock(info, sizes)
   const socket = legacySockets.get(p.data?.hash)
   if (
     p.type === 2 &&

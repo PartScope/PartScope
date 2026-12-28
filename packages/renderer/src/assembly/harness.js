@@ -201,7 +201,26 @@ function elbowHousing(add, parts, p, outlet, cavities, pitch, base) {
 
 // Moulding seams, the release tab and the individual rear strain reliefs.
 // Keep these in the same frame as the termination used by the fit solver.
-export function powerHousing(p, n, mat) {
+function strainStem(parts, p, e) {
+  const { x, y, z } = localBasis(e),
+    base = localBasis(p)
+  const pose = new Matrix4()
+    .makeBasis(x, y, z)
+    .setPosition(vec(e.at).sub(vec(p.at)))
+    .premultiply(new Matrix4().makeBasis(base.x, base.y, base.z).transpose())
+  const [w, h] = e.size
+  const add = (inset, len, d) =>
+    parts.push(
+      new RoundedBoxGeometry(w - inset, h - inset, len, 1, Math.min(0.42, len * 0.36))
+        .translate(0, 0, -d)
+        .applyMatrix4(pose),
+    )
+  const length = e.stem ?? e.reach
+  add(0.4, length, length / 2)
+  for (const d of [0.42, 1.6, 2.8]) if (d + 0.4 < length) add(0, 0.65, d)
+}
+
+export function powerHousing(p, n, mat, branches) {
   const { x, y, z } = localBasis(p),
     [w, h] = p.size,
     d = p.depth
@@ -211,7 +230,23 @@ export function powerHousing(p, n, mat) {
   const { count, pitch, cavities, boot } = fitting(n, p)
   const base = new Matrix4().makeBasis(x, y, z)
   const outlet = elbowOutlet(n, p)
-  if (outlet) elbowHousing(add, parts, p, outlet, cavities, pitch, base)
+  if (p.elbow && (p.elbow.shared || (n === 16 && outlet))) {
+    const top = p.elbow.top
+    if (n === 16) {
+      gpuHousing(add, parts, gpuShell(d))
+      // The release tab, shoulder and moulding seam stay in the keyed
+      // socket frame. Only the sleeves after this cap can roll.
+      const neck = top - 7.85
+      add(w, h, neck * 0.65, 0, h / 2 - 5, 7.85 + neck * 0.325, 0.42)
+      add(w - 0.6, h - 0.65, neck * 0.18, 0, h / 2 - 5, 7.85 + neck * 0.7, 0.16)
+      add(w - 0.16, h - 0.15, neck * 0.26, 0, h / 2 - 5, top - neck * 0.13, 0.26)
+    } else {
+      modularBoot(add, cavities, pitch, Math.min(d, top * 0.72), w, h)
+      add(w, h, top * 0.45, 0, 0, top * 0.775, 0.62)
+      add(w - 0.2, h - 0.2, 1, 0, 0, top - 0.55, 0.25)
+    }
+    for (const e of branches?.length ? branches : [p.elbow]) strainStem(parts, p, e)
+  } else if (outlet) elbowHousing(add, parts, p, outlet, cavities, pitch, base)
   else if (n === 16) gpuHousing(add, parts, d)
   else if (n === 5 && p.sata) {
     add(w - 1, h - 1, d * 0.4, 0, 0, d * 0.2, 0.32)
@@ -240,7 +275,7 @@ export function powerHousing(p, n, mat) {
   mesh.quaternion.setFromRotationMatrix(base)
   mesh.name = 'connector-' + count
   mesh.userData = { pins: count, cores: n, pitch: n === 16 ? 3 : pitch, boot, unused: count - n }
-  if (outlet) mesh.userData.elbow = outlet.side
+  if (outlet || p.elbow?.shared) mesh.userData.elbow = p.elbow.side
   mesh.castShadow = mesh.receiveShadow = true
   return mesh
 }
@@ -291,7 +326,12 @@ export function signalHousing(p, family, radius, mat) {
     )
   }
   const add = family === 'pwm' && w >= 10 && h >= 4.6 && d > 9 ? pwmNose(addBlock) : addBlock
-  if (family === 'boot') {
+  if (p.elbow) {
+    const top = p.elbow.top
+    addBlock(w, h, 0, top * 0.85, 0, 0, 0.3)
+    addBlock(w - 0.25, h - 0.25, top * 0.8, top, 0, 0, 0.23)
+    strainStem(blocks, p, p.elbow)
+  } else if (family === 'boot') {
     // A soft sleeve is compressed where it meets the side of the pump.
     add(w * 0.91, h * 0.9, 0, d * 0.67, 0, 0, 0.6)
     add(w * 0.85, h * 0.86, d * 0.67, d, 0, 0, 0.56)
@@ -330,6 +370,7 @@ export function signalHousing(p, family, radius, mat) {
   for (const piece of blocks) piece.dispose()
   mesh.position.copy(vec(p.at))
   mesh.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z))
+  if (p.elbow) mesh.userData.elbow = p.elbow.side
   mesh.name = 'signal-' + family
   mesh.castShadow = mesh.receiveShadow = true
   return mesh

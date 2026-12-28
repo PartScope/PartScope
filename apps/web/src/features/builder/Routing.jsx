@@ -89,7 +89,7 @@ function CardLeadInfo({row}){
   <details className="routeGuide" data-card-lead={row.slot}>
    <summary><b>{$t("USB 辅助供电")}</b> · {$t(row.psuPort||'模组口待核')}</summary>
    <div className="routeChain">{$t(row.device)} · {$t(row.location)} · EXT_PWR</div>
-   {row.psuPort&&!row.elbow&&<small>{$t("以随附 PCIe 6+2 线的六针部分估算，另两针不计入卡端。模组端的孔位只表示机械布局。")}</small>}
+   {row.psuPort&&!row.elbow&&!row.sourceElbow&&<small>{$t("以随附 PCIe 6+2 线的六针部分估算，另两针不计入卡端。模组端的孔位只表示机械布局。")}</small>}
    {row.leadNote&&<small>{$t(row.leadNote)}</small>}
    <div>{references.map(([url,label])=>typeof url==='string'&&url.startsWith('https://')&&
     <a key={label} href={url} target="_blank" rel="noopener noreferrer">{$t(label)} ↗　</a>)}</div>
@@ -136,15 +136,21 @@ const exits={'+x':'向右出线','-x':'向左出线','+y':'向上出线','-y':'�
 function Route({row,index}){
  const used=Math.max(row.longest||0,row.length||0)
  const wire=row.kind==='wire'
+ const bend=row.elbow||row.sourceElbow
+ const clip=row.sourceElbow?.rim&&!row.elbow
  const label=wire?row.name:(row.kind==='gpu-hose'?'显卡':'冷头')+'水管 '+(index+1)
  return <article className="routeItem" data-ok={row.ok} data-pending={!!row.unassessed}>
-  <header>{wire?<Cable/>:<Waves/>}<b>{$t(label)}</b><span>{row.ok?<><CheckCircle2/>{$t(row.elbow?'需配弯头':'有解')}</>:<><AlertTriangle/>{$t(row.unassessed?'待核实':'未接通')}</>}</span></header>
-  {row.elbow&&<div className="routeGuide" data-elbow={row.elbow.side}>
-    <b>{$t('90° 弯头')} · {$t(exits[row.elbow.side])}</b>
-    <small>{$t('卡扣朝上看插座')} · {$t('插头总高估算')} {mm(row.elbow.rise+row.elbow.size[1]/2)}</small>
+  <header>{wire?<Cable/>:<Waves/>}<b>{$t(label)}</b><span>{row.ok?<><CheckCircle2/>{$t(clip?'风扇侧出线':bend?'需配弯头':'有解')}</>:<><AlertTriangle/>{$t(row.unassessed?'待核实':'未接通')}</>}</span></header>
+  {row.socketTilt>0&&<small>{$t('显卡插座倾角')} {row.socketTilt}° · {$t(row.elbow?'沿插座轴线插入，尾端转向':'沿插座轴线插入')}</small>}
+  {[row.sourceElbow,row.elbow].map((e,i)=>e&&<div key={i} className="routeGuide" data-elbow={e.side}>
+    <b>{$t(e.rim?'风扇侧出线':i?'设备端':'电源端')} · {!e.rim&&<>{$t('90° 弯头')} · </>}{$t(exits[e.side])}</b>
+    <small>{!e.rim&&<>{$t('卡扣朝上看插座')} · </>}{$t(e.rim?'出口高度估算':'插头总高估算')} {mm(e.depth??e.top??e.rise+e.size[1]/2)}</small>
+  </div>)}
+  {bend&&<>
     <small>{$t('直头受限')} · {$t(row.straightIssue)}</small>
-    <small>{$t('需要另配兼容弯头线。尺寸为估算值，请核对电源端线序、卡扣方向和实物净空。')}</small>
-  </div>}
+    {row.sourceElbow?.rim&&<small>{$t('沿风扇框侧向出线，请核对线夹方向和净空。')}</small>}
+    {!clip&&<small>{$t(['gpu','eps','atx','pcie'].includes(row.family)?'需要另配兼容弯头线。尺寸为估算值，请核对电源端线序、卡扣方向和实物净空。':'需另配弯头线或转接头，请核对接口方向和实物净空。')}</small>}
+  </>}
   {row.ok?<dl>
    {row.psuPort&&['gpu','eps'].includes(row.family)&&<><dt>{$t('电源模组口')}</dt><dd>{row.psuPort}</dd></>}
    <dt>{$t(wire?'路径用线':'管长')}</dt><dd>{$t(mm(row.length))}</dd>
@@ -177,7 +183,7 @@ function Route({row,index}){
   </details>}
   {row.longest>row.available&&row.available>0&&<small>{$t("弯道外侧的单线可能偏短，需复核实际余量。")}</small>}
   {row.datumGrade==='inferred'&&<small>{$t(row.family==='pwm'?(row.usage==='pump'?'泵线出口为推定位置，装机前请核对出线侧。':'出线口按模型估算，需核对实物方向。'):'接口朝向取自模型配准，实物插头和线束仍需复核。')}</small>}
-  {row.overall>0&&<small>{$t(row.joint?'两侧合计':row.elbow?'参考线长':'原线')} {$t(mm(row.overall))}{$t("，已预留两端插头。")}{typeof row.leadSource==='string'&&row.leadSource.startsWith('https://')&&<a href={row.leadSource} target="_blank" rel="noopener noreferrer">{$t("线长依据 ↗")}</a>}</small>}
+  {row.overall>0&&<small>{$t(row.joint?'两侧合计':bend&&!clip?'参考线长':'原线')} {$t(mm(row.overall))}{$t("，已预留两端插头。")}{typeof row.leadSource==='string'&&row.leadSource.startsWith('https://')&&<a href={row.leadSource} target="_blank" rel="noopener noreferrer">{$t("线长依据 ↗")}</a>}</small>}
   <Guidance row={row}/>
   {wire&&row.available==null&&row.ok&&<small>{$t("未核实原配线长，仅计算两端护套间的用线。")}</small>}
  </article>

@@ -349,7 +349,15 @@ export function loom() {
       for (const p of fittings) {
         if (tracks) {
           strain ??= new T.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.53, metalness: 0.02 })
-          parent.add(powerHousing(p, p === h.commonPlug ? 24 : h.cores, strain))
+          const common = p === h.commonPlug
+          const branches =
+            common && p.elbow
+              ? data.fitted
+                  .filter((q) => q?.commonPlug?.id === p.id)
+                  .map((q) => q.commonPlug.elbow)
+                  .filter(Boolean)
+              : undefined
+          parent.add(powerHousing(p, common ? (p.pins ?? 24) : h.cores, strain, branches))
           continue
         }
         strain ??= new T.MeshStandardMaterial({ color: 0x191a1c, roughness: 0.62, metalness: 0.03 })

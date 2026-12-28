@@ -33,6 +33,14 @@ const leads = {
     // Same pin-plane offset on all three Type 5 housing widths,
     // measured between the two rows in the released connector model.
     rowOffset: -0.7135,
+    // One 12+4 end on two Type 5 plugs. Combined test and cable table:
+    // https://hwbusters.com/psus/corsair-sf1000-atx-v3-1-psu-review/2/
+    twinLength: 400,
+    sideCable: {
+      length: 650,
+      source:
+        'https://www.corsair.com/eu/en/p/pc-components-accessories/cp-8920349/corsair-type-5-psu-90-12v-2x6-style-a-cable-cp-8920349',
+    },
     singles: 3,
     overallLength: 400,
     source:
@@ -93,6 +101,18 @@ export function boardPowerOutlet(data, part, port) {
   return { ...port, at: port.at.clone().addScaledVector(port.up, spec.rowOffset), pitch: spec.pitch }
 }
 
+export function twinOutlets(data, dc, outlet) {
+  const spec = leads[data?.id]
+  if (!spec?.twinLength || spec.hash !== data.hash) return
+  const ports = outlets(
+    spec,
+    dc.filter((p) => sharedOutlet(data, p)),
+    outlet,
+    new Set(),
+  )
+  if (ports.length < 2) return
+  return { ports, length: spec.twinLength, source: spec.source, sideCable: spec.sideCable }
+}
 function outlets(spec, dc, outlet, used) {
   const choices = []
   const small = spec.pitch === 3
@@ -258,5 +278,27 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
     if (dest) connect(row, dest, 6)
     else output.push({ ...row, unavailable: '卡端 USB 辅助供电座的类型、位置或方向待核实', unassessed: true })
   }
+  // Unoccupied, interchangeable seats only. All original allocations
+  // (including any CPU or dual GPU feeds) remain reserved during a retry.
+  for (const line of output)
+    if (line.outletBank && line.psuPort) {
+      const start = new Vector3(...line.from)
+      line.spareOutlets = outlets(spec, dc, outlet, used)
+        .filter(
+          (q) =>
+            line.outletBank ===
+            sharedOutlet(
+              assets.psu.data,
+              dc.find((p) => p.id === q.id),
+            ),
+        )
+        .sort((a, b) => start.distanceToSquared(a.tail) - start.distanceToSquared(b.tail))
+        .map(({ id, source, tail }) => ({
+          psuPort: id,
+          at: source.at.toArray(),
+          from: tail.toArray(),
+          fromAxis: source.axis.toArray(),
+        }))
+    }
   return output
 }

@@ -310,7 +310,19 @@ const riser = z.object({
   host: z.object({
     owner: id,
     at: point,
-    follow: z.object({ ids: bracket.min(1), axis, min: mm.max(0), max: mm.min(0) }).optional(),
+    follow: z
+      .object({
+        ids: bracket.min(1),
+        axis,
+        min: mm.max(0),
+        max: mm.min(0),
+        paths: z
+          .array(z.strictObject({ mount: id, offset: mm, owner: id, length, bend: length }))
+          .min(1)
+          .max(32)
+          .optional(),
+      })
+      .optional(),
     covers: z
       .array(z.object({ offset: mm, ids: bracket.min(1) }))
       .min(1)

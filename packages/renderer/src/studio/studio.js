@@ -377,7 +377,7 @@ export function studio(renderer, scene, camera, state, settings, ready, scale) {
       xaxis.set(6.8 / w, 0)
       yaxis.set(0, 6.8 / h)
     }
-    const surface = interactive && live ? live : main
+    const surface = interactive && live && settings.motion.needsResolvedColor ? live : main
     if (surface === live) live.setSize(w, h)
     shared.colorTex.value = surface.texture
     shared.depthTex.value = surface.depthTexture

@@ -12,7 +12,7 @@ const html='<!doctype html><meta charset="utf-8"><script type="importmap">'+JSON
 const hdr=['portal/assets/studio.hdr','dist/world/studio.hdr','../web/public/assets/studio.hdr'].map(p=>resolve(root,p))
 const modules=fileURLToPath(new URL('../',import.meta.resolve('three'))).replace(/[\\/]$/,'')
 const shared=fileURLToPath(new URL('./',import.meta.resolve('@partscope/renderer/studio/studio')))
-const js=new Set(['/studio-proof.js','/studio.js','/probe.js','/surface.js','/resin.js','/finishes.js'])
+const js=new Set(['/studio-proof.js','/studio.js','/antialias.js','/probe.js','/surface.js','/resin.js','/finishes.js'])
 async function openBrowser(){
  const args=['--enable-gpu',...(process.platform==='win32'?['--use-angle=d3d11']:[])]
  let error

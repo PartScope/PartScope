@@ -105,6 +105,10 @@ export function motionLenses(renderer) {
       })
       if (!ok) leaves.length = 0
     },
+    // Only the resolved transmission copy needs a single-sample surface.
+    get needsResolvedColor() {
+      return leaves.length > 0
+    },
     draw(scene, camera, surface) {
       if (!leaves.length || surface.samples) {
         renderer.render(scene, camera)

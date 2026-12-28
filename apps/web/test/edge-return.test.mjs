@@ -27,11 +27,12 @@ const space={tray,patterns,obstacles,bounds:{min:[-236,-174,-128],max:[236,187,1
 const pair=[0,1].map(i=>({id:String(i),kind:'wire',family:'eps',lengthMode:'maximum',
   radius:3.7,length:665,from:[91+i*20,-61.6,-74],fromAxis:[0,-1,0],fromStraight:12,
   to:[-150+i*21,109.24,-45.43],toAxis:[0,0,1],toStraight:4}))
-test('两条 EPS 可分层绕到托盘上窗，顶排和线间净距仍受约束',()=>{
+test('两条 EPS 可分层绕到托盘上窗，共用窗口且保持顶排净距',()=>{
  const runs=solveFlexible(pair,space)
  for(const {report:r,path}of runs){
   assert.ok(r.ok&&r.advice?.used)
-  assert.ok(r.backRun>290&&r.clearance>=0&&r.separation>=.6)
+  assert.ok(r.backRun>290&&Number.isFinite(r.clearance)&&r.clearance>=0)
+  assert.equal(r.separation,null)
   assert.ok(r.tightestRadius>=r.minBendRadius&&r.length<=r.lengthLimit)
   assert.ok(path.pieces.at(-1).end-path.pieces.at(-1).start>=4-1e-6)
  }

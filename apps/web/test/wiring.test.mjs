@@ -65,9 +65,12 @@ test('多个镜头按实装去重，辅助线束只显示推定，插座不足�
  assert.ok(one.report.ok);assert.equal(two.report.ok,false);assert.equal(two.report.kind,'wire')
  assert.equal(two.report.reason,missing.unavailable)
 })
-test('保留另一根管线通行，不因采纳建议制造冲突',()=>{
+test('柔性电线能共用通道，遇到水管须改道并保留管壁间距',()=>{
  const multi=[line,{...line,id:'ac',family:'ac',minBendRadius:22,length:200,radius:10,from:[-100,54,0],to:[100,54,0],lengthMode:'fixed'}]
- const out=solveFlexible(multi,{patterns:guide()})
+ const together=solveFlexible(multi,{patterns:guide()})
+ assert.equal(together[0].report.advice.used,true)
+ assert.ok(together.every(o=>o.report.ok&&o.report.separation===null))
+ const out=solveFlexible([line,{...multi[1],id:'coolant',kind:'hose',family:'hose'}],{patterns:guide()})
  assert.equal(out[0].report.advice.used,false)
  assert.ok(out.every(o=>o.report.ok&&o.report.separation>=.6))
 })

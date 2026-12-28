@@ -11,7 +11,7 @@ export function chassisSettings(value) {
           .filter((id) => typeof id === 'string' && /^[a-zA-Z0-9_.:-]{1,96}$/.test(id)),
       ),
     ]
-    if (ids.length) clean.removedTrays = ids
+    if (ids.length || !value.removedTrays.length) clean.removedTrays = ids
   }
   const v = value.hubOffset
   if (
@@ -23,7 +23,7 @@ export function chassisSettings(value) {
     clean.hubOffset = v.map((n) => +n.toFixed(2))
   return clean
 }
-export function adjustChassis(source, config, occupied, add) {
+export function adjustChassis(source, config, occupied, add, power) {
   const hub = source.fanHub,
     range = hub?.adjustment
   if (!range && !source.removable?.length) return source
@@ -33,8 +33,12 @@ export function adjustChassis(source, config, occupied, add) {
     moves = []
   const selected = new Set(clean.removedTrays)
   for (const item of source.removable || []) {
-    if (!selected.has(item.id)) continue
+    const reserve = item.cableClearance
+    const automatic =
+      !clean.removedTrays && reserve && reserve.mount === power?.mount && power.depth > reserve.bodyLimit
+    if (!automatic && !selected.has(item.id)) continue
     if (item.bays.some((id) => occupied.has('case/' + id))) {
+      if (automatic) continue
       add(
         'check',
         ['chassis', 'second'],
@@ -44,7 +48,7 @@ export function adjustChassis(source, config, occupied, add) {
       )
       continue
     }
-    removed.push(item)
+    removed.push(automatic ? { ...item, forCable: true } : item)
     for (const id of item.bays) disabled.add(id)
   }
   const result = { ...source, caseParts: { removed, moves } }
@@ -70,7 +74,12 @@ export function adjustChassis(source, config, occupied, add) {
     result.fanHub = {
       ...hub,
       ports: hub.ports.map(translated),
-      control: translated(hub.control),
+      control: {
+        ...translated(hub.control),
+        ...(hub.control.fixed && {
+          fixed: hub.control.fixed.map((p) => p.map((x, i) => x + vector[i])),
+        }),
+      },
       power: translated(hub.power),
       offset: vector,
     }

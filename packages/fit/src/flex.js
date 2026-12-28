@@ -1,3 +1,4 @@
+import { upperReturn, accessoryReturn, headerReturn } from './upper-return.js'
 import { arcWallGap, tryUpperHoses } from './upper-hoses.js'
 import { crossedHoseRoutes } from './crossed-hose-routes.js'
 import { SignalPlug } from './specs-signal.js'
@@ -846,6 +847,26 @@ function findPaths(spec, scene, budget) {
     if (c) c.guide = spec.guides.find((g) => !g.inactive && passesThrough(c.segments, g.via))
     return c
   }
+  // The case assembler already dressed this branch. Recheck the actual plugs,
+  // bend limit and current solids before spending a free-routing search on it.
+  const via = spec.h.factoryHarness?.via
+  if (allowSlack && spec.h.hub && via?.length >= 2 && via.length <= 32 && via.every(valid)) {
+    const points = via.map(point)
+    const aligned = (v, p, dir) => v.clone().sub(p).normalize().dot(dir) > 1 - 1e-9
+    if (aligned(points[0], av, ta) && aligned(points.at(-1), bv, tb)) {
+      const installed = evaluate(skeleton([av, ...points, bv], spec))
+      if (
+        installed &&
+        (!spec.h.budget ||
+          (longestConductor(installed.path, spec.h) ?? installed.path.length) <= spec.h.length)
+      ) {
+        installed.factory = true
+        if (scene.tray) installed.backRun = rearTravel(installed.segments, scene.tray.plane)
+        if (budget <= 1000) return { choices: [installed], prewired: true }
+        choices.push(installed)
+      }
+    }
+  }
   const collect = (curve) => {
     const c = evaluate(curve)
     if (c) choices.push(c)
@@ -873,6 +894,7 @@ function findPaths(spec, scene, budget) {
       }
     choices.sort(
       (a, b) =>
+        Number(!!b.factory) - Number(!!a.factory) ||
         (panel && Number(!!b.backRun) - Number(!!a.backRun)) ||
         Number(!!b.guide) - Number(!!a.guide) ||
         a.score - b.score,
@@ -1582,6 +1604,98 @@ function checkLoomLength(selected, candidates) {
   for (const i of failed) selected.delete(i)
   return failed
 }
+// The ordinary solver can prefer a short display-side crossing when a
+// different wire is unrouteable. Try an isolated rear assignment as well.
+// Never displace another successful plug, sealed loop or paired harness.
+function backfeed(selected, candidates, requests, scene, blocked, check) {
+  const tray = scene.tray
+  if (!tray?.channel || !tray.windows?.length) return
+  const banks = new Map()
+  for (const [i, s] of requests.entries()) {
+    if (
+      !s ||
+      s.h.family !== 'eps' ||
+      !s.allowSlack ||
+      s.h.bundle ||
+      blocked.has(i) ||
+      Math.abs(s.ta.x) < 0.99999 ||
+      s.tb.z < 0.99999
+    )
+      continue
+    const rear = (c) => rearTravel(c.segments, tray.plane) >= 0.6 * Math.abs(s.bv.y - s.av.y)
+    if (selected.has(i) && rear(selected.get(i))) continue
+    const rows = []
+    const append = (c) => {
+      if (!c || !rear(c)) return
+      const { h } = c.spec
+      c.longest = longestConductor(c.path, h)
+      if (!c.longest || c.longest > h.length + epsilon) return
+      c.backRun = rearTravel(c.segments, tray.plane)
+      rows.push(c)
+    }
+    for (const c of candidates[i].choices) append(c)
+    for (const fitting of elbowOptions(s.h, scene)) {
+      if (!fitting.elbow || fitting.sourceElbow) continue
+      const alt = parse(fitting.h)
+      if (!alt) continue
+      Object.assign(alt, { guides: s.guides, fitting, straightIssue: '直头无法在背线通道内完成转弯' })
+      upperReturn(alt, tray, requests, (points) => {
+        append(check(alt, points))
+        return rows.length >= 64
+      })
+    }
+    if (rows.length) banks.set(i, rows)
+  }
+  if (!banks.size) return
+  const required = [...selected.keys()].filter((i) => !banks.has(i))
+  const active = new Set(banks.keys())
+  // Re-pack neighbours only where their current path blocks a rear exit.
+  for (const i of required) {
+    const c = selected.get(i)
+    if (
+      !c.spec.h.bundle &&
+      c.spec.allowSlack &&
+      [...banks.values()].some((list) => list.some((q) => !clearanceTest(q.segments, c.segments)))
+    ) {
+      active.add(i)
+      const extra = []
+      const alternate = c.spec.h.control ? headerReturn : accessoryReturn
+      alternate(c.spec, tray, (points) => {
+        const q = check(c.spec, points)
+        if (!q || q.path.length > c.spec.h.length || longestConductor(q.path, c.spec.h) > c.spec.h.length)
+          return
+        q.backRun = rearTravel(q.segments, tray.plane)
+        extra.push(q)
+        return extra.length >= 16
+      })
+      banks.set(i, [
+        c,
+        ...extra,
+        ...candidates[i].choices.filter(
+          (q) =>
+            q !== c &&
+            q.spec === c.spec &&
+            (!c.backRun || q.backRun) &&
+            (!q.spec.h.budget || longestConductor(q.path, q.spec.h) <= q.spec.h.length),
+        ),
+      ])
+    }
+  }
+  const locked = required.filter((i) => !active.has(i)).map((i) => selected.get(i))
+  for (const [i, list] of banks) {
+    banks.set(
+      i,
+      list.filter((c) => locked.every((other) => clearanceTest(c.segments, other.segments))),
+    )
+  }
+  const keys = [...banks.keys()]
+  const next = packSet(
+    [...banks.values()].map((choices) => ({ choices })),
+    keys.map((i) => requests[i]),
+  )
+  if (keys.some((id, k) => selected.has(id) && !next.has(k))) return
+  for (const [j, c] of next) selected.set(keys[j], c)
+}
 function solveRoutes(lines, world) {
   const bounds = world.bounds
   const scene = {
@@ -1638,6 +1752,14 @@ function solveRoutes(lines, world) {
         !s ||
         candidates[i].reason === '长度不足' ||
         candidates[i].terminal ||
+        (candidates[i].prewired &&
+          selected.has(i) &&
+          !candidates.some(
+            (entry, j) =>
+              !selected.has(j) &&
+              entry.choices.length &&
+              entry.choices.every((c) => !clearanceTest(selected.get(i).segments, c.segments)),
+          )) ||
         (selected.has(i) && !candidates.some((a, j) => a.choices.length && !selected.has(j)))
       )
         continue
@@ -1728,17 +1850,19 @@ function solveRoutes(lines, world) {
   strapRoutes(selected, scene, tools)
   returnAtEdge(selected, requests, scene, check, clearanceTest)
   const tooLong = checkLoomLength(selected, candidates)
+  backfeed(selected, candidates, requests, scene, blocked, check)
   return requests.map((s, i) => {
     const candidate = selected.get(i)
-    const reason = tooLong.has(i)
-      ? '最长芯线超出线长预算'
-      : !candidates[i].choices.length
-        ? candidates[i].reason
-        : s?.h.bundle
-          ? s.allowSlack
-            ? '两条分支未能同时接通'
-            : '进回水管未能同时接通'
-          : '与其他管线间距不足'
+    const reason =
+      !candidate && tooLong.has(i)
+        ? '最长芯线超出线长预算'
+        : !candidates[i].choices.length
+          ? candidates[i].reason
+          : s?.h.bundle
+            ? s.allowSlack
+              ? '两条分支未能同时接通'
+              : '进回水管未能同时接通'
+            : '与其他管线间距不足'
     const line = lines[i]
     const row = s
       ? report(candidate?.spec || s, candidate, reason, selected)
@@ -1790,6 +1914,11 @@ function solveRoutes(lines, world) {
       })
     if (SignalPlug.is(line?.family, SignalPlug.PWM)) {
       row.hub = line.hub
+      if (line.factoryHarness) {
+        row.prewired = true
+        row.factoryRoute = !!candidate?.factory
+        row.factoryGrade = line.factoryHarness.grade
+      }
       row.control = line.control
       const {
         slot,

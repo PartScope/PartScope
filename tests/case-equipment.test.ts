@@ -147,6 +147,64 @@ test('an occupied controller reserves one board return and moves a surviving fan
   assert.equal(fanLeadLines(state(h, { removedFans: ['stock'] }), layout, {}, {}, [head]).length, 0)
 })
 
+test('stock plugs stay in their documented socket and use a rechecked route, even with a spare tach port', () => {
+  const hub = {
+    label: 'Fan bank',
+    id: 'bank',
+    ports: [
+      { label: 'FG', at: [50, 20, 0], axis: vec, up: [0, 1, 0], tach: true },
+      {
+        label: 'Two',
+        at: [0, 80, 0],
+        axis: vec,
+        up: [0, 1, 0],
+        factory: {
+          slot: 'stock',
+          grade: 'inferred',
+          via: [
+            [0, 0, 60],
+            [0, 79.64, 60],
+          ],
+        },
+      },
+    ],
+    control: { at: [120, 100, 0], axis: vec, hide: ['sync'] },
+  }
+  const h = { ...chassis, fanHub: hub }
+  const lines = fanLeadLines(state(h), layout, {}, {}, [head])
+  assert.equal(lines.length, 2)
+  const branch = lines.find((l: Circuit) => !l.control)
+  assert.equal(branch.header, 'Fan bank Two')
+  assert.equal(lines.filter((l: Circuit) => l.control).length, 1)
+  assert(displayLeads(h).has('sync'))
+  const row = solveFlexible([branch])[0].report
+  assert(row.ok && row.factoryRoute && row.prewired)
+  const intruded = solveFlexible([branch], {
+    obstacles: [{ min: [-6, 35, 50], max: [6, 45, 70], label: 'strap' }],
+  })[0].report
+  assert(!intruded.factoryRoute && intruded.prewired)
+  assert(intruded.ok)
+  assert.equal(fanLeadLines(state(h, { removedFans: ['stock'] }), layout, {}, {}, [head]).length, 0)
+  const failed = fanLeadLines(state(h), layout, {}, {}, [])
+  assert(failed.some((l: { unavailable?: string }) => l.unavailable))
+})
+test('only an empty tray on the active mount can be released for the cable bend, with explicit refit', async () => {
+  const { adjustChassis } = await load('case-adjustments')
+  const h = {
+    removable: [
+      { id: 'tray', owners: ['tray'], bays: ['disk'], cableClearance: { mount: 'normal', bodyLimit: 130 } },
+    ],
+  }
+  const check = (mount = 'normal', depth = 150, config = {}, slots: string[] = []) =>
+    adjustChassis(h, { chassis: 'case', ...config }, new Set(slots), () => {}, { mount, depth }).caseParts
+      .removed.length
+  assert.equal(check(), 1)
+  assert.equal(check('normal', 130), 0)
+  assert.equal(check('other'), 0)
+  assert.equal(check('normal', 150, { removedTrays: [] }), 0)
+  assert.equal(check('normal', 150, {}, ['case/disk']), 0)
+})
+
 test('panel circuits cannot borrow reserved or hidden ports, 12 V RGB or a different USB type', () => {
   const frontIO = ['typeE', 'usb3', 'usb2', 'audio', 'argb', 'panel', 'panel'].map((type) => ({
     type,

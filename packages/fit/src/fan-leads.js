@@ -634,6 +634,7 @@ function installed(result, layout, config) {
       inputs.push({
         owner: 'chassis',
         slot: seat.id,
+        factory: true,
         usage: 'chassis',
         lead: lead || {},
         device: lead?.device,
@@ -850,6 +851,7 @@ function line(row, config) {
     ...base,
     id: title + ' · ' + p.id,
     hub: p.hub || input.control,
+    ...(input.factory && p.factory?.slot === input.slot ? { factoryHarness: p.factory } : {}),
     control: !!input.control,
     header: p.id,
     budget,
@@ -944,20 +946,25 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
 
   // Give each recommended socket one first refusal. Accessories on different
   // fan rails must not steal a factory cable merely because they sort earlier.
+  const prewired = (input) => input.factory && bank.find((p) => p.factory?.slot === input.slot)
   const priority = (input) =>
-    !FanHeaderUse.is(input.usage, FanHeaderUse.CHASSIS)
-      ? 0
-      : bank.some((p) => p.slots.some((id) => (input.slots || [input.slot]).includes(id)))
-        ? 1
-        : 2
+    prewired(input)
+      ? 0.5
+      : !FanHeaderUse.is(input.usage, FanHeaderUse.CHASSIS)
+        ? 0
+        : bank.some((p) => p.slots.some((id) => (input.slots || [input.slot]).includes(id)))
+          ? 1
+          : 2
   const ordered = inputs
     .map((input, i) => ({ input, n: i + 1 }))
     .sort((a, b) => priority(a.input) - priority(b.input))
   const skipHub = new Set()
   const choose = (control) => {
     const requests = ordered.map(({ input, n }) => {
-      const targets =
-        FanHeaderUse.is(input.usage, FanHeaderUse.CHASSIS) && !skipHub.has(input)
+      const assigned = !skipHub.has(input) && prewired(input)
+      const targets = assigned
+        ? [assigned]
+        : FanHeaderUse.is(input.usage, FanHeaderUse.CHASSIS) && !skipHub.has(input)
           ? [...bank, ...ports]
           : ports
       const row = request(input, targets, n)
@@ -1011,6 +1018,7 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
     if (!fans.length) break
     if (bank.some((p) => p.tach) && !fans.some((row) => row.match.p.tach)) {
       const alternate = fans
+        .filter((row) => !prewired(row.input))
         .flatMap((row) => row.options.filter((o) => o.p.tach && !o.short).map((option) => ({ row, option })))
         .sort((a, b) => a.option.span - b.option.span)[0]
       if (alternate) alternate.row.match = alternate.option
@@ -1035,6 +1043,7 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
       .filter((r) => r.base.amps > 0)
       .sort(
         (a, b) =>
+          Number(!!prewired(a.input)) - Number(!!prewired(b.input)) ||
           Number(b.options.some((o) => !o.p.hub && !o.short)) -
             Number(a.options.some((o) => !o.p.hub && !o.short)) ||
           b.match.priority - a.match.priority ||

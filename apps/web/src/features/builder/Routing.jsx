@@ -110,6 +110,23 @@ function Threaded({row}){
    <small>{$t("按线材外径核对截面。插头能否穿过要另外确认。")}</small>
  </details>
 }
+function FanHubSummary({wires,hub}){
+ if(!hub?.ports?.length)return null
+ const fans=wires.filter(w=>w.hub===hub.label&&!w.control)
+ if(!fans.length)return null
+ const signal=wires.find(w=>w.hub===hub.label&&w.control)
+ const power=wires.find(w=>w.chassisCircuit===hub.label&&w.family==='sata')
+ const connected=fans.filter(w=>w.ok).length
+ const stock=fans.filter(w=>w.prewired)
+ const active=signal?.ok&&power?.ok&&connected===fans.length
+ return <details className="routeGuide" data-used={active?'true':'false'}>
+   <summary><b>{$t("机箱风扇集线器")}</b> · PWM {connected} / {hub.ports.length} · {active?signal.header:$t("未接通")}</summary>
+   <p>{$t(hub.label)} · {$t("主板调速")} {signal?.ok?signal.header:$t("未接通")} · {$t("SATA 取电")} {power?.ok?power.psuPort||'SATA':$t("未接通")}</p>
+   {!!stock.length&&<p>{$t("原装预接")} {stock.length} · {$t("复用预接路径")} {stock.filter(f=>f.factoryRoute).length}</p>}
+   {fans.map(w=><p key={w.name}>{$t(w.location||w.device||w.slot)} → {$t(w.header?.replace(hub.label+' ','')||'PWM')} {!w.ok?$t("未接通"):w.prewired&&!w.factoryRoute?$t("已重新布线"):null}</p>)}
+   {stock.some(f=>f.factoryGrade==='inferred')&&<p>{$t("当前端口分配和走线为推定，安装前请核对实物。")}</p>}
+ </details>
+}
 function LoomSummary({wires}){
  const anchors=new Map(),openings=new Map(),edges=new Map()
  function put(dst,step,wire){
@@ -216,6 +233,7 @@ export default function Routing({report,config,edit,result,choose}){
     <span>{$t([disconnected&&disconnected+' 未接通',pending&&pending+' 待核实'].filter(Boolean).join(' · '))}</span>
     <button aria-pressed={filtered} onClick={()=>filter(!filtered)}>{$t(filtered?'显示全部':'仅看待处理')}</button>
   </div>}
+  <FanHubSummary wires={wires} hub={result.v.chassis?.fanHub}/>
   <LoomSummary wires={wires}/>
   {water.some(r=>r.gravity?.acceleration>0)&&<details className="routeGuide" data-used="true">
     <summary><b>{$t("水管下垂")}</b> {$t("· 按机箱摆放方向计算")}</summary>

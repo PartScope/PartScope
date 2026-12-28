@@ -4,7 +4,7 @@ import { PsuForm } from './specs-power.js'
 import { DriveForm, DriveSize, isM2Size, driveUsesSata } from './specs-storage.js'
 import { fitSupport } from './gpu-support.js'
 import { caseEquipment } from './case-equipment.js'
-import { matchesPowerPosition, powerPositions } from './case-fit.js'
+import { matchesPowerPosition, powerPositions, powerPosition } from './case-fit.js'
 import { arrangeRotors, packRotors, rotorList } from './cooling-fans.js'
 import { caseProfiles, changeCaseProfile, selectCaseProfile, validProfileId } from './case-profiles.js'
 import { checkPegMount, riserPosition } from './riser.js'
@@ -585,7 +585,14 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps) {
         ...rackList(config).map((d) => d.slot),
       ].filter(Boolean),
     )
-    v.chassis = adjustChassis(v.chassis, config, occupied, add)
+    const power = v.psu && v.chassis.mounts?.psu && powerPosition(v.chassis, config, v.psu)
+    v.chassis = adjustChassis(
+      v.chassis,
+      config,
+      occupied,
+      add,
+      power && { mount: power.id, depth: v.psu.size?.[0] },
+    )
   }
   // An orientation is a rigid rotation about the socket, independent of
   // daughtercard selection, fan setting, and case installation.

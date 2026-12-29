@@ -4,6 +4,7 @@ import { routePairedEPS } from './paired-eps.js'
 import { needsSideBank } from './side-bank.js'
 import { routeBank } from './upper-bank.js'
 import { swivelPair } from './swivel.js'
+import { fitLightChain } from './light-chain.js'
 import { dressPanel, edgeRoutes, shareOpening, leanOverRim, supplyReturn } from './visibility.js'
 import { upperReturn, accessoryReturn, headerReturn } from './upper-return.js'
 import { arcWallGap, tryUpperHoses } from './upper-hoses.js'
@@ -188,7 +189,10 @@ function skeleton(points, spec, solve = true) {
   } else {
     radius = (length - free) / loss
     if (allowSlack)
-      radius = Math.max(radius, Math.min(upper, spec.fitting ? minR : preferredLeadRadius(minR)))
+      radius = Math.max(
+        radius,
+        Math.min(upper, spec.fitting ? minR : (spec.targetRadius ?? preferredLeadRadius(minR))),
+      )
     if (radius + epsilon < minR || radius > upper + epsilon) return null
     radius = clamp(radius, minR, upper)
   }
@@ -1023,7 +1027,15 @@ function findPaths(spec, scene, budget, channel) {
     if (leads.length)
       return { choices: leads.sort((a, b) => Number(!!b.guide) - Number(!!a.guide) || a.score - b.score) }
   }
-  choices.push(...compactRoutes(spec, scene, (points) => evaluate(skeleton(points, spec), true)))
+  choices.push(
+    ...compactRoutes(
+      spec,
+      scene,
+      (points, targetRadius) =>
+        evaluate(skeleton(points, targetRadius ? { ...spec, targetRadius } : spec), true),
+      budget,
+    ),
+  )
   const tryHose = (points) => {
     const candidate = evaluate(skeleton(points, spec))
     if (candidate) choices.push(candidate)
@@ -1907,6 +1919,9 @@ function backfeed(selected, candidates, requests, scene, blocked, check) {
   for (const [j, c] of next) selected.set(keys[j], c)
 }
 function solveRoutes(lines, world) {
+  const order = lines
+  const chain = lines.filter((h) => h?.lightChain)
+  if (chain.length) lines = lines.filter((h) => !h?.lightChain)
   const bounds = world.bounds
   const scene = {
     tray: world.tray,
@@ -1986,7 +2001,16 @@ function solveRoutes(lines, world) {
     }
     return bank
   })
-  swivelPair(requests, candidates, scene, { parse, point, skeleton, inspect, clearanceTest, boxGap, valid })
+  swivelPair(requests, candidates, scene, {
+    parse,
+    point,
+    skeleton,
+    inspect,
+    clearanceTest,
+    boxGap,
+    valid,
+    pack,
+  })
   let selected = pack(candidates, requests)
   // If every circuit already fits, spend extra samples only on panel
   // leads still crossing the display side. Keep the complete set on failure.
@@ -2136,7 +2160,20 @@ function solveRoutes(lines, world) {
     routePairedEPS(selected, candidates, requests, scene, blocked, bank)
     routeLowerBank(selected, requests, scene, blocked, bank)
   }
-  return requests.map((s, i) => {
+  const split = lines.length
+  const chainFit =
+    chain.length &&
+    fitLightChain(chain, scene, selected, { valid, parse, boxGap, clearanceTest, pack, exitPaths })
+  if (chain.length) {
+    lines = lines.concat(chain)
+    for (const j of chain.keys()) {
+      const c = chainFit?.solution.get(j)
+      if (c) selected.set(split + j, c)
+      requests.push(c?.spec)
+      candidates.push({ choices: c ? [c] : [], reason: '灯线对接头和所有支线未能同时就位' })
+    }
+  }
+  const results = requests.map((s, i) => {
     const candidate = selected.get(i)
     const reason =
       !candidate && tooLong.has(i)
@@ -2301,6 +2338,25 @@ function solveRoutes(lines, world) {
         lengthLimit: h.length,
       })
     }
+    if (line?.lightChain) {
+      Object.assign(row, {
+        header: line.header,
+        slot: line.slot,
+        usage: line.usage,
+        leadSource: line.source,
+        note: line.note,
+        available: line.budget,
+        datumGrade: line.datumGrade,
+      })
+      if (candidate) {
+        row.chainEnd = { to: candidate.spec.h.to, toAxis: candidate.spec.h.toAxis }
+        if (i === split) row.lightLoom = { plugs: chainFit.plugs, forks: chainFit.forks }
+      }
+    }
     return { path: candidate?.path, report: row }
   })
+  if (!chain.length) return results
+  let regular = 0,
+    aux = split
+  return order.map((h) => results[h?.lightChain ? aux++ : regular++])
 }

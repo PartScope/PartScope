@@ -158,6 +158,26 @@ export function fanFitDepth(f) {
   return +(t - pads).toFixed(6)
 }
 
+// Unloaded GLBs include the elastomer on both faces. Fit and rendering
+// share the same datum so wiring starts on the seated frame, not the pad.
+export function fanSeat(r, f) {
+  const center = f.center
+  const t = f.envelopeDepth
+  const depth = fanFitDepth(f)
+  if (
+    !f.padParts?.length ||
+    !axis(f.axis) ||
+    !vector(r.center) ||
+    !vector(center) ||
+    !(depth > 0 && t > depth && t - depth <= f.padDepth + 1e-5)
+  )
+    return { center }
+  const sign = Math.sign(center.reduce((s, v, i) => s + (v - r.center[i]) * f.axis[i], 0))
+  if (!sign) return { center }
+  const shift = f.axis.map((v) => (v * sign * (depth - t)) / 2)
+  return { center: center.map((v, i) => v + shift[i]), shift, scale: depth / t }
+}
+
 export function screwProjection(f) {
   const h = f?.fastenerDepth
   return Number.isFinite(h) && h > 0 && h < 20 ? h : 0
@@ -338,14 +358,17 @@ function kitDatum(info, contact) {
     offset: move(info.offset),
     fanCenter: move(info.fanCenter),
     zones: zones(info.zones),
-    ...(info.loopLeads?.fixed && {
+    ...(info.loopLeads && {
       loopLeads: {
         ...info.loopLeads,
-        fixed: info.loopLeads.fixed.map((p) => ({
+        fixed: info.loopLeads.fixed?.map((p) => ({
           ...p,
           at: move(p.at),
           ...(p.bootCenter && { bootCenter: move(p.bootCenter) }),
         })),
+        ...(info.loopLeads.argb && {
+          argb: info.loopLeads.argb.map((p) => (p.base === 'head' ? { ...p, at: move(p.at) } : p)),
+        }),
       },
     }),
     ...(volumes?.fixed && {
@@ -375,7 +398,14 @@ export function selectMountKit(info, socket) {
     current,
     missing: socket != null && !current,
     info: kitDatum(
-      { ...info, fitHidden: [...hidden], zones: info.zones?.filter((z) => !inactive.has(z.id)) },
+      {
+        ...info,
+        fitHidden: [...hidden],
+        zones: info.zones?.filter((z) => !inactive.has(z.id)),
+        ...(Array.isArray(current?.mountTurns) &&
+          current.mountTurns.length &&
+          current.mountTurns.every((v) => [0, 1, 2, 3].includes(v)) && { mountTurns: current.mountTurns }),
+      },
       current?.contact,
     ),
   }

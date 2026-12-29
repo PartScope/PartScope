@@ -2,7 +2,9 @@ import { FanHeaderUse, SignalPlug } from './specs-signal.js'
 import { factorySeats, leadRoot } from './case-equipment.js'
 import { replacedFans } from './liquid.js'
 import { parkedHardware } from './case-fit.js'
-import { Vector3 as V, Matrix4, Quaternion, Box3 } from 'three'
+import { Vector3 as V, Matrix4, Box3 } from 'three'
+import { radiatorFrame, removedLoopFans } from './loop-leads.js'
+import { fanSeat } from './cooling.js'
 import { verifiedRotorTrial } from '@partscope/fit/cooling-fans'
 
 // Coordinates stay in installed world millimetres. Do not recover the pose
@@ -508,22 +510,30 @@ function loopInputs(result, config, frame, removed, data) {
     if (!lead?.id || (lead.only && lead.only !== selected) || removed.has(lead.id)) continue
     add(lead.id, lead, lead.at, frame)
   }
-  const chain = data.fanChain
-  if (!loop || !r?.fans?.length || !chain || !xyz(chain.offset)) return list
-  const plate = {
-    center: vec(loop.fanAt || loop.at),
-    rot: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(...loop.axes.map(vec))),
+  const plate = radiatorFrame(loop, true)
+  if (!plate) return list
+  const core = radiatorFrame(loop)
+  for (const lead of data.radiator || []) {
+    if (lead?.id) add(lead.id, lead, lead.at, core)
   }
+  const chain = data.fanChain
+  if (!r?.fans?.length || !chain) return list
   for (let i = 0; i < r.fans.length;) {
     const index = i++
     if (removed.has('rad-' + i)) continue
     const slots = ['cooler/rad-' + i]
     while (i < r.fans.length && !removed.has('rad-' + (i + 1)) && slots.length < (chain.limit || 1))
       slots.push('cooler/rad-' + ++i)
-    const p = vec(r.fans[index].center).sub(vec(r.at)).add(vec(chain.offset))
+    const exit = chain.exits?.[index] ?? chain
+    if (!xyz(exit.offset)) continue
+    const p = vec(fanSeat(r, r.fans[index]).center).sub(vec(r.at)).add(vec(exit.offset))
     add(
       'rad-' + (index + 1),
-      { ...chain, ratedAmps: positive(chain.ratedAmps) ? round(chain.ratedAmps * slots.length) : undefined },
+      {
+        ...chain,
+        axis: exit.axis ?? chain.axis,
+        ratedAmps: positive(chain.ratedAmps) ? round(chain.ratedAmps * slots.length) : undefined,
+      },
       p.toArray(),
       plate,
       slots,
@@ -596,11 +606,9 @@ function installed(result, layout, config) {
   const frame = layout.plan.cooler?.[0]
   const cooler = result.v.cooler
   const inputs = []
-  const changes = (layout.swaps || []).filter((s) => s.owner === 'cooler' && !s.reason)
-  const removed = new Set(changes.map((s) => s.site.id))
+  const removed = removedLoopFans(layout)
   for (const seat of layout.plan.fan || []) {
     if (!mounted(seat)) continue
-    if (seat.host === 'cooler') removed.add(seat.slot.split('/').at(-1))
     inputs.push(fanInput(result, layout, seat))
   }
   if (mounted(frame) && cooler && !result.unplaced?.has('cooler')) {
@@ -852,9 +860,13 @@ function match(requests) {
   // Once both sockets are in use, do not cross the whole board twice
   // simply because the front fan was enumerated before the rear one.
   for (const [i, a] of requests.entries()) {
-    if (!a.match?.p.acceptsFan || a.input.usage !== 'chassis') continue
+    if (!a.match || a.match.p.hub) continue
+    const hybridPair = a.match.p.acceptsFan && FanHeaderUse.is(a.input.usage, FanHeaderUse.CHASSIS)
+    const radiator = a.input.owner === 'cooler' && a.input.slot?.startsWith('cooler/rad-')
+    if (!hybridPair && !radiator) continue
     for (const [j, b] of requests.entries()) {
       if (i === j || !b.match || b.match.p.hub || b.input.usage !== a.input.usage) continue
+      if (radiator && !b.input.slot?.startsWith('cooler/rad-')) continue
       const x = a.options.find((o) => o.p === b.match.p && !o.short)
       const y = b.options.find((o) => o.p === a.match.p && !o.short)
       if (!x || !y || x.span + y.span >= a.match.span + b.match.span) continue
@@ -923,6 +935,7 @@ function line(row, config) {
     ...base,
     id: title + ' · ' + p.id,
     hub: p.hub || input.control,
+    ...(p.hub ? { hubTach: !!p.tach, hubPins: p.pins ?? 4 } : {}),
     ...(input.factory && p.factory?.slot === input.slot ? { factoryHarness: p.factory } : {}),
     control: !!input.control,
     header: p.id,

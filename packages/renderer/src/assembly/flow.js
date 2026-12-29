@@ -2,7 +2,15 @@ import { fanTap } from './fan-tap.js'
 import { routePlanner } from './route-planner.js'
 import { renderRetainers } from './retainers.js'
 import * as T from 'three'
-import { conductorPaths, loomMesh, powerHousing, inlineHousing, signalHousing } from './harness.js'
+import {
+  conductorPaths,
+  loomMesh,
+  powerHousing,
+  inlineHousing,
+  signalHousing,
+  lightHarness,
+} from './harness.js'
+import { loopSeatTransforms } from './loop-seat.js'
 import { powerLines, routingSpace, waterLines } from '@partscope/fit/routing'
 import { shafts } from '@partscope/fit/cooling'
 const V = (a = [0, 0, 0]) => new T.Vector3(...a)
@@ -183,6 +191,12 @@ export function installLoop(asset, wrap, loop, pose, undo, datum) {
         part.traverseAncestors((p) => bank.add(p))
       }
     }
+  const seated = new Map()
+  for (const [id, adjustment] of loopSeatTransforms(loop)) {
+    const node = asset.parts.get(id)
+    if (node)
+      seated.set(node, fanMove.clone().multiply(body).multiply(adjustment).multiply(body.clone().invert()))
+  }
   const remote = new Set(loop.parts.map((id) => asset.parts.get(id.toLowerCase())).filter(Boolean))
   for (const node of remote) {
     let skip = false
@@ -194,7 +208,7 @@ export function installLoop(asset, wrap, loop, pose, undo, datum) {
     node.matrix
       .copy(node.parent.matrixWorld)
       .invert()
-      .multiply(bank.has(node) ? fanMove : move)
+      .multiply(seated.get(node) || (bank.has(node) ? fanMove : move))
       .multiply(node.matrixWorld)
     node.matrix.decompose(node.position, node.quaternion, node.scale)
     node.matrixWorldNeedsUpdate = true
@@ -332,6 +346,10 @@ export function loom() {
       if (h.module && Number.isInteger(report.exitIndex)) {
         strain ??= new T.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.53, metalness: 0.02 })
         parent.add(fanTap(h.module, report.exitIndex, strain))
+      }
+      if (report.lightLoom) {
+        strain ??= new T.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.56, metalness: 0.025 })
+        parent.add(lightHarness(report.lightLoom, strain))
       }
       if (report.joint) {
         strain ??= new T.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.56, metalness: 0.025 })

@@ -1,6 +1,8 @@
 import { SignalPlug } from './specs-signal.js'
 import { Vector3 } from 'three'
 import { leadRoot } from './case-equipment.js'
+import { radiatorFrame, removedLoopFans } from './loop-leads.js'
+import { fanSeat } from './cooling.js'
 
 // Housing envelopes, not pinouts. Registered typed fixtures override these
 // older vertical/right-angle socket drawings. Type-E is distinct from USB19.
@@ -86,6 +88,8 @@ export function frontLines(result, layout, assets, config, ports, used, wire) {
 // The tower light has its own 5 V signal lead. Its captive run is
 // part of the heatsink; only the free end starts at the exit datum.
 export function coolerLightLines(result, layout, assets, config, ports, used, wire) {
+  if (result.v.cooler?.loopLeads?.argb?.length && result.fit.case?.loop)
+    return loopLightLines(result, layout, config, ports, used)
   const lead = result.v.cooler?.lightLead,
     frame = layout.plan?.cooler?.[0]
   if (!lead || !frame?.center?.isVector3 || !frame?.rot?.isQuaternion || result.unplaced?.has('cooler'))
@@ -101,6 +105,135 @@ export function coolerLightLines(result, layout, assets, config, ports, used, wi
     fixed: Array.isArray(lead.fixed) && lead.fixed.every(xyz) ? lead.fixed.map(world) : undefined,
   }
   return signalLines(result, layout, assets, config, ports, used, wire, 'cooler', [light])
+}
+
+// Each light has a captive input and a short pass-through. Only the
+// supplied adapter occupies a keyed motherboard header. Exclude removed
+// fans before deriving the chain, including after a single fan swap.
+function loopLightLines(result, layout, config, ports, used) {
+  if (result.unplaced?.has('cooler')) return []
+  const cooler = result.v.cooler,
+    data = cooler.loopLeads,
+    loop = result.fit.case.loop
+  const adapter = data.argbAdapter,
+    head = layout.plan?.cooler?.[0],
+    plate = radiatorFrame(loop, true)
+  const removed = removedLoopFans(layout)
+  const fail = (reason) => [
+    {
+      kind: 'wire',
+      family: 'argb',
+      owner: 'cooler',
+      id: 'ARGB · 5 V',
+      unassessed: true,
+      unavailable: reason,
+    },
+  ]
+  if (
+    !head?.center ||
+    !plate ||
+    !Array.isArray(data.argb) ||
+    !adapter?.connector ||
+    adapter.board !== '5v-4-1' ||
+    !Number.isFinite(adapter.wireLength) ||
+    adapter.wireLength <= 0
+  )
+    return fail('冷排灯线缺少配套转接线或安装基准')
+  const devices = data.argb.filter((lead) => !removed.has(lead?.base))
+  if (!devices.length) return []
+  if (devices.length > 4) return fail('灯线串接数量待核')
+  const header =
+    !result.unplaced?.has('board') &&
+    ports[SignalPlug.ARGB]?.find(
+      (p) =>
+        [3, 4].includes(p.pins) &&
+        (p.volts == null || p.volts === 5) &&
+        !used.has(p.id) &&
+        !layout.hidden.has(p.id),
+    )
+  if (!header) return fail('没有可用且已定位的 5 V 灯效接口')
+  const base = {
+    kind: 'wire',
+    family: 'argb',
+    owner: 'cooler',
+    usage: 'cpu',
+    header: header.id,
+    lengthMode: 'maximum',
+    maxBendDegPer10: config.wireBend,
+    bendGrade: config.wireBend ? 'manual' : 'inferred',
+    fromStraight: 4,
+    toStraight: 3,
+    datumGrade: 'inferred',
+    looseTail: true,
+  }
+  const rows = []
+  for (const lead of devices) {
+    const atHead = lead?.base === 'head'
+    const fan = /^rad-[1-9]$/.test(lead?.base) && cooler.radiator?.fans?.[Number(lead.base.slice(4)) - 1]
+    if (
+      !lead?.chain ||
+      lead.connector !== adapter.connector ||
+      lead.volts !== 5 ||
+      lead.pins !== 3 ||
+      !xyz(lead.at) ||
+      !xyz(lead.axis) ||
+      (!atHead && !xyz(fan?.center)) ||
+      ![lead.radius, lead.wireLength, lead.outputLength].every((v) => Number.isFinite(v) && v > 0) ||
+      lead.outputLength >= lead.wireLength
+    )
+      return fail('冷头或风扇的灯线长度、端子或出线位置待核')
+    const frame = atHead ? head : plate
+    const at = new Vector3(...lead.at)
+    if (!atHead)
+      at.add(new Vector3(...fanSeat(cooler.radiator, fan).center)).sub(new Vector3(...cooler.radiator.at))
+    const length = lead.wireLength - lead.outputLength
+    rows.push({
+      ...base,
+      id: 'ARGB · ' + lead.base,
+      slot: 'cooler/' + lead.base,
+      radius: lead.radius,
+      device: lead.device,
+      budget: length,
+      length,
+      source: lead.source,
+      note: lead.note,
+      fromStraight: lead.fromStraight || 4,
+      from: at.applyQuaternion(frame.rot).add(frame.center).toArray(),
+      fromAxis: new Vector3(...lead.axis).applyQuaternion(frame.rot).normalize().toArray(),
+      lightChain: { tail: lead.outputLength },
+    })
+  }
+  used.add(header.id)
+  const depth = 7
+  rows.push({
+    ...base,
+    id: 'ARGB · 5 V → ' + header.id,
+    slot: 'cooler/' + adapter.id,
+    radius: 1.24,
+    budget: adapter.wireLength,
+    length: adapter.wireLength,
+    note: adapter.note,
+    source: adapter.source,
+    from: header.at.clone().addScaledVector(header.axis, depth).toArray(),
+    fromAxis: header.axis.toArray(),
+    plugs: [
+      {
+        at: header.at.toArray(),
+        up: header.up.toArray(),
+        axis: header.axis.toArray(),
+        depth,
+        size: [10.5, 3.5],
+        socketId: header.id,
+      },
+    ],
+    lightChain: {
+      adapter: true,
+      along: loop.along,
+      into: loop.into,
+      front: new Vector3(0, 0, 1).applyQuaternion(head.rot).toArray(),
+    },
+  })
+  return rows
 }
 
 function signalLines(result, layout, assets, config, ports, used, wire, owner, leads) {

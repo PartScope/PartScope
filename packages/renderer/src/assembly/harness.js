@@ -8,6 +8,9 @@ import {
   BufferGeometry,
   BufferAttribute,
   LatheGeometry,
+  Group,
+  CatmullRomCurve3,
+  TubeGeometry,
   Mesh,
   Matrix4,
 } from 'three'
@@ -364,6 +367,22 @@ export function signalHousing(p, family, radius, mat) {
   mesh.name = 'signal-' + family
   mesh.castShadow = mesh.receiveShadow = true
   return mesh
+}
+
+export function lightHarness({ plugs, forks }, mat) {
+  const bank = new Group()
+  bank.name = 'ARGB chain'
+  for (const p of plugs) bank.add(inlineHousing(p, mat))
+  for (const { radius, arms } of forks) {
+    for (const arm of arms) {
+      const curve = new CatmullRomCurve3(arm.map(vec))
+      const lead = new Mesh(new TubeGeometry(curve, arm.length * 2, radius, 10), mat)
+      lead.name = 'ARGB branch'
+      lead.castShadow = lead.receiveShadow = true
+      bank.add(lead)
+    }
+  }
+  return bank
 }
 
 export function inlineHousing(p, mat) {

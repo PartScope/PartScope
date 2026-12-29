@@ -171,7 +171,20 @@ export function routingSpace(result, layout, assets = {}, exclude) {
                   (v, i) => Math.abs(v) > 0.999 && Math.abs(h.from[i] - (v > 0 ? z.max[i] : z.min[i])) < 0.02,
                 )),
           )
-          obstacles.push({ min: z.min, max: z.max, label: z.label, port: end?.fromOwner })
+          // A fixed bearing surrounds the pivot, not the hose tip. Keep it solid
+          // for hoses, neighbouring arms and cables even when its own elbow turns.
+          const bearing = collars.find(
+            (h) =>
+              h.fromOwner === z.id &&
+              h.swivel?.pivot.every((x, i) => x >= z.min[i] - 0.02 && x <= z.max[i] + 0.02),
+          )
+          obstacles.push({
+            min: z.min,
+            max: z.max,
+            label: z.label,
+            port: end?.fromOwner,
+            ...(bearing && { bearing: bearing.fromOwner }),
+          })
         } else add(z)
       }
     } else add(c.cooler, '散热器')

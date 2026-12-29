@@ -499,5 +499,15 @@
   "请使用单件 export --local，将本机备份与公开包分开存放": "Use export --local for one model. Keep local backups separate from public packages.",
   "目录中没有 .psmodel 文件": "No .psmodel files found in directory",
   "没有这个命令，使用 npm run model -- help 查看用法": "Unknown command. Run npm run model -- help for usage.",
-  "输出目标已存在，请换一个路径。": "Destination already exists. Choose another path."
+  "输出目标已存在，请换一个路径。": "Destination already exists. Choose another path.",
+  "十色渐变彩虹": "Rainbow Morph",
+  "流星雨": "Meteor",
+  "俄罗斯方块": "Tetris",
+  "橡皮筋": "Rubber Band",
+  "极光": "Aurora",
+  "彩虹流动": "Rainbow",
+  "彗星": "Comet",
+  "多色组合": "Palette",
+  "灯控预设": "Controller presets",
+  "切换配色": "Next palette"
 }

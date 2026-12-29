@@ -103,3 +103,7 @@
 @container (600px < width < 820px){
  .stage .rgb-desk.pxDesk{width:302px}
 }
+
+.rgb-desk .rgb-controller{grid-template-columns:repeat(3,minmax(0,1fr));border:0;padding-top:0}
+.rgb-desk .rgb-controller button{min-width:0;height:auto;min-height:32px;padding:4px;font-size:12px;line-height:1.3}
+.rgb-desk .rgb-swatches:has(>:nth-child(11)){gap:3px;flex-wrap:wrap}

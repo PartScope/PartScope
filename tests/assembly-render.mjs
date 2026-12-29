@@ -1,3 +1,10 @@
+import { atlas } from '../packages/renderer/src/studio/rgb-atlas.js'
+import { lampProfile, nativeLights } from '../packages/renderer/src/studio/skillLight.js'
+import { lightRig, stripPreview } from '../packages/renderer/src/studio/rgb.js'
+import { lightRuns } from '../packages/renderer/src/studio/stripLight.js'
+import { caseWindow } from '../packages/renderer/src/studio/surface.js'
+import { preset } from '../packages/renderer/src/studio/rgb-preset.js'
+import { driverPreset, studioPreset } from '../packages/renderer/src/assembly/sync.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -379,4 +386,157 @@ test('a route worker preserves curved paths and only presents the latest revisio
   assert.deepEqual(routesFor({ config, routing: true, wires: [{ ok: true }] }, config), [])
   route.dispose()
   assert.ok(w.stopped)
+})
+
+test('strip controllers keep one phase on linked runs and address cells independently', () => {
+  const lighting = {
+    zones: [{ id: 'lamp' }],
+    controller: { modes: ['morph', 'meteor', 'blocks', 'elastic', 'aurora', 'rainbow', 'comet'] },
+    strips: [
+      {
+        owners: ['side'],
+        path: [
+          [0, 0, 0],
+          [40, 0, 0],
+          [40, 0, -20],
+        ],
+        count: 38,
+      },
+      {
+        owners: ['riser'],
+        path: [
+          [0, 0, 0],
+          [20, 0, 0],
+        ],
+        count: 9,
+      },
+    ],
+  }
+  const model = { id: 'two-strips', skill: { lighting } }
+  const id = lampProfile(model, atlas),
+    info = atlas[id]
+  try {
+    assert.equal(info.groups[0].count, 47)
+    const value = preset(id)
+    assert.equal(value.groups.device.mode, 'morph')
+    assert.equal(driverPreset(studioPreset({ mode: 'native' }), model.id, id).groups.device.mode, 'morph')
+    const colors = stripPreview(value, info.lengths)
+    assert.equal(colors[0], colors[38])
+    assert.notEqual(colors[0], colors[7])
+    value.groups.device.paint[38] = '#112233'
+    assert.equal(stripPreview(value, info.lengths)[38], '#112233')
+    assert.equal(stripPreview(value, info.lengths)[0], colors[0])
+    for (const mode of lighting.controller.modes) {
+      const v = preset(id, { groups: { device: { mode } } })
+      assert.equal(v.groups.device.mode, mode)
+      const rig = lightRig(),
+        tint = new T.Color()
+      const frame = (t) => {
+        rig.update(v, t)
+        return Array.from({ length: 38 }, (_, i) => rig.sample(tint, 'device', i / 37, undefined, i).getHex())
+      }
+      const first = frame(0)
+      for (let t = 90; t < 540; t += 90) frame(t)
+      assert.notDeepEqual(first, frame(540), mode)
+    }
+    const driver = nativeLights()
+    driver.reset(model)
+    const m = new T.MeshStandardMaterial({ emissive: 0xffeeaa, color: 0x90dfff })
+    m.userData.partscopeLight = 'lamp'
+    const mesh = new T.Mesh(new T.BoxGeometry(), m)
+    const a = driver.surface(mesh, m, 'side'),
+      b = driver.surface(mesh, m, 'riser')
+    assert.notEqual(a, b)
+    assert.equal(a.color.r, a.color.b)
+    assert.equal(m.color.getHex(), 0x90dfff)
+    const rig = lightRig()
+    rig.update(value, 0)
+    driver.update(true, rig)
+    for (const [material, n] of [
+      [a, 38],
+      [b, 9],
+    ]) {
+      const shader = {
+        uniforms: {},
+        vertexShader: '#include <begin_vertex>',
+        fragmentShader: '#include <emissivemap_fragment>',
+      }
+      material.onBeforeCompile(shader)
+      assert.equal(shader.uniforms.psStrip.value.length, n)
+      assert.equal(shader.uniforms.psStrip.value[0].getHexString(), n === 9 ? '112233' : colors[0].slice(1))
+    }
+    driver.update(false, rig)
+    assert.equal(a.emissiveIntensity + b.emissiveIntensity, 0)
+    for (const count of [-1, 0, 1, 49, 2.5])
+      assert.equal(lightRuns({ strips: [{ ...lighting.strips[0], count }] }), undefined)
+    const old = { id: model.id, skill: { lighting: { zones: lighting.zones } } }
+    assert.equal(preset(lampProfile(old, atlas)).groups.device.mode, 'native')
+  } finally {
+    delete atlas[id]
+  }
+})
+
+test('a clear side panel composites over illuminated guides and preserves interior depth', () => {
+  const material = new T.MeshPhysicalMaterial({ transmission: 0.98, roughness: 0.05 })
+  const pane = new T.Mesh(new T.BoxGeometry(0.4, 0.3, 0.004), material)
+  assert.equal(caseWindow(material.clone(), new T.Mesh(new T.BoxGeometry(0.003, 0.1, 0.003))), false)
+  assert.equal(caseWindow(material, pane), true)
+  assert.equal(material.depthWrite, false)
+  assert.equal(material.transparent, true)
+  assert.equal(material.transmission, 0)
+  assert.ok(pane.renderOrder > 0)
+  const shader = { uniforms: {}, fragmentShader: '#include <opaque_fragment>' }
+  material.onBeforeCompile(shader)
+  assert.equal(shader.uniforms.psPane.value, 0.98)
+})
+
+test('remote radiator with two fixed bearing seats, 28 mm elbows and restricted glass clearance', () => {
+  const h = [-68.706, -31.706].map((x, i) => ({
+    id: 'hose-' + i,
+    kind: 'hose',
+    family: 'hose',
+    bundle: 'cooler-loop',
+    from: [x, 88.02, 73.5115],
+    fromAxis: [0, 0, 1],
+    fromOwner: 'port-' + i,
+    to: [-130.361 + 60 * i, 233.4, -45.8975],
+    toAxis: [0, 0, 1],
+    fromStraight: 6,
+    toStraight: 6,
+    radius: 6.25,
+    length: 410,
+    minBendRadius: 26,
+    swivel: {
+      pivot: [x, 88.02, 45.5115],
+      axis: [0, -1, 0],
+      min: -60,
+      max: 60,
+      radius: 8.32,
+      parts: ['port-' + i],
+    },
+  }))
+  const bounds = { min: [-183.811, -267, -105.2975], max: [219.639, 267, 101.7025] }
+  const obstacles = h.map(({ fromOwner, from: [x] }) => ({
+    min: [x - 6.63, 83.51, 38.8825],
+    max: [x + 6.63, 104.02, 52.1415],
+    bearing: fromOwner,
+  }))
+  obstacles.push({ min: [-93.942, 96.62, 42.2965], max: [-6.545, 172.34, 87.1165] })
+  const solved = solveFlexible(h, { bounds, obstacles })
+  for (const [i, { report, path }] of solved.entries()) {
+    assert.ok(report.ok && report.swivel && Math.abs(report.swivel.angle) <= 60)
+    assert.ok(report.tightestRadius >= 26 && report.separation >= 0.6)
+    assert.ok(Math.abs(path.length - 410) < 0.001)
+    const start = new T.Vector3(...h[i].from)
+      .sub(new T.Vector3(...h[i].swivel.pivot))
+      .applyAxisAngle(new T.Vector3(0, -1, 0), (report.swivel.angle * Math.PI) / 180)
+      .add(new T.Vector3(...h[i].swivel.pivot))
+    assert.ok(path.getPoint(0).distanceTo(start) < 0.001)
+  }
+  // Another assembly occupying the same coordinates must remain a blocker.
+  const blocked = solveFlexible(h, {
+    bounds,
+    obstacles: obstacles.map((o) => ({ ...o, bearing: 'another-part' })),
+  })
+  assert.ok(blocked.every((s) => !s.path))
 })

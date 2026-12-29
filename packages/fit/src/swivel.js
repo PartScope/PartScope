@@ -121,6 +121,11 @@ export function swivelPair(
         const rest = { ...arm, b: point(h.from), u: point(h.from).sub(pivot), flat: point(h.fromAxis) }
         if (
           room.obstacles.some((o) => {
+            if (
+              o.bearing === h.fromOwner &&
+              v.pivot.every((x, i) => x >= o.min[i] - 0.02 && x <= o.max[i] + 0.02)
+            )
+              return false
             const d = boxGap(arm, o)
             return d < -0.0001 && (d < -0.15 || d < boxGap(rest, o) - 0.0001)
           })

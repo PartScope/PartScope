@@ -1,6 +1,24 @@
 import { Color } from 'three'
 import { cycles } from './rgb-preset.js'
 import { lightProfile } from './rgb-atlas.js'
+const palettes = [
+  [
+    '#ff4260',
+    '#ff9018',
+    '#ffe137',
+    '#60fa52',
+    '#14fccb',
+    '#38d2ff',
+    '#4655ff',
+    '#af31ff',
+    '#ff3fc8',
+    '#ff4068',
+  ],
+  ['#ff3434', '#ff9511', '#ffdd30'],
+  ['#00e8dd', '#207aff', '#a238ff'],
+  ['#36ef7b', '#9af93b', '#17c6fd'],
+  ['#fa3090', '#b349fc', '#39c6ff'],
+]
 const tau = Math.PI * 2
 const wrap = (t) => t - Math.floor(t)
 const band = (out, a, b, c) => out.copy(a).lerp(b, Math.min(1, Math.max(0, c)))
@@ -39,6 +57,8 @@ export function lightRig() {
             info,
             a: new Color(v.from),
             b: new Color(v.to),
+            paletteInks:
+              v.palette != null ? (palettes[v.palette] || palettes[0]).map((c) => new Color(c)) : null,
             inks: spec.inks.map((c) => new Color(c)),
             cells,
           })
@@ -83,6 +103,48 @@ export function lightRig() {
         case 'gradient':
           band(out, a, b, rel)
           break
+        case 'rainbow':
+          out.setHSL(wrap(k * 0.96 - phase), 0.97, 0.55, 'srgb')
+          break
+        case 'comet': {
+          const d = wrap(phase - k * 0.89)
+          const tail = Math.exp(-8 * d)
+          band(out, b, a, tail)
+          energy *= 0.025 + tail * (0.83 + 0.17 * Math.cos(tau * phase * 3))
+          break
+        }
+        case 'morph':
+        case 'meteor':
+        case 'blocks':
+        case 'elastic':
+        case 'aurora': {
+          // Approximate the motion of the named controller effects. Both runs
+          // sample the same phase and palette irrespective of their LED count.
+          let x = k - phase
+          if (g.mode === 'meteor') {
+            const tail = wrap(phase * 3 - k * 2.7)
+            energy *= 0.045 + 0.955 * Math.exp(-5 * tail)
+            x = wrap(k - tail * 0.22 + phase)
+          } else if (g.mode === 'blocks') {
+            const q = wrap(phase * 6)
+            const slot = Math.floor(phase * 6) % 6
+            const bin = Math.min(5, Math.floor(k * 6))
+            energy *= bin < slot || bin === 5 - Math.floor(q * (6 - slot)) ? 1 : 0.04
+            x = bin / 6
+          } else if (g.mode === 'elastic') {
+            const span = 0.22 + 0.78 * (0.5 - 0.5 * Math.cos(tau * phase))
+            x = (k - 0.5) / span + 0.5
+            if (x < 0 || x > 1) energy *= 0.035
+          } else if (g.mode === 'aurora') {
+            x = 0.28 * k + 0.24 * Math.sin(tau * (k * 0.71 + phase)) - phase
+            energy *= 0.66 + 0.34 * Math.sin(tau * (phase * 2 - k))
+          }
+          const colors = g.paletteInks || g.inks
+          const pos = wrap(x) * colors.length,
+            j = Math.floor(pos)
+          band(out, colors[j], colors[(j + 1) % colors.length], pos - j)
+          break
+        }
         case 'spectrum':
           out.setHSL(wrap(k * 0.84 - phase), 0.963, 0.59, 'srgb')
           break
@@ -132,4 +194,20 @@ export function lightRig() {
       return spec
     },
   }
+}
+
+// Stable first-frame swatches. Mirrored runs start at the same phase; their
+// individual overrides still use consecutive device-wide indices.
+export function stripPreview(value, lengths) {
+  if (!lengths) return
+  const rig = lightRig(),
+    color = new Color(),
+    colors = []
+  rig.update({ ...value, brightness: 100, power: true }, 0)
+  for (const n of lengths)
+    for (let i = 0; i < n; i++) {
+      rig.sample(color, 'device', i / (n - 1), undefined, colors.length)
+      colors.push('#' + color.getHexString())
+    }
+  return colors
 }

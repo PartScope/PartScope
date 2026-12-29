@@ -1,7 +1,7 @@
 import { legacyRoles } from './display-roles.js'
 import { assemblyLight } from './assemblyLight.js'
 import { nativeLights } from './skillLight.js'
-import { caseGlass, glbFinish, packageFinish } from './surface.js'
+import { caseGlass, caseWindow, glbFinish, packageFinish } from './surface.js'
 import { illuminateCover, guides, xtremeGuide } from './panelLight.js'
 
 // The catalog and the assembly bench must interpret a package identically.
@@ -32,15 +32,19 @@ export function productOptics({ data, surfaces, gltf, parts, aniso, m2Edge = fal
   function bind(o, owner, stockModel) {
     const note = (key, u = 0.5) => spill?.push({ mesh: o, key, u })
     const roles = data.finishes?.[stockModel]
+    let windowPane = false
     if (data.skill) {
       const customize = (m) => {
-        const surface = packageFinish(surfaces, m)
+        const surface = native.surface(o, packageFinish(surfaces, m), owner, aniso)
         if (surface !== m) emitterMaterials.add(m)
-        native.bind(surface, aniso)
-        if (data.skill.category === 'chassis') caseGlass(surface)
+        if (data.skill.category === 'chassis') {
+          if (caseWindow(surface, o)) windowPane = true
+          else caseGlass(surface)
+        }
         if (spill && zones.length) {
           const zone = zones.indexOf(surface.userData?.partscopeLight)
-          if (surface.userData?.partscopeDiffuser) note('device')
+          if (surface.userData?.partscopeDiffuser || (zone >= 0 && data.skill.lighting?.strips))
+            note('device')
           else if (zone >= 0) note('device', zone / Math.max(1, zones.length - 1))
         }
         if (surface.userData?.partscopeMark === 'sample') {
@@ -123,7 +127,7 @@ export function productOptics({ data, surfaces, gltf, parts, aniso, m2Edge = fal
         if (mirrorLens?.emitters.some((e) => e.m === material)) note('io')
       }
     }
-    o.castShadow = !o.material?.transmission && !(isXtreme && o.material?.transparent)
+    o.castShadow = !windowPane && !o.material?.transmission && !(isXtreme && o.material?.transparent)
     o.receiveShadow = true
   }
   function prime(enabled, recipe = finish) {

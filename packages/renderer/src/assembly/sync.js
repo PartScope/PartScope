@@ -63,6 +63,7 @@ export function driverPreset(state, id, profile, individual = recall(profile)) {
   }
   // Submitting a shared effect never erases any independently painted cells.
   const { mode, from, to } = state
+  if (mode === 'native') return preset(profile, state)
   return changeGroups(preset(profile, state), null, { mode, from, to })
 }
 
@@ -114,7 +115,13 @@ export function conductor(initial) {
       last = undefined
     },
     frame(time) {
-      if (last != null && state.power && state.sync && motion(state.mode) && !state.paused) {
+      if (
+        last != null &&
+        state.power &&
+        state.sync &&
+        (motion(state.mode) || state.mode === 'native') &&
+        !state.paused
+      ) {
         const dt = Math.max(0, time - last)
         const delta = (state.reverse ? -1 : 1) * state.speed * 0.0000036 * dt
         phase += delta

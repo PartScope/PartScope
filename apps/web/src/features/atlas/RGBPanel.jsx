@@ -3,7 +3,8 @@ import React,{useState,useEffect,useRef} from 'react'
 import {X,Power,RotateCcw,Pause,Play,ArrowLeftRight,ExternalLink,PanelRight,Info,Check,ChevronDown,Lightbulb} from 'lucide-react'
 import {EmitterMap} from './EmitterMap.jsx'
 import {lightProfile,basisWords} from '@partscope/renderer/studio/rgb-atlas'
-import {changeGroups,effects,preset,cycles,motion} from '@partscope/renderer/studio/rgb-preset'
+import {changeGroups,effects,preset,cycles,motion,controllerModes,paletteMode} from '@partscope/renderer/studio/rgb-preset'
+import {stripPreview} from '@partscope/renderer/studio/rgb'
 import './rgb.css'
 
 const pigments=['#ff3b5a','#ff9737','#ffe787','#7ae73a','#0fe6ca','#3e80ff','#9863ff','#ff62c0','#f5f5ff']
@@ -32,14 +33,18 @@ export function RGBPanel({value:s,layout,width,onChange,close,inspect,clay,onSho
  const el=useRef()
  const g=info.groups.find(v=>v.id===selected),k=g||info.groups[0]
  const v=s.groups[k.id],common=selected||info.groups.every(t=>s.groups[t.id].mode===v.mode)
+ const controls=controllerModes(info)
+ const preview=stripPreview(s,info.lengths)
+ const controlled=Object.keys(controls).length>0
+ const multi=paletteMode(v.mode)
  const clocked=Object.values(s.groups).some(x=>x.on&&motion(x.mode))
- const double=cell<0&&['gradient','flow','chase'].includes(v.mode)
- const ink=cell>=0?v.paint[cell]||v.from:double&&to?v.to:v.from
+ const double=cell<0&&['gradient','flow','chase','comet'].includes(v.mode)
+ const ink=cell>=0?v.paint[cell]||preview?.[cell]||v.from:double&&to?v.to:v.from
  const patch=o=>onChange({...s,...o})
  const zone=(change,lit=true)=>onChange(changeGroups(lit?{...s,power:true}:s,selected,change))
  function choose(c,second=double&&to){
   if(cell>=0)zone(d=>({on:true,paint:{...d.paint,[cell]:c}}))
-  else zone(d=>({[second?'to':'from']:c,on:true,paint:{},mode:['native','spectrum'].includes(d.mode)?'solid':d.mode}))
+  else zone(d=>({[second?'to':'from']:c,on:true,paint:{},mode:(['native','spectrum','rainbow'].includes(d.mode)||paletteMode(d.mode))?'solid':d.mode}))
  }
  function chooseZone(id){group(id);endpoint(false);spot(-1);inspect(null)}
  const reset=()=>{onChange(preset(s.id));chooseZone(info.groups.length===1?info.groups[0].id:'')}
@@ -65,6 +70,12 @@ export function RGBPanel({value:s,layout,width,onChange,close,inspect,clay,onSho
     {[{id:'',name:'全部'},...info.groups].map(t=><button key={t.id} aria-pressed={selected===t.id} onClick={()=>chooseZone(t.id)}
       onPointerEnter={e=>{if(e.pointerType==='mouse')hover(t.id)}} onPointerLeave={()=>inspect(null)}>{$t(t.name)}</button>)}
    </div>}
+   {controlled&&cell<0&&<>
+     <div className="rgb-effects rgb-controller" role="group" aria-label={$t('灯控预设')}>
+      {Object.entries({...controls,solid:effects.solid}).map(([m,title])=><button key={m} aria-pressed={v.mode===m} onClick={()=>{endpoint(false);zone({mode:m,on:true,paint:{}})}}>{$t(title)}</button>)}
+     </div>
+     {multi&&<div className="rgb-row"><span>{$t('多色组合')} · {(v.palette??0)+1} / 5</span><button onClick={()=>zone({palette:((v.palette??0)+1)%5})}>{$t('切换配色')}</button></div>}
+   </>}
    {g?.count&&<div className="rgb-address">
     <div className="rgb-row"><span>{$t(cell<0?g.name+' · '+g.count+' 区':'第 '+(cell+1)+' 区 · 单独设色')}</span>{cell>=0&&<button onClick={()=>{
       zone(d=>{const paint={...d.paint};delete paint[cell];return {paint}},false);spot(-1)
@@ -76,7 +87,7 @@ export function RGBPanel({value:s,layout,width,onChange,close,inspect,clay,onSho
      {Array.from({length:g.count},(_,i)=>{
       const ref=v.mode==='native'?info.inks[Math.round((info.inks.length-1)*i/(g.count-1))]:v.mode==='spectrum'?'hsl('+i*315/g.count+' 95% 60%)':v.from
       const mixed=double||['flow','gradient','chase'].includes(v.mode)
-      const ink=v.paint[i]||(!mixed?ref:'color-mix(in srgb,'+ref+','+v.to+' '+Math.round(i*100/(g.count-1))+'%)')
+      const ink=preview?.[i]||v.paint[i]||(!mixed?ref:'color-mix(in srgb,'+ref+','+v.to+' '+Math.round(i*100/(g.count-1))+'%)')
       return <button key={i} style={{'--led':ink}} title={$t('第 '+(i+1)+' 区')} aria-label={$t('第 '+(i+1)+' 区')} aria-pressed={cell===i}
        onClick={()=>{spot(cell===i?-1:i);inspect(null)}}
        onPointerEnter={e=>{if(e.pointerType==='mouse')hover(g.id,i)}} onFocus={e=>{if(e.target.matches(':focus-visible'))hover(g.id,i)}} onBlur={()=>inspect(null)} onPointerLeave={()=>inspect(null)} data-fixed={!!v.paint[i]}>{i+1}</button>
@@ -85,16 +96,16 @@ export function RGBPanel({value:s,layout,width,onChange,close,inspect,clay,onSho
    </div>}
    {selected&&info.groups.length>1&&<button className="rgb-zone-switch" onClick={()=>zone({on:!v.on},false)} aria-pressed={v.on}>{$t(v.on?'关闭':'点亮')}{$t("本组")}</button>}
    {cell<0&&<div className="rgb-effects" role="group" aria-label={$t("灯效模式")}>
-    {Object.entries(effects).filter(([m])=>m!=='gradient'||s.id!=='sn850x').map(([m,title])=><button key={m} aria-pressed={!!common&&m===v.mode} onClick={()=>{
+    {Object.entries(effects).filter(([m])=>(!controlled||!['native','solid'].includes(m))&&(m!=='gradient'||s.id!=='sn850x')).map(([m,title])=><button key={m} aria-pressed={!!common&&m===v.mode} onClick={()=>{
      endpoint(false);zone({mode:m,on:true,paint:{}})
     }}>{$t(title)}</button>)}
    </div>}
    <div className="rgb-inks">
     <Ink color={cell<0?v.from:ink} pick={()=>endpoint(false)} label={cell<0?'主色':'单区颜色'} active={!double||!to} change={c=>choose(c,false)}/>
-    {double?<Ink color={v.to} label="次色" active={to} pick={()=>endpoint(true)} change={c=>choose(c,true)}/>:<span>{$t(cell>=0?'保留其他灯区':v.mode==='native'?'选色切换为常亮':v.mode==='spectrum'?'选色退出光谱':'输入 HEX 色值')}</span>}
+    {double?<Ink color={v.to} label="次色" active={to} pick={()=>endpoint(true)} change={c=>choose(c,true)}/>:<span>{$t(cell>=0?'保留其他灯区':v.mode==='native'||multi||v.mode==='rainbow'?'选色切换为常亮':v.mode==='spectrum'?'选色退出光谱':'输入 HEX 色值')}</span>}
    </div>
    <div className="rgb-swatches" role="group" aria-label={$t("快捷色板")}>
-    {pigments.map(c=><button key={c} aria-label={$t('应用 '+c)} title={$t(c)} style={{'--pigment':c}} onClick={()=>choose(c)}>{c===ink&&v.mode!=='native'&&<Check/>}</button>)}
+    {(controlled&&Array.isArray(info.controller.staticColors)?info.controller.staticColors.filter(x=>/^#[0-9a-f]{6}$/i.test(x)).slice(0,11):pigments).map(c=><button key={c} aria-label={$t('应用 '+c)} title={$t(c)} style={{'--pigment':c}} onClick={()=>choose(c)}>{c===ink&&v.mode!=='native'&&<Check/>}</button>)}
    </div>
    <div className="rgb-sliders">
     <Slider text="亮度" value={s.brightness} update={n=>patch({brightness:n,power:true})}/>

@@ -23,6 +23,68 @@ const glassChunk = T.ShaderChunk.transmission_pars_fragment.replace(
  #endif
  vec3 attenuatedColor =`,
 )
+// A flat viewing window is the last thin layer over the lit interior.
+// Three's refraction buffer contains opaque surfaces only. Sampling it in a
+// side panel would drop other transmissive parts (including RGB guides) and
+// replace interior depth with glass depth in screen-space lighting.
+const windows = new WeakSet()
+export function caseWindow(material, mesh) {
+  if (windows.has(material)) {
+    mesh.renderOrder = 1000
+    return true
+  }
+  if (
+    !material?.isMeshPhysicalMaterial ||
+    !(material.transmission >= 0.9) ||
+    material.roughness > 0.15 ||
+    material.transmissionMap ||
+    material.emissive?.getHex() ||
+    !mesh?.geometry
+  )
+    return false
+  const geo = mesh.geometry
+  if (!geo.boundingBox) geo.computeBoundingBox()
+  const dims = geo.boundingBox
+    .getSize(new T.Vector3())
+    .multiply(mesh.scale)
+    .toArray()
+    .map(Math.abs)
+    .sort((a, b) => a - b)
+  // Distinguish large clear panels from small windows and diffusers (metres).
+  if (dims[1] < 0.075 || dims[2] < 0.12) return false
+  windows.add(material)
+  mesh.renderOrder = 1000
+  const compile = material.onBeforeCompile,
+    key = material.customProgramCacheKey()
+  const pass = material.transmission
+  material.transmission = 0
+  material.transparent = true
+  material.depthWrite = false
+  material.forceSinglePass = true
+  material.blending = T.CustomBlending
+  material.blendSrc = T.OneFactor
+  material.blendDst = T.OneMinusSrcAlphaFactor
+  material.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer)
+    shader.uniforms.psPane = { value: pass }
+    shader.fragmentShader =
+      'uniform float psPane;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      float psCos=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+      float psReflect=.04+.96*pow(1.-psCos,5.);
+      float psThrough=psPane*dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))*(1.-psReflect)*(1.-psReflect);
+      outgoingLight=max(vec3(0.),outgoingLight-psPane*totalDiffuse);
+      diffuseColor.a=clamp(1.-psThrough,0.,1.);
+      #include <opaque_fragment>
+    `,
+      )
+  }
+  material.customProgramCacheKey = () => key + '-case-window-1'
+  return true
+}
+
 export function caseGlass(material) {
   if (!material?.isMeshPhysicalMaterial || !(material.transmission > 0) || calibrated.has(material)) return
   calibrated.add(material)

@@ -110,3 +110,28 @@ test('a multi-pattern fan requires four actual bores from the same layout', asyn
   assert.ok(replacement({ ...host, pitch: 165 }, row).reason)
   assert.ok(replacement({ ...host, maxThickness: 25.5 }, row).reason)
 })
+
+test('140 mm case through-bolts require radial clearance at all four corners', async () => {
+  const { matchesFanPitch } = await load('cooling')
+  const seat = { size: 140, pitch: 124.5, maxThickness: 16 }
+  const fan = {
+    diameter: 140,
+    pitch: 125,
+    thickness: 16,
+    mountingHoleDiameter: 4.3,
+    caseFastenerDiameter: 3,
+    center: [3, -5, 7],
+    mountPatterns: [mountPattern(125, 125)],
+  }
+  assert.ok(compatibleSeat(seat, fan))
+  assert.ok(!matchesFanPitch(fan, seat.pitch))
+  assert.ok(!compatibleSeat(seat, { ...fan, mountPatterns: [mountPattern(125, 124)] }))
+  assert.ok(!compatibleSeat(seat, { ...fan, mountPatterns: undefined }))
+  assert.ok(!compatibleSeat(seat, { ...fan, mountingHoleDiameter: 3.7 }))
+  assert.ok(!compatibleSeat(seat, { ...fan, mountingHoleDiameter: NaN }))
+  assert.ok(!compatibleSeat(seat, { ...fan, caseFastenerDiameter: undefined }))
+  assert.ok(!compatibleSeat(seat, { ...fan, thickness: 16.5 }))
+  assert.ok(!compatibleSeat(seat, { ...fan, mountPatterns: [] }))
+  assert.ok(!compatibleSeat({ ...seat, pitch: 124 }, fan))
+  assert.ok(!compatibleSeat({ ...seat, pattern: 'clip' }, { ...fan, pattern: 'clip' }))
+})

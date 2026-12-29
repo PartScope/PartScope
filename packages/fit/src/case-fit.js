@@ -13,6 +13,7 @@ import {
   compatibleSeat,
   fanPitchLabel,
   matchesFanPitch,
+  matchesCaseFanPitch,
   fanGroup,
   fanExhaust,
   radiatorChoices,
@@ -1509,16 +1510,40 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
         }
       }
     }
-    let limit = h.maxAir
+    // The rated height assumes a reference socket. Measure from the installed
+    // IHS, never the lowest mesh of a bracket or an offset cooler envelope.
+    const seat = mounted && !unplaced.has('cpu') && packagePlanes(v.cpu) && coldPlate(v, origin)
+    const wall = h.sideInnerZ?.positive
+    const panelLimit = seat && Number.isFinite(wall) ? mm(wall - seat[2]) : Infinity
+    let limit = Math.min(h.maxAir, panelLimit)
     if (c.cooler && !unplaced.has('fan')) {
       const cooler = c.cooler,
-        base = cooler.min[2]
+        base = seat ? seat[2] : cooler.min[2]
       for (const seat of c.fans)
         if (seat.owner !== 'cooler' && seat.into[2] < -0.99 && xy(cooler, seat.box)) {
           limit = Math.min(limit, mm(seat.box.min[2] - base))
         }
     }
-    if (limit < h.maxAir) {
+    const panel = limit < h.maxAir && limit === panelLimit
+    if (panel) {
+      fit.airMargin = mm(limit - fit.air)
+      add(
+        fit.airMargin < 0 ? 'bad' : fit.airMargin < 1 ? 'check' : 'ok',
+        ['chassis', 'cooler', 'board', 'cpu'],
+        fit.airMargin < 0 ? '散热器超出侧板内表面 ' + fmt(-fit.airMargin) : '侧板净空 ' + fmt(fit.airMargin),
+        '机箱限高 ' +
+          fmt(h.maxAir) +
+          '，模型中处理器顶面至侧板内表面 ' +
+          fmt(limit) +
+          '，散热器装配高度 ' +
+          fmt(fit.air) +
+          '。' +
+          (fit.airMargin < 1 ? '请核对主板支柱、处理器高度和侧板厚度。' : ''),
+        h.manual || url,
+        'cooler',
+      )
+      if (fit.airMargin < 0) unplaced.add('cooler')
+    } else if (limit < h.maxAir) {
       fit.airMargin = mm(limit - fit.air)
       add(
         fit.airMargin < 0 ? 'bad' : 'check',
@@ -1555,7 +1580,7 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
       fit.air,
       limit,
       'cooler',
-      limit < h.maxAir ? '已扣除侧扇占用' : '',
+      panel ? '按侧板内表面计算' : limit < h.maxAir ? '已扣除侧扇占用' : '',
     )
   }
 }
@@ -1773,7 +1798,7 @@ function checkUnit({ v, rows, fit, config, add, unplaced, c, details, quarter })
         rows.fan.url,
         'fan',
       )
-    } else if (slot?.pitch && (f.pitch || f.mountPatterns) && !matchesFanPitch(f, slot.pitch, quarter)) {
+    } else if (slot?.pitch && (f.pitch || f.mountPatterns) && !matchesCaseFanPitch(f, slot, quarter)) {
       unplaced.add('fan')
       add(
         'bad',
@@ -1801,6 +1826,14 @@ function checkUnit({ v, rows, fit, config, add, unplaced, c, details, quarter })
     } else {
       const pair = available.find((a) => fanGroup(a) === fanGroup(slot) && a.id !== slot.id)
       c.fans = (config.fanCount === 2 ? [slot, pair] : [slot]).map((a) => fanSeat(a, f, config))
+      if (slot.pitch && f.pitch && !matchesFanPitch(f, slot.pitch, quarter))
+        add(
+          'check',
+          ['fan', 'chassis'],
+          '风扇需要另配对穿螺栓',
+          '孔距相差 0.5 mm。按 M3 对穿螺栓估算可穿过扇框，请核对支架通孔、螺栓长度和螺母空间。',
+          rows.fan.url,
+        )
       if (f.guard && f.nominal && f.thickness !== f.nominal)
         add(
           'note',

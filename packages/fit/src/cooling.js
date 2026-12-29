@@ -220,6 +220,30 @@ export function matchesFanPitch(f, pitch, quarter = 0) {
   const i = quarter & 1
   return fanPitches(f).some((q) => Math.abs(p[0] - q[i]) <= 0.05 && Math.abs(p[1] - q[1 - i]) <= 0.05)
 }
+// Only consider an explicitly documented M3 through-bolt option on ordinary
+// 140 mm case rails. Each corner shifts by half the pitch error on BOTH axes.
+// This is not a substitute for exact cooler clips or radiator screw layouts.
+export function matchesCaseFanPitch(f, seat, quarter = 0) {
+  if (matchesFanPitch(f, seat.pitch, quarter)) return true
+  const bore = f.mountingHoleDiameter
+  if (
+    f.diameter !== 140 ||
+    seat.size !== 140 ||
+    f.pattern ||
+    seat.pattern ||
+    f.mountPatterns?.length !== 1 ||
+    !fanPitches(f).some(([x, y]) => x === f.pitch && y === f.pitch) ||
+    f.caseFastenerDiameter !== 3 ||
+    !Number.isFinite(bore) ||
+    bore > 6 ||
+    ![124.5, 125].includes(f.pitch) ||
+    ![124.5, 125].includes(seat.pitch)
+  )
+    return false
+  const shift = Math.abs(f.pitch - seat.pitch) / 2
+  return Math.hypot(shift, shift) + 0.1 <= (bore - f.caseFastenerDiameter) / 2
+}
+
 export function fanPitchLabel(f) {
   const labels = fanPitches(f).map(([x, y]) =>
     x === y ? String(x) : Math.min(x, y) + ' × ' + Math.max(x, y),
@@ -229,7 +253,7 @@ export function fanPitchLabel(f) {
 
 export function compatibleSeat(seat, f, psu) {
   return (
-    (!seat?.pitch || (!f.pitch && f.mountPatterns == null) || matchesFanPitch(f, seat.pitch, seat.quarter)) &&
+    (!seat?.pitch || (!f.pitch && f.mountPatterns == null) || matchesCaseFanPitch(f, seat, seat.quarter)) &&
     ((!seat?.pattern && !f.pattern) || seat?.pattern === f.pattern) &&
     !(seat?.maxThickness < fanFitDepth(f)) &&
     !(seat?.requirePsu?.length && psu && !PsuForm.has(seat.requirePsu, psu.factor))

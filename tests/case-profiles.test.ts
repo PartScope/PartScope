@@ -310,3 +310,36 @@ test('a long socket through a tray cutout does not mask another measured close f
   sample.source += '-stale'
   assert.equal(run().traySurface, undefined)
 })
+
+test('a closed side panel caps the rated height from the installed IHS in the active profile', () => {
+  const { direct } = fixture()
+  const board = {
+    w: 170,
+    h: 170,
+    shape: 'Mini-ITX',
+    socket: 'AM5',
+    mount: { outliers: [], cpu: { id: 'AM5', min: [52, -105, 0.04], max: [103, -52.5, 4.81] } },
+    rules: { frame: { contactOffset: -1.35 } },
+  }
+  const trial = (height: number, wall: number, known = true) => {
+    const chassis = { ...direct, sideInnerZ: { negative: -75, positive: wall } }
+    const cpu = { socket: 'AM5', ...(known && { contactZ: -2.888, ihsZ: 2.876 }) }
+    const cooler = { sockets: ['AM5'], height, size: [100, 100, height] }
+    const rows = inventory([
+      { id: 'box', name: 'Box', type: 7, chassis },
+      { id: 'normal', name: 'Normal', type: 0, rig: { info: board } },
+      { id: 'cpu', name: 'CPU', type: 1, rig: { info: cpu } },
+      { id: 'tower', name: 'Tower', type: 8, rig: { info: cooler } },
+    ])
+    return evaluate(rows, sanitize({ chassis: 'box', board: 'normal', cpu: 'cpu', cooler: 'tower' }))
+  }
+  const nominal = trial(135, 148.906)
+  assert.equal(nominal.fit.airMargin, -1.32)
+  assert.equal(nominal.fit.case.airLimit, 133.68)
+  assert.ok(nominal.unplaced.has('cooler'))
+  const short = trial(110, 148.906)
+  assert.equal(short.fit.airMargin, 23.68)
+  assert.ok(!short.unplaced.has('cooler'))
+  assert.equal(trial(135, 155).fit.airMargin, 0)
+  assert.equal(trial(135, 148.906, false).fit.airMargin, 0)
+})

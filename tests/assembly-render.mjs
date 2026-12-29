@@ -441,12 +441,14 @@ test('strip controllers keep one phase on linked runs and address cells independ
     }
     const driver = nativeLights()
     driver.reset(model)
-    const m = new T.MeshStandardMaterial({ emissive: 0xffeeaa })
+    const m = new T.MeshStandardMaterial({ emissive: 0xffeeaa, color: 0x90dfff })
     m.userData.partscopeLight = 'lamp'
     const mesh = new T.Mesh(new T.BoxGeometry(), m)
     const a = driver.surface(mesh, m, 'side'),
       b = driver.surface(mesh, m, 'riser')
     assert.notEqual(a, b)
+    assert.equal(a.color.r, a.color.b)
+    assert.equal(m.color.getHex(), 0x90dfff)
     const rig = lightRig()
     rig.update(value, 0)
     driver.update(true, rig)

@@ -61,6 +61,9 @@ export function stripSurface(mesh, material, run) {
   const fractions = lengths.map((d) => d / lengths.at(-1))
   const key = material.customProgramCacheKey()
   m.customProgramCacheKey = () => key + '-strip-' + count + '-' + points.length
+  // The static GLB tint previews a powered diffuser. A driven guide needs a
+  // neutral substrate so its old colour cannot leak into red or lights-off.
+  m.color.setScalar(0.065)
   m.emissive.setRGB(1, 1, 1)
   m.onBeforeCompile = function (shader, renderer) {
     material.onBeforeCompile.call(this, shader, renderer)

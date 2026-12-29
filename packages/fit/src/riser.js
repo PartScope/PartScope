@@ -235,6 +235,30 @@ export function riserIssue(gpu) {
       }
     }
   }
+  // Bends of one fixed-end ribbon are mutually exclusive solids. They
+  // cannot double as a blank, a plug or a path for a moving end socket.
+  if (r.folds !== undefined) {
+    const reserved = new Set([
+      r.owner,
+      r.host.owner,
+      ...blanks,
+      ...r.positions.flatMap((p) => [...(p.show || []), ...(p.hide || [])]),
+    ])
+    if (
+      follow ||
+      r.ribbon ||
+      r.positions.some((p) => Math.hypot(...p.offset) > 0.001) ||
+      !Array.isArray(r.folds) ||
+      !group(r.folds) ||
+      r.folds.length < 2 ||
+      r.folds.length > 8 ||
+      new Set(r.folds).size !== r.folds.length ||
+      r.folds.some(
+        (key) => reserved.has(key) || r.positions.some((p) => p.moves?.some((m) => m.ids.includes(key))),
+      )
+    )
+      return '同一根转接排线的不同弯法需要独立分件和固定端点'
+  }
   if (r.ribbon !== undefined) {
     const q = r.ribbon
     if (
@@ -302,6 +326,7 @@ export function riserOwners(h) {
       r.owner,
       r.host.owner,
       ...(r.host.follow?.ids || []),
+      ...(r.folds || []),
       ...(r.ribbon?.stock || []),
       ...(r.ribbon?.paths.map((p) => p.owner) || []),
       ...(r.host.covers || []).flatMap((c) => c.ids),
@@ -827,8 +852,13 @@ export function checkRiser({ v, rows, fit, config, add: report, unplaced }) {
 // and the offline triangle review. Spare covers stay on the chassis.
 export function riserHidden(h, c, span = 0) {
   const s = c?.riser
-  if (!s) return h?.mounts?.gpu?.riser?.ribbon?.paths?.map((p) => p.owner) || []
+  const r = h?.mounts?.gpu?.riser
+  if (!s) return r?.folds?.slice(1) || r?.ribbon?.paths?.map((p) => p.owner) || []
   const hidden = new Set(s.hide)
+  if (r.folds) {
+    const selected = r.folds.includes(s.fold) ? s.fold : r.folds[0]
+    for (const owner of r.folds) if (owner !== selected) hidden.add(owner)
+  }
   const ribbon = h.mounts.gpu.riser.ribbon
   if (ribbon) {
     for (const p of ribbon.paths) if (p.owner !== s.ribbon) hidden.add(p.owner)

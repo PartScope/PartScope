@@ -429,6 +429,30 @@ function rearFanRim(s, scene, check) {
         }
   return result
 }
+// On wide boards the two nearest vertical slots may both be behind PCB.
+// Retain the original nearest paths and one aperture beyond the CPU edge.
+export function supplyOpenings(tray, bv, av, margin, radius, family) {
+  const distance = ({ at }) => Math.hypot(at[0] - bv.x, at[1] - bv.y)
+  const ranked = tray.windows
+    .filter((w) => {
+      const { at, size } = w
+      return (
+        Math.abs(at[2] - tray.plane) <= size[2] &&
+        size[0] > 2 * margin &&
+        size[1] > 2 * margin &&
+        distance(w) < 5 * radius + Math.hypot(size[0], size[1]) * 0.5
+      )
+    })
+    .sort((a, b) => distance(a) - distance(b))
+  const openings = ranked.slice(0, 2)
+  if (family === 'eps') {
+    const upper = ranked.find(
+      (w) => w.axis === 2 && w.size[0] > w.size[1] && (w.at[1] - bv.y) * (bv.y - av.y) > 0,
+    )
+    if (upper && !openings.includes(upper)) openings.push(upper)
+  }
+  return openings
+}
 function floorPower(s, scene, check, deep) {
   const { av, bv, ta, tb, minR: r, h } = s,
     { tray } = scene,
@@ -444,16 +468,7 @@ function floorPower(s, scene, check, deep) {
   result.push(...deckClimb(s, scene, check, deep))
   if (h.family === 'atx') result.push(...outerRise(s, scene, check, deep))
   if (result.length >= (deep ? 40 : 16)) return result
-  const openings = tray.windows
-    .filter(
-      ({ at, size }) =>
-        Math.abs(at[2] - plane) <= size[2] &&
-        size[0] > margin * 2 &&
-        size[1] > 2 * margin &&
-        Math.hypot(at[0] - bv.x, at[1] - bv.y) < 5 * r + Math.hypot(size[0], size[1]) * 0.5,
-    )
-    .sort((a, b) => Math.hypot(a.at[0] - bv.x, a.at[1] - bv.y) - Math.hypot(b.at[0] - bv.x, b.at[1] - bv.y))
-    .slice(0, 2)
+  const openings = supplyOpenings(tray, bv, av, margin, r, h.family)
   const extremeY = Math.sign(bv.y - av.y) || 1
   const edge = tray.windows.length
     ? Math.min(...tray.windows.map((q) => (q.at[1] - av.y) * extremeY).filter((y) => y > 0))
@@ -686,6 +701,37 @@ function controlReturn(s, scene, check, deep) {
       if (c) result.push(c)
       if (result.length >= 18) return result
     }
+  // A tray window can be behind the hub outlet. Turn back in the rear
+  // channel, pass squarely through the opening and return over the board.
+  const run = Math.abs(ta.x) > 0.999999 ? 0 : Math.abs(ta.y) > 0.999999 ? 1 : -1
+  if (!result.length && run >= 0 && tb.z > 0.999999 && av.z < plane && bv.z > plane) {
+    const across = 1 - run
+    const start = av.clone().addScaledVector(ta, 1.6 * r)
+    for (const hole of holes) {
+      const { at, size } = hole.gate || hole
+      if (hole.axis !== 2 || !at || !size || (at[run] - av.getComponent(run)) * ta.getComponent(run) >= 0)
+        continue
+      const span = size[across] / 2 - margin
+      if (span <= 0 || size[run] <= 2 * margin) continue
+      const x = at[across] + (Math.sign(av.getComponent(across) - at[across]) * span) / 2
+      const turn = start.clone().setComponent(across, x)
+      const back = turn.clone().setComponent(run, at[run])
+      for (const height of [2.6, 3.4, 4.2]) {
+        const front = bv.clone().addScaledVector(tb, height * r)
+        const c = check([
+          av,
+          start,
+          turn,
+          back,
+          back.clone().setZ(front.z),
+          front.clone().setComponent(across, x),
+          front,
+          bv,
+        ])
+        if (c) result.push(c)
+      }
+    }
+  }
   return result
 }
 

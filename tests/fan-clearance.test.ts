@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 const vec = (x = 0, y = 0, z = 0) => ({ getComponent: (i: number) => [x, y, z][i] })
 const load = (name: string) => import('@partscope/fit/' + name)
-const { fanFitDepth, radiatorFit, compatibleSeat } = await load('cooling')
+const { fanFitDepth, radiatorFit, compatibleSeat, matchesFanPitch } = await load('cooling')
 const { fanVariant } = await load('fan-bank')
 const { arcWallGap } = await import('../packages/fit/src/' + 'upper-hoses.js')
 
@@ -31,8 +31,14 @@ test('pad overhang is excluded for case and replacement fans, including guarded 
   assert.ok(compatibleSeat({ maxThickness: 25 }, fan))
   assert.equal(fanVariant(fan, false).thickness, 25)
   assert.equal(fanVariant(fan, true).thickness, 25)
+  assert.equal(fanVariant(fan, false).envelopeDepth, 27)
+  assert.equal(fanVariant(fan, true).envelopeDepth, 25)
+  const slim = { thickness: 16, nominal: 15, padDepth: 1, padIds: ['inlet', 'exhaust'] }
+  assert.equal(fanVariant(slim, true).envelopeDepth, 15)
+  assert.equal(fanVariant(fanVariant(slim, false), true).envelopeDepth, 15)
   assert.equal(fanFitDepth(guarded), 34.614)
   assert.equal(fanVariant(guarded, true).thickness, 29.58)
+  assert.equal(fanVariant(guarded, true).envelopeDepth, 30)
   assert.equal(fanVariant(fanVariant(guarded, false), true).thickness, 29.58)
   assert.equal(fanFitDepth({ ...guarded, padDepth: undefined }), 35.034)
   for (const padDepth of [-1, 35, NaN]) assert.equal(fanFitDepth({ ...guarded, padDepth }), 35.034)
@@ -134,4 +140,19 @@ test('140 mm case through-bolts require radial clearance at all four corners', a
   assert.ok(!compatibleSeat(seat, { ...fan, mountPatterns: [] }))
   assert.ok(!compatibleSeat({ ...seat, pitch: 124 }, fan))
   assert.ok(!compatibleSeat({ ...seat, pattern: 'clip' }, { ...fan, pattern: 'clip' }))
+})
+
+test('case obrounds consider shank clearance along each axis and the rounded ends', () => {
+  const fan = { diameter: 140, pitch: 124.5, thickness: 25 }
+  const slotHole = { width: 4.95, length: 10.2, gauge: 4.37 }
+  const seat = { size: 140, pitch: 125, maxThickness: 28, slotHole }
+  assert.ok(compatibleSeat(seat, fan))
+  assert.ok(!compatibleSeat({ ...seat, slotHole: undefined }, fan))
+  assert.ok(!compatibleSeat({ ...seat, slotHole: { ...slotHole, length: 4.95 } }, fan))
+  assert.ok(!compatibleSeat(seat, { ...fan, caseFastenerDiameter: 4.46 }))
+  assert.ok(!compatibleSeat(seat, { ...fan, thickness: 30 }))
+  assert.ok(!compatibleSeat(seat, { ...fan, pitch: 124 }))
+  assert.ok(!compatibleSeat(seat, { ...fan, mountPatterns: [mountPattern(124.5, 124)] }))
+  assert.ok(!compatibleSeat({ ...seat, pattern: 'other' }, { ...fan, pattern: 'other' }))
+  assert.ok(!matchesFanPitch(fan, seat.pitch))
 })

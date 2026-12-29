@@ -9,6 +9,7 @@ import {safeId} from '../../engine/util.mjs'
 import {chassisFor} from './chassis.mjs'
 import {routingGate} from './routing-guide.mjs'
 import {boardSlotFindings} from './board-slots.mjs'
+import {bindGpuSeats} from './gpu-seats.mjs'
 import {checkBoardRegistration,caseProfileId} from '@partscope/contract'
 import {auditSurfaces,surfaceReport} from './surface-audit.mjs'
 import {checkTravel} from './clearance.mjs'
@@ -120,6 +121,12 @@ export async function inspect(file){
  }
  const rigFile=resolve(dir,'rig.json')
  const rig=existsSync(rigFile)?readJSON(rigFile):undefined
+ if(p.category==='gpu'&&rig?.info){
+  try{
+   const count=bindGpuSeats(dir,rig.info,bytes)
+   if(count) result.pcieSeats=count
+  }catch(e){errors.push(e.message)}
+ }
  const selected=rig?.example?.caseProfile
  if(selected!==undefined&&!caseProfileId.safeParse(selected).success)result.errors.push('rig.example.caseProfile · 布局标识无效')
  if(rig?.info?.pegMount!==undefined){
@@ -154,7 +161,7 @@ export async function inspect(file){
    sockets=socketPlans(p,inputs)
    if(inputs.arrays.length){
     const meshes=await contactMeshes(bytes)
-    result.contacts=inputs.arrays.map(spec=>readContactField(meshes,{components:p.components,skill:{explodeSpace:p.explodeSpace||'world'}},spec,contactPoses(spec,sockets?.explode)))
+    result.contacts=inputs.arrays.map(spec=>readContactField(meshes,{components:p.components,dimensions:p.dimensions,skill:{explodeSpace:p.explodeSpace||'world'}},spec,contactPoses(spec,sockets?.explode,sockets?.sockets[spec.owner]?.detail)))
     for(const array of result.contacts)for(const q of array.checks)if(!q.ok)result.findings.push(array.owner+' '+q.name+' 可见 '+q.hits+' / '+q.expect+'，首个遮挡分件 '+Object.keys(q.blockers).join('、'))
    }else if(p.components.some(q=>q.kind==='socket'))result.warnings.push('尚未登记针床单件网格与保护盖，无法比对逐针可见性')
   }catch(e){result.findings.push('触点可见性检查失败 · '+e.message)}

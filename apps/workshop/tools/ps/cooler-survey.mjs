@@ -17,15 +17,17 @@ const key = (p) => p.id + '@' + p._bundle.version
 const vector = (p) => p.toArray().map((x) => +x.toFixed(4))
 const tree = (g) => (g.boundsTree ??= new MeshBVH(g, { maxLeafSize: 12 }))
 const vec = (a = []) => new Vector3(...a)
-function place(parts, loc, datum, hidden = new Set()) {
+function place(parts, loc, datum, hidden = new Set(), shifts) {
   const pose = new Matrix4().compose(loc.center, loc.rot, loc.scale || vec([1, 1, 1]))
   if (datum) pose.multiply(new Matrix4().makeTranslation(...datum.map((n) => -n)))
   return parts
     .filter((p) => !hidden.has(p.id))
     .map((p) => {
       const bounds = new Box3()
+      const shift = shifts?.get(p.id)
+      const matrix = shift ? pose.clone().multiply(new Matrix4().makeTranslation(...shift)) : pose
       const meshes = p.meshes.map((mesh) => {
-        const m = mesh.m.clone().premultiply(pose)
+        const m = mesh.m.clone().premultiply(matrix)
         const b = mesh.g.boundingBox.clone().applyMatrix4(m)
         bounds.union(b)
         return { g: mesh.g, m, inv: m.clone().invert(), bounds: b }
@@ -70,7 +72,7 @@ export function installedFrame(walls, rear, moves = rearMatrices(rear)) {
 function wallSurvey(walls, moving, labels, datum, rear) {
   return inspectPairs(installedFrame(walls, rear), moving, labels, datum)
 }
-function inspectPairs(target, body, labels, origin) {
+function inspectPairs(target, body, labels, origin, fixed) {
   const contacts = []
   const line = new Line3()
   for (const a of target)
@@ -78,6 +80,11 @@ function inspectPairs(target, body, labels, origin) {
       if (!a.bounds.intersectsBox(b.bounds)) continue
       const area = new Box3(),
         sections = []
+      // A shank may enter a bore while a separate shoulder seats on top.
+      // Require every intersecting mesh pair to meet at opposing extrema.
+      // A thin intersection alone is not evidence of a seated fastener.
+      let seated = fixed?.has(b.id)
+      let seatSide
       for (const x of a.meshes)
         for (const y of b.meshes) {
           if (!x.bounds.intersectsBox(y.bounds)) continue
@@ -91,6 +98,18 @@ function inspectPairs(target, body, labels, origin) {
                   if (region.containsPoint(p)) segment.expandByPoint(p.sub(origin))
                 }
                 if (!segment.isEmpty()) {
+                  if (seated) {
+                    // A rear nut seats against the underside of the backplate.
+                    // Every witness must be on the same opposing extremes.
+                    const touches = (host, part) =>
+                      Math.abs(host - part) <= 0.0001 &&
+                      Math.abs(segment.min.z + origin.z - host) <= 0.0001 &&
+                      Math.abs(segment.max.z + origin.z - part) <= 0.0001
+                    const side = touches(x.bounds.max.z, y.bounds.min.z) ? 1 :
+                      touches(x.bounds.min.z, y.bounds.max.z) ? -1 : 0
+                    if (!side || (seatSide && side !== seatSide)) seated = false
+                    seatSide = side
+                  }
                   area.union(segment)
                   addSection(sections, segment)
                 }
@@ -104,6 +123,8 @@ function inspectPairs(target, body, labels, origin) {
           host: a.id,
           name: labels.get(a.id) || a.id,
           part: b.id,
+          ...(seated && area.max.x - area.min.x > 0.1 && area.max.y - area.min.y > 0.1 &&
+              area.max.z - area.min.z < 0.0001 ? {face: 'shoulder'} : {}),
           min: vector(area.min),
           max: vector(area.max),
           sections:
@@ -334,7 +355,7 @@ export async function coolerSurvey(store, entry, rig, bytes, read = readInstalle
   const runs={}
   const loose=new Set([...(mounted.fitHidden||[]), ...fixed,
     ...(loop?.parts||[]), ...(loop?.hoses||[]).map(h=>h.id),...insertAt(rig.info.modules,insert).hidden])
-  const outlets=fixedOutlets(cold,rig.info,insert,loose)
+  const outlets=fixedOutlets(cold,mounted,insert,loose)
   for (const turns of new Set(rig.info.mountTurns)) {
     const cfg = {
       board: board.id,
@@ -347,7 +368,7 @@ export async function coolerSurvey(store, entry, rig, bytes, read = readInstalle
       // the subset installed by the example. Only compare to matching kits.
       count: loop && board.rig.info.two?.length===2 ? 2 : sample.count,
       cooler: entry.id,
-      ...(loop?{pumpTurn:turns,insert}:{coolerTurn:turns}),
+      ...(loop?{pumpTurn:turns,insert}:{coolerTurn:turns,towerLifts:sample.towerLifts}),
       omitCard: false,
     }
     const r = evaluate(idx, cfg)
@@ -373,16 +394,27 @@ export async function coolerSurvey(store, entry, rig, bytes, read = readInstalle
     const rails = place(
       cold.filter((p) => fixed.has(p.id)),
       { ...mount, rot: new Quaternion() },
-      rig.info.contact,
+      mounted.contact,
       new Set(mounted.fitHidden || []),
     )
-    const moving = [...place(cold, mount, rig.info.contact, loose), ...place(outlets,mount,rig.info.contact), ...rails]
+    // Match positionTower in the renderer. Both clips travel with their
+    // own fan. The socket mounting hardware and the fin stack stay put.
+    const slides = r.v.cooler.airFit?.slides
+    const shifts = new Map()
+    for (const slide of slides || [])
+      if (slide.raise > 0) for (const id of slide.parts) shifts.set(id, slide.lift)
+    const moving = [
+      ...place(cold, mount, mounted.contact, loose, shifts),
+      ...place(outlets, mount, mounted.contact),
+      ...rails,
+    ]
     const option = bodies.filter((p) => ext.has(p.id))
-    const hits = inspectPairs(bodies, moving, names(boardFile.data), datum)
+    const hits = inspectPairs(bodies, moving, names(boardFile.data), datum, fixed)
     // A fixed rear mounting plate may finish exactly on the PCB. Preserve
     // its witnesses separately only when the *entire part* is behind the
     // common plane and every independent footprint is on that plane.
     const pads=hits.filter(hit=>{
+      if (hit.face === 'shoulder') return true
       if(hit.host!==(boardFile.profile?.pcbId||'PCB')||hit.sections?.length<2||!hit.sections||!fixed.has(hit.part))return false
       const plate=rails.find(x=>x.id===hit.part),z=hit.max[2]
       return plate&&z<0&&Math.abs(plate.bounds.max.z-datum.z-z)<.0001&&
@@ -405,6 +437,7 @@ export async function coolerSurvey(store, entry, rig, bytes, read = readInstalle
     const labels = names(caseFile.data)
     runs[turns] = {
       offset: vector(mount.center.clone().sub(datum)),
+      ...(slides?.length ? {fanLifts: Object.fromEntries(slides.map(s => [s.id, s.raise]))} : {}),
       bracketRemoved: !!r.fit.case.removeSideBracket,
       board: hits.filter((hit) => !ext.has(hit.host)&&!pads.includes(hit)),
       ...(pads.length?{mating:pads}:{}),

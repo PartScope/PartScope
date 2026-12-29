@@ -3,7 +3,8 @@
 // planner must agree on which side contains the head and the washer.
 export function fastenerSets(fixture) {
   if (!fixture?.ok || !fixture.screws?.length) return []
-  if (!fixture.sandwich) return [fixture]
+  const seats = fixture.fanSets || []
+  if (!fixture.sandwich) return [fixture, ...seats]
   const { sheet } = fixture.sandwich
   const groups = new Map()
   for (const s of fixture.screws) {
@@ -12,13 +13,15 @@ export function fastenerSets(fixture) {
     if (!groups.has(s.grip)) groups.set(s.grip, [])
     groups.get(s.grip).push({ ...s, at })
   }
-  return Array.from(groups, ([grip, screws]) => ({
-    ...fixture,
-    screws,
-    sandwich: null,
-    sheet: sheet + grip,
-    into: fixture.into.map((v) => -v),
-  }))
+  return seats.concat(
+    Array.from(groups, ([grip, screws]) => ({
+      ...fixture,
+      screws,
+      sandwich: null,
+      sheet: sheet + grip,
+      into: fixture.into.map((v) => -v),
+    })),
+  )
 }
 
 export function fastenerBounds(fixture) {

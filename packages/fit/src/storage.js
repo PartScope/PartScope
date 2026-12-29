@@ -5,6 +5,7 @@ import {
   driveUsesSata,
   isEdsff,
   isM2Size,
+  pcieLanes,
   specEntry,
 } from './specs-storage.js'
 import { PowerPlug, PsuForm } from './specs-power.js'
@@ -18,7 +19,7 @@ import { backplaneBudget, carrierOf, frontGap, frontSeat, stackAt, stackCheck, t
 // and power plug. A tray with both hole patterns is still just ONE seat.
 const sku = /^[a-zA-Z0-9_-]{1,96}$/
 const location =
-  /^(?:[a-zA-Z0-9_.-]{1,48}|case\/[a-zA-Z0-9_.-]{1,48}|card\/c[1-9][0-9]{0,3}\/[1-9][0-9]?|rack\/a[1-9][0-9]{0,3}\/[1-9][0-9]?)$/
+  /^(?:[a-zA-Z0-9_.-]{1,48}|case\/[a-zA-Z0-9_.-]{1,48}|(?:card\/c[1-9][0-9]{0,3}|gpu\/(?:gpu|g[1-9][0-9]{0,3})|rack\/a[1-9][0-9]{0,3})\/[1-9][0-9]?)$/
 const valid = (s, pattern) => typeof s === 'string' && pattern.test(s)
 export const diskSlot = (s) => valid(s, location)
 export const diskLimit = 48,
@@ -477,6 +478,22 @@ export function cardDriveSeat(port, card) {
   }
 }
 
+// Ignore partial graphics-card metadata. A valid mechanical registration
+// must point to the M.2 PCB end and supply two orthogonal GLB axes.
+export function gpuDrivePort(port) {
+  const vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)
+  return (
+    typeof port?.id === 'string' &&
+    sku.test(port.id) &&
+    Array.isArray(port.formats) &&
+    port.formats.some(isM2Size) &&
+    [port.at, port.along, port.normal].every(vector) &&
+    [port.along, port.normal].every((v) => Math.abs(Math.hypot(...v) - 1) < 0.0001) &&
+    Math.abs(port.along.reduce((a, v, i) => a + v * port.normal[i], 0)) < 0.0001 &&
+    !port.dock
+  )
+}
+
 export function mountedCardTray(port, form) {
   return {
     ...port,
@@ -528,6 +545,22 @@ export function storageLayout({ v, config, index, add, rows, fit }) {
         ...cardDriveSeat(port, card.key),
         ...(!port.dock && { m2: { ...port, name: id, card: card.key } }),
         disabled: port.disabled || (!card.place ? '请先安装扩展卡' : undefined),
+      })
+    }
+  }
+  // A mounted graphics adapter may also expose storage. Keep the same
+  // instance key as the parent (including when two identical GPUs are used).
+  for (const card of [fit?.expansion?.gpu, ...(fit?.expansion?.gpus || [])]) {
+    if (!Array.isArray(card?.info?.drives)) continue
+    for (const [i, port] of card.info.drives.slice(0, 99).entries()) {
+      if (!gpuDrivePort(port)) continue
+      const id = 'gpu/' + card.key + '/' + (i + 1)
+      positions.push({
+        ...cardDriveSeat(port, card.key),
+        id,
+        location: card.row.name + ' · ' + (card.socket?.id || '未安装'),
+        m2: { ...port, name: id, card: card.key, gpu: true },
+        disabled: port.disabled || (!card.place || !card.socket ? '请先安装显卡' : undefined),
       })
     }
   }
@@ -938,6 +971,88 @@ export function syncStorage(fit, unplaced) {
   const extras = units.filter((u) => u.role === 'second')
   if (extras.length && !extras.some((u) => u.m2 || u.place)) unplaced.add('second')
 }
+// The graphics link's own generation and width do not cap the separate
+// NVMe endpoint. Check the actual host after sharing and riser selection.
+export function finishGpuStorage({ v, fit, unplaced, add }) {
+  const state = fit.expansion
+  const hosts = [state?.gpu, ...(state?.gpus || [])].filter(Boolean)
+  const minimum = (...numbers) => {
+    const known = numbers.filter((n) => Number.isInteger(n) && n > 0)
+    return known.length ? Math.min(...known) : undefined
+  }
+  for (const unit of fit.storage.units) {
+    const slot = unit.m2?.slot
+    if (!slot?.gpu) continue
+    const host = hosts.find((g) => g.key === slot.card)
+    const s = host?.socket
+    const riser = host?.bank === 'riser' ? state.riser : undefined
+    const absent = !host?.place || !s || unplaced.has(host.assetKey) || unplaced.has('board')
+    const lanes = minimum(s?.lanes, s?.mechanical, riser?.lanes, v.cpu?.pegLanes)
+    const label = (s?.id || '显卡') + ' · ' + (slot.label || slot.id)
+    const keys = ['gpu', 'board', unit.role]
+    const url = slot.source || host?.row?.url
+    const reason = absent
+      ? '所属显卡未装入，无法安装此盘。'
+      : s.disabled ||
+        (lanes < slot.requiredHostLanes
+          ? '当前插槽或转接链路仅提供 ×' +
+            lanes +
+            '，此盘位需主机提供 ×' +
+            slot.requiredHostLanes +
+            ' 并支持拆分。'
+          : undefined)
+    if (reason) {
+      unit.reason = reason
+      unit.link = unit.m2.link = '未接通'
+      add('bad', keys, label + ' · 未接通', reason, url, unit.role)
+      if (absent) {
+        const seat = fit.storage.positions.find((p) => p.id === slot.name)
+        if (seat) seat.disabled = reason
+        delete unit.m2
+        if (unit.role === 'drive') unplaced.add('drive')
+      }
+      continue
+    }
+    const d = unit.row.info
+    const gen = minimum(
+      s.gen ?? (s.primary ? state.boardGen : undefined),
+      v.cpu?.pegGen,
+      riser?.gen,
+      slot.gen,
+      d.gen,
+    )
+    const width = minimum(slot.width, pcieLanes(d.bus))
+    const cap = (gen ? 'Gen ' + gen + ' ' : '') + (width ? '×' + width : '')
+    unit.link = unit.m2.link = (cap ? '上限 ' + cap + ' · ' : '') + '主板分道待核'
+    const modes = Array.isArray(slot.bifurcation)
+      ? slot.bifurcation.filter((m) => /^x\d+(\/x\d+)+$/.test(m))
+      : []
+    const advertised = (Array.isArray(s.linkModes) ? s.linkModes : [])
+      .filter(Array.isArray)
+      .map((split) => split.map((n) => 'x' + n).join('/'))
+    const choices = advertised.length ? modes.filter((m) => advertised.includes(m)) : modes
+    const pending = modes.length && advertised.length && !choices.length
+    const hint = pending
+      ? '已登记的主板分道与显卡需求不匹配，需查手册确认。'
+      : choices.length
+        ? '（' + choices.join('、') + '）。'
+        : '。'
+    unit.install = '核对主板、处理器和 BIOS 分道' + (pending ? '。' : '') + hint + (slot.note || '')
+    if (choices.length && host.lanes) {
+      const maxWidth = Math.max(...choices.map((m) => Number(m.slice(1).split('/')[0])))
+      if (maxWidth < host.lanes) {
+        host.lanes = maxWidth
+        if (host.key === 'gpu') fit.pegWidth = maxWidth
+        host.link = (host.gen ? 'Gen ' + host.gen + ' ' : '') + '×' + maxWidth + ' · 需开启分道'
+        unit.install += '采用该分道时显卡本身最多使用 ×' + maxWidth + '。'
+      }
+    }
+    add('check', keys, label + ' · ' + unit.link, unit.install, url, unit.role)
+  }
+  const extras = fit.storage.units.filter((u) => u.role === 'second')
+  if (extras.length && !extras.some((u) => u.m2 || u.place)) unplaced.add('second')
+}
+
 export function exportDrives(result) {
   const { units, adapters } = result.fit.storage
   return [

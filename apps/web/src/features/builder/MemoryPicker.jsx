@@ -17,7 +17,7 @@ export default function MemoryPicker({result,config,edit}) {
   }
   return <div className="fitOptions">
     <span>{$t("安装数量")}</span>
-    {[1,2,4,8].filter(n=>n<=(board?.positions||2)||n===fit.count).map(n=>
+    {[1,2,4,6,8].filter(n=>n===fit.count||(n<=(board?.positions||2)&&(n!==6||board?.six?.length===6))).map(n=>
       <button key={n} aria-pressed={fit.count===n}
         onClick={()=>edit({count:n,dimmSlot:undefined,dimmPair:undefined,memoryBridge:undefined})}>
         {n} {$t("条 ·")} {n*memory.gb} GB

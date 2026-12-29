@@ -110,7 +110,7 @@ export default function Rig({wide,openRoutes,needsReport,onExpand,config,result,
     {$t(linked?'神光同步':'影棚灯光')}{linked>0&&<b>{$t(studio.power&&studio.brightness?linked:'关')}</b>}
    </button>}
    {!onlyFrame&&current&&status.motors>0&&!open&&!ruler&&<button className="rigProbe" aria-label={$t(moving?'停止慢转':'风扇慢转')} title={$t(Object.entries(status.drives||{}).map(([role,n])=>title[role]+' × '+n).join(' · '))} aria-pressed={moving} onClick={()=>spin(!moving)}><Fan/><span className="rigActionFull">{$t(moving?'停止慢转':'风扇慢转')} {$t(status.motors)}</span><span className="rigActionShort" aria-hidden="true">{$t(moving?'停转':'慢转')}</span></button>}
-   {!onlyFrame&&turn!=null&&!liquid&&<button className="rigProbe rigTurn" aria-label={$t(turnText+turnNote+'，切换散热器方向')} title={$t('将散热器切换至'+(turn?'正装':'反装 180°')+turnNote)} onClick={()=>change({...config,coolerTurn:turn?0:2})}>
+   {!onlyFrame&&turn!=null&&!liquid&&result.v.cooler?.mountTurns?.includes(2)&&<button className="rigProbe rigTurn" aria-label={$t(turnText+turnNote+'，切换散热器方向')} title={$t('将散热器切换至'+(turn?'正装':'反装 180°')+turnNote)} onClick={()=>change({...config,coolerTurn:turn?0:2})}>
     <RotateCcw/><span className="rigActionFull">{$t(turnText)}{$t(turnNote)}</span><span className="rigActionShort" aria-hidden="true">{$t(turn?'反装':'正装')}</span>
    </button>}
    {!onlyFrame&&!!zones.size&&!open&&measurable.includes('cooler')&&<button className="rigProbe rigContact" aria-label={$t(contactText+' · '+zones.size+' 个部件')} aria-pressed={ruler==='cooler'} onClick={()=>{if(ruler==='cooler'){inspect('');return}if(panels==='closed')panelMode('open');inspect('cooler')}}>

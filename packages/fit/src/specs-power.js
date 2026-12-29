@@ -1,5 +1,19 @@
 import { defineSpec } from './spec-enum.js'
 
+// Shared envelope for the two branches of a 24-pin motherboard harness.
+export const wireClearance = 0.6
+export const atxBranch = (power, index) => {
+  const lead = power.boardLead ?? power.atxLead
+  return {
+    radius: index ? 4 : 5.2,
+    fromStraight: 14,
+    // The rigid plug has already been accounted for. Unbound conductors
+    // can fan out after a short straight relief at the crimp exits.
+    toStraight: lead?.strandDiameter > 0 && !lead.boot ? 3 * lead.strandDiameter : 12,
+    ...lead,
+  }
+}
+
 // PSU envelopes are independent of wattage, ATX revision and cable stock.
 // Mount orientation, screw pattern and allowable depth are checked separately.
 // https://www.intel.com/content/dam/www/public/us/en/documents/design-guides/resellers-power-supply-design-guide-changes.pdf

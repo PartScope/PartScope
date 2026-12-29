@@ -127,13 +127,15 @@ export function RouteControl(props){
  const count=def.drives.filter(c=>(!single||single.key===c.key)&&accepts(c,length)).length
  const colors=Array.from(new Set(plan.links.filter(v=>!v.muted).map(v=>v.speed)))
  const bank=slimBank(session)
- const showBank=bank&&(['cpu','slim','sata','peg','pcie'].includes(kind)||bank.keys.includes(kind))
+ const showBank=bank&&(plan.slimSata||['cpu','slim','peg','pcie'].includes(kind)||bank.keys.includes(kind))
  const isOverview=showBank&&plan.branch?.value==='expansion'
  const inBank=showBank&&(plan.branch?.value==='slim'||['slim','sata'].includes(kind))
  const targetKind=kind==='cpu'&&plan.scoped?(edges[plan.selectedLink]?.trace||plan.selectedLink):kind
  const options=def.controls.filter(o=>inBank?bank.dual.includes(o.key):o.scopes.includes(kind)&&(o.style!=='drive'||edge?.lanes>0)&&(o.style==='platform'||o.scopes.includes(targetKind)))
  const title=single?.name||def.labels?.[kind]||labels[kind]||edge?.title||def.parts[props.selected]?.label
  const allMemory=def.memory.topologies
+ const manyChannels=ram&&def.memory.channels.length>3
+ const channelData=def.memory.generation==='DDR4'?'DDR4 · 64 bit':'DDR5 · 2 × 32 bit'
  const terminal=plan.selectedLink&&edges[plan.selectedLink]
  const knownChain=!!plan.chain?.length&&!mux
  const logical=plan.links.some(l=>edges[l.key]?.logicalVia)
@@ -155,7 +157,13 @@ export function RouteControl(props){
   {knownChain&&<Chain session={session} plan={plan}/>}
   {ram&&<>
    {allMemory.length>1&&<div className="rcOptions">{allMemory.map(v=><button key={v} aria-pressed={memoryMode===v} onClick={()=>setMemoryMode(v)}>{$t(v==='tee'?'T 型':v==='chain'?'菊花链':'1DPC')}</button>)}</div>}
-   <div className="rcOptions">{['',...def.memory.channels].map(v=><button key={v} aria-pressed={channel===v} onClick={()=>setChannel(v)}>{$t(v?'通道 '+v:channelLabel(def.memory))}</button>)}</div>
+   <div className={'rcOptions'+(manyChannels?' rcChannels':'')}>{['',...def.memory.channels].map(v=>{
+    const label=$t(v?'通道 '+v:channelLabel(def.memory))
+    return <button key={v} title={label} aria-label={label} aria-pressed={channel===v} onClick={()=>setChannel(v)}>
+     {manyChannels&&v?<><i style={{background:palette[v]}}/>{v}</>:label}
+    </button>
+   })}</div>
+   {manyChannels&&<div className="rcInfo">{$t(channel?'通道 '+channel:'每通道')} · {channelData}</div>}
   </>}
   {drive&&<div className="sizes">{[0,...driveOptions(def,single)].map(mm=><button key={mm} aria-pressed={length===mm} onClick={()=>setLength(mm)}>{$t(sizeText(mm))}</button>)}</div>}
   <Options session={session} update={props.update} controls={options} mini/>
@@ -169,7 +177,7 @@ export function RouteControl(props){
     {['off','data','display'].map((v,j)=><button key={v} disabled={v==='display'&&!session.video} aria-pressed={mode===v} aria-label={$t(label+[' 断开',' 数据',' 视频'][j])} onClick={()=>configureUSB(usb.map((old,k)=>k===i?v:old))}>{$t(['断开','数据','视频'][j])}</button>)}
    </div>
   })}
-  {colors.length>0&&<div className="rcLegend">{colors.map(speed=><span key={speed} style={{color:palette[speed]}}><i/>{$t(rates[speed])}</span>)}</div>}
+  {colors.length>0&&(!manyChannels||!colors.every(k=>def.memory.channels.includes(k)))&&<div className="rcLegend">{colors.map(speed=><span key={speed} style={{color:palette[speed]}}><i/>{$t(def.memory.channels.includes(speed)?'通道 '+speed+' · '+channelData:rates[speed])}</span>)}</div>}
   {!!visibleGates.length&&<div className="passThrough">{visibleGates.map(g=>{
    const to=Object.entries(g.outputs).map(([k,n])=>edges[k].title+(edges[k].speed==='SATA'?' · SATA':g.width>1?' ×'+n:'')).join(' / ')
    const root=def.hubs.find(h=>h.key===g.root)?.label
@@ -190,7 +198,7 @@ export function RouteControl(props){
    {positionUnknown&&plan.scoped&&terminal&&<small>{$t("虚框表示芯片与板上位置的对应待核。")}</small>}
    {visibleGates.some(g=>g.verifiedBank)&&<small>{$t("切换阵列按实拍定位，逐条通道对应为示意。")}</small>}
   </div>}
-  <small>{$t(showBank?'逻辑连接示意 · 每线代表 1 条 PCIe 通道或 1 路 SATA。':ram?'按通道示意，未公开 PCB 内层布线':kind==='usb4'?'控制器上联按 PCIe 通道显示，端口按信号显示。':'逻辑走线示意 · PCIe 每线 1 条通道')}</small>
+  <small>{$t(showBank?'逻辑连接示意 · 每线代表 1 条 PCIe 通道或 1 路 SATA。':ram?'按通道示意，未公开 PCB 内层布线':kind==='sata'||edge?.speed==='SATA'?'逻辑走线示意 · 每线代表 1 路 SATA':kind==='usb4'?'控制器上联按 PCIe 通道显示，端口按信号显示。':'逻辑走线示意 · PCIe 每线 1 条通道')}</small>
   {showBank&&bank.source&&<div className="routeSources"><a href={bank.source[1]} target="_blank" rel="noreferrer"><BookOpen/>{$t("官方")}{$t(bank.source[0])}<ExternalLink/></a></div>}
   <RouteSources {...{def,plan,mux}}/>
   <div className="rcFoot"><MapButton onClick={open}/><button className="rcMacro" onClick={macro}><ZoomIn/>{$t("特写")}</button></div>

@@ -51,6 +51,7 @@ const cooler=sku(8,'cooler',{sockets:['AM5'],size:[90,90,42],radiator:loop})
 const surface=chassis()
 const make=h=>inventory([{type:7,id:'case',name:'case',brand:'test',chassis:h},rack,deep,u2,sata,cooler,
   sku(5,'tower-fan',{diameter:120,thickness:25,pitch:105}),
+  sku(5,'slim-fan',{diameter:120,thickness:15,pitch:105}),
   gpu('edge',279,153),gpu('long',279.01,153),gpu('wide',279,153.01),gpu('both',386,188),
   gpu('oversize',386.01,187),gpu('liquid',304,161,loop),sku(6,'psu',{factor:'ATX',size:[150,86,150],watts:1000,molex:2})])
 const index=make(surface)
@@ -77,6 +78,69 @@ test('可拆件、受限盘位与实际 owner 一一核对，保留宽度和冷�
   }
 })
 
+test('固定前壁只扣已装盘的实际厚度，移走盘后恢复卡长，不能拆机箱壁',()=>{
+  const h=chassis()
+  h.maxGpu=286
+  h.mounts.gpu.obstructions=[{id:'ssd-wall',label:'前壁盘位',owners:[],driveDepth:true,bays:['one'],length:276}]
+  const db=make(h), selected={gpu:'edge',drive:'sata',driveSlot:'case/one'}
+  const a=run(selected,db)
+  assert.equal(a.fit.case.gpuClearance.length,279)
+  assert.equal(a.unplaced.has('gpu'),false)
+  const failed=run({...selected,gpu:'long'},db)
+  assert.ok(failed.unplaced.has('gpu'))
+  assert.equal(failed.fit.case.gpuClearance.removed.length,0)
+  assert.equal(run({...selected,gpu:'long',driveSlot:'case/two'},db).fit.case.gpuClearance.length,286)
+  assert.equal(h.mounts.gpu.obstructions[0].length,276)
+})
+
+test('含线限高按在位风扇切换，超过限高时不再当作可安装',()=>{
+  const h=chassis()
+  h.mounts.fans=[{id:'top',owner:'roof',size:120,pitch:105,at:[108,225,0],into:[0,-1,0],label:'顶扇'}]
+  h.mounts.gpu.heightWithCable={maximum:165,source:h.manual,steps:[{fanSlots:['top'],limit:148}]}
+  const db=make(h), a=run({gpu:'edge'},db)
+  assert.equal(a.fit.case.gpuClearance.heightWithCable,165)
+  const b=run({gpu:'edge',fan:'tower-fan',fanSlot:'top'},db)
+  assert.equal(b.fit.case.gpuClearance.heightWithCable,148)
+  assert.ok(b.unplaced.has('gpu'))
+})
+
+test('并排侧扇取在位最大厚度，拆一把、拆两把和换薄扇分别重新计算显卡限厚',()=>{
+  const h=chassis()
+  h.gpuD=60
+  h.mounts.fans=['left','right'].map((id,i)=>({
+    id,owner:'panel',size:120,pitch:105,at:[-80+i*120,60,109],into:front,label:'侧扇 '+id,
+    installed:[id+'-stock'],installedThickness:25,reducesGpuThickness:true,
+  }))
+  const db=make(h)
+  const check=(config,expected,blocked)=>{
+    const r=run({gpu:'edge',...config},db)
+    assert.equal(r.fit.case.metrics.find(m=>m.key==='gpu'&&m.label==='卡厚').limit,expected)
+    assert.equal(r.unplaced.has('gpu'),blocked)
+  }
+  check({},35,true)
+  check({removedFans:['left']},35,true)
+  check({removedFans:['right']},35,true)
+  check({removedFans:['left','right']},60,false)
+  check({fans:[{id:'slim-fan',slot:'left'}]},35,true)
+  check({fans:['left','right'].map(slot=>({id:'slim-fan',slot}))},45,false)
+})
+
+test('自动冷排选位跳过超长显卡或独占显卡舱的挂位，手动指定则报告冲突',()=>{
+  const h=chassis()
+  h.mounts.radiators[0].maxGpuLength=279
+  const db=make(h)
+  const loopFor=c=>run({cooler:'cooler',...c},db)
+  assert.equal(loopFor({gpu:'edge'}).fit.case.loop.id,'long')
+  assert.equal(loopFor({gpu:'long'}).fit.case.loop.id,'free')
+  const pinned=loopFor({gpu:'long',rail:'long'})
+  assert.ok(pinned.unplaced.has('cooler'))
+  assert.equal(error(pinned,'cooler').label,'显卡超出冷排挂位限长')
+  h.mounts.radiators[1].maxGpuLength=0
+  const emptyOnly=run({gpu:'edge',cooler:'cooler',rail:'free'},make(h))
+  assert.equal(error(emptyOnly,'cooler').label,'冷排占用显卡舱')
+  assert.equal(run({cooler:'cooler',rail:'free'},make(h)).fit.case.loop.id,'free')
+})
+
 test('底置电源与显卡有净空，真正侵入任一侧仍拒绝安装',()=>{
   const c={psu:'psu',gpu:'edge'},low=run(c)
   assert.ok(!low.unplaced.has('psu'))
@@ -90,6 +154,25 @@ test('底置电源与显卡有净空，真正侵入任一侧仍拒绝安装',()=
   }
 })
 
+test('冷排和风扇拆下的盘托不再可选，有硬盘时保留托架和硬盘',()=>{
+  const h=chassis()
+  h.mounts.radiators[0].hide=['one']
+  h.mounts.fans=[{id:'top',owner:'roof',size:120,pitch:105,hide:['one'],
+    at:[120,225,0],into:[0,-1,0],label:'前扇'}]
+  const db=make(h)
+  for(const [key,config] of [['cooler',{cooler:'cooler',rail:'long'}],['fan',{fan:'tower-fan',fanSlot:'top'}]]){
+    const air=run(config,db)
+    assert.ok(slot(air,'one').disabled)
+    assert.ok(!slot(air,'two').disabled)
+    const busy=run({...config,drive:'sata',driveSlot:'case/one'},db)
+    assert.ok(busy.unplaced.has(key))
+    assert.equal(slot(busy,'one').taken,'system')
+    assert.ok(!slot(busy,'one').disabled)
+    assert.ok(!run({...config,drive:'sata',driveSlot:'case/two'},db).unplaced.has(key))
+  }
+  h.mounts.radiators[0].retain=['one']
+  assert.ok(!slot(run({cooler:'cooler',rail:'long'},make(h)),'one').disabled)
+})
 test('整排共用扇孔与冷排实际长度分别判定，已装盘笼优先于冲突的单扇或扇组',()=>{
   const h=chassis(),top=h.storage.bays[0]
   top.fanSlots=['front-fan']

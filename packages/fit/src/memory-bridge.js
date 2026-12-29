@@ -252,7 +252,7 @@ function solve(info, anchors, choice, obstacles = [], cpu) {
 export function memoryMeasurements(result, frame) {
   const { board, memory } = result.v
   if (!memory?.bridge || !frame?.valid || result.rows.board?.product?.data) return
-  const slots = board.eight || board.four || board.two || board.one || []
+  const slots = board.eight || board.six || board.four || board.two || board.one || []
   const measured = {}
   for (const name of slots) {
     if (board.rules?.frame?.seats?.[name]) continue

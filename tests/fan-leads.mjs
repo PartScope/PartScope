@@ -75,8 +75,24 @@ const swap = (slot, reverse = false, quarter = 0, id = 'masterfan-a120-gold') =>
 })
 const sl3 = ['a', 'b', 'c'].map((c) => ({ id: 'sl-inf', slot: 'bottom-120-' + c }))
 const triple = { ...g360, fans: sl3 }
-function scene(config) {
-  const result = evaluate(idx, config),
+// These tests model a bench without the stock exhaust so that changes in
+// bundled motors do not change the independent header-allocation cases.
+// Keep the fully populated reference in its own integration test below.
+function withoutExhaust(config) {
+  const result = evaluate(idx, config)
+  const h = result.v.chassis
+  if (h?.mounts?.fans)
+    result.v.chassis = {
+      ...h,
+      mounts: {
+        ...h.mounts,
+        fans: h.mounts.fans.map((seat) => (seat.id === 'rear-140-a' ? { ...seat, installed: [] } : seat)),
+      },
+    }
+  return result
+}
+function scene(config, factory = false) {
+  const result = factory ? evaluate(idx, config) : withoutExhaust(config),
     assets = {}
   for (const [key, row] of Object.entries(result.rows)) if (row.product) assets[key] = views.get(row.id) || {}
   assets.psu = {
@@ -105,6 +121,22 @@ function near(a, b) {
     JSON.stringify({ actual: a, expected: b }),
   )
 }
+test('stock exhaust competes for a real PWM header, including with a full bank', () => {
+  const assembled = scene(original, true).pwm()
+  assert.deepEqual(
+    assembled.map((q) => [q.slot, q.header]),
+    [
+      ['cooler/front', 'CPU_FAN'],
+      ['cooler/rear', 'CPU_OPT'],
+      ['rear-140-a', 'CHA_FANP'],
+    ],
+  )
+  const crowded = scene(triple, true).pwm()
+  const stock = crowded.filter((q) => q.slot === 'rear-140-a')
+  assert.equal(stock.length, 1)
+  assert.equal(stock[0].header, undefined)
+  assert.ok(stock[0].unassessed || stock[0].unavailable)
+})
 test('GENE and WATERFORCE · bare A120 pair, actual poses and four-position mating planes', () => {
   const { result, layout, pwm, report } = scene(original)
   assert.equal(result.fit.case.gpuLoop.id, 'top-360')
@@ -280,7 +312,7 @@ test('unknown lead faces, full-speed fallback and dedicated pump rules', () => {
 test('rigid world transforms and switching to an unmounted replacement never invent a second rotor', () => {
   const { result, layout, assets, headers } = scene(stock)
   const config = { ...stock, rotors: [swap('front')] }
-  const pending = evaluate(idx, config)
+  const pending = withoutExhaust(config)
   const ready = plan(pending, assets, config)
   assert.equal(ready.swaps.length, 0)
   const unresolved = fanLeadLines(pending, ready, assets, config, headers)

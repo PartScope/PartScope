@@ -58,7 +58,9 @@ export function trayDrives({ base, items, draw, meshes, owners, changed }) {
     const hidden = new Set(
       [...(asset.data?.skill?.defaultHidden || []), ...(info.fitHidden || [])].map((id) => id.toLowerCase()),
     )
-    disk.position.copy(pose.datum || asset.anchors.center).negate()
+    const anchor = seat.m2 ? asset.anchors.plug : pose.datum || asset.anchors.center
+    if (!anchor?.isVector3) throw Error('缺少硬盘装配基准')
+    disk.position.copy(anchor).negate()
     disk.traverse((o) => {
       if (hidden.has((o.userData.partscopeId || o.name || '').toLowerCase())) o.visible = false
     })

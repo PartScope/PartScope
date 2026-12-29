@@ -80,6 +80,16 @@ export function partContour(part,center,size) {
   if(!axes.every(k=>Number.isFinite(min[k])&&Number.isFinite(max[k])&&max[k]>min[k]&&
     Math.abs(.5*(max[k]+min[k])-center[k])<.35 && Math.abs(max[k]-min[k]-size[k])<.7))return
   const full=volume({lo:min,hi:max})
+  // A rectangular UV decal may be cut out around a socket only by its
+  // alpha mask. Keep the solid below it, including any metal lips. Do not
+  // drop standalone sheets or unbacked screens.
+  const solid=part.meshes.filter(mesh=>!mesh.maskedSheet)
+  if(solid.length && solid.length!==part.meshes.length){
+    const body=empty()
+    for(const mesh of solid){include(body,mesh.bounds.min.toArray());include(body,mesh.bounds.max.toArray())}
+    if(axes.every(i=>body.hi[i]-body.lo[i]>.1&&
+      body.lo[i]-min[i]<.05 && max[i]-body.hi[i]<.05))part={...part,meshes:solid}
+  }
   let best=full*.94,boxes
   for(const k of axes){
     if(size[k]<8)continue

@@ -12,6 +12,16 @@ const d=JSON.parse(readInstalled(rom.viewerUrl)).profile
 const from=values=>sessionFor(d,{values})
 const count=(p,pci)=>p.links.filter(l=>l.pcie===pci).reduce((n,l)=>n+l.paths.length,0)
 const six=['slim1','slim2','slim3','slim4','slim5','slim6']
+test('a dedicated group of native ports remains reachable next to a separate SlimSAS bank',()=>{
+ const s=from()
+ const native=['m1']
+ const def={...s.def,routes:{...s.def.routes,sata:native}}
+ const p=planForView({...s,def},'sata')
+ assert.equal(p.slimSata,false)
+ assert.deepEqual(p.links.map(l=>l.key),native)
+ assert.equal(p.frameKeys,null)
+ assert.equal(planForView(s,'sata').slimSata,true)
+})
 test('ROMED4ID-2T · 手册 1.7 的 G1、G2、G3 各连接两个不同的 8i 座',()=>{
  const s=from(),bank=slimBank(s),overview=planForView(s,'cpu')
  assert.deepEqual(bank.keys,six)

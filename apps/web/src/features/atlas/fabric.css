@@ -105,6 +105,11 @@
 .rcOptions button,.driveSwitch button,.fabric select,.routeControl select,.extraPorts button,.clearSim{background:#1b2732;border:1px solid #3a4955;border-radius:6px;color:#d7e7f1;font-size:12px;height:30px}
 .fabric select,.routeControl select{cursor:pointer;padding:0 7px}
 .rcOptions button,.driveSwitch button,.extraPorts button{flex:1;gap:6px}
+.rcOptions.rcChannels{display:grid;grid-template-columns:minmax(49px,1.65fr) repeat(4,minmax(0,1fr));gap:4px}
+.rcOptions.rcChannels button{min-width:0;padding:0 2px;gap:4px;white-space:nowrap}
+.rcOptions.rcChannels button:first-child{grid-row:1/-1;height:100%}
+.rcOptions.rcChannels:has(button:nth-child(6)){grid-template-rows:repeat(2,30px)}
+.rcChannels i{width:6px;height:6px;border-radius:50%}
 .rcOptions button[aria-pressed=true],.rcOptions button:hover,.driveSwitch button[aria-checked=true],.extraPorts button:hover{border-color:#3a9888;color:#8df4df;background:#1b3939}
 .routeControl .sizes{margin:0;gap:3px}
 .routeControl .sizes button{font-size:10.5px;height:27px}

@@ -658,9 +658,12 @@ function installed(result, layout, config) {
 function mating(port, lead) {
   const { seat, axis, up } = port
   const dimensions = lead.plug?.size
-  const [w, h, depth] = xyz(dimensions) && dimensions.every(positive) ? dimensions : [10.8, 5.822, 12.7]
+  const [w, h, depth] =
+    xyz(dimensions) && dimensions.every(positive) ? dimensions : [lead.pins === 3 ? 8.26 : 10.8, 5.822, 12.7]
   const offset = lead.plug?.opening?.[1]
   const at = seat.clone().addScaledVector(up, -(Number.isFinite(offset) ? offset : 0.36))
+  // A keyed DC plug uses the first three pins of a four-way header.
+  if (lead.pins === 3 && port.pins !== 3) at.addScaledVector(up.clone().cross(axis), -1.27)
   return {
     tip: at.clone().addScaledVector(axis, depth),
     plug: { at: at.toArray(), axis: axis.toArray(), up: up.toArray(), depth, size: [w, h] },
@@ -669,15 +672,20 @@ function mating(port, lead) {
 
 function request(input, ports, number) {
   const { lead, owner, slot, usage, slots, source, ledAmps, location, device } = input
+  const dc = lead.pins === 3
   const amps =
     Math.max(...[lead.amps, lead.ratedAmps, lead.labelAmps, lead.startingCurrent].filter(positive), 0) || null
   const native = positive(lead.wireLength) ? lead.wireLength : null
-  const extension = native && positive(lead.extensionLength) ? lead.extensionLength : 0
+  const tolerance = lead.extensionJoint?.tolerance ?? 0
+  const extension =
+    native && positive(lead.extensionLength)
+      ? lead.extensionLength - (positive(tolerance) ? tolerance : 0)
+      : 0
   const budget = native ? native + extension : ([lead.length, lead.lead].find(positive) ?? null)
   const base = {
     kind: 'wire',
     family: SignalPlug.PWM,
-    cores: input.control && lead.cores === 2 ? 2 : 4,
+    cores: input.control && [2, 3].includes(lead.cores) ? lead.cores : dc ? 3 : 4,
     fixed: leadRoot(lead),
     owner,
     slot,
@@ -706,7 +714,7 @@ function request(input, ports, number) {
     ? input.location
     : input.problem && owner === 'chassis'
       ? '原装风扇'
-      : 'PWM ' + number + (slots?.length > 1 ? ' × ' + slots.length : '')
+      : (dc ? 'DC ' : 'PWM ') + number + (slots?.length > 1 ? ' × ' + slots.length : '')
   const fail = (unavailable, unassessed = true) => ({
     options: [],
     failure: {
@@ -718,14 +726,25 @@ function request(input, ports, number) {
     },
   })
   if (input.problem) return fail(input.problem)
+  if (lead.extensionJoint != null) {
+    const size = lead.extensionJoint.size
+    if (
+      (tolerance !== 0 && !positive(tolerance)) ||
+      !Array.isArray(size) ||
+      size.length !== 3 ||
+      !size.every(positive) ||
+      size[2] >= extension
+    )
+      return fail('延长线接头尺寸或线长无效，请核对插合尺寸和延长线长度')
+  }
   if (!input.at || !input.axis?.lengthSq()) return fail('缺少风扇出线口坐标或方向，需核对线束')
   if (
-    (lead.plug?.type != null && !SignalPlug.is(lead.plug.type, SignalPlug.PWM)) ||
-    (lead.pins != null && lead.pins !== 4) ||
+    (lead.plug?.type != null && !SignalPlug.is(lead.plug.type, dc ? SignalPlug.DC_FAN : SignalPlug.PWM)) ||
+    (lead.pins != null && !dc && lead.pins !== 4) ||
     (lead.pitch != null && lead.pitch !== 2.54) ||
     (lead.volts != null && lead.volts !== 12)
   )
-    return fail('接口规格与 12 V 四针 PWM 排针不符，请核对转接方式')
+    return fail('接口规格与 12 V 风扇排针不符，请核对转接方式')
   const order = FanHeaderUse.is(usage, FanHeaderUse.CPU)
     ? [FanHeaderUse.CPU, FanHeaderUse.CPU_OPT, FanHeaderUse.CHASSIS]
     : FanHeaderUse.is(usage, FanHeaderUse.PUMP)
@@ -733,7 +752,15 @@ function request(input, ports, number) {
       : FanHeaderUse.has([FanHeaderUse.CHASSIS, FanHeaderUse.RADIATOR], usage)
         ? [FanHeaderUse.CHASSIS, FanHeaderUse.FULL_SPEED]
         : []
-  const candidates = ports.filter((p) => FanHeaderUse.has(order, p.usage))
+  // A pump-only header stays reserved. A confirmed dual-use header may
+  // accept a chassis fan after pumps have had first pick of their ports.
+  const hybrid = (p) =>
+    FanHeaderUse.is(usage, FanHeaderUse.CHASSIS) &&
+    FanHeaderUse.is(p.usage, FanHeaderUse.PUMP) &&
+    p.acceptsFan === true
+  const candidates = ports.filter(
+    (p) => (FanHeaderUse.has(order, p.usage) || hybrid(p)) && (p.pins !== 3 || dc) && (!p.pwmTach || !dc),
+  )
   const allowed = candidates.filter(
     (p) => (p.volts == null || p.volts === 12) && (p.pitch == null || p.pitch === 2.54),
   )
@@ -766,7 +793,19 @@ function request(input, ports, number) {
         fit,
         span,
         budget: local,
-        priority: p.hub ? (preferred ? 0 : p.slots.length ? 2 : 1) : 3,
+        priority: p.pwmTach
+          ? -1
+          : p.hub
+            ? preferred && (!dc || p.pins === 3)
+              ? 0
+              : dc && p.pins !== 3
+                ? 2.5
+                : p.slots.length
+                  ? 2
+                  : 1
+            : hybrid(p)
+              ? 4
+              : 3,
         short: local != null && span > local,
       }
     })
@@ -810,6 +849,20 @@ function match(requests) {
     return true
   }
   for (const row of requests) connect(row, new Set())
+  // Once both sockets are in use, do not cross the whole board twice
+  // simply because the front fan was enumerated before the rear one.
+  for (const [i, a] of requests.entries()) {
+    if (!a.match?.p.acceptsFan || a.input.usage !== 'chassis') continue
+    for (const [j, b] of requests.entries()) {
+      if (i === j || !b.match || b.match.p.hub || b.input.usage !== a.input.usage) continue
+      const x = a.options.find((o) => o.p === b.match.p && !o.short)
+      const y = b.options.find((o) => o.p === a.match.p && !o.short)
+      if (!x || !y || x.span + y.span >= a.match.span + b.match.span) continue
+      a.match = x
+      b.match = y
+      break
+    }
+  }
   // Preserve a known-short lead as a length failure, without reserving
   // a socket that a different reachable lead needs.
   for (const row of requests)
@@ -840,13 +893,32 @@ function line(row, config) {
             : ''),
     )
   if (row.hubNote) notes.push(row.hubNote)
+  if (lead.pins === 3 && !p.hub) notes.push('三针风扇接入主板，请确认支持 DC 电压调速。')
   if (p.sharedControl) notes.push('同组共用调速信号，各插座分别核算负载。')
   if (!budget) notes.push('线长待核，路径仅供量取所需长度。')
   if (!input.control && (amps == null || p.amps == null)) notes.push('风扇或插座的额定电流待核。')
   if (FanHeaderUse.is(p.usage, FanHeaderUse.FULL_SPEED)) notes.push('此接口默认全速，需核对调速设置。')
+  if (
+    p.acceptsFan &&
+    FanHeaderUse.is(usage, FanHeaderUse.CHASSIS) &&
+    FanHeaderUse.is(p.usage, FanHeaderUse.PUMP)
+  )
+    notes.push('使用支持风扇的空闲水泵插座，请核对风扇调速模式。')
   if (FanHeaderUse.is(usage, FanHeaderUse.CPU) && FanHeaderUse.is(p.usage, FanHeaderUse.CHASSIS))
     notes.push('借用机箱风扇口，须核对温控来源及 CPU 风扇监测。')
   const from = input.at.clone().addScaledVector(input.axis, input.fixedOverlap || 0)
+  const accessory = lead.extensionJoint && !(p.hub && p.extensionLength != null)
+  // A short captive tail determines the plug location. The joined shell
+  // consumes the beginning of the reach budget, never extra free length.
+  const fixedJoint = accessory
+    ? {
+        label: 'PWM 延长线接头',
+        atRoot: true,
+        size: lead.extensionJoint.size,
+        before: lead.wireLength,
+        after: lead.extensionLength - (lead.extensionJoint.tolerance ?? 0),
+      }
+    : null
   return {
     ...base,
     id: title + ' · ' + p.id,
@@ -856,6 +928,7 @@ function line(row, config) {
     header: p.id,
     budget,
     nativeLength: p.hub ? (budget > lead.wireLength ? lead.wireLength : null) : base.nativeLength,
+    ...(fixedJoint ? { joint: fixedJoint } : {}),
     ...(p.hub && p.extensionLength > 0 && positive(lead.wireLength)
       ? {
           joint: {
@@ -885,13 +958,13 @@ function line(row, config) {
     fromAxis: input.axis.toArray(),
     ...(input.boot ? { boot: input.boot } : {}),
     ...(input.fromOwner ? { fromOwner: input.fromOwner } : {}),
-    fromStraight: lead.fromStraight ?? 4,
+    fromStraight: (lead.fromStraight ?? 4) + (fixedJoint ? fixedJoint.before + fixedJoint.size[2] : 0),
     to: fit.tip.toArray(),
     toAxis: p.axis.toArray(),
     toStraight: lead.toStraight ?? 5,
     looseTail: lead.toStraight == null && !input.boot,
     ...(input.rim && !input.module && !input.boot ? { rim: input.rim } : {}),
-    termination: SignalPlug.PWM,
+    termination: lead.pins === 3 ? SignalPlug.DC_FAN : SignalPlug.PWM,
     plugs: [fit.plug],
   }
 }
@@ -937,6 +1010,7 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
         usage: 'chassis',
         sharedControl: hub.label,
         hub: hub.label,
+        pwmTach: !!(port.tach && hub.requiresPwmTach),
       })
     }
   if (!bank.length) {
@@ -1025,25 +1099,39 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
       if (alternate) alternate.row.match = alternate.option
     }
     const sum = round(fans.reduce((n, r) => n + (r.base.amps || 0), 0))
-    if (!positive(hub.ratedAmps) || sum <= hub.ratedAmps) {
+    const loadWatts = round(sum * 12)
+    const watts = positive(hub.maxOutputWatts)
+    if ((!positive(hub.ratedAmps) || sum <= hub.ratedAmps) && (!watts || loadWatts <= hub.maxOutputWatts)) {
       const note =
         (bank.some((p) => p.tach) && !fans.some((row) => row.match.p.tach)
-          ? '测速口空置，无法回传转速。'
+          ? hub.requiresPwmTach
+            ? '四针测速口需接 PWM 风扇，当前无法回传转速，联动调速待核。'
+            : '测速口空置，无法回传转速。'
           : '') +
         '集线器合计' +
         (fans.some((r) => r.base.amps == null)
           ? '已知负载 ' + sum + ' A，部分风扇电流待核'
           : ' ' + sum + ' A') +
-        (positive(hub.ratedAmps) ? '，SATA 供电总上限 ' + hub.ratedAmps + ' A。' : '，总上限待核。')
+        (watts
+          ? '，按 12 V 计算输出 ' + loadWatts + ' / ' + hub.maxOutputWatts + ' W。'
+          : positive(hub.ratedAmps)
+            ? '，SATA 供电总上限 ' + hub.ratedAmps + ' A。'
+            : '，总上限待核。')
       for (const row of rows) if (row.match?.p.hub || row.input?.control) row.hubNote = note
       break
     }
     // Reassign an unmatched accessory to a real motherboard header first.
     // If none can carry it, a separate failure remains in the route ledger.
+    const cannotFit = (r) =>
+      Number(
+        (positive(hub.ratedAmps) && r.base.amps > hub.ratedAmps) ||
+          (watts && round(r.base.amps * 12) > hub.maxOutputWatts),
+      )
     const remove = fans
       .filter((r) => r.base.amps > 0)
       .sort(
         (a, b) =>
+          cannotFit(b) - cannotFit(a) ||
           Number(!!prewired(a.input)) - Number(!!prewired(b.input)) ||
           Number(b.options.some((o) => !o.p.hub && !o.short)) -
             Number(a.options.some((o) => !o.p.hub && !o.short)) ||
@@ -1100,9 +1188,38 @@ function installedVolumes(result, frame, zones) {
   return zones.flatMap((z) => (z.id === data.zone ? solids : replaced.has(z.id) ? [] : [z]))
 }
 
+// At a molded outlet the last short pieces of captive conductor end
+// inside the round lead. Mark only measured, fan-owned seam volumes.
+// The surrounding frame, clip and rotor keep their full collision boxes.
+function fanSeams(model, layout) {
+  const exits = new Map()
+  for (const lead of model?.fanLeads || []) {
+    const id = lead.registeredFanSite || lead.id
+    if (
+      !Array.isArray(lead.outletZones) ||
+      !lead.outletZones.length ||
+      !Array.isArray(lead.fixed) ||
+      !xyz(lead.fixed.at(-1)) ||
+      !xyz(lead.origin) ||
+      !positive(lead.strainRadius) ||
+      vec(lead.fixed.at(-1)).distanceTo(vec(lead.origin)) > 0.01 ||
+      layout.swaps?.some((u) => u.owner === 'cooler' && !u.reason && u.site.id === id)
+    )
+      continue
+    const site = model.fanSites?.find((s) => s.id === id)
+    if (!Array.isArray(site?.fanZones)) continue
+    for (const zone of lead.outletZones)
+      if (typeof zone === 'string' && site.fanZones.includes(zone)) exits.set(zone, 'cooler/' + id)
+  }
+  return exits
+}
 export function coolerCableZones(result, layout) {
   const frame = layout.plan.cooler?.[0]
-  const zones = installedVolumes(result, frame, result.fit.case?.coolerZones || [])
+  const volumes = installedVolumes(result, frame, result.fit.case?.coolerZones || [])
+  const exits = fanSeams(result.v?.cooler, layout)
+  const zones = exits.size
+    ? volumes.map((v) => (exits.has(v.id) ? { ...v, fanSeam: exits.get(v.id) } : v))
+    : volumes
   if (
     !mounted(frame) ||
     !layout.swaps?.length ||

@@ -338,10 +338,11 @@ export function planForView(s, kind, size = 0, requested = '') {
   }
   if (!branch && choices.length) branch = choices[0]
   if (kind === 'pch' && s.loads) branch = choices.find((o) => o.value === 'all')
-  const keys =
-    branch?.keys ||
-    (kind === 'sata' && ports.length ? d.routes[kind]?.filter((k) => ports.includes(k)) : d.routes[kind]) ||
-    []
+  // Some profiles use 'sata' as a view of the switchable SlimSAS sockets,
+  // others have a separate group of native ports alongside the SlimSAS bank.
+  const route = d.routes[kind] || []
+  const slimSata = kind === 'sata' && route.some((k) => ports.includes(k))
+  const keys = branch?.keys || (slimSata ? route.filter((k) => ports.includes(k)) : route)
   const scoped = { ...s, def: { ...d, routes: { ...d.routes, [kind]: keys } } }
   const base = separateAllocation(d, routePlan(scoped, kind, size))
   const entries = new Map()
@@ -366,7 +367,7 @@ export function planForView(s, kind, size = 0, requested = '') {
     kind !== 'ram' && kind !== 'm2all' && chain.length > 1 && actual.has(candidate) && actual.size <= 5
   const labelKeys = tagged ? chain : []
   let tags = tagged ? traceTags(s, links, labelKeys) : base.tags
-  const group = branch?.aggregate || (ports.length && ['slim', 'sata'].includes(kind))
+  const group = branch?.aggregate || (ports.length && kind === 'slim') || slimSata
   if (group) {
     tags = traceTags(s, links, keys).map((t) => {
       const e = s.edges[t.key]
@@ -377,6 +378,7 @@ export function planForView(s, kind, size = 0, requested = '') {
   return {
     ...base,
     links,
+    slimSata,
     choices,
     branch,
     chain: labelKeys,

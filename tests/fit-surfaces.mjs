@@ -209,6 +209,36 @@ test('an encoded part retains a spinning group apart from its static frame', asy
   await assert.rejects(buildFitAsset(bytes, 'psu', {}, [], { spin: ['gone'] }), /gone/)
 })
 
+test('material edges retain all shared perimeter segments while the interior is reduced', async () => {
+  await MeshoptSimplifier.ready
+  const g = new PlaneGeometry(0.02, 0.017, 20, 20)
+  const original = new Uint32Array(g.index.array)
+  const result = simplifySurface(
+    original,
+    g.attributes.position.array,
+    g.attributes.normal.array,
+    360,
+    0.001,
+    { preserved: 0, retry: 0 },
+  )
+  function boundary(idx) {
+    const edges = new Set()
+    for (let i = 0; i < idx.length; i += 3) {
+      for (let j = 0; j < 3; j++) {
+        const a = idx[i + j],
+          b = idx[i + ((j + 1) % 3)]
+        const key = Math.min(a, b) + ':' + Math.max(a, b)
+        if (!edges.delete(key)) edges.add(key)
+      }
+    }
+    return edges
+  }
+  assert.ok(result.length < original.length / 2)
+  assert.equal(boundary(original).size, 80)
+  assert.deepEqual(boundary(result), boundary(original))
+  g.dispose()
+})
+
 test('a collinear reduction restores the complete original shell without dropping its thin faces', async (t) => {
   await MeshoptSimplifier.ready
   const g = new PlaneGeometry(0.008, 0.004, 4, 2)

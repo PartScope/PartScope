@@ -1,4 +1,4 @@
-import { matchesFanPitch } from './cooling.js'
+import { matchesFanPitch, screwProjection } from './cooling.js'
 import { fanContact, removedFanKeys } from './fan-pose.js'
 import { fanVariant } from './fan-bank.js'
 import { finishDescription, finishId } from './finishes.js'
@@ -132,6 +132,21 @@ export function validateFanSites(spec, parts, info) {
     const fanZones = find(s.fanZones, '-fan')
     const clipZones =
       s.clipZones ?? zones.filter((z) => z.id.startsWith(s.id + '-') && z.role === 'clip').map((z) => z.id)
+    if (s.heightAdjust) {
+      const { min, max, step, ramBase, source } = s.heightAdjust
+      error(
+        s.mount === 'wire' &&
+          Number.isFinite(min) &&
+          min >= 0 &&
+          positive(max) &&
+          max >= min &&
+          positive(step) &&
+          positive(ramBase) &&
+          typeof source === 'string' &&
+          source.startsWith('https://'),
+        s.id + ' 扣夹调节行程或依据不完整',
+      )
+    }
     error(
       fanZones.length && [...fanZones, ...clipZones].every((k) => zones.some((z) => z.id === k)),
       s.id + ' 缺少活动体积',
@@ -148,6 +163,8 @@ export function validateFanSites(spec, parts, info) {
       stockThickness: s.stockThickness,
       maxThickness: s.maxThickness ?? undefined,
       mount: s.mount,
+      ...(s.heightAdjust ? { heightAdjust: s.heightAdjust } : {}),
+      ...(s.center ? { center: s.center } : {}),
       ...(s.mounts ? { mounts: s.mounts } : {}),
       fanParts: group,
       clipParts: s.clipParts,
@@ -196,7 +213,7 @@ function radiatorSites(r) {
       flow: f.flow || neg(r.into),
       size: f.size || r.span / r.fans.length,
       pitch,
-      stockThickness: f.thickness || r.stackDepth - r.size[2],
+      stockThickness: f.thickness || r.stackDepth - r.size[2] - screwProjection(f),
       maxThickness: f.maxThickness,
       mount: 'radiator',
       fanParts: parts,
@@ -636,16 +653,24 @@ export function arrangeRotors(index, config, v, rows, fit, add) {
       const r = original.radiator
       const fans = r.fans.map((f, i) => {
         const change = active.find((u) => u.site.index === i)
+        // A spring pad may compress. A replacement screw head still
+        // protrudes, even when the replacement frame is 10 mm thinner.
+        const head = change?.off ? 0 : screwProjection(f)
+        const stock = f.thickness ?? r.stackDepth - r.size[2] - head
+        const depth = change ? change.depth || 0 : stock
+        const free = change ? (change.info?.envelopeDepth ?? depth) : (f.envelopeDepth ?? stock)
         return {
           ...f,
-          ...(change ? { changed: true, frameDepth: change.off ? 0 : change.depth - change.guard } : {}),
-          mountDepth: change ? change.depth || 0 : (f.thickness ?? r.stackDepth - r.size[2]),
+          ...(change ? { changed: true, frameDepth: change.off ? 0 : depth - change.guard } : {}),
+          mountDepth: depth + head,
+          freeDepth: free + head,
         }
       })
       copy.radiator = {
         ...r,
         changedFans: true,
         fans,
+        envelopeDepth: r.size[2] + Math.max(...fans.map((f) => f.freeDepth)),
         stackDepth: r.size[2] + Math.max(...fans.map((f) => f.mountDepth)),
       }
     } else {

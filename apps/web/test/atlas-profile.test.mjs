@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, Vector3 } from 'three'
 import { exampleFor, inventory } from '@partscope/fit/inventory'
+import { insertAt } from '@partscope/fit/cooling'
+import { replacedFans } from '@partscope/fit/liquid'
 import { caseCandidate, decode, encode } from '@partscope/fit/selection'
 import {
   atlasProfile,
@@ -226,6 +228,7 @@ test('Shared cosmetic parts remain addressable and replace the same seat in ever
     )
     for (const preview of [compact, trial]) {
       assert.equal(preview.inserts, inserts)
+      assert.equal(preview.openSeat, false)
       assert.equal(preview.blocked(0), false)
       assert.equal(preview.blocked(4), false)
       assert.equal(preview.count, 4)
@@ -254,6 +257,93 @@ test('Shared cosmetic parts remain addressable and replace the same seat in ever
   assert.equal(atlasProfile(product).inserts, undefined)
   inserts.options[1].ids = ['panel']
   assert.equal(atlasProfile(product).inserts, undefined)
+})
+
+test('A shared rail kit can be previewed in each layout and is installed only with a valid cooler', () => {
+  const { product, chassis, parts, scene } = fixture()
+  const stock = ['long-a', 'long-b']
+  const kit = ['short-a', 'short-b', 'short-lock']
+  const inserts = {
+    label: 'Brackets',
+    default: 'air',
+    options: [
+      { id: 'air', label: 'Fans', ids: stock },
+      { id: 'aio', label: 'Radiator', ids: kit },
+    ],
+  }
+  product.assembly.inserts = inserts
+  for (const id of [...stock, ...kit]) {
+    parts.set(id, { ...parts.get('panel'), id })
+    product.parts.push([id])
+    product.assembly.areas.push({ id, part: id })
+  }
+  for (const option of chassis.profiles.options) {
+    const spec = option.spec || chassis
+    spec.groups.accessories = [...kit]
+    spec.mounts.radiators = [{ owner: kit[0], fanIds: [], hide: [...stock], retain: [...kit] }]
+  }
+  const before = structuredClone(product)
+  for (const { id } of chassis.profiles.options) {
+    const layout = atlasProfile(product, id)
+    assert.equal(layout.inserts, inserts)
+    assert.equal(layout.openSeat, true)
+    const { spec } = layout
+    const fit = { case: { loop: spec.mounts.radiators[0] } }
+    const air = insertAt(layout.inserts)
+    const aio = insertAt(layout.inserts, null, kit[1])
+    assert.deepEqual(air.hidden, kit)
+    assert.deepEqual(aio.hidden, stock)
+    const view = caseView(
+      chassis,
+      id,
+      scene,
+      parts,
+      { width: 200, height: 160 },
+      { stock, chosen: aio.current.ids },
+    )
+    assert.ok(stock.every((key) => view.pose.hidden.has(key)))
+    assert.ok(kit.every((key) => !view.pose.hidden.has(key)))
+    assert.deepEqual(replacedFans(spec, {}, new Set()), air.hidden)
+    assert.deepEqual(replacedFans(spec, fit, new Set()), aio.hidden)
+    assert.deepEqual(replacedFans(spec, fit, new Set(['cooler'])), air.hidden)
+  }
+  assert.deepEqual(product, before)
+  const other = chassis.profiles.options[1]
+  other.spec.groups.open.push(stock[0])
+  assert.equal(atlasProfile(product, other.id).openSeat, false)
+  other.spec.groups.open.pop()
+  const rail = other.spec.mounts.radiators[0]
+  rail.retain.pop()
+  assert.equal(atlasProfile(product).inserts, undefined)
+  rail.retain = kit
+  other.hide.push(kit[0])
+  assert.equal(atlasProfile(product).inserts, undefined)
+  other.hide.pop()
+  other.spec.groups.accessories.pop()
+  assert.equal(atlasProfile(product).inserts, undefined)
+})
+
+test('inactive PSU hardware stays out of the catalogue pose and parts list in each layout', () => {
+  const { chassis, product, read } = fixture()
+  const other = chassis.profiles.options[1]
+  const spare = 'spacer'
+  product.parts.push([spare])
+  product.assembly.areas.push({ id: spare, part: spare })
+  chassis.profiles.options[0].hide.push(spare)
+  other.spec.mounts.psu = {
+    owner: 'tray',
+    positions: [
+      { id: 'flush', label: 'Flush' },
+      { id: 'raised', label: 'Raised', show: [spare] },
+    ],
+  }
+  for (const key of ['rear', other.id, 'rear']) {
+    const view = atlasProfile(product, key)
+    assert.equal(view.hidden.has(spare), true)
+    assert.equal(read(key).pose.hidden.has(spare), true)
+    assert.equal(view.hidden.has('tray'), false)
+  }
+  assert.deepEqual(other.hide, ['rear'])
 })
 
 test('Owner transforms are reversible under a rotated parent, after explosion, and across a worker clone', () => {

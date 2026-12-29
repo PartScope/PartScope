@@ -120,10 +120,10 @@ function FanHubSummary({wires,hub}){
  const stock=fans.filter(w=>w.prewired)
  const active=signal?.ok&&power?.ok&&connected===fans.length
  return <details className="routeGuide" data-used={active?'true':'false'}>
-   <summary><b>{$t("机箱风扇集线器")}</b> · PWM {connected} / {hub.ports.length} · {active?signal.header:$t("未接通")}</summary>
+   <summary><b>{$t("机箱风扇集线器")}</b> · {hub.ports.some(p=>p.pins===3)?$t('风扇'):'PWM'} {connected} / {hub.ports.length} · {active?signal.header:$t("未接通")}</summary>
    <p>{$t(hub.label)} · {$t("主板调速")} {signal?.ok?signal.header:$t("未接通")} · {$t("SATA 取电")} {power?.ok?power.psuPort||'SATA':$t("未接通")}</p>
    {!!stock.length&&<p>{$t("原装预接")} {stock.length} · {$t("复用预接路径")} {stock.filter(f=>f.factoryRoute).length}</p>}
-   {fans.map(w=><p key={w.name}>{$t(w.location||w.device||w.slot)} → {$t(w.header?.replace(hub.label+' ','')||'PWM')} {!w.ok?$t("未接通"):w.prewired&&!w.factoryRoute?$t("已重新布线"):null}</p>)}
+   {fans.map(w=><p key={w.name}>{$t(w.location||w.device||w.slot)} → {$t(w.header?.replace(hub.label+' ','')||'未分配端口')} {!w.ok?$t("未接通"):w.prewired&&!w.factoryRoute?$t("已重新布线"):null}</p>)}
    {stock.some(f=>f.factoryGrade==='inferred')&&<p>{$t("当前端口分配和走线为推定，安装前请核对实物。")}</p>}
  </details>
 }

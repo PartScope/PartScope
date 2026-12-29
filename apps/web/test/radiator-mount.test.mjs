@@ -5,7 +5,7 @@ import {radiatorPose} from '@partscope/fit/liquid'
 import {fanSites,changeRotor,replacement,arrangeRotors,validateFanSites,exportRotors} from '@partscope/fit/cooling-fans'
 import {sanitize,encode,decode,replace} from '@partscope/fit/selection'
 import {recipeLoop} from '@partscope/fit/recipe-loop'
-import {selectMountKit} from '@partscope/fit/cooling'
+import {selectMountKit,radiatorFit} from '@partscope/fit/cooling'
 
 function grid(count,width){
  const pitch=width===120?105:124.5
@@ -20,6 +20,35 @@ function grid(count,width){
    at:[0,0,0],into:[0,0,1],along:[1,0,0],stackDepth:57,fans}
  return {loop,seat}
 }
+
+test('换薄扇保留螺钉头，按最厚工位取并排厚度，实际螺杆从内侧反向穿入',()=>{
+ const {loop,seat}=grid(2,120)
+ loop.size[2]=38
+ loop.stackDepth=66
+ const fan=loop.fans[0]
+ Object.assign(fan,{changed:true,thickness:16,padDepth:1,frameDepth:16,fastenerDepth:3,
+   fastener:loop.mount.fastener,holes:loop.mount.holes.slice(0,4).map(p=>[...p,42])})
+ Object.assign(loop.fans[1],{thickness:25,frameDepth:25,fastenerDepth:3})
+ assert.equal(radiatorFit(loop).stackDepth,66)
+ Object.assign(loop.fans[1],{thickness:16,padDepth:1,frameDepth:16})
+ loop.stackDepth=57
+ const fit=radiatorFit(loop)
+ assert.equal(fit.stackDepth,56)
+ assert.equal(fit.envelopeDepth,57)
+ assert.equal(radiatorFit(fit),fit)
+ for(const flip of [false,true]){
+  const {fixture}=radiatorPose(fit,seat,flip)
+  assert.ok(fixture.ok)
+  assert.equal(fixture.fanSets.length,1)
+  const set=fixture.fanSets[0]
+  assert.equal(set.sheet,15)
+  assert.equal(set.into[1],1)
+  assert.equal(set.screws.length,4)
+  assert.ok(set.screws.every(s=>s.at[1]===seat.at[1]-38))
+ }
+ delete fit.fans[0].fastenerDepth
+ assert.equal(radiatorPose(fit,seat).fixture.fanSets,undefined)
+})
 
 for(const d of [120,140,240,280,360,420]){
  test('registration · '+d+' both tube directions and all corner holes',()=>{

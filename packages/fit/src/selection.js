@@ -1,7 +1,7 @@
 import { towerLayout } from './air-layout.js'
 import { boardFit } from './specs-board.js'
 import { CpuSocket, MemoryForm, MemoryType, acceptsMemory } from './specs-platform.js'
-import { PsuForm } from './specs-power.js'
+import { PowerPlug, PsuForm } from './specs-power.js'
 import { DriveForm, DriveSize, isM2Size, driveUsesSata } from './specs-storage.js'
 import { fitSupport } from './gpu-support.js'
 import { caseEquipment } from './case-equipment.js'
@@ -18,6 +18,7 @@ import {
   packGpus,
   packCards,
   withCards,
+  retargetDisks,
   reconcileExpansion,
 } from './expansion.js'
 import {
@@ -28,6 +29,7 @@ import {
   rackList,
   storageLayout,
   finishSataBudget,
+  finishGpuStorage,
   syncStorage,
   withStorage,
 } from './storage.js'
@@ -40,6 +42,7 @@ import { roles } from './inventory.js'
 import {
   coolerParts,
   clearCoolerTurn,
+  finishCaseHardware,
   swappedRamMargin,
   boardOrigin,
   checkCase,
@@ -64,7 +67,7 @@ export function sanitize(value) {
     if (typeof value[k] === 'string' && /^[a-z0-9_-]{1,96}$/i.test(value[k])) out[k] = value[k]
   for (const k of roles)
     if (out[k] && finishId(value.finishes?.[k])) (out.finishes ??= {})[k] = value.finishes[k]
-  if ([1, 2, 4, 8].includes(value.count)) out.count = value.count
+  if ([1, 2, 4, 6, 8].includes(value.count)) out.count = value.count
   if (out.memory && (out.count == null || out.count === 2)) {
     const pair = value.dimmPair
     if (
@@ -143,6 +146,22 @@ export function sanitize(value) {
   if (value.singleFan === true && out.cooler) out.singleFan = true
   if (out.cooler && typeof value.coolerPosition === 'string' && slotName.test(value.coolerPosition))
     out.coolerPosition = value.coolerPosition
+  if (
+    out.cooler &&
+    value.towerLifts &&
+    typeof value.towerLifts === 'object' &&
+    !Array.isArray(value.towerLifts)
+  ) {
+    const lifts = Object.entries(value.towerLifts).filter(
+      ([site, mm]) =>
+        slotName.test(site) &&
+        !Object.hasOwn(Object.prototype, site) &&
+        Number.isFinite(mm) &&
+        mm > 0 &&
+        mm <= 200,
+    )
+    if (lifts.length) out.towerLifts = Object.fromEntries(lifts.slice(0, 8))
+  }
   const rotors = rotorList(value.rotors, out)
   if (rotors.length) out.rotors = rotors
   if (value.fullM2 === true) out.fullM2 = true
@@ -166,7 +185,7 @@ export function decode(s) {
   try {
     if (
       s?.length < 2400 ||
-      (s?.length <= 32768 && /%22(?:fans|disks|adapters|cards|gpus|rotors)%22/.test(s))
+      (s?.length <= 32768 && /%22(?:fans|disks|adapters|cards|gpus|rotors|towerLifts)%22/.test(s))
     ) {
       const v = JSON.parse(decodeURIComponent(s))
       if (v && typeof v === 'object' && !Array.isArray(v)) return sanitize(v)
@@ -219,6 +238,8 @@ export function replace(value, k, id, index) {
     delete next.gpuRailOffset
     delete next.flipGpuRail
   }
+  if (k === 'gpu' && id !== value.gpu && value.gpu)
+    retargetDisks(next, 'gpu/gpu/', !id && gpuList(value)[0]?.key)
   if (k === 'gpu' && !id && value.gpus) {
     const [first, ...extra] = gpuList(value)
     if (first) {
@@ -236,6 +257,7 @@ export function replace(value, k, id, index) {
   if (k === 'chassis') {
     delete next.sideTest
     delete next.hubOffset
+    delete next.slideOffsets
     delete next.removedTrays
     delete next.removedFans
     delete next.psuMount
@@ -254,6 +276,7 @@ export function replace(value, k, id, index) {
     delete next.insert
     delete next.singleFan
     delete next.coolerPosition
+    delete next.towerLifts
     if (next.fanSlot === 'cooler') delete next.fanSlot
     if (next.fans)
       return sanitize(
@@ -356,11 +379,12 @@ function mountDisks(ctx) {
             ' · 上行待核对',
           manual: !!manual,
         }
-        issue(
-          'check',
-          daughter.label + ' · ' + daughter.location,
-          '已分配扩展卡上的盘位，需核对卡端固件和上行链路。',
-        )
+        if (!slot.gpu)
+          issue(
+            'check',
+            daughter.label + ' · ' + daughter.location,
+            '已分配扩展卡上的盘位，需核对卡端固件和上行链路。',
+          )
       }
       continue
     }
@@ -610,6 +634,16 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
   if (v.cooler) {
     const mounted = selectMountKit(v.cooler, socket)
     v.cooler = mounted.info
+    if (mounted.current?.replaceILM === true && v.board && CpuSocket.is(v.board.socket, socket)) {
+      fit.removeILM = true
+      add(
+        'check',
+        ['board', 'cooler'],
+        '需更换原装压框',
+        '使用散热器随附的接触框，保留插座背板。请核对安装说明、螺钉规格和框边元件净空。',
+        v.cooler.manual || rows.cooler.url,
+      )
+    }
     if (
       mounted.current &&
       CpuSocket.has([CpuSocket.AM4, CpuSocket.AM5], socket) &&
@@ -639,16 +673,26 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
       )
     v.cooler = { ...v.cooler, turns: n }
     fit.coolerTurn = n
-  } else if (Array.isArray(turns) && turns.includes(0) && turns.includes(2)) {
-    const n = config.coolerTurn === 2 ? 2 : 0
+  } else if (Array.isArray(turns) && turns.includes(0)) {
+    // A one-way mounting kit still has a physical pose and a clearance survey.
+    const n = config.coolerTurn === 2 && turns.includes(2) ? 2 : 0
     v.cooler = { ...v.cooler, turns: n }
     fit.coolerTurn = n
   }
-  if (v.cooler?.frontFan) {
+  if (
+    v.cooler?.frontFan ||
+    v.cooler?.mountPositions?.length ||
+    v.cooler?.fanSites?.some?.((s) => s?.heightAdjust)
+  ) {
     const framed =
       v.memory?.bridge && (config.count || v.memory.kit || 2) === 2 && config.memoryBridge !== 'off'
     const height = bridgeHeight ?? (framed ? v.memory.bridge.top : v.memory?.height)
-    v.cooler = towerLayout(v.cooler, socket, height, config)
+    v.cooler = towerLayout(v.cooler, socket, height, config, {
+      board: v.board,
+      memory: v.memory,
+      summary: rows.memory?.product?.assembly,
+      index,
+    })
   }
   if (config.rotors) arrangeRotors(index, config, v, rows, fit, add)
   const stepped = registerStackSteps(v, config, rejectedSteps)
@@ -690,13 +734,14 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
   }
   checkPegMount({ v, rows, fit, config, add, unplaced })
   fit.extension = expansionChoice(v, config, fit, rows)
-  if (fit.coolerTurn != null && !t?.radiator && fit.extension) {
+  if (fit.coolerTurn != null && !t?.radiator && turns?.includes(2) && fit.extension) {
     const alt = { ...v, cooler: { ...t, turns: 2 - fit.coolerTurn } }
     const second = expansionChoice(alt, config, fit, rows)
     // Never override an explicit pose. A bounding-box recommendation does
     // not inherit clearance figures from another CPU or another fan.
     if (
       !t.frontFit &&
+      !t.airFit &&
       config.coolerTurn == null &&
       v.cpu &&
       fit.extension.coolerHits.length &&
@@ -812,10 +857,10 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
       mem('bad', '超出内存规格', '主板上限 ' + maxGB + ' GB，当前选择 ' + count * r.gb + ' GB。')
       unplaced.add('memory')
     } else {
-      fit.dimm = { 1: b.one, 2: b.two, 4: b.four, 8: b.eight }[count]
+      fit.dimm = { 1: b.one, 2: b.two, 4: b.four, 6: b.six, 8: b.eight }[count]
       if (r.bridge) chooseMemoryPair(b, config, fit, mem)
       if (count === 1 && b.one?.length === 1) {
-        const slots = [b.one, b.two, b.four, b.eight].filter(Array.isArray).flat()
+        const slots = [b.one, b.two, b.four, b.six, b.eight].filter(Array.isArray).flat()
         fit.singleSlots = [...new Set(slots.filter((name) => slotName.test(name)))]
         if (fit.singleSlots.includes(config.dimmSlot) && config.dimmSlot !== b.one[0]) {
           fit.dimm = [config.dimmSlot]
@@ -847,7 +892,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
           '插法待确认',
           sp3 ? '单条插法未核对，建议双条安装在 C1 和 D1。' : '尚未取得此组合的插槽顺序。',
         )
-      if (count >= 4 && !sp3)
+      if (count >= 4 && !sp3 && !(b.channels >= count))
         mem(
           'check',
           '多条内存频率待核',
@@ -897,6 +942,25 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
     const source = t.frontFan?.source || t.rule || rows.cooler.url
     fit.raise = front?.raise ?? (r && t.dual && !single ? Math.max(0, cut(ramHeight - baseClearance)) : 0)
     fit.air = cut(t.size[2] + (front ? 0 : fit.raise))
+    for (const slide of t.airFit?.slides || []) {
+      if (!slide.need) continue
+      const blocked = slide.need > slide.raise + 1e-6
+      const where = slide.slots?.join('、') || '内存槽位置待核，保守估算'
+      add(
+        blocked ? 'bad' : 'warn',
+        ['cooler', 'memory'],
+        slide.label + (blocked ? '夹具行程不足' : '上移 ' + slide.raise + ' mm'),
+        where +
+          '。内存高 ' +
+          ramHeight +
+          ' mm，原位净空 ' +
+          slide.base +
+          ' mm。' +
+          (blocked ? '仍缺 ' + cut(slide.need - slide.raise) + ' mm。' : '散热器总高 ' + fit.air + ' mm。'),
+        slide.source || source,
+      )
+      if (blocked) unplaced.add('cooler')
+    }
     if (t.dual && (ramHeight > limit || front?.need > fit.raise)) {
       add(
         'bad',
@@ -1309,6 +1373,33 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
         b.powerUrl,
       )
   }
+  const activeGPUCount =
+    Number(!!g && !unplaced.has('gpu')) +
+    fit.expansion.gpus.filter((c) => c.place && !unplaced.has(c.assetKey)).length
+  const aux8 = (Array.isArray(b?.headers) ? b.headers : []).filter(
+    (h) =>
+      !h.dualPsuOnly &&
+      PowerPlug.is(h.type, PowerPlug.PCIE8) &&
+      h.pins === 8 &&
+      Number.isInteger(h.minGpus) &&
+      activeGPUCount >= h.minGpus,
+  )
+  const direct8 = gpus.reduce((sum, card) => sum + (Number.isInteger(card.gpu8) ? card.gpu8 : 0), 0)
+  if (aux8.length) {
+    const leads = p?.pcieLead?.singles
+    add(
+      'check',
+      ['board', 'gpu', 'psu'],
+      '多卡主板辅助供电',
+      '主板 ' +
+        aux8.map((h) => h.id).join('、') +
+        ' 需接 PCIe 8 针。计入显卡共需 ' +
+        (aux8.length + direct8) +
+        ' 路独立 6+2 针线。' +
+        (Number.isInteger(leads) ? '电源已登记 ' + leads + ' 路。' : '核对电源原装线。'),
+      b.powerUrl,
+    )
+  }
   const demand = gpus.reduce(
     (sum, card) => sum + (Number.isInteger(card.gpu16) && card.gpu16 > 0 ? card.gpu16 : 0),
     0,
@@ -1324,7 +1415,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
           ? '每条线接电源侧一个独立 16 针口'
           : '电源侧接法请核对原厂线序'
     const cpuNeeds = b?.eps ?? 0
-    const need8 = shared ? cpuNeeds + ports * demand : 0
+    const need8 = shared ? cpuNeeds + ports * demand + direct8 + aux8.length : 0
     const deficit = shared && need8 > p.shared8
     const shortage = supplied === null || supplied < demand
     const sockets = p.gpu16Sockets ? '。电源侧有 ' + p.gpu16Sockets + ' 个独立 16 针口' : ''
@@ -1404,9 +1495,11 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
         )
     return evaluateLayout(index, config, memorySeats, removed)
   }
+  finishGpuStorage({ v, fit, unplaced, add })
   finishBayClearance({ v, fit, unplaced, add })
   finishSataBudget({ v, fit, rows, unplaced, add })
   fitSupport({ v, fit, rows, unplaced, add })
+  finishCaseHardware({ v, rows, fit, unplaced, add })
   const priority = { bad: 0, check: 1, warn: 2, ok: 3, note: 4 }
   issues.sort((a, b) => priority[a.level] - priority[b.level])
   const counts = Object.fromEntries(

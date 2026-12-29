@@ -6,8 +6,16 @@ import { profileBasis, profileMatrices } from './case-profiles.js'
 import { powerMoves, hardwareTransform } from './mount-moves.js'
 import { caseFanQuaternion, rotorQuaternion } from './fan-pose.js'
 import { mountExpansion } from './expansion-pose.js'
-import { packagePlanes, packageTurn, seatOffset, socketCovers, loadPlateSeat } from './cpu-seat.js'
+import {
+  packagePlanes,
+  packageTurn,
+  seatOffset,
+  socketCovers,
+  loadPlateSeat,
+  retentionParts,
+} from './cpu-seat.js'
 import { CpuSocket, MemoryType } from './specs-platform.js'
+import { DriveSize, isM2Size } from './specs-storage.js'
 import { topOffset } from './case-fit.js'
 import { memoryMeasurements, memoryRotation, mountMemoryKit } from './memory-bridge.js'
 import { rearPeg, riserHidden } from './riser.js'
@@ -192,7 +200,7 @@ export function boardFrame(asset, info) {
     }
     return null
   }
-  const drive = (name) => {
+  const drive = (name, format) => {
     const c = profile.drives?.find((d) => d.name === name)
     if (!c?.origin || !c.axis) return null
     const normal = from(c.normal || Z)
@@ -202,11 +210,34 @@ export function boardFrame(asset, info) {
     // The M.2 card's edge is at +X. The mount is at the opposite end.
     const a = along.clone().negate(),
       b = normal.clone().cross(a)
+    // The post follows the M.2 fixing pattern, not the measured length of
+    // the heat spreader. Move in the original board frame before rotation.
+    const length = isM2Size(format) ? Number(DriveSize.of(format).slice(2)) : null
+    const parts = (table) => {
+      const ids = length && table?.[length]
+      return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string' && id.length) : []
+    }
+    const posts = parts(c.moveByLength)
+    const move =
+      posts.length &&
+      Number.isFinite(c.postLength) &&
+      c.postLength > 0 &&
+      c.postLength <= 110 &&
+      c.postLength !== length
+        ? {
+            ids: posts,
+            delta: from(c.axis)
+              .normalize()
+              .multiplyScalar(length - c.postLength)
+              .toArray(),
+          }
+        : undefined
     return {
       ...metric(point(c.origin), basis(a, b, normal)),
       normal,
       cover: c.cover,
-      coverParts: c.coverParts,
+      coverParts: [...(c.coverParts || []), ...parts(c.hideByLength)],
+      move,
     }
   }
   return {
@@ -453,6 +484,7 @@ export function plan(result, assets, config) {
   const b = assets.board && v.board && !unplaced.has('board') ? boardFrame(assets.board, v.board) : null
   const plan = {},
     hidden = new Set(),
+    boardMoves = [],
     standby = [],
     dims = []
   const allowed = (k) => v[k] && !unplaced.has(k)
@@ -495,7 +527,7 @@ export function plan(result, assets, config) {
         : is1851
           ? [37.5, 45, 4]
           : [58, 78, 5]
-      if (is1851 && v.board?.rules?.rotatePackage) [size[0], size[1]] = [size[1], size[0]]
+      if (Math.abs(Math.sin(packageTurn(v.board))) > 0.5) [size[0], size[1]] = [size[1], size[0]]
       dims.push({ id: 'cpu', size, center: added(loc, 0, 0, size[2] / 2), shift: vec(0, 0, 75) })
     }
     if (plan.cpu) {
@@ -511,6 +543,13 @@ export function plan(result, assets, config) {
       for (const key of socketCovers(assets.board.data, assets.board.profile)) hidden.add(key)
   }
   if (b?.socketCenter && allowed('cooler')) {
+    if (assets.cooler && fit.removeILM) {
+      const parts = retentionParts(v.board, assets.board.data?.components)
+      if (parts.length) {
+        for (const key of parts) hidden.add(key)
+        delete plan.board[0].pressureTabs
+      } else standby.push('原装压框无法单独拆卸，接触框安装位置待核')
+    }
     if (assets.cooler && fit.removeSocketClips) {
       // Unbolt only the two stock mounting bars. The threaded AM5 backplate
       // and socket retention assembly stay on the board.
@@ -529,7 +568,11 @@ export function plan(result, assets, config) {
     )
     if (assets.cooler)
       plan.cooler = [
-        { ...metric(seat, axis(0, 0, (v.cooler.turns || 0) * quad), vec(0, 0, 245)), face: 'contact' },
+        {
+          ...metric(seat, axis(0, 0, (v.cooler.turns || 0) * quad), vec(0, 0, 245)),
+          face: 'contact',
+          ...(point3(v.cooler.contact) ? { datum: vec(...v.cooler.contact) } : {}),
+        },
       ]
     else if (!rows.cooler.product)
       dims.push({
@@ -586,6 +629,7 @@ export function plan(result, assets, config) {
   const child = mountExpansion({ plan, fit, assets, b, pos, standby, registered, unplaced })
   const unitList = fit.storage?.units || ['drive', 'second'].map((role) => ({ role, m2: fit[role] }))
   for (const [i, unit] of unitList.entries()) {
+    if (unit.m2?.slot?.gpu) continue
     const k = unit.role
     const hosted = child(unit, i)
     if (hosted) {
@@ -617,11 +661,12 @@ export function plan(result, assets, config) {
       continue
     }
     if (!unit.m2 || !b || unplaced.has('board') || unplaced.has(k)) continue
-    const socket = b.drive(unit.m2.slot.name)
+    const socket = b.drive(unit.m2.slot.name, unit.row?.info?.format ?? v[k]?.format)
     if (!socket) standby.push(unit.m2.slot.name + ' 无三维定位')
     else {
       if (socket.cover) hidden.add(socket.cover)
       for (const id of socket.coverParts || []) hidden.add(id)
+      if (socket.move) boardMoves.push(socket.move)
       ;(plan[k] ??= []).push({
         ...metric(pos(socket.center), socket.rot, socket.normal.clone().multiplyScalar(45 + 38 * i)),
         face: 'plug',
@@ -724,6 +769,8 @@ export function plan(result, assets, config) {
     if (!registered && info.rad && h && !asset?.fitLoop)
       dims.push({ id: 'gpu', size: [360, 28, 120], center: vec(0, H / 2 - 18, 22), shift: vec(0, 66, 0) })
   }
+  // A GPU's resolved frame includes any riser and rear fastener adjustment.
+  for (const [i, unit] of unitList.entries()) if (unit.m2?.slot?.gpu) child(unit, i)
   if (allowed('support') && fit.support && assets.support && plan.gpu?.some((p) => p.slot === 'gpu')) {
     plan.support = [
       {
@@ -822,6 +869,7 @@ export function plan(result, assets, config) {
     plan,
     swaps,
     hidden,
+    boardMoves,
     riserParts,
     expansionParts: expansionHidden(h, registered, plan, assets, v.gpu, dims),
     dims,

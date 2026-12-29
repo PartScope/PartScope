@@ -8,7 +8,7 @@ import { riserOwners } from '@partscope/fit/riser'
 import { recipeImages } from '../studio/recipe-images.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { packagePlanes } from '@partscope/fit/cpu-seat'
+import { packagePlanes, packageXY, retentionParts } from '@partscope/fit/cpu-seat'
 import { profileFor } from '../boards/index.js'
 import { memoryEdgeTurn, powerDatum } from '@partscope/fit/placement'
 import { bindShafts } from './flow.js'
@@ -112,6 +112,11 @@ export async function readModel(p, signal, draw, { compact = false, aniso = 8, b
       ...(motion?.spin || []),
       ...(motion?.rotors?.flatMap((r) => r.ids) || []),
       ...owners,
+      ...(profile?.drives || []).flatMap((d) => [
+        ...Object.values(d.moveByLength || {}).flat(),
+        ...Object.values(d.hideByLength || {}).flat(),
+      ]),
+      ...(p.removeILM ? retentionParts(p.rig?.info, data?.components) : []),
       ...moduleOptions(data?.inserts).flatMap((o) => o.ids),
       ...Object.values(data?.brackets || {}).flatMap((b) => b.hide),
       ...riserOwners(p.chassis),
@@ -303,7 +308,7 @@ export async function readModel(p, signal, draw, { compact = false, aniso = 8, b
     if (p.type === 1) {
       const z = packagePlanes(p.rig?.info)?.contactZ
       const valid = z >= bounds.min.z - 0.025 && z < bounds.max.z
-      anchors.bottom = new T.Vector3(0, 0, valid ? z : bounds.min.z)
+      anchors.bottom = new T.Vector3(...packageXY(p.rig?.info, bounds), valid ? z : bounds.min.z)
     }
     if (p.type === 2) {
       const registered = p.rig?.info?.edge?.id

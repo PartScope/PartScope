@@ -69,10 +69,14 @@ export function fanVariant(info, bare) {
   const depth = fanFitDepth(info)
   const guard = info.guard?.depth || 0
   const strip = bare && guard && fanAccessory(info)
-  if (!strip && depth === info.thickness) return info
+  const envelope = info.envelopeDepth ?? info.thickness
+  // Bare removes the guard only on a guarded fan. On an unguarded fan
+  // it removes the pads. Both must affect the uncompressed envelope.
+  const removedPads = bare && !guard && info.nominal === depth && envelope > depth
+  if (!strip && !removedPads && depth === info.thickness) return info
   return {
     ...info,
-    envelopeDepth: info.envelopeDepth ?? info.thickness,
+    envelopeDepth: strip ? +(envelope - guard).toFixed(6) : removedPads ? depth : envelope,
     thickness: strip ? +(depth - guard).toFixed(6) : depth,
     ...(info.nominal ? { nominal: +(depth - guard).toFixed(6) } : {}),
     ...(strip ? { guard: undefined } : {}),

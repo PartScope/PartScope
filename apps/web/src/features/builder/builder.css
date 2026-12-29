@@ -95,6 +95,9 @@
 .fitOptions label{display:flex;align-items:center;gap:10px;flex:1 0 100%}
 .fitOptions button,.fitOptions select{background:#1b242e;border:1px solid #344451;padding:6px 10px;font-size:12px;color:#c2d2df;border-radius:6px}
 .fitOptions select{cursor:pointer;flex:1;max-width:100%}
+.fitOptions label.towerLift{min-width:0;flex-wrap:wrap}
+.towerLift span{overflow-wrap:anywhere;flex:1 1 6em}
+.fitOptions .towerLift select{flex:1 1 10em;min-width:0}
 .fitOptions button[aria-pressed=true]{background:#153435;color:var(--accent);border-color:#295d58}
 .fitOptions small{font-size:12px;color:#9eb2bc}
 .lvl-bad{--stamp:#ff8977}

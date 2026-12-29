@@ -34,3 +34,15 @@ export function installedDemos(products) {
   }
   return demos
 }
+
+// A single verified assembly can be explored from each of its parts.
+// Keep the owner's example first even when an earlier demo uses that GPU,
+// cooler or PSU. Only match installed IDs in actual hardware fields.
+export function demoForProduct(products, id) {
+  if (!id) return
+  const demos = installedDemos(products)
+  return (
+    demos.find((d) => d.demo === id) ??
+    demos.find(({ config }) => slots.some((slot) => config[slot] === id) || config.second === id)
+  )
+}

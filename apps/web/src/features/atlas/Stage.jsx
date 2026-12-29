@@ -236,7 +236,8 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
  model.side=side;model.hole=hole;model.diagram=diagram||readingPower
  model.uncovered=!!electrical||!!p.type&&side==='inside'&&selected===-1&&!explode
  const inspectFans=p.rotorViews?.includes(selected)||spin?.includes(p.detail?.[selected]?.id)
- model.inserts=!caseLayout&&installed?.ids
+ // Park non-selected hardware even when it is shared across all case layouts.
+ model.inserts=installed?.ids
  model.caseInsert=caseLayout&&installed&&installed.id!==inserts.default?{stock:inserts.options.find(o=>o.id===inserts.default).ids,chosen:installed.ids}:null
  model.insertHidden=away
  model.insertId=installed?.id
@@ -474,7 +475,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
   </div>}
   {!fallback&&!diagram&&rgbUI==='matrix'&&pixel&&<PixelEditor onDock={reframeDesk} key={p.id} master={!fx.clay} screen={pixel} close={closeRGB}/>}
   {!fallback&&!diagram&&lighting&&rgbUI===true&&<RGBPanel onDock={reframeDesk} key={p.id} layout={emitters} width={p.assembly?.width} value={lighting} inspect={highlight} stored={stored} onChange={setLighting} close={closeRGB} clay={fx.clay} onShow={()=>setFx({...fx,clay:false})}/>}
-  {!fallback&&!diagram&&!rgbUI&&!lightUI&&selected===-1&&!model.uncovered&&side!=='explode'&&
+  {!fallback&&!diagram&&!rgbUI&&!lightUI&&selected===-1&&(!model.uncovered||caseLayout?.openSeat)&&side!=='explode'&&
    (installed||model.spinning&&demo?.length>0)&&<CoolingDock inserts={inserts} installed={installed}
      choose={selectInsert} spinning={model.spinning} pace={pace} setPace={changePace} hubs={demo}/>}
   {!fallback&&<div className="viewerNav" hidden={diagram} inert={diagram}>

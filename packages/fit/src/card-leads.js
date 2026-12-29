@@ -60,6 +60,7 @@ const leads = {
     ],
     singles: 3,
     overallLength: 400,
+    strandDiameter: 1.8, // Estimated for the separately sleeved 6+2 lead only.
     source:
       'https://www.corsair.com/ww/tw/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/',
     sample: 'https://hwbusters.com/psus/corsair-sf1000-atx-v3-1-psu-review/2/',
@@ -95,11 +96,62 @@ function receptacle(p, lead) {
   return { at, axis, up, depth: 16, plug: [13.2, 9.6] }
 }
 
+// Keep the cable inventory and outlet grid in the same asset revision.
+// Modular-side pitch and straight exit can differ from the equipment plug.
+function leadSpec(data, power) {
+  const legacy = leads[data?.id]
+  if (legacy?.hash && legacy.hash === data?.hash) return legacy
+  const p = power?.pcieLead,
+    bank = power?.outlets
+  if (
+    !data?.hash ||
+    !Number.isInteger(p?.singles) ||
+    p.singles <= 0 ||
+    !Number.isFinite(p.overallLength) ||
+    p.overallLength <= 0 ||
+    typeof p.source !== 'string' ||
+    !p.source.startsWith('https://') ||
+    !Array.isArray(p.ports) ||
+    !p.ports.length ||
+    new Set(p.ports).size !== p.ports.length ||
+    !p.ports.every(
+      (id) =>
+        Object.hasOwn(bank ?? {}, id) &&
+        PowerPlug.has([PowerPlug.CPU_PCIE, PowerPlug.PCIE, PowerPlug.PCIE8], bank[id]?.role),
+    )
+  )
+    return
+  const feed = power.gpuLead
+  const twin =
+    power.gpu16Ports === 2 &&
+    Number.isFinite(feed?.overallLength) &&
+    feed.overallLength > 0 &&
+    typeof feed.source === 'string' &&
+    feed.source.startsWith('https://') &&
+    Array.isArray(feed.ports) &&
+    feed.ports.length >= 2 &&
+    feed.ports.every((id) => p.ports.includes(id))
+  return {
+    registered: true,
+    hash: data.hash,
+    ports: { test: (id) => p.ports.includes(id) },
+    pitch: p.pitch === 3 ? 3 : 4.2,
+    rowOffset: 0,
+    singles: p.singles,
+    overallLength: p.overallLength,
+    source: p.source,
+    ...(Number.isFinite(p.fromStraight) && p.fromStraight >= 0 && { fromStraight: p.fromStraight }),
+    ...(twin && { twinLength: feed.overallLength, twinPorts: feed.ports, twinSource: feed.source }),
+  }
+}
+
 // Only interchangeable sockets on a measured shared bank may participate.
 // CPU and PCIe cables keep their own device ends and electrical roles.
-export function sharedOutlet(data, part) {
-  const spec = leads[data?.id]
+export function sharedOutlet(data, part, power) {
+  const spec = leadSpec(data, power)
   if (!spec || spec.dedicated || spec.hash !== data.hash || !spec.ports.test(part?.id)) return
+  if (spec.registered)
+    return PowerPlug.is(power.outlets[part.id].role, PowerPlug.CPU_PCIE) ? spec.hash : undefined
   const label = part.label || part.name || ''
   if (!/PCIe/i.test(label) || !/CPU|EPS/i.test(label)) return
   return spec.hash
@@ -108,6 +160,7 @@ export function sharedOutlet(data, part) {
 // The 8/10/18-position modular outlets share the same pitch and latch
 // offset on this measured revision. Keep the motherboard end at 4.2 mm.
 export function boardPowerOutlet(data, part, port) {
+  if (port?.registered) return port
   const spec = leads[data?.id]
   if (
     spec?.rowOffset == null ||
@@ -118,17 +171,22 @@ export function boardPowerOutlet(data, part, port) {
   return { ...port, at: port.at.clone().addScaledVector(port.up, spec.rowOffset), pitch: spec.pitch }
 }
 
-export function twinOutlets(data, dc, outlet) {
-  const spec = leads[data?.id]
+export function twinOutlets(data, dc, outlet, power) {
+  const spec = leadSpec(data, power)
   if (!spec?.twinLength || spec.hash !== data.hash) return
   const ports = outlets(
     spec,
-    dc.filter((p) => sharedOutlet(data, p)),
+    dc.filter((p) => (!spec.twinPorts || spec.twinPorts.includes(p.id)) && sharedOutlet(data, p, power)),
     outlet,
     new Set(),
   )
   if (ports.length < 2) return
-  return { ports, length: spec.twinLength, source: spec.source, angledReferences: spec.angledReferences }
+  return {
+    ports,
+    length: spec.twinLength,
+    source: spec.twinSource ?? spec.source,
+    angledReferences: spec.angledReferences,
+  }
 }
 function outlets(spec, dc, outlet, used) {
   const choices = []
@@ -139,7 +197,7 @@ function outlets(spec, dc, outlet, used) {
       !spec.ports.test(part.id) ||
       used.has(part.id) ||
       part.kind !== 'connector' ||
-      !/PCIe/i.test(part.label || part.name) ||
+      (!spec.registered && !/PCIe/i.test(part.label || part.name)) ||
       !point(part.center) ||
       !point(part.size) ||
       (!spec.registered && body.some((d, i) => Math.abs(part.size[i] - d) > 0.05))
@@ -196,34 +254,7 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
   const used = new Set(occupied)
   const psu = result.rows?.psu
   const hash = psu?.product?.assembly?.hash
-  const p = psu?.info?.pcieLead,
-    bank = psu?.info?.outlets
-  const spec =
-    leads[psu?.id] ??
-    (hash &&
-    Number.isInteger(p?.singles) &&
-    p.singles > 0 &&
-    Number.isFinite(p.overallLength) &&
-    p.overallLength > 0 &&
-    typeof p.source === 'string' &&
-    p.source.startsWith('https://') &&
-    Array.isArray(p.ports) &&
-    p.ports.every(
-      (id) =>
-        Object.hasOwn(bank ?? {}, id) &&
-        PowerPlug.has([PowerPlug.CPU_PCIE, PowerPlug.PCIE, PowerPlug.PCIE8], bank[id]?.role),
-    )
-      ? {
-          registered: true,
-          hash,
-          ports: { test: (id) => p.ports.includes(id) },
-          pitch: 4.2,
-          rowOffset: 0,
-          singles: p.singles,
-          overallLength: p.overallLength,
-          source: p.source,
-        }
-      : undefined)
+  const spec = leadSpec(assets.psu?.data, psu?.info)
   const ready =
     !blocked?.has('psu') &&
     plan.psu?.length &&
@@ -246,8 +277,9 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
     const end = dest.at.clone().addScaledVector(dest.axis, dest.depth)
     const rule = {
       radius: pins === 8 ? 3.7 : 3.1,
-      fromStraight: 12,
+      fromStraight: spec.fromStraight ?? 12,
       toStraight: 10,
+      ...(spec.strandDiameter && { strandDiameter: spec.strandDiameter }),
       overallLength: spec.overallLength,
       source: spec.source,
     }
@@ -278,6 +310,7 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
       outletBank: sharedOutlet(
         assets.psu.data,
         dc.find((p) => p.id === choice.id),
+        psu.info,
       ),
       leadNote: spec.note,
       sampleSource: spec.sample,
@@ -325,7 +358,7 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
   // Unoccupied, interchangeable seats only. All original allocations
   // (including any CPU or dual GPU feeds) remain reserved during a retry.
   for (const line of output)
-    if (line.outletBank && line.psuPort) {
+    if (line.outletBank && line.psuPort && point(line.from)) {
       const start = new Vector3(...line.from)
       line.spareOutlets = outlets(spec, dc, outlet, used)
         .filter(
@@ -334,6 +367,7 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
             sharedOutlet(
               assets.psu.data,
               dc.find((p) => p.id === q.id),
+              psu.info,
             ),
         )
         .sort((a, b) => start.distanceToSquared(a.tail) - start.distanceToSquared(b.tail))

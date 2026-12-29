@@ -129,6 +129,8 @@ export function useBayPicker(p, products = []) {
 function DiskOption({ row, mounted, commit, locate }) {
   const selected = mounted?.row.id === row.id
   const label = selected ? '已装' : mounted ? '替换' : '装入'
+  const dimensions = row.info.format || (row.info.height ? row.info.height + ' mm' : '')
+  const description = [row.info.form, dimensions].filter(Boolean).join(' · ')
   return (
     <button
       type="button"
@@ -137,7 +139,7 @@ function DiskOption({ row, mounted, commit, locate }) {
       aria-pressed={selected}
       aria-label={$t(label + ' ' + row.brand + ' ' + row.name)}
       aria-description={$t(
-        row.info.form + ' · ' + row.info.height + ' mm' + (row.product ? '' : ' · 尺寸参考，无实体模型'),
+        description + (row.product ? '' : ' · 尺寸参考，无实体模型'),
       )}
       onClick={() => {
         if (selected) locate()
@@ -153,7 +155,7 @@ function DiskOption({ row, mounted, commit, locate }) {
       )}
       <span className="bayDiskText">
         <small>
-          {$t(row.brand)} · {$t(row.info.form)} · {$t(row.info.height)} mm
+          {$t(row.brand)} · {$t(description)}
         </small>
         <strong>{$t(row.name)}</strong>
         {!row.product && <em>{$t('尺寸参考，无实体模型')}</em>}
@@ -175,7 +177,7 @@ export function BayPicker({ picker }) {
   const title = card ? '硬盘试装' : '托盘试装'
   const usage = banks.find((b) => b.bank === seat.bank?.id)
   const height = seat.heights?.length ? seat.heights.join(' / ') + ' mm' : '限高 ' + seat.maxHeight + ' mm'
-  const limits = card
+  const limits = seat.m2 ? ['M.2 ' + seat.formats.join(' / '), seat.m2.sata ? 'PCIe / SATA' : 'PCIe', seat.m2.noSink && '裸盘'].filter(Boolean).join(' · ') : card
     ? seat.formats
         .map((form) => {
           const allowed = seat.tray.heightsByForm?.[form]

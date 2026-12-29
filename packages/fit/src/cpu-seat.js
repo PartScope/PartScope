@@ -43,7 +43,24 @@ export function seatOffset(board, part) {
 // Package key orientation in the board-local frame. The viewer and the
 // independent pad fixture must apply this same mounting transform.
 export function packageTurn(board) {
+  const angle = board?.rules?.packageTurnDeg
+  if ([0, 90, 180, 270].includes(angle)) return (angle * Math.PI) / 180
   return board?.rules?.rotatePackage ? Math.PI / 2 : 0
+}
+
+// A carrier can extend well beyond the package. The contact datum belongs
+// to the land array, independent of the tab, rails and outer bounding box.
+export function packageXY(cpu, bounds) {
+  const p = cpu?.contactXY
+  if (p == null) return [0, 0]
+  if (
+    !Array.isArray(p) ||
+    p.length !== 2 ||
+    !p.every(Number.isFinite) ||
+    (bounds && (p[0] < bounds.min.x || p[0] > bounds.max.x || p[1] < bounds.min.y || p[1] > bounds.max.y))
+  )
+    throw Error('处理器触点中心超出封装范围')
+  return p
 }
 
 // A warning decal can be a separate optical surface from its carrier.
@@ -54,6 +71,16 @@ export function socketCovers(data, profile) {
   const covered = new Set(socket?.covered?.hidden || [])
   const removable = (socket?.detail?.hidden || []).filter((id) => !covered.has(id))
   return [...new Set(['SOCKET_CAP', 'cpu-cap', 'cpu-warning', 'sp3-cover', 'sp3-label', 'CAP', ...removable])]
+}
+
+// The contact frame replaces the top ILM only. Keep the pin field,
+// dielectric socket, underside support plate and nearby capacitors.
+export function retentionParts(board, components) {
+  const declared = board?.rules?.frame?.replaceableILM
+  const ids = declared ?? ['ILM_BASE', 'ILM', 'ILM_LEVER']
+  if (!Array.isArray(ids) || !ids.length || !Array.isArray(components)) return []
+  const present = new Set(components.map((p) => p.id))
+  return ids.every((id) => typeof id === 'string' && present.has(id)) ? ids : []
 }
 
 // Installed-state profile of the centre ears on the two measured AM5 IHS

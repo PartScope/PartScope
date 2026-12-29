@@ -14,7 +14,7 @@ import {socketCovers} from '@partscope/fit/cpu-seat'
 import {reference,x16Size} from '@partscope/fit/pcie'
 
 import {reduceFitPrimitive,keepFrame,assertFitSurface} from './fit-surface.mjs'
-export const version='fit-9'
+export const version='fit-11'
 
 // join() changes the destination coordinate frame. In glTF-Transform 4.x
 // its tangent multiply can read the just-written x component when computing
@@ -131,6 +131,8 @@ async function validateFit(bytes){
 // Exporters must retain the owner IDs that the installed view can hide.
 export function removableOwners(info){
  const owners=new Set([
+  ...(Array.isArray(info?.drives)?info.drives.flatMap(d=>[d?.id,...(d?.hide||[]),...(d?.members||[])]).filter(Boolean):[]),
+  ...(info?.rules?.frame?.replaceableILM||[]),
   ...(info?.extension?.members||[]),...(info?.extensions||[]).flatMap(e=>e.members||[]),...(info?.coolerClips||[]),...(info?.shellOff?.ids||[]),
   ...(info?.expansionSlots||[]).flatMap(s=>[...s.coverParts||[],...s.removableParts||[]])
  ])
@@ -169,10 +171,14 @@ export async function buildFitAsset(bytes,kind,profile,removable=[],data){
  io.setLogger(new Logger(Logger.Verbosity.ERROR))
  const doc=await io.readBinary(bytes),root=doc.getRoot(),scene=root.listScenes()[0]
  if(!scene||root.listAnimations().length||root.listSkins().length)throw Error('Expected a static component assembly')
- const accurate=new Set(kind==='board'?['PCB','pcb',profile?.pcbId,profile?.targets?.back].filter(Boolean):[])
+ const accurate=new Set(kind==='board'?['PCB','pcb',profile?.pcbId,profile?.targets?.back,profile?.targets?.cpu].filter(Boolean):[])
+ // DIMM keys and socket contact rows have sub-millimetre clearances.
+ // Preserve the bearing surfaces in the installed asset as well as the atlas.
+ if(kind==='ram')for(const key of ['PCB','pcb','edge','EDGE','contacts'])accurate.add(key)
+ if(kind==='cpu')for(const key of ['lands','contacts','substrate','ihs','carrier'])accurate.add(key)
  // An attached PCB can carry drilled vias as small as those on its host.
  // Preserve each declared substrate owner before joining static surfaces.
- if(kind==='board')for(const c of data?.components||[])
+ if(kind==='board'||kind==='ram')for(const c of data?.components||[])
   if(c.id&&c.material==='pcb'&&(c.kind==='base'||c.kind==='pcb'))accurate.add(c.id)
  const rearBoard=kind==='board'&&removable.includes(profile?.targets?.peg)
  if(rearBoard)for(const owner of removable)accurate.add(owner)
@@ -180,7 +186,9 @@ export async function buildFitAsset(bytes,kind,profile,removable=[],data){
  if(kind==='gpu')for(const option of moduleOptions(data?.inserts))
   for(const id of option.ids)accurate.add(id)
  const rotating=new Set([...(data?.spin||[]),...(data?.rotors||[]).flatMap(r=>r.ids||[])])
- const separate=new Set([...accurate,...removable,...rotating,...(data?.skill?.defaultHidden||[]),...(data?.views?.defaultHidden||[]),...socketCovers(data,profile),'x16','X16','pcie-adapter-edge','edge','EDGE','contacts','interface',...(profile?.drives||[]).flatMap(d=>[d.cover,...(d.coverParts||[])]).filter(Boolean)])
+ const fasteners=(profile?.drives||[]).flatMap(d=>[d.cover,...(d.coverParts||[]),
+   ...Object.values(d.hideByLength||{}).flat(),...Object.values(d.moveByLength||{}).flat()]).filter(Boolean)
+ const separate=new Set([...accurate,...removable,...rotating,...(data?.skill?.defaultHidden||[]),...(data?.views?.defaultHidden||[]),...socketCovers(data,profile),'x16','X16','pcie-adapter-edge','edge','EDGE','contacts','interface',...fasteners])
  // A complete DIMM kit has several edge datums. Retain their owners,
  // including the fasteners whose separation follows the selected sockets.
  const memoryOwners=kind==='ram'&&Array.isArray(profile?.modules)?

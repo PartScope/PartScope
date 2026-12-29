@@ -111,13 +111,27 @@ const sub = (a, b) => a.map((x, i) => x - b[i])
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const fixed = (x) => +x.toFixed(4)
 const pair = (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) && v[0] <= v[1]
+// A new card can carry a paired measurement for an older socket. Never
+// expand the board's permitted travel, even if the card admits a wider span.
+function engagementRange(engagement, nominal, profile) {
+  const range = engagement?.range
+  if (
+    !profile?.boardSha256 ||
+    !pair(profile.range) ||
+    !Number.isFinite(profile.nominal) ||
+    Math.abs(profile.nominal - nominal) > 0.0001
+  )
+    return range
+  if (range == null) return profile.range
+  if (pair(range)) return [Math.max(range[0], profile.range[0]), Math.min(range[1], profile.range[1])]
+}
 const canReach = (range, t) => pair(range) && range[0] - 1e-5 <= t && t <= range[1] + 1e-5
 
 // Project the card onto an actual contact interval. Keep the authored
 // depth if it is usable, otherwise leave a small margin inside the nearest
 // valid interval. A flange is a separate constraint and can still fail.
 export function insertionDepth(engagement, nominal, profile) {
-  const range = engagement?.range,
+  const range = engagementRange(engagement, nominal, profile),
     span = profile?.windows
   if (!Number.isFinite(nominal) || !pair(range) || !Array.isArray(span) || !span.every(pair)) return
   const candidates = []
@@ -240,7 +254,7 @@ export function plateRegistrationAt(
   }
   const deck = rows.map((r) => -r.below)
   const target = (Math.min(...deck) + Math.max(...deck)) / 2
-  const range = engagement?.range,
+  const range = engagementRange(engagement, nominal, profile),
     span = profile?.windows
   const tested = Array.isArray(span) && span.every(pair)
   const valid = (w) => canReach(range, w) && (!tested || span.some((r) => canReach(r, w)))

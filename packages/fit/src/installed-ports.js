@@ -17,12 +17,18 @@ const legacySockets = new Map([
     },
   ],
 ])
+// Full harness lengths, including both connector shells. The 24-pin
+// and EPS measurements also agree with the sample at
+// https://www.cybenetics.com/evaluations/psus/2521/ . Retain the shorter
+// documented 12V-2x6 length. A pack with measured leads overrides these.
 const primeNative = {
   hash: 'v-3e1b062e22b94b',
   gpu16Ports: 1,
   gpu16Sockets: 2,
+  boardLead: 610,
+  cpuLead: 700,
   gpuLead: 700,
-  source: 'https://www.enostech.com/seasonic-prime-tx-1600-noctua-edition-review/',
+  source: 'https://www.gdm.or.jp/review/2024/1221/568408/3',
 }
 const leadLengths = new Map([
   ['prime-tx-1600-noctua-edition@1.0.1', primeNative],
@@ -34,6 +40,9 @@ const leadLengths = new Map([
       boardLead: 300,
       cpuLead: 400,
       gpuLead: 400,
+      // Type 5 individually sleeved leads. Estimated OD of one covered
+      // conductor, not an approved bend rating. Never apply to 12+4.
+      strandDiameter: 1.8,
       source:
         'https://www.corsair.com/uk/bp/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/',
     },
@@ -145,9 +154,59 @@ function applyStock(info, sizes) {
   for (const key of ['gpu16Ports', 'gpu16Sockets']) if (sizes[key]) info[key] ??= sizes[key]
   for (const key of ['boardLead', 'cpuLead', 'gpuLead']) {
     if (!info[key] && sizes[key]) info[key] = { overallLength: sizes[key], source: sizes.source }
+    if (
+      key !== 'gpuLead' &&
+      sizes.strandDiameter &&
+      info[key] &&
+      !info[key].boot &&
+      !info[key].minBendRadius &&
+      !info[key].maxBendDegPer10
+    ) {
+      info[key] = { strandDiameter: sizes.strandDiameter, ...info[key] }
+    }
   }
 }
 export function portMeasurements(p, info) {
+  // This export put the PWM keys on the pin side of the moulded guide.
+  // Match the original geometry and original axes only. A new pack can
+  // correct its own metadata without reversing the keys a second time.
+  if (
+    p.type === 0 &&
+    p.id === 'asrock-b850i-lightning-wifi' &&
+    p._bundle?.version === '1.0.0' &&
+    p._bundle.geometrySha256 === 'b046f4f54c80c2683e422c741e755b70f5756c684402827e7e0ff201af347122'
+  ) {
+    // Re-baked from the same GLB with the two masked PG label planes
+    // separated from the metal. The rectangular UV sheet covered the EPS
+    // cutout in the original routing contours. All coordinates are local.
+    info.routingContours = {
+      version: 1,
+      shapes: {
+        VRM_COVER: [
+          [-13.896, -74.251, 2.441, -11.578, 74.252, 5.444],
+          [-11.581, -74.251, -2.439, -9.262, 74.252, 5.444],
+          [-9.265, -74.251, -2.439, -6.946, 72.987, 5.444],
+          [-6.949, -74.251, -2.439, -4.63, 70.611, 5.444],
+          [-4.633, -74.251, -2.439, 11.581, 57.351, 5.444],
+          [11.578, -74.251, -5.459, 13.897, 57.351, 5.444],
+        ],
+      },
+    }
+    for (const header of info.headers || []) {
+      if (header.type !== 'pwm' || header.pins !== 4) continue
+      const side = header.id === 'SYS_FAN1'
+      if (!side && header.id !== 'CPU_FAN' && header.id !== 'PUMP') continue
+      // https://www.asrock.com/mb/AMD/B850I%20Lightning%20WiFi/#Specification
+      // CPU_FAN1, CHA_FAN1 and AIO_PUMP auto-detect 3/4-pin fans, 3 A each.
+      header.amps ??= 3
+      header.volts ??= 12
+      if (header.id === 'PUMP') header.acceptsFan ??= true
+      if (header.up?.join() !== (side ? '1,0,0' : '0,1,0')) continue
+      header.up = side ? [-1, 0, 0] : [0, -1, 0]
+      if (header.source === 'https://download.asrock.com/Manual/B850I%20Lightning%20WiFi.pdf#page=43')
+        header.source = header.source.replace('#page=43', side ? '#page=47' : '#page=48')
+    }
+  }
   if (p.type === 5) {
     const spec = measuredFan(p)
     if (spec && !info.pitch) Object.assign(info, spec)

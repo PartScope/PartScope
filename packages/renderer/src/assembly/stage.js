@@ -1,4 +1,5 @@
 import { supportContact } from './support-contact.js'
+import { bracketOwners, traySightline } from './bracket-view.js'
 import { pressureTabs } from './pressure-tabs.js'
 import { installSparePosts, removeSparePosts } from './board-posts.js'
 import { InstalledWorld } from './installed-world.js'
@@ -23,12 +24,13 @@ import {
   loom,
   installLoop,
   positionTower,
+  translateParts,
   installSwivels,
   motorSet,
   placeVisibility,
   visibleBounds,
 } from './flow.js'
-import { insertAt } from '@partscope/fit/cooling'
+import { gpuHidden, insertAt } from '@partscope/fit/cooling'
 import { replacedFans } from '@partscope/fit/liquid'
 import { parkedHardware } from '@partscope/fit/case-fit'
 import { plan, caseMatrices, powerScrewDepth } from '@partscope/fit/placement'
@@ -383,7 +385,9 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     for (const m of group) all.union(m.box.clone().translate(m.displayShift.clone().multiplyScalar(goal)))
     if (all.isEmpty()) all.setFromCenterAndSize(V(), V(380, 360, 120))
     const middle = all.getCenter(V()),
-      normal = result?.fit.case?.powerMount?.viewAxis,
+      position = result?.fit.case?.powerMount,
+      tray = direction === 'mount' && traySightline(result?.v.chassis?.mounts?.psu, position),
+      normal = position?.viewAxis,
       mounted =
         direction === 'mount' &&
         Array.isArray(normal) &&
@@ -398,6 +402,11 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
               .normalize()
           : V(...(mounted ? normal : directions[direction] || directions.back)).normalize()
     if (mounted || (direction === 'rail' && plate)) dir.applyQuaternion(world.quaternion)
+    else if (tray)
+      dir
+        .set(...tray)
+        .normalize()
+        .applyQuaternion(world.quaternion)
     else if (result?.v.chassis?.activeProfile && ['front', 'back', 'under', 'iso'].includes(direction)) {
       // 'Open' and 'Back' identify the component and solder sides of the
       // tray. Keep gravity vertical even when the board is upside down.
@@ -596,9 +605,9 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     const cold = result.v.cooler
     const swapped =
       result.fit.case?.swapFan && !result.unplaced.has('fan') && (assets.fan || assets['fan@cooler'])
-    const removedStock = (k) => layout.swaps.filter((item) => item.owner === k).flatMap((item) => item.hide)
     toggleParts(assets.cooler, [
-      ...removedStock('cooler'),
+      ...layout.swaps.filter((item) => item.owner === 'cooler').flatMap((item) => item.hide),
+      ...(result.fit.case?.loop?.fixture?.fanSupport?.hideScrews || []),
       ...(cold?.fitHidden || []),
       ...insertAt(cold?.modules, config.insert).hidden,
       ...(result.fit.case?.loop ? cold.radiator.hoses.map((h) => h.id) : []),
@@ -608,12 +617,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     const cardLoop = result.fit.case?.gpuLoop
     if (assets.gpu) {
       if (cardLoop) assets.gpu.fitLoop?.reset?.()
-      toggleParts(assets.gpu, [
-        ...removedStock('gpu'),
-        ...(result.v.gpu?.fitHidden || []),
-        ...insertAt(result.v.gpu?.modules, result.fit.case?.gpuBracket).hidden,
-        ...(cardLoop ? result.v.gpu.radiator.hoses.map((h) => h.mesh || h.id) : []),
-      ])
+      toggleParts(assets.gpu, gpuHidden(result.v.gpu, result.fit.case, layout.swaps))
     }
     const enclosure = assets.chassis,
       groups = result.v.chassis?.groups
@@ -623,7 +627,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     const inspect = result.v.chassis?.mounts?.psu.inspect
     const brackets = panels === 'brackets' && !goal && Array.isArray(inspect) && inspect.length > 0
     if (brackets && enclosure) {
-      const allowed = new Set(inspect.filter((id) => typeof id === 'string').map((id) => id.toLowerCase()))
+      const allowed = bracketOwners(result.v.chassis, result.fit.case?.powerMount)
       // parts also indexes the GLB scene root and per-material children.
       // Hide declared parts only. Hiding their ancestor blanks every rail.
       for (const { id } of enclosure.data?.components || []) if (!allowed.has(id.toLowerCase())) hide.add(id)
@@ -774,6 +778,8 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
         t.add(root)
         if (k !== 'board' && k !== 'chassis') t.position.copy(anchor).negate()
         wrap.add(t)
+        if (k === 'board')
+          for (const move of layout.boardMoves) translateParts(asset, wrap, rearUndo, move.ids, move.delta)
         if (k === 'cooler') positionTower(asset, wrap, t, cold, rearUndo)
         if (k === 'cooler')
           for (const u of layout.swaps)
@@ -1134,7 +1140,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
         continue
       if (k === 'second' && next.fit.storage) continue
       if (k === 'fan' && (!data.chassis || next.fit.fanSet)) continue
-      requested[k] = row.product
+      requested[k] = k === 'board' && next.fit.removeILM ? { ...row.product, removeILM: true } : row.product
     }
     for (const a of next.fit.storage?.adapters || [])
       if (a.place && a.spec?.row?.product && next.fit.case && !next.unplaced.has('chassis'))

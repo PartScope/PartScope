@@ -37,12 +37,28 @@ export function reviseCard(c, key, item) {
     c,
     key ? list.flatMap((e) => (e.key !== key ? [e] : item ? [{ ...item, key }] : [])) : [...list, item],
   )
-  if (changed) {
-    const clear = (s) => (s?.startsWith('card/' + key + '/') ? 'pending' : s)
-    for (const name of ['driveSlot', 'secondSlot']) if (next[name]) next[name] = clear(next[name])
-    if (next.disks) next.disks = next.disks.map((d) => (d.slot ? { ...d, slot: clear(d.slot) } : d))
-  }
+  if (changed) retargetDisks(next, 'card/' + key + '/')
   return next
+}
+// Keep a disk attached on promotion, never on replacement by a different card.
+export function retargetDisks(next, prefix, promoted) {
+  const move = (slot) => {
+    if (typeof slot !== 'string') return slot
+    if (slot.startsWith(prefix)) return 'pending'
+    const from = promoted && 'gpu/' + promoted + '/'
+    return from && slot.startsWith(from) ? 'gpu/gpu/' + slot.slice(from.length) : slot
+  }
+  for (const name of ['driveSlot', 'secondSlot']) if (next[name]) next[name] = move(next[name])
+  if (Array.isArray(next.disks))
+    next.disks = next.disks.map((d) =>
+      Array.isArray(d)
+        ? d.length === 3
+          ? [d[0], d[1], move(d[2])]
+          : d
+        : d?.slot
+          ? { ...d, slot: move(d.slot) }
+          : d,
+    )
 }
 export function packCards(c) {
   if (c.cards)
@@ -81,10 +97,12 @@ export function withGpus(config, items) {
 }
 export function reviseGpu(config, key, item) {
   const list = gpuList(config)
-  return withGpus(
+  const next = withGpus(
     config,
     key ? list.flatMap((e) => (e.key !== key ? [e] : item ? [{ ...item, key }] : [])) : [...list, item],
   )
+  if (key && list.some((e) => e.key === key && e.id !== item?.id)) retargetDisks(next, 'gpu/' + key + '/')
+  return next
 }
 export function packGpus(config) {
   if (config.gpus)
@@ -389,6 +407,13 @@ function plateTrial(s, info, state, plate, replacement) {
       ? info.lowProfileChecks
       : info?.boardChecks
   const trial = checks?.[state.boardKey]?.[s.id]
+  if (
+    trial?.boardSha256 &&
+    (trial.boardSha256 !== state.boardSha256 ||
+      !Number.isFinite(s.seat?.at?.[2]) ||
+      Math.abs(trial.nominal - s.seat.at[2]) > 0.0001)
+  )
+    return
   if (!Array.isArray(trial?.obstacles) || !trial.obstacles.length) return trial
   const removed = new Set(slotRemovals(s, edgeWidth(info)))
   const obstacles = trial.obstacles.filter((id) => !removed.has(id))
@@ -535,6 +560,7 @@ export function expansionLayout({ index, config, v, rows, add, unplaced }) {
     boardGen: v.board?.gen,
     gpuShare: v.board?.gpuShare,
     boardKey: rows.board?.id + '@' + rows.board?.product?._bundle?.version,
+    boardSha256: rows.board?.product?._bundle?.geometrySha256,
     slots,
     cards: [],
     gpus: [],

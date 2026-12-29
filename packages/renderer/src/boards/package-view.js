@@ -171,7 +171,9 @@ function placement(root, def, state, parts) {
         ...plan,
         view: 'angle',
         amount: 0,
-        direction: def.views.inside?.direction || plan.direction,
+        direction: state.trayBank[0].m2
+          ? state.trayBank[0].normal
+          : def.views.inside?.direction || plan.direction,
         hidden: new Set(covers),
       }
     }
@@ -270,7 +272,8 @@ function placement(root, def, state, parts) {
   if (state.cardBays && state.bayDrives.some((u) => u.key === selected?.id)) {
     // The connector's empty end-on shot looks straight into a seated drive.
     // Fit the full assembly, even while that drive is still streaming.
-    plan.direction = def.views.normal.direction || plan.direction
+    const tray = state.trayBank?.find((t) => t.id === selected?.id)
+    plan.direction = tray?.m2 ? tray.normal : def.views.normal.direction || plan.direction
     plan.frame = [...parts.keys()]
     plan.fit = 1.1
   }

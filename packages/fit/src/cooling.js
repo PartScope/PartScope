@@ -28,6 +28,18 @@ export function insertAt(m, choice, focus) {
     list.find((o) => o.id === m?.default)
   return { current, hidden: list.filter((o) => o !== current).flatMap((o) => o.ids) }
 }
+// Use the same installed card for interactive assembly and mesh inspection.
+// A card can ship with both full-height and low-profile brackets in one GLB.
+export function gpuHidden(card, chassisFit, swaps = []) {
+  const loop = chassisFit?.gpuLoop
+  return [
+    ...swaps.filter((item) => item.owner === 'gpu').flatMap((item) => item.hide),
+    ...(loop?.fixture?.fanSupport?.hideScrews || []),
+    ...(card?.fitHidden || []),
+    ...insertAt(card?.modules, chassisFit?.gpuBracket).hidden,
+    ...(loop ? (card?.radiator?.hoses || []).map((h) => h.mesh || h.id) : []),
+  ]
+}
 // A clip-on fan can overhang the stock pump. Keep the copper contact
 // datum and the fixed pump volumes unchanged when fitting an accessory.
 // Older interchangeable covers only declared a height and a 'module' zone.
@@ -146,13 +158,18 @@ export function fanFitDepth(f) {
   return +(t - pads).toFixed(6)
 }
 
+export function screwProjection(f) {
+  const h = f?.fastenerDepth
+  return Number.isFinite(h) && h > 0 && h < 20 ? h : 0
+}
+
 export function radiatorFit(r) {
   if (!r?.fans?.length || !r.size || r.envelopeDepth != null || !Number.isFinite(r.stackDepth)) return r
   const bank = r.stackDepth - r.size[2]
   let adjusted = false
   const fans = r.fans.map((f) => {
     if (!f) return f
-    const thickness = f.thickness ?? bank
+    const thickness = f.thickness ?? bank - screwProjection(f)
     const depth = fanFitDepth({ ...f, thickness, padDepth: f.padDepth ?? r.padDepth ?? 0 })
     if (depth === thickness) return f
     adjusted = true
@@ -161,14 +178,15 @@ export function radiatorFit(r) {
       ...f,
       envelopeDepth: thickness,
       thickness: depth,
-      mountDepth: depth,
+      mountDepth: depth + screwProjection(f),
       ...(frame > thickness - depth ? { frameDepth: +(frame - (thickness - depth)).toFixed(6) } : {}),
     }
   })
   if (!adjusted) return r
   // Parallel fans share one layer. Any unmodified station can still be
   // the tallest. Preserve any rigid layer registered outside that bank.
-  const tallest = (list) => Math.max(...list.map((f) => f?.thickness ?? bank))
+  const tallest = (list) =>
+    Math.max(...list.map((f) => (f?.thickness ?? bank - screwProjection(f)) + screwProjection(f)))
   const saved = tallest(r.fans) - tallest(fans)
   return {
     ...r,
@@ -220,10 +238,38 @@ export function matchesFanPitch(f, pitch, quarter = 0) {
   const i = quarter & 1
   return fanPitches(f).some((q) => Math.abs(p[0] - q[i]) <= 0.05 && Math.abs(p[1] - q[1 - i]) <= 0.05)
 }
-// Only consider an explicitly documented M3 through-bolt option on ordinary
-// 140 mm case rails. Each corner shifts by half the pitch error on BOTH axes.
-// This is not a substitute for exact cooler clips or radiator screw layouts.
+// A square pitch mismatch displaces each corner equally on both axes.
+// Measure distance to the centre segment of the obround, including the
+// semicircular ends. The case gauge describes a probe, not supplied screws.
+function fitsSlotHole(f, seat) {
+  const slot = seat.slotHole
+  if (!slot || seat.size !== f.diameter || seat.pattern || f.pattern || !positivePitch(seat.pitch))
+    return false
+  const { width, length, gauge } = slot
+  const shaft = f.caseFastenerDiameter ?? gauge
+  if (![width, length, gauge, shaft].every(positivePitch) || width > 12 || length < width || gauge > width)
+    return false
+  if (
+    f.mountingHoleDiameter != null &&
+    (!positivePitch(f.mountingHoleDiameter) || shaft > f.mountingHoleDiameter)
+  )
+    return false
+  return fanPitches(f).some(([x, y]) => {
+    if (x !== y) return false
+    const offset = Math.abs(x - seat.pitch) / 2
+    const pastEnd = Math.max(0, offset - (length - width) / 2)
+    return Math.hypot(offset, pastEnd) <= (width - shaft) / 2 + 1e-6
+  })
+}
+// The alternative M3 through-bolt allowance is specific to ordinary 140 mm
+// case rails. Neither rule applies to cooler clips or radiator screw layouts.
 export function matchesCaseFanPitch(f, seat, quarter = 0) {
+  if (seat.slotHole)
+    return (
+      fitsSlotHole(f, seat) ||
+      (matchesFanPitch(f, seat.pitch, quarter) &&
+        (!f.caseFastenerDiameter || f.caseFastenerDiameter <= seat.slotHole.width))
+    )
   if (matchesFanPitch(f, seat.pitch, quarter)) return true
   const bore = f.mountingHoleDiameter
   if (
@@ -276,6 +322,44 @@ const socketLabel = (s) => typeof s === 'string' && s.length <= 96 && (id(s) || 
 
 // A cooler can include several mutually exclusive socket kits. Only the
 // selected kit owns mounting rails, nuts and a backing plate during fit.
+// Mesh coordinates (including the remote radiator and the ends of its
+// hoses) stay in model space. Keepouts and fixed cable exits were measured
+// relative to the original contact, so translate them exactly once.
+function kitDatum(info, contact) {
+  if (!vector(contact) || !vector(info.contact)) return info
+  const delta = info.contact.map((x, i) => x - contact[i])
+  if (delta.every((x) => x === 0)) return info
+  const move = (p) => (vector(p) ? p.map((x, i) => x + delta[i]) : p)
+  const zones = (z) => z?.map((a) => ({ ...a, min: move(a.min), max: move(a.max) }))
+  const volumes = info.cableVolumes
+  return {
+    ...info,
+    contact,
+    offset: move(info.offset),
+    fanCenter: move(info.fanCenter),
+    zones: zones(info.zones),
+    ...(info.loopLeads?.fixed && {
+      loopLeads: {
+        ...info.loopLeads,
+        fixed: info.loopLeads.fixed.map((p) => ({
+          ...p,
+          at: move(p.at),
+          ...(p.bootCenter && { bootCenter: move(p.bootCenter) }),
+        })),
+      },
+    }),
+    ...(volumes?.fixed && {
+      cableVolumes: {
+        ...volumes,
+        fixed: zones(volumes.fixed),
+        ...(volumes.modules && {
+          modules: Object.fromEntries(Object.entries(volumes.modules).map(([k, v]) => [k, zones(v)])),
+        }),
+      },
+    }),
+  }
+}
+
 export function selectMountKit(info, socket) {
   const kits = (Array.isArray(info?.mountKits) ? info.mountKits : [info?.mountKit]).filter(
     (k) => k && Array.isArray(k.sockets) && k.sockets.every(socketLabel) && ids(k.ids),
@@ -290,6 +374,9 @@ export function selectMountKit(info, socket) {
   return {
     current,
     missing: socket != null && !current,
-    info: { ...info, fitHidden: [...hidden], zones: info.zones?.filter((z) => !inactive.has(z.id)) },
+    info: kitDatum(
+      { ...info, fitHidden: [...hidden], zones: info.zones?.filter((z) => !inactive.has(z.id)) },
+      current?.contact,
+    ),
   }
 }

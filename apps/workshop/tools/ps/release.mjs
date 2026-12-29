@@ -11,6 +11,7 @@ import {publishDelivery,nextPatch} from '@partscope/publisher'
 import {catalogArt} from '../../engine/stock/catalog-art.mjs'
 import {root,safeId,uid,need} from '../../engine/util.mjs'
 import {bindBrackets} from './brackets.mjs'
+import {bindGpuSeats} from './gpu-seats.mjs'
 import {readHeader} from '../../engine/glb.mjs'
 import {packagePlates} from '../../engine/package-plates.mjs'
 import {boardFit} from '../../engine/stock/board-fit.mjs'
@@ -116,16 +117,19 @@ async function createEdition({dir,p,bytes,meta,result,sockets},{site,lib,store,v
  const previousMark=previous&&old('catalog').brandMark
  const notice=await markNotice(entry,site,!!customMark||!!previousMark?.src?.startsWith('pkg:/'))
  if(notice)result.warnings.unshift(notice)
+ let fitBytes
  if(['board','ram','gpu','cpu','psu','chassis','cooler','fan','bay','aic','support'].includes(p.category)){
   try{
    const {buildFitAsset,removableOwners}=await import('../../engine/stock/fit-asset.mjs')
    const {asset,stats}=await buildFitAsset(bytes,p.category,profile||entry.chassis||(['cooler','fan','bay','aic','support','ram'].includes(p.category)?info:null),removableOwners(info),data)
    entry.fitUrl=put('fit.glb.gz',asset)
+   fitBytes=asset
    result.fit=stats
   }catch(error){
    ;(result.warnings??=[]).push('装机台将使用原件 · '+error.message)
   }
  }
+ if(p.category==='gpu')bindGpuSeats(dir,info,bytes,fitBytes)
  // A fastening kit below the board is separate from the cooler height.
  // Forward only the reviewed mating planes and the passive model, never
  // arbitrary filenames from an assembly instruction.
@@ -156,8 +160,11 @@ async function createEdition({dir,p,bytes,meta,result,sockets},{site,lib,store,v
      if(!example?.board||!example.chassis||example.cooler!==entry.id)throw Error('附加装配清单缺少板、机箱或散热器不匹配')
      const match=await coolerSurvey(store,entry,{...rig,example},bytes)
      if(!match)throw Error('附加装配清单未生成交线数据 '+example.board)
-     if([checked,...variants].some(s=>s.board===match.board&&s.chassis===match.chassis&&s.caseProfile===match.caseProfile))
-      throw Error('附加装配清单存在重复板箱组合 '+example.board)
+     // Two fan heights on the same board have different contact surfaces.
+     // Compare the surveyed pose, not a requested lift below the DIMM stop.
+     const poseKey=s=>JSON.stringify(Object.entries(s.runs).map(([turn,r])=>[turn,r.fanLifts]))
+     if([checked,...variants].some(s=>s.board===match.board&&s.chassis===match.chassis&&s.caseProfile===match.caseProfile&&poseKey(s)===poseKey(match)))
+      throw Error('附加装配清单存在重复板箱及风扇高度组合 '+example.board)
      variants.push(match)
     }
     if(variants.length){

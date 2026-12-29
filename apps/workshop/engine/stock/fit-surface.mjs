@@ -63,10 +63,13 @@ export function simplifySurface(indices,p,n,count,error,stats){
  const target=Math.max(12,count)
  for(let pass=1;pass<=2;pass++){
   const weight=pass===1?.005:.001
+  // Each material is reduced independently. A primitive's open perimeter
+  // may actually meet another material on the same continuous surface.
+  // Keep its original samples on both passes to avoid cracks at that seam.
   const [reduced]=MeshoptSimplifier.simplifyWithAttributes(
     indices,p,3,n,3,[weight,weight,weight],null,
     pass===1?target:Math.max(target,Math.floor(indices.length*.066)*3),error,
-    pass===1?[]:['Regularize'])
+    pass===1?['LockBorder']:['LockBorder','Regularize'])
   if(!reduced.length||reduced.length>=indices.length)break
   candidates.push(reduced)
   // Negative counts mark rejected components. Never mix triangles from

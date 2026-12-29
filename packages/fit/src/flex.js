@@ -1,13 +1,18 @@
+import { routeLowerBank } from './lower-bank.js'
+import { rearLane } from './rear-lane.js'
+import { routePairedEPS } from './paired-eps.js'
+import { needsSideBank } from './side-bank.js'
+import { routeBank } from './upper-bank.js'
 import { swivelPair } from './swivel.js'
-import { dressPanel, edgeRoutes, shareOpening, leanOverRim } from './visibility.js'
+import { dressPanel, edgeRoutes, shareOpening, leanOverRim, supplyReturn } from './visibility.js'
 import { upperReturn, accessoryReturn, headerReturn } from './upper-return.js'
 import { arcWallGap, tryUpperHoses } from './upper-hoses.js'
 import { crossedHoseRoutes } from './crossed-hose-routes.js'
 import { SignalPlug } from './specs-signal.js'
-import { gpu16Lead } from './specs-power.js'
+import { gpu16Lead, wireClearance as gap } from './specs-power.js'
 import { compactRoutes, perimeterRoutes } from './compact-routes.js'
-import { bankReturns, inletReturns, reserveBank } from './routing-bank.js'
-import { elbowOptions, pairedOutlets, fittedLine } from './power-elbows.js'
+import { bankReturns, inletReturns, reserveBank, bridgeBank } from './routing-bank.js'
+import { elbowOptions, pairedOutlets, fittedLine, straightBoardShell } from './power-elbows.js'
 export { fittedLine } from './power-elbows.js'
 import { axialSpace, gpuPlugIssue, supplyBlocked } from './routing-plug.js'
 import { crossedSections } from './threading.js'
@@ -18,6 +23,7 @@ import { dressRoutes, returnAtEdge } from './rear-branches.js'
 import { settleHoses } from './hose-gravity.js'
 import { refineEnds } from './cable-relief.js'
 import { fanApproaches } from './fan-leads.js'
+import { towerLeadPaths } from './tower-egress.js'
 import { longestConductor } from './conductors.js'
 import { trayRoutes, refinePowerRoutes, rearTravel } from './tray-routes.js'
 // Dimensions are in mm. Departure axes point out of BOTH fittings. A bend
@@ -31,7 +37,6 @@ const point = (p) => new V(...p)
 const valid = (a) =>
   Array.isArray(a) && a.length === 3 && a.every((x) => Number.isFinite(x) && Math.abs(x) < 1e5)
 const clamp = (n, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
-const gap = 0.6
 const round = (x) => (Number.isFinite(x) ? +x.toFixed(3) : null)
 
 // When spare length permits a wider turn, allocation and the final
@@ -42,7 +47,14 @@ export function bendLimits(line) {
   const maxAngle = line.maxBendDegPer10
   const given = Number.isFinite(maxAngle) && maxAngle > 0 && maxAngle <= 180
   const fromRadius = Number.isFinite(line.minBendRadius) && line.minBendRadius > 0 ? line.minBendRadius : 0
-  const limit = given ? 10 / (maxAngle * radians) : fromRadius || line.radius * 6
+  // Unbound power leads bend strand by strand. Allow five diameters for
+  // the inner strand, plus its offset from the bundle axis. Clearance and
+  // conductor length checks still use the entire loom. Explicit ratings
+  // (and the user's angular limit) always take precedence.
+  const d = line.strandDiameter
+  const loose = !line.boot && Number.isFinite(d) && d > 0 && d <= line.radius * 2
+  const inferred = loose ? line.radius + 4.5 * d : line.radius * 6
+  const limit = given ? 10 / (maxAngle * radians) : fromRadius || inferred
   const r = Math.max(limit, line.radius * 1.05)
   return {
     radius: r,
@@ -297,26 +309,48 @@ function boxGap({ a, b, u, r, flat }, box) {
     const sep = Math.max(near - high, low - far)
     if (sep >= -0.02) return sep
   }
-  // Find the minimum of max_i +/-p_i(s) - edge_i on [0,1]. Its minimum
-  // lies at an endpoint or at a crossing of two of the six linear pieces.
-  const p = [min[0] - a.x, a.x - max[0], min[1] - a.y, a.y - max[1], min[2] - a.z, a.z - max[2]]
-  const v = [-u.x, u.x, -u.y, u.y, -u.z, u.z]
-  const evalAt = (t) =>
-    Math.max(
-      p[0] + v[0] * t,
-      p[1] + v[1] * t,
-      p[2] + v[2] * t,
-      p[3] + v[3] * t,
-      p[4] + v[4] * t,
-      p[5] + v[5] * t,
-    )
-  let nearest = Math.min(evalAt(0), evalAt(1))
-  for (let i = 0; i < 5; i++)
-    for (let j = i + 1; j < 6; j++) {
-      const t = (p[i] - p[j]) / (v[j] - v[i])
-      if (t > 0 && t < 1) nearest = Math.min(nearest, evalAt(t))
+  // A round lead can clear the corner of a box even when all three
+  // inflated slabs overlap. Between consecutive crossings of box planes,
+  // squared Euclidean distance to the box is a single convex quadratic.
+  // Minimize on each closed interval, including both segment end caps.
+  const cuts = [0, 1]
+  for (let k = 0; k < 3; k++) {
+    const d = u.getComponent(k)
+    if (!d) continue
+    const p = a.getComponent(k)
+    const lo = (min[k] - p) / d,
+      hi = (max[k] - p) / d
+    if (lo > 0 && lo < 1) cuts.push(lo)
+    if (hi > 0 && hi < 1) cuts.push(hi)
+  }
+  if (cuts.length > 2) cuts.sort((s, t) => s - t)
+  let best = Infinity
+  for (let i = 1; i < cuts.length; i++) {
+    const lo = cuts[i - 1],
+      hi = cuts[i]
+    if (lo === hi) continue
+    const mid = (lo + hi) / 2
+    let aa = 0,
+      ab = 0
+    for (let k = 0; k < 3; k++) {
+      const p = a.getComponent(k),
+        d = u.getComponent(k),
+        q = p + d * mid
+      if (q >= min[k] && q <= max[k]) continue
+      aa += d * d
+      ab += d * (p - (q < min[k] ? min[k] : max[k]))
     }
-  return nearest - r
+    const t = aa ? Math.max(lo, Math.min(hi, -ab / aa)) : lo
+    let distance2 = 0
+    for (let k = 0; k < 3; k++) {
+      const q = a.getComponent(k) + t * u.getComponent(k)
+      const d = Math.max(0, min[k] - q, q - max[k])
+      distance2 += d * d
+    }
+    if (distance2 === 0) return -r
+    best = Math.min(best, distance2)
+  }
+  return Math.sqrt(best) - r
 }
 function spacing(p, q, margin) {
   const limit = p.r + q.r + margin
@@ -352,6 +386,7 @@ function housingGap(p, q) {
   if (head && otherHead && head.id === otherHead.id && head.pose !== otherHead.pose) return -1
   const a = housings.get(p),
     b = housings.get(q)
+  const common = head?.pose === 'straight' && head.id === otherHead?.id
   let d = Infinity
   const arm = arms.get(p),
     other = arms.get(q)
@@ -362,7 +397,7 @@ function housingGap(p, q) {
   if (other && a) for (const box of a) d = Math.min(d, boxGap(other, box))
   if (a)
     for (const box of a) {
-      for (const t of q) d = Math.min(d, boxGap(t, box))
+      for (const t of q) if (!(common && box.shared && t === q.at(-1))) d = Math.min(d, boxGap(t, box))
       if (
         b &&
         b.some(
@@ -373,7 +408,9 @@ function housingGap(p, q) {
       )
         return -1
     }
-  if (b) for (const box of b) for (const t of p) d = Math.min(d, boxGap(t, box))
+  if (b)
+    for (const box of b)
+      for (const t of p) if (!(common && box.shared && t === p.at(-1))) d = Math.min(d, boxGap(t, box))
   return d
 }
 function between(p, q, skipAdjacent = false) {
@@ -396,7 +433,7 @@ function between(p, q, skipAdjacent = false) {
 // individual reach, not just their sum. Circumscribe the plug pair by a
 // capsule, then also reserve that capsule in the global inter-line search.
 function inlineFitting(path, segments, spec, scene) {
-  const { size, before, after, label } = spec.h.joint
+  const { size, before, after, label, atRoot } = spec.h.joint
   if (
     !valid(size) ||
     size.some((v) => v <= 0) ||
@@ -407,12 +444,19 @@ function inlineFitting(path, segments, spec, scene) {
   const r = Math.hypot(width, height) * 0.5
   const margin = depth * 0.5 + 2
   const len = path.length
+  if (atRoot && (!before || !after || len - before > after + epsilon || len < before + depth + spec.end))
+    return null
   const target = before && after ? (len * before) / (before + after) : len / 2
   let best
   for (const piece of path.pieces) {
     if (piece.radius) continue
-    const low = Math.max(piece.start + margin, after ? len - after : 0, spec.start + margin)
-    const high = Math.min(piece.end - margin, before ?? len, len - spec.end - margin)
+    // For a fixed tail, the first contact face is at the end of the
+    // native lead. The full housing and relief must precede the first arc.
+    const low = atRoot
+      ? before + depth / 2
+      : Math.max(piece.start + margin, after ? len - after : 0, spec.start + margin)
+    const high = atRoot ? low : Math.min(piece.end - margin, before ?? len, len - spec.end - margin)
+    if (atRoot && (piece.start > epsilon || low < margin || low + margin > piece.end + epsilon)) continue
     if (high < low) continue
     const samples = new Set([
       clamp(target, low, high),
@@ -474,8 +518,8 @@ function inlineFitting(path, segments, spec, scene) {
             up: up.toArray(),
             depth,
             size: [width, height],
-            start: round(station),
-            end: round(len - station),
+            start: round(atRoot ? before : station),
+            end: round(len - (atRoot ? before : station)),
             before,
             after,
           },
@@ -546,6 +590,28 @@ function arcSeparation(part, box) {
   }
   return gap
 }
+function ownFanSeam(box, spec) {
+  const { h, a } = spec
+  if (
+    !box.fanSeam ||
+    h.owner !== 'cooler' ||
+    h.slot !== box.fanSeam ||
+    h.kind !== 'wire' ||
+    !SignalPlug.is(h.family, SignalPlug.PWM)
+  )
+    return false
+  // Do not let a misplaced witness exempt a piece further along the run.
+  // Each seam must be local to the departure point, even for a tilted lead.
+  return box.min.every((n, k) => {
+    const x = a.getComponent(k)
+    return (
+      n >= x - 3 * h.radius &&
+      box.max[k] <= x + 3 * h.radius &&
+      n <= x + h.radius &&
+      box.max[k] >= x - h.radius
+    )
+  })
+}
 function inspect(c, spec, scene, blocked) {
   const tree = obstacleTree(scene.obstacles)
   const segments = capsules(c, spec.h.radius)
@@ -593,7 +659,7 @@ function inspect(c, spec, scene, blocked) {
         i = after
         continue
       }
-      if (!box || (box.outlet === spec.h && part.flat && part.s === 0)) continue
+      if (!box || (part.flat && part.s === 0 && (box.outlet === spec.h || ownFanSeam(box, spec)))) continue
       // A fitted sleeve can meet its own mating face within export
       // precision. Keep the ferrule solid for all turns and other lines.
       let dist = boxGap(part, box)
@@ -616,7 +682,8 @@ function inspect(c, spec, scene, blocked) {
         return blocked('自身回折')
     arms.set(segments, spec.arm)
   }
-  if (spec.h.kind === 'wire' && !spec.h.joint && !spec.h.module) flexibleLeads.add(segments)
+  if (!scene.separateWires && spec.h.kind === 'wire' && !spec.h.joint && !spec.h.module)
+    flexibleLeads.add(segments)
   if (between(segments, segments, true) < gap) return blocked('自身回折')
   if (spec.h.commonPlug && spec.h.bundle) {
     const e = spec.fitting?.elbow
@@ -636,6 +703,10 @@ function inspect(c, spec, scene, blocked) {
     wall = Math.min(wall, room)
     housings.set(segments, bodies)
   }
+  if (scene.separateWires && !spec.fitting?.elbow && spec.h.commonPlug) {
+    const shell = (spec.boardShell ??= straightBoardShell(spec.h))
+    if (shell) housings.set(segments, [...(housings.get(segments) || []), shell])
+  }
   const split = spec.h.joint
   if (split && (!split.optional || c.path.length > split.before)) {
     const fitted = inlineFitting(c.path, segments, spec, scene)
@@ -648,7 +719,12 @@ function inspect(c, spec, scene, blocked) {
   const score =
     (spec.allowSlack ? Math.max(0, c.path.length - spec.distance) / Math.max(10, spec.distance * 0.12) : 0) +
     (c.turn + 1) * (1 + spec.minR / c.radius) +
-    0.8 / (1 + Math.min(clearance, wall))
+    0.8 / (1 + Math.min(clearance, wall)) +
+    // Prefer the middle of a narrow fan-lead passage over a shorter path
+    // grazing a memory stick. Tight candidates remain available to packing.
+    (scene.tower && spec.h.owner === 'cooler' && SignalPlug.is(spec.h.family, SignalPlug.PWM)
+      ? Math.max(0, 1 - Math.min(clearance, wall) / (0.2 * spec.h.radius)) ** 2
+      : 0)
   return { ...c, spec, segments, score, clearance, wall }
 }
 
@@ -884,7 +960,10 @@ function findPaths(spec, scene, budget, channel) {
     )
       return { choices, terminal: true, reason: '接头朝向超出机箱内壁' }
     for (const box of obstacles)
-      if (boxGap(port, box) < (a === spec.a && box.port && box.port === spec.h.fromOwner ? -0.02 : -0.0001))
+      if (
+        !(a === spec.a && ownFanSeam(box, spec)) &&
+        boxGap(port, box) < (a === spec.a && box.port && box.port === spec.h.fromOwner ? -0.02 : -0.0001)
+      )
         return { choices, terminal: true, reason: '接头出口遇到' + (box.label || '邻件') }
   }
   const blocked = (label) => {
@@ -954,6 +1033,19 @@ function findPaths(spec, scene, budget, channel) {
   tryUpperHoses(spec, scene, skeleton, tryHose)
   const panelLead = spec.h.owner === 'chassis' && spec.h.usage === 'chassis'
   const finish = () => {
+    // An isolated wire needs its rear return before joint selection. A
+    // blocked lead will no longer be available in the later dressing pass.
+    if (
+      panelLead &&
+      scene.separateWires &&
+      scene.tray &&
+      allowSlack &&
+      !spec.h.hub &&
+      !spec.h.module &&
+      !spec.h.joint &&
+      !spec.h.bundle
+    )
+      supplyReturn(spec, scene, (points) => collect(skeleton(points, spec)))
     const freeChoices = [...choices].sort((a, b) => a.score - b.score)
     choices.push(
       ...trayRoutes(spec, scene, (points) => evaluate(skeleton(points, spec), true), budget > 1000),
@@ -1095,8 +1187,11 @@ function findPaths(spec, scene, budget, channel) {
     }
   }
   if (!allowSlack && spec.h.bundle) spreadHoses(spec, side, collect, budget > 1000)
-  if (allowSlack && SignalPlug.is(spec.h.family, SignalPlug.PWM) && (!choices.length || budget > 1000))
+  if (allowSlack && SignalPlug.is(spec.h.family, SignalPlug.PWM) && (!choices.length || budget > 1000)) {
+    if (scene.tower && spec.h.owner === 'cooler' && !channel)
+      towerLeadPaths(spec, scene.tower, (points) => collect(skeleton(points, spec)))
     fanApproaches(spec, (points) => collect(skeleton(points, spec)), budget > 1000)
+  }
   if (!choices.length && budget > 1000)
     perimeterRoutes(spec, scene.bounds, (points) => collect(skeleton(points, spec)))
   if (scene.bank && budget > 1000) bankReturns(spec, halton, (points) => collect(skeleton(points, spec)))
@@ -1450,6 +1545,7 @@ function report(spec, c, reason, selected) {
     distance: round(spec.distance),
     maxBendDegPer10: round(limits.angle),
     minBendRadius: round(limits.radius),
+    ...(h.strandDiameter && { strandDiameter: h.strandDiameter }),
     estimated: limits.estimated,
   }
   if (!c) return { ok: false, ...base, reason }
@@ -1615,8 +1711,44 @@ function recoverPower(selected, candidates, requests, scene, blocked) {
 // A shared modular bank can untangle two paths. Re-solve only for a failed
 // lead, and accept a swap only when every previous connection survives.
 export function solveFlexible(lines, world = {}) {
+  // Split supplies often share a tray opening with panel leads. Prefer
+  // separated runs with their original plugs whenever a full set fits.
+  // An explicit request for shared channels or separation takes precedence.
+  let separated
+  if (
+    world.separateWires == null &&
+    world.tray?.windows?.length &&
+    lines.some((h) => h?.kind === 'wire' && h.commonPlug && h.bundle)
+  ) {
+    const rearFeed = lines.some(
+      (h) =>
+        h?.kind === 'wire' &&
+        h.psuPort &&
+        h.cores &&
+        h.from?.[2] > world.tray.plane &&
+        h.to?.[2] < world.tray.plane &&
+        Math.abs(h.fromAxis?.[0]) > 0.999999 &&
+        Math.abs(h.toAxis?.[1]) > 0.999999,
+    )
+    const crossing = lines.some(
+      (h) =>
+        h?.kind === 'wire' &&
+        h.chassisCircuit &&
+        h.from?.[2] < world.tray.plane &&
+        h.to?.[2] > world.tray.plane,
+    )
+    if (rearFeed || crossing) {
+      separated = solveRoutes(lines, { ...world, separateWires: true })
+      if (separated.every(({ report }) => report.ok && (rearFeed || (!report.elbow && !report.sourceElbow))))
+        return separated
+    }
+  }
   let rows = solveRoutes(lines, world),
     attempts = 0
+  if (needsSideBank(lines, rows, world, parse, wallDeficit)) {
+    const strict = separated ?? solveRoutes(lines, { ...world, separateWires: true })
+    if (strict.every((row) => row.report.ok)) return strict
+  }
   const failed = rows.flatMap((row, i) => (!row.report.ok && lines[i]?.outletBank ? [i] : []))
   for (const i of failed) {
     if (rows[i].report.ok) continue
@@ -1778,7 +1910,9 @@ function solveRoutes(lines, world) {
   const bounds = world.bounds
   const scene = {
     tray: world.tray,
+    tower: world.tower,
     gravity: world.gravity,
+    separateWires: world.separateWires === true,
     bounds: valid(bounds?.min) && valid(bounds?.max) ? bounds : null,
     obstacles: (world.obstacles || []).filter((box) => valid(box?.min) && valid(box.max)),
   }
@@ -1951,6 +2085,17 @@ function solveRoutes(lines, world) {
       }
     }
   }
+  const tools = { skeleton, inspect, clearanceTest, rearTravel, passesThrough, longestConductor }
+  // Try a return along the rear wall before substituting an angled plug.
+  if (scene.separateWires && selected.size < requests.length) {
+    for (const [i, spec] of requests.entries()) {
+      if (!spec || selected.has(i) || blocked.has(i) || !candidates[i].choices.length) continue
+      const c = rearLane(spec, candidates[i].choices, scene, [...selected.values()], tools)
+      if (!c) continue
+      selected.set(i, c)
+      candidates[i].choices.push(c)
+    }
+  }
   if (selected.size < requests.length) selected = recoverPower(selected, candidates, requests, scene, blocked)
   const check = (s, points) => {
     const curve = skeleton(points, s)
@@ -1960,7 +2105,6 @@ function solveRoutes(lines, world) {
     return c
   }
   const separation = (a, b) => between(a.segments, b.segments)
-  const tools = { skeleton, inspect, clearanceTest, rearTravel, passesThrough, longestConductor }
   refinePowerRoutes(selected, scene, check, separation, gap)
   packSplitPower(selected, candidates, scene, check, tools, gap)
   alignBank(selected, scene, check, tools)
@@ -1978,6 +2122,20 @@ function solveRoutes(lines, world) {
   const tooLong = checkLoomLength(selected, candidates)
   backfeed(selected, candidates, requests, scene, blocked, check)
   dressPanel(selected, candidates, scene, { ...tools, check })
+  if (scene.separateWires && selected.size < requests.length)
+    for (const [i, s] of requests.entries()) {
+      if (!s || selected.has(i) || blocked.has(i)) continue
+      const c = bridgeBank(s, scene, check, selected, tools)
+      if (c) selected.set(i, c)
+    }
+  // Prefer the rear trunk. Retry only unresolved groups and commit each
+  // replacement atomically, keeping already connected equipment intact.
+  if (scene.separateWires && selected.size < requests.length && !blocked.size) {
+    const bank = { ...tools, check, completeBundle, crossedSections }
+    routeBank(selected, candidates, requests, scene, blocked, bank)
+    routePairedEPS(selected, candidates, requests, scene, blocked, bank)
+    routeLowerBank(selected, requests, scene, blocked, bank)
+  }
   return requests.map((s, i) => {
     const candidate = selected.get(i)
     const reason =

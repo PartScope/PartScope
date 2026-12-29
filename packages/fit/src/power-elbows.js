@@ -80,6 +80,26 @@ function hull(p, offset, w, h, start, end) {
   }
 }
 
+// Two cable tails share one motherboard plug. Its long straight shell
+// reaches well past either tail, including the area beside the last pins.
+export function straightBoardShell(line) {
+  const p = line?.commonPlug
+  if (
+    line?.family !== 'atx' ||
+    !line.bundle ||
+    !p ||
+    ![p.at, p.axis, p.up].every(finite3) ||
+    !Array.isArray(p.size) ||
+    p.size.length !== 2 ||
+    ![...p.size, p.depth].every((n) => Number.isFinite(n) && n > 0) ||
+    v(p.axis).cross(v(p.up)).lengthSq() < 1e-8
+  )
+    return
+  const shell = hull(p, 0, p.size[0], p.size[1], 0, p.depth)
+  shell.shared = line.bundle
+  return shell
+}
+
 function fittingRoom(bodies, scene, seat) {
   let room = Infinity
   const box = new Box3()

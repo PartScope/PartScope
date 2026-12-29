@@ -1,22 +1,37 @@
-import {
-  caseProfile,
-  caseProfiles,
-  profileHidden,
-  selectCaseProfile,
-  validProfileId,
-} from '@partscope/fit/case-profiles'
+import { caseProfile, caseProfiles, selectCaseProfile, validProfileId } from '@partscope/fit/case-profiles'
+import { emptyCaseHidden } from '@partscope/fit/case-fit'
 import { moduleOptions } from '@partscope/fit/cooling'
 
-// A cosmetic insert must occupy the same seat in every mechanical layout.
+// Loose conversion rails are parked by the fit solver until a mount claims
+// them. They cannot be profile-hidden because that also hides a fitted rail.
+function replacesSeat(spec, stock, ids) {
+  if (!ids.every((key) => spec.groups?.accessories?.includes(key))) return false
+  const seats = [...(spec.mounts?.fans || []), ...(spec.mounts?.radiators || [])]
+  return seats.some(
+    (seat) => ids.every((k) => seat.retain?.includes(k)) && stock.every((k) => seat.hide?.includes(k)),
+  )
+}
+
+// A module must occupy the same seat in every mechanical layout.
 // Only a complete, disjoint set of real owners may override profile hiding.
-function sharedInserts(modules, profiles, areas) {
+function sharedInserts(modules, chassis, profiles, areas) {
   const choices = moduleOptions(modules)
   if (choices.length < 2 || new Set(choices.map((o) => o.id)).size !== choices.length) return
   const available = new Set(areas.map((a) => a.part ?? a.id))
+  const stock = choices.find((o) => o.id === modules.default).ids
   for (const choice of choices) {
-    const alternate = choice.id !== modules.default
-    for (const owner of choice.ids) {
-      if (!available.delete(owner) || profiles.some((o) => !!o.hide?.includes(owner) !== alternate)) return
+    const ids = choice.ids
+    if (!ids.every((key) => available.delete(key))) return
+    const hidden = (o) => ids.some((key) => o.hide?.includes(key))
+    if (choice.id === modules.default) {
+      if (
+        profiles.some(
+          (o) => hidden(o) || ids.some((k) => (o.spec || chassis).groups?.accessories?.includes(k)),
+        )
+      )
+        return
+    } else if (!profiles.every((o) => ids.every((key) => o.hide?.includes(key)))) {
+      if (profiles.some((o) => hidden(o) || !replacesSeat(o.spec || chassis, stock, ids))) return
     }
   }
   return modules
@@ -29,9 +44,17 @@ export function atlasProfile(p, id) {
   const options = caseProfiles(h)
   if (!options.length) return null
   const active = caseProfile(h, id)
-  const hidden = profileHidden(h, active.id)
+  const spec = selectCaseProfile(h, active.id)
+  const hidden = emptyCaseHidden(spec)
   const areas = p.detail || p.assembly?.areas || []
-  const inserts = sharedInserts(p.data?.inserts ?? p.assembly?.inserts, options, areas)
+  const inserts = sharedInserts(p.data?.inserts ?? p.assembly?.inserts, h, options, areas)
+  // An internal bracket is easiest to inspect with the panel off. Keep the
+  // switch available there only if the seat itself remains in the open view.
+  const stock = inserts?.options.find((o) => o.id === inserts.default)?.ids
+  const openSeat =
+    !!stock &&
+    stock.every((k) => !spec.groups?.open?.includes(k)) &&
+    inserts.options.some((o) => o.id !== inserts.default && replacesSeat(spec, stock, o.ids))
   for (const option of inserts?.options || []) for (const owner of option.ids) hidden.delete(owner)
   const blocked = (i) => hidden.has(areas[i]?.part ?? areas[i]?.id)
   const count = p.parts.reduce((total, _, i) => total + Number(!blocked(i)), 0)
@@ -40,7 +63,8 @@ export function atlasProfile(p, id) {
     options,
     hidden,
     inserts,
-    spec: selectCaseProfile(h, active.id),
+    openSeat,
+    spec,
     suffix: active.id === h.profiles.default ? '' : '/profile/' + active.id,
     blocked,
     count,

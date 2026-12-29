@@ -1,5 +1,6 @@
 import { Box3, Quaternion, Vector3 } from 'three'
-import { caseProfiles, profileHidden, profileMatrices, selectCaseProfile } from '@partscope/fit/case-profiles'
+import { caseProfiles, profileMatrices, selectCaseProfile } from '@partscope/fit/case-profiles'
+import { emptyCaseHidden } from '@partscope/fit/case-fit'
 import { chassisMarkers } from './chassis-markers.js'
 
 // The BOM and the shot anchors use top-left, downward-positive millimetres.
@@ -8,7 +9,9 @@ export function caseView(h, id, scene, parts, { width, height }, insert) {
   const options = caseProfiles(h)
   if (!options.length) return
   const spec = selectCaseProfile(h, id)
-  const hidden = profileHidden(spec)
+  // A loose spacer can be installed by an optional PSU mount. It must
+  // remain off the empty chassis even when the active profile allows it.
+  const hidden = emptyCaseHidden(spec)
   // Swap the seat on the very first frame too. Keep other profile and manual
   // visibility constraints independent of this purely visual choice.
   const swap = insert && insert.chosen.every((k) => parts.has(k))

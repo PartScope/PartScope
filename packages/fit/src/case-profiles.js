@@ -82,6 +82,7 @@ export function changeCaseProfile(config, h, id) {
     'removedFans',
     'sideTest',
     'hubOffset',
+    'slideOffsets',
     'rail',
     'railOffset',
     'flipRail',

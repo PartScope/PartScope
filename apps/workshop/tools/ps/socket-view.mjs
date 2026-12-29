@@ -17,7 +17,7 @@ export function socketPlans(p,{def,arrays}){
  const t=overview.amount||1,shift=displacements(model,t)
  const sockets={}
  const positions=id=>byId.get(id).center.map((v,i)=>v+(i===1?-1:1)*shift.get(id)[i]+(offset[id]?.[i]||0))
- for(const {owner,covers=[]}of arrays){
+ for(const {owner,covers=[],openLinkage}of arrays){
   const body=byId.get(owner),cap=byId.get(covers[0])
   if(!body||!cap||!covers.every(k=>byId.has(k)))continue
   const [x,y,z]=positions(owner),[u,v,w]=positions(cap.id)
@@ -38,6 +38,13 @@ export function socketPlans(p,{def,arrays}){
   const opening=positions(cap.id)[0]-x
   const direction=[-.11*Math.sign(opening),-.105,1]
   const detail={...main,view:'detail',target:owner,frame:main?.frame||owner,direction:main?.direction||direction,hidden:[...covers],lit:[]}
+  if(openLinkage){
+   const linkage=def.shots?.[openLinkage]?.main?.linkage
+   if(!linkage?.tracks?.[openLinkage]||linkage.states?.at(-1)?.[1]!==1||
+      !Object.keys(linkage.tracks).every(id=>byId.has(id))||covers.includes(openLinkage)||
+      linkage.tracks[owner])throw Error('压框需要使用图鉴中可操作的完整开合机构')
+   Object.assign(detail,{linkage,joint:1})
+  }
   const closed={view:'detail',frame,target:owner,direction,hidden:[],fit:1.24,lit:[]}
   sockets[owner]={detail,covered:closed,lift:{view:'explode',amount:t,frame,target:owner,direction,hidden:[],fit:1.2,lit:[]}}
  }

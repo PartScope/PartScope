@@ -1,4 +1,5 @@
 import { railConflict } from './attachment-limits.js'
+import { bearingDepth } from './board-posts.js'
 import { mountPattern } from './mount-pattern.js'
 import { occupiedRail } from './bay-clearance.js'
 import { blockFan, finishFans } from './fan-bank.js'
@@ -74,6 +75,16 @@ function steppedBank(r, seat) {
 export function radiatorPose(r, seat, flip = false, railOffset) {
   const fixture = mountPattern(r, seat, flip, railOffset)
   if (fixture.ok) seat = { ...seat, at: fixture.at }
+  // A fan-side carrier faces the opposite way to the radiator's back
+  // mounting face. Rotate the complete remote assembly around U so both
+  // hose ports, the electrical exits and the fan frames follow one pose.
+  const support = fixture.fanSupport
+  if (support)
+    seat = {
+      ...seat,
+      at: shift(seat.at, seat.into, support.grip + support.core),
+      into: seat.into.map((n) => -n),
+    }
   const src = axes(r.along, r.into)
   const dst = axes(
     seat.along.map((v) => (flip ? -v : v)),
@@ -86,6 +97,42 @@ export function radiatorPose(r, seat, flip = false, railOffset) {
   const gap = seat.sandwich?.sheet || 0
   const datum = gap ? shift(seat.at, seat.into, -r.size[2] - gap) : seat.at
   const point = (p) => add3(datum, rotate(sub(p, r.at)))
+  // The old fan screws disappear with the original fan. Fit the new
+  // screws through the replacement frame into the inner face of the core.
+  // Hole coordinates may be measured at any depth along their axes.
+  if (fixture.ok) {
+    for (const [i, fan] of (r.fans || []).entries()) {
+      if (support?.selected.includes(i)) continue
+      const f = fan.fastener
+      if (
+        !fan.changed ||
+        !Number.isFinite(fan.frameDepth) ||
+        !(fan.frameDepth > 0) ||
+        !Number.isFinite(fan.fastenerDepth) ||
+        !f ||
+        !Array.isArray(fan.holes) ||
+        fan.holes.length !== 4 ||
+        !fan.holes.every((v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) ||
+        ![f.shaft, f.major, f.head, f.height, f.insert].every((v) => Number.isFinite(v) && v > 0 && v < 30) ||
+        f.shaft > f.major ||
+        f.major >= f.head ||
+        Math.abs(f.height - fan.fastenerDepth) > 0.05
+      )
+        continue
+      const screws = fan.holes.map((hole) => {
+        const p = point(hole)
+        return { at: shift(p, seat.into, r.size[2] - dot(sub(p, datum), seat.into)) }
+      })
+      fixture.fanSets ??= []
+      fixture.fanSets.push({
+        fastener: f,
+        depth: f.insert,
+        sheet: gap + fan.frameDepth,
+        screws,
+        into: seat.into.map((x) => -x),
+      })
+    }
+  }
   if (gap && fixture.ok) {
     fixture.sandwich = seat.sandwich
     const screws = fixture.screws
@@ -97,7 +144,8 @@ export function radiatorPose(r, seat, flip = false, railOffset) {
         .map((f) => ({ f, d: Math.hypot(...sub(point(f.center), screw.at)) }))
         .sort((a, b) => a.d - b.d)
       const f = projected[0]?.f
-      if (f?.changed) screw.grip = f.frameDepth ?? f.mountDepth
+      if (f?.changed && !fixture.fanSets?.some((s) => s.fastener === f.fastener))
+        screw.grip = f.frameDepth ?? f.mountDepth
     }
   }
   // Tube nipples can extend past an end tank. The base point belongs to
@@ -132,10 +180,17 @@ export function radiatorPose(r, seat, flip = false, railOffset) {
     solids: [
       { label: '冷排水室', ...bounds(point(r.center), extent(r.size, dst)) },
       ...(r.fans?.length ? r.fans : [{ center: r.at }])
-        .map((f) => {
+        .map((f, index) => {
           const width = r.span / (r.fans?.length || 1)
           const pos = point(f.center)
-          const depth = f.mountDepth ?? r.stackDepth - r.size[2]
+          // Long through bolts replace the clamped row's original screw heads.
+          // The free end keeps its entire frame and original fasteners.
+          const depth = support?.selected.includes(index)
+            ? support.grip
+            : (f.mountDepth ??
+              (support && f.thickness != null
+                ? f.thickness + (f.fastenerDepth || 0)
+                : r.stackDepth - r.size[2]))
           if (!depth) return null
           const at = step?.seated
             ? pos
@@ -255,10 +310,17 @@ const overlapRail = (a, b) =>
 function pickRail(seats, id, occupied) {
   return id ? seats.find((a) => a.id === id) : seats.find((a) => !overlapRail(a, occupied)) || seats[0]
 }
+
+function withinCardLimit(seats, length) {
+  const compatible = seats.filter((s) => s.maxGpuLength == null || length <= s.maxGpuLength)
+  // Preserve a diagnostic rail if every available one is blocked.
+  return compatible.length ? compatible : seats
+}
 // A fan-tray conversion is the secondary position. Keep the standard
 // radiator rail for a GPU explicitly assigned there, or for a GPU that
 // cannot fit on the converted tray. Never move an explicitly pinned CPU.
 function choosePairedRail(seats, h, v, config, role, rail, occupied, unplaced) {
+  if (!rail && !unplaced.has('gpu') && v.gpu?.size) seats = withinCardLimit(seats, v.gpu.size[0])
   const preferred = pickRail(seats, rail, occupied)
   if (
     role !== 'cooler' ||
@@ -268,14 +330,19 @@ function choosePairedRail(seats, h, v, config, role, rail, occupied, unplaced) {
     !seats.some((seat) => seat.railFace === 'fan-conversion')
   )
     return preferred
-  const fits = (seat, loop, flip, offset) =>
-    loop.stackDepth <= (seat.limit ?? Infinity) &&
-    loop.size[0] <= (seat.maxLength ?? Infinity) &&
-    loop.size[1] <= (seat.maxWidth ?? Infinity) &&
-    mountPattern(loop, seat, !!flip, offset).ok
+  const fits = (seat, loop, flip, offset) => {
+    const trial = mountPattern(loop, seat, !!flip, offset)
+    return (
+      trial.ok &&
+      occupiedDepth(loop, seat, trial) <= (seat.limit ?? Infinity) &&
+      loop.size[0] <= (seat.maxLength ?? Infinity) &&
+      loop.size[1] <= (seat.maxWidth ?? Infinity)
+    )
+  }
   const available = radiatorChoices(h, v.gpu.radiator).filter(
     (seat) =>
       (!config.gpuRail || seat.id === config.gpuRail) &&
+      (seat.maxGpuLength == null || v.gpu.size[0] <= seat.maxGpuLength) &&
       fits(seat, v.gpu.radiator, config.flipGpuRail, config.gpuRailOffset),
   )
   return (
@@ -285,6 +352,12 @@ function choosePairedRail(seats, h, v, config, role, rail, occupied, unplaced) {
         fits(cpu, v.cooler.radiator, config.flipRail, config.railOffset),
     ) || preferred
   )
+}
+function occupiedDepth(loop, seat, fixture) {
+  const support = fixture?.fanSupport
+  return support
+    ? Math.max(loop.size[2] + support.grip, loop.stackDepth - (seat.carrier.overhang || 0))
+    : loop.stackDepth
 }
 // Resolve stepped rails before planning any intersecting fan or drive bay.
 // All points in the catalogue remain in their original home frame.
@@ -299,7 +372,10 @@ export function registerStackSteps(v, config, excluded) {
     if (excluded?.has(role)) continue
     const loop = v[role]?.radiator
     if (!loop) continue
-    const target = pickRail(radiatorChoices(h, loop), role === 'gpu' ? config.gpuRail : config.rail, first)
+    const pinned = role === 'gpu' ? config.gpuRail : config.rail
+    let seats = radiatorChoices(h, loop)
+    if (!pinned && !excluded?.has('gpu') && v.gpu?.size) seats = withinCardLimit(seats, v.gpu.size[0])
+    const target = pickRail(seats, pinned, first)
     if (!target || overlapRail(target, first)) continue
     first ??= target
     const step = target.stackSteps?.find((a) => loop.stackDepth <= a.limit + 0.0001)
@@ -324,10 +400,59 @@ export function registerStackSteps(v, config, excluded) {
   }
   return pending
 }
+// Sweep each fan independently along the slot. A thicker fan beyond the
+// short support can extend below the mounting plane, past a short PCB but
+// not a deeper one. Preserve disconnected intervals and explicit offsets.
+function fanTravel(pose, axis, pcb) {
+  const { slide } = pose.fixture
+  let { ranges } = pose.fixture
+  for (const fan of pose.solids.slice(1)) {
+    let lo = -Infinity,
+      hi = Infinity
+    for (const [i, speed] of axis.entries()) {
+      const first = pcb.min[i] - fan.max[i] - 0.1
+      const last = pcb.max[i] - fan.min[i] + 0.1
+      if (Math.abs(speed) < 1e-7) {
+        if (first >= 0 || last <= 0) {
+          hi = -Infinity
+          break
+        }
+        continue
+      }
+      lo = Math.max(lo, slide + Math.min(first / speed, last / speed))
+      hi = Math.min(hi, slide + Math.max(first / speed, last / speed))
+    }
+    if (lo < hi)
+      ranges = ranges
+        .flatMap(([a, b]) => [
+          [a, Math.min(b, lo)],
+          [Math.max(a, hi), b],
+        ])
+        .filter(([a, b]) => a <= b)
+  }
+  return ranges
+}
+
 // For a remote radiator facing the board, its two stubs have to reach
 // the tray opening. Respect an explicit zero just like any manual slide.
-export function clearPortSlide(r, target, flip, offset, obstacles) {
-  const initial = radiatorPose(r, target, flip, offset)
+export function clearPortSlide(r, target, flip, offset, obstacles, pcb) {
+  let initial = radiatorPose(r, target, flip, offset)
+  if (initial.fixture?.fanSupport && pcb) {
+    const ranges = fanTravel(initial, target.along, pcb)
+    const slide = initial.fixture.slide
+    const suggested = ranges
+      .map(([a, b]) => Math.min(b, Math.max(a, slide)))
+      .sort((a, b) => Math.abs(a - slide) - Math.abs(b - slide))[0]
+    if (suggested == null || (offset != null && Math.abs(suggested - slide) > 1e-7)) {
+      const reason =
+        '冷排风扇与主板边沿重叠。' +
+        (suggested == null ? '请换薄扇或改用其他挂位。' : '请沿轨调整至 ' + mm(suggested) + '。')
+      initial.fixture = { ok: false, reason, ranges, suggested, blockedBy: 'board' }
+      return initial
+    }
+    if (Math.abs(suggested - slide) > 1e-7) initial = radiatorPose(r, target, flip, suggested)
+    initial.fixture.ranges = ranges
+  }
   if (offset != null || !initial.fixture?.ok || !r.hoses.some((h) => h.swivel) || !obstacles?.length)
     return initial
   const obstructed = (pose) =>
@@ -360,7 +485,10 @@ export function clearPortSlide(r, target, flip, offset, obstacles) {
   }
   for (const x of [...points].sort((a, b) => Math.abs(a - slide) - Math.abs(b - slide))) {
     const pose = radiatorPose(r, target, flip, x)
-    if (pose.fixture.ok && !obstructed(pose)) return pose
+    if (pose.fixture.ok && !obstructed(pose)) {
+      pose.fixture.ranges = ranges
+      return pose
+    }
   }
   return initial
 }
@@ -415,6 +543,19 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
     return
   }
   const c = fit.case
+  if (target.maxGpuLength != null && !unplaced.has('gpu') && v.gpu?.size?.[0] > target.maxGpuLength) {
+    show(
+      'bad',
+      target.maxGpuLength ? '显卡超出冷排挂位限长' : '冷排占用显卡舱',
+      target.label +
+        (target.maxGpuLength
+          ? ' 限制显卡长度为 ' + mm(target.maxGpuLength) + '，所选显卡长 ' + mm(v.gpu.size[0]) + '。'
+          : ' 需要空出显卡舱。请改用其他挂位或移除独立显卡。'),
+      [...new Set([role, 'chassis', 'gpu'])],
+    )
+    unplaced.add(role)
+    return
+  }
   if (c.powerMount?.blocks?.some((id) => id === target.id || target.fanIds.includes(id))) {
     show(
       'bad',
@@ -425,7 +566,16 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
     unplaced.add(role)
     return
   }
-  const pose = clearPortSlide(r, target, !!flip, offset, h.keepouts)
+  const board = !unplaced.has('board') && v.board?.mount
+  const thickness = bearingDepth(h.mounts.board, board)
+  const pcb =
+    board && c.origin && [board.width, board.height, thickness].every((n) => n > 0)
+      ? {
+          min: add3(c.origin, [0, -board.height, -thickness]),
+          max: add3(c.origin, [board.width, 0, 0]),
+        }
+      : null
+  const pose = clearPortSlide(r, target, !!flip, offset, h.keepouts, pcb)
   const fixtureKey = graphics ? 'gpuLoopFit' : 'loopFit'
   const mount = pose.fixture
   function checkLimits() {
@@ -436,8 +586,8 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
       ['冷排全长', r.size[0], target.maxLength],
       ['冷排宽度', r.size[1], target.maxWidth],
       [
-        '含扇厚度',
-        r.stackDepth,
+        mount.fanSupport ? '支架上方含扇厚度' : '含扇厚度',
+        occupiedDepth(r, target, mount),
         Math.min(target.limit ?? Infinity, target.stackSteps?.at(-1)?.limit ?? Infinity),
       ],
       ['夹层外侧排体厚度', r.size[2], target.sandwich?.maxRadiator],
@@ -485,7 +635,7 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
   if (!mount.ok) {
     show(
       r.mount && target.carrier ? 'bad' : 'check',
-      '冷排安装孔未配准',
+      mount.blockedBy === 'board' ? '冷排风扇与主板冲突' : '冷排安装孔未配准',
       mount.reason + ' 暂不装入水冷总成。',
     )
     unplaced.add(role)
@@ -522,6 +672,12 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
       'note',
       '支架联动 · ' + mm(target.activeStep) + ' 档',
       '按总厚选择安装档，随动支架和风扇使用同一组偏移。',
+    )
+  if (mount.fanSupport)
+    show(
+      'check',
+      '长螺钉穿过风扇锁入冷排',
+      '支架夹持风扇厚 ' + mm(mount.fanSupport.grip) + '。请核对长螺钉有效长度和未固定端的扇框净空。',
     )
   if (target.sandwich)
     show(

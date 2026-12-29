@@ -80,6 +80,7 @@ export function resourceQueue(readModel, update, draw, compile, options = {}) {
           next._bundle?.version !== p._bundle?.version ||
           next.modelUrl !== p.modelUrl ||
           next.viewerUrl !== p.viewerUrl ||
+          next.removeILM !== p.removeILM ||
           next.assembly?.hash !== p.assembly?.hash
         )
       }

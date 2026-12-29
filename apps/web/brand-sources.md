@@ -52,3 +52,4 @@
 | Origin Code | origincode.webp | Vortex DDR5 模组上的字标，按产品外观复绘 |
 | Antec | antec.webp | [安钛克官网标识](https://www.antec.com/) |
 | DAN Cases | dancases.svg | [LIAN LI A4-H2O 机械图的机尾联名铭牌轮廓](https://lian-li.com/product/a4h2o/) |
+| Fractal Design | fractal.svg | [官网页眉字标](https://www.fractal-design.com/) |

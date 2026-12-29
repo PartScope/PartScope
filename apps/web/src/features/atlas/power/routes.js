@@ -1,3 +1,5 @@
+import {stageGrid} from './stage-grid.js'
+
 // Package nodes and links are authoritative. Anchors below define only
 // the reading order of the functional diagram, never physical coordinates.
 const standard = {
@@ -12,7 +14,10 @@ const anchors = {
  'control:llc': [[458,367],[1106,367],[1106,93]],
 }
 const secondary=new Set(['outputs','low','bus','sync'])
-const tone = id=> secondary.has(id)?'secondary':id==='sb'?'aux':['fan','control'].includes(id)?'signal':'primary'
+const functions = new Map([['bridge','rectify'],['bridge-llc','switch'],['resonance','llc'],
+  ['magnetic','isolate'],['output','outputs'],['feedback','control'],['pfc-control','control']])
+const symbol = id=>functions.get(id)||id
+const tone = id=> secondary.has(symbol(id))?'secondary':id==='sb'?'aux':['fan','control'].includes(symbol(id))?'signal':'primary'
 export function unitDiagram(power){
   if(!power?.nodes?.length)return null
   const native=power.nodes.every(n=>Object.hasOwn(standard,n.id))
@@ -26,14 +31,14 @@ export function unitDiagram(power){
       return [[458,367],[741,367],[741,211],[layout.pfc[0],211]]
     return anchors[from+':'+to]
   }
-  const nodes=power.nodes.map((item,i)=>{
-    const [x,y]=native?layout[item.id]:[90+184*(i%6),90+145*Math.floor(i/6)]
-    return {...item,x,y,tone:tone(item.id),icon:item.id}
+  const nodes=power.nodes.map(item=>{
+    const [x,y]=native?layout[item.id]:[0,0]
+    return {...item,x,y,tone:tone(item.id),icon:symbol(item.id)}
   })
-  return {id:'unit',name:'整机能量路径',native,nodes,combined,
-    height:native?554:Math.ceil(nodes.length/6)*145+44,
+  const graph={id:'unit',name:'整机能量路径',native,nodes,combined,height:554,
     links:power.links.map(l=>({...l,via:waypoints(l),
       tone:l.kind==='control'?'signal':l.to==='sb'||l.from==='sb'?'aux':l.from==='bus'?'secondary':tone(l.to)}))}
+  return native?graph:stageGrid(graph)
 }
 
 export function highlightRoute(graph,id,whole=true){
@@ -68,7 +73,7 @@ export function phoneLayout(graph){
      return {...l,via:turnsFor(graph,l,a,b).map(turn)}
    })}
  }
- if(!graph.native)return graph
+ if(!graph.native)return stageGrid(graph,true)
  const locations={
    ac:[90,62],filter:[274,62],rectify:[458,62],pfc:[458,204],bulk:[274,204],llc:[90,204],
    isolate:[90,346],sync:[274,346],bus:[458,346],low:[458,488],outputs:[274,488],
@@ -130,7 +135,7 @@ export const related = {
 // Sort the reading suggestions by the model's own labels. A lesson never
 // changes which stages appear on the product or supplies missing coordinates.
 export function examplesFor(nodes,part){
- const choices=related[part]||[]
+ const choices=related[part==='bridge-llc'?'llc':symbol(part)]||[]
  const label=nodes.find(n=>n.id===part)?.label||''
  const match=[[/图腾柱|totem/i,'totem'],[/移相|PSFB/i,'psfb'],[/半桥|half.bridge/i,'half'],[/全桥|full.bridge/i,'full'],[/主动整流|无桥/,'bridgeless'],[/交错/,'inter']].find(([re])=>re.test(label))?.[1]
  return match&&choices.includes(match)?[match,...choices.filter(id=>id!==match)]:choices

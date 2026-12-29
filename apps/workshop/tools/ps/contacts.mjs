@@ -4,6 +4,7 @@
 // sparse grid. The nearest primitive must belong to that exact contact.
 import {readGLB} from '../../engine/stock/shape.mjs'
 import {explodeTimeline} from '../../lib/motion-space.js'
+import {hingeAt} from '@partscope/renderer/studio/linkage'
 
 const visitNames=(mesh)=>{
  let owner=mesh
@@ -66,15 +67,30 @@ export function readContactField(meshes,model,spec,poses){
   row.get(x).push(k)
   x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)
  }
- function solve({name,amount=0,hidden=[],offset={},expect=count}){
+ function solve({name,amount=0,hidden=[],offset={},expect=count,linkage,joint}){
   const skip=new Set(hidden)
   if(skip.has(owner))throw Error('不能隐藏待检查的触点')
+  if(linkage?.tracks?.[owner])throw Error('针床不应随压框翻转')
   const move=id=>(motions.at(id,amount)||base).map((t,i)=>t+(i===1?-1:1)*(offset[id]?.[i]||0))
   const bed=move(owner),first=new Array(count),top=new Float64Array(count).fill(-Infinity)
   const match=new Uint8Array(count)
   for(const q of meshes){
-   const {a,idx,id,mat}=q
+   const {idx,id,mat}=q
    if(skip.has(id))continue
+   let a=q.a
+   const track=linkage?.tracks?.[id]
+   if(track){
+    // Studio applies the same joint about the PCB pin, after translation.
+    // Both probes and triangles here are centred GLB mm (Y up).
+    const {width:w,height:h}=model.dimensions||{}
+    if(!(w>0&&h>0))throw Error('缺少压框转轴参照的板宽高')
+    const turn=hingeAt(track,joint),rotated=new Float64Array(a.length)
+    for(let k=0;k<a.length;k+=3){
+     const [x,y,z]=turn([a[k]+w/2,h/2-a[k+1],a[k+2]])
+     rotated.set([x-w/2,h/2-y,z],k)
+    }
+    a=rotated
+   }
    const [dx,dy,dz]=move(id).map((v,i)=>v-bed[i])
    const start=starts.get(q),label=id+'/'+mat
    for(let i=0;i<idx.length;i+=3){
@@ -118,12 +134,23 @@ export function readContactField(meshes,model,spec,poses){
   return {name,amount,hits,expect,blockers,examples,ok:hits===expect}
  }
  const checks=poses.map(solve)
- return {owner,count,material,checks,ok:checks.every(q=>q.ok)}
+ const result={owner,count,material,checks,ok:checks.every(q=>q.ok)}
+ const opened=poses.find(p=>p.name==='open'&&p.linkage)
+ if(opened){
+  const {hits,blockers}=solve({hidden:opened.hidden})
+  result.latchedWithoutCap={hits,blockers}
+ }
+ return result
 }
 
-export function contactPoses(spec,view){
+export function contactPoses(spec,view,detail){
  const hidden=spec.covers||[]
+ const open={name:'open',hidden}
+ if(spec.openLinkage){
+  if(detail?.joint!==1||!detail.linkage?.tracks?.[spec.openLinkage])throw Error('缺少可在特写中翻开的压框')
+  Object.assign(open,{linkage:detail.linkage,joint:detail.joint})
+ }
  return [...(hidden.length?[{name:'closed',expect:0}]:[]),
-  {name:'open',hidden},{name:'half',hidden,amount:.5},{name:'full',hidden,amount:1},
+  open,{name:'half',hidden,amount:.5},{name:'full',hidden,amount:1},
   ...(view?[{name:'overview',amount:view.amount,offset:view.offset,hidden:view.hidden}]:[])]
 }

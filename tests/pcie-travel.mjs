@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import { sweepKernel, travel, clearWindows } from '../tools/migrate/pcie-travel.mjs'
-import { cardConflict, slotWarning } from '../packages/fit/src/expansion.js'
+import { cardConflict, cardTrial, slotWarning } from '../packages/fit/src/expansion.js'
+import { pairedSeats } from '../apps/workshop/tools/ps/gpu-seats.mjs'
 import {
   insertionDepth,
   plateRegistration,
@@ -67,6 +68,39 @@ const receiver = () => ({
 })
 const seat = () => ({ at: [87.1, 182.58, 4.173], engagement: { range: [3.4, 5.2] } })
 const claim = (s, p, r = receiver()) => plateRegistration(r, 1, [0, 0, 0], s, tip, plate, p)
+test('card-side surveys intersect both meshes and bind the exact board, slot and seat datum', () => {
+  const boardKey = 'host@1.0.6'
+  const boardSha256 = 'c'.repeat(64)
+  const source = (digit, windows) => ({
+    sha256: digit.repeat(64),
+    boards: { [boardKey]: { primary: { nominal: 4.173, range: [3.4, 5.2], windows, obstacles: [] } } },
+  })
+  const full = source('a', [
+    [3.5, 3.9],
+    [4.1, 4.95],
+  ])
+  const light = source('b', [[3.7, 4.8]])
+  const anchor = { boards: { [boardKey]: { sha256: boardSha256 } } }
+  const witness = pairedSeats(full, light, anchor).boards[boardKey]
+  const profile = { ...witness.slots.primary, boardSha256: witness.sha256 }
+  assert.deepEqual(profile.windows, [
+    [3.7, 3.9],
+    [4.1, 4.8],
+  ])
+  const info = { boardChecks: { [boardKey]: { primary: profile } } }
+  const s = { id: 'primary', seat: { at: seat().at } }
+  const state = { boardKey, boardSha256 }
+  assert.equal(cardTrial(s, info, state), profile)
+  assert.ok(claim(s.seat, profile).seated)
+  assert.equal(claim({ ...s.seat, engagement: { range: [4, 5.2] } }, profile).seated, false)
+  assert.equal(cardTrial(s, info, { ...state, boardSha256: 'd'.repeat(64) }), undefined)
+  assert.equal(cardTrial(s, info, { ...state, boardKey: 'host@1.0.7' }), undefined)
+  assert.equal(cardTrial({ ...s, id: 'secondary' }, info, state), undefined)
+  assert.equal(cardTrial({ ...s, seat: { at: [87.1, 182.58, 4.25] } }, info, state), undefined)
+  const blocked = pairedSeats(full, source('b', []), anchor).boards[boardKey].slots.primary
+  assert.deepEqual(insertionDepth(null, 4.173, { ...blocked, boardSha256 }), { blocked: true })
+  assert.throws(() => pairedSeats(full, source('b', [[4.1, 3.8]]), anchor))
+})
 test('a second-slot GPU seats on the deck within measured travel and retains the corresponding screws', () => {
   const reg = claim(seat(), { windows: [[3.56, 4.95]] })
   assert.ok(reg.proven && reg.seated)

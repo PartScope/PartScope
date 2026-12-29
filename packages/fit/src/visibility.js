@@ -132,6 +132,46 @@ function dropRoutes(s, tray, offer) {
   }
 }
 
+// When an inward-facing switch and a board header straddle the supply,
+// try returning behind the PSU and up its near edge. Work in the existing
+// tray frame. An occupied rear gap or a short lead simply rejects the
+// candidate through the same swept-volume checks as every other route.
+export function supplyReturn(s, scene, offer) {
+  const { av, bv, ta, tb, minR: r, h } = s
+  if (h.owner !== 'chassis' || !h.chassisCircuit || ta.z > -0.99999 || tb.z < 0.99999) return
+  const supply = scene.obstacles.find((item) => item.host === 'psu')
+  if (!supply) return
+  const { min, max } = supply
+  const back = Math.min(min[2], scene.tray.plane) - h.radius
+  if (av.z < back + r || bv.z < back) return
+  for (const i of [0, 1]) {
+    const sign = Math.sign(av.getComponent(i) - bv.getComponent(i))
+    const near = sign > 0 ? min[i] : max[i]
+    const far = sign > 0 ? max[i] : min[i]
+    if ((av.getComponent(i) - far) * sign < h.radius) continue
+    const gap = (near - bv.getComponent(i)) * sign - h.radius
+    if (gap <= 0) continue
+    const j = 1 - i
+    const lateral = Math.sign(av.getComponent(j) - bv.getComponent(j)) || 1
+    for (const depth of [0.25 * h.radius, 0.6 * r, 1.2 * r, 2 * r]) {
+      const z = back - depth
+      if (scene.bounds && z - h.radius < scene.bounds.min[2]) continue
+      const start = av.clone().setZ(z)
+      for (const offset of [0.8, 0.55, 0.97, 0.28]) {
+        const x = bv.getComponent(i) + gap * sign * offset
+        for (const side of [0, 1.6, -1.6, 2.2, -2.2]) {
+          const y = bv.getComponent(j) + lateral * side * r
+          const bend = bv.clone().setComponent(i, x).setComponent(j, y).setZ(z)
+          for (const rise of [r, 1.6 * r]) {
+            const end = bv.clone().addScaledVector(tb, rise)
+            offer([av, start, bend, bend.clone().setZ(end.z), end, bv])
+          }
+        }
+      }
+    }
+  }
+}
+
 function cost(c, plane) {
   const { visible, projected } = exposure(c.segments, plane)
   return projected + 0.45 * visible + 0.055 * c.path.length
@@ -173,6 +213,13 @@ export function dressPanel(
       if (!c || c === old || c.spec !== s || (old.guide && !c.guide)) return
       const score = cost(c, tray.plane)
       if (score > base + 2 * s.minR || locked.some((q) => !clear(c, q))) return
+      // An arbitrary free candidate can briefly dip behind the tray near
+      // the supply, then cross the full card on the display side. Do not
+      // spend extra cable on it in place of a real service-channel return.
+      if (s.h.family === 'gpu' && c.path.length > old.path.length) {
+        const rear = rearTravel(c.segments, tray.plane)
+        if (rear < Math.max(2 * s.minR, 0.24 * s.distance, old.backRun || 0)) return
+      }
       if (s.h.budget && (longestConductor(c.path, s.h) ?? c.path.length) > s.h.budget) return
       options.push({ c, score })
     }
@@ -181,6 +228,7 @@ export function dressPanel(
     if (s.h.family !== 'gpu') {
       edgeRoutes(s, tray, offer)
       dropRoutes(s, tray, offer)
+      if (!scene.separateWires) supplyReturn(s, scene, offer)
     }
     cardReturns(s, scene, offer)
     options.sort((a, b) => a.score - b.score)

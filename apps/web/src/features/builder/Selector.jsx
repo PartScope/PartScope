@@ -105,6 +105,30 @@ function AdjustableHub({hub,edit}){
    <small>{$t(range.note)} <Ref url={range.source}>{$t("磁吸说明")}</Ref></small>
  </div>
 }
+function SlideControl({slide:s,slides,edit}){
+ const [draft,setDraft]=useState(s.offset)
+ const value=useRef(s.offset)
+ function setOffset(n){
+   const pairs=slides.filter(x=>x.manual&&x.id!==s.id).map(x=>[x.id,x.offset])
+   if(n!==undefined)pairs.push([s.id,n])
+   edit({slideOffsets:pairs.length?pairs:undefined})
+ }
+ function commit(){
+   if(value.current!==s.offset)setOffset(value.current)
+ }
+ return <div className="hubPose">
+   <div><strong>{$t(s.label)}</strong><button disabled={!s.manual} onClick={()=>setOffset()}>{$t("恢复自动")}</button></div>
+   <label><span>{$t(s.manual?'手动':'自动')}</span>
+     <input type="range" aria-label={$t(s.label)+$t('位移')} min={s.minimum} max={s.travel} step="0.1"
+       disabled={s.minimum>=s.travel} value={draft}
+       onChange={e=>{value.current=+e.target.value;setDraft(value.current)}}
+       onPointerUp={commit} onKeyUp={commit} onBlur={commit}
+       onPointerCancel={()=>{value.current=s.offset;setDraft(s.offset)}}/>
+     <output>{+draft.toFixed(2)} / {s.travel} mm</output>
+   </label>
+   <small>{$t("主板宽")} {+s.width.toFixed(2)} mm · {$t(s.limited?'滑轨已到限位':s.allowance>s.minimum?'供电过线建议 '+s.automatic+' mm':'最小位移 '+(+s.minimum.toFixed(2))+' mm')} <Ref url={s.source}>{$t("拆装说明")}</Ref></small>
+ </div>
+}
 function CaseAccessories({result,edit}){
  const h=result.v.chassis,hub=h?.fanHub,panels=h?.removable||[]
  const slides=result.fit.case?.boardSlides||[]
@@ -113,10 +137,7 @@ function CaseAccessories({result,edit}){
  const used=new Set((result.fit.storage?.units||[]).map(u=>u.position||u.choice?.slot))
  for(const r of result.fit.storage?.adapters||[])for(const s of r.stack||[])used.add(s.id)
  return <details className="caseFittings"><summary><b>{$t("机箱附件")}</b><span>{$t(selected.length?'已取下 '+selected.length+' 个盘托':slides.length?'按主板宽度调整':hub?.adjustment?'集线器与盘托':'拆装盘托')}</span></summary>
-   {slides.map(s=><div className="trayControls" key={s.id}>
-      <div><span>{$t(s.label)}</span><b>{+s.offset.toFixed(2)} / {s.travel} mm</b></div>
-      <small>{$t("主板宽度")} {+s.width.toFixed(2)} mm · {$t(s.limited?"滑轨已到限位":"自动移位 / 总行程")} <Ref url={s.source}>{$t("拆装说明")}</Ref></small>
-   </div>)}
+   {slides.map(s=><SlideControl key={[s.id,s.offset,s.manual].join('/')} slide={s} slides={slides} edit={edit}/>)}
    {hub?.adjustment&&<AdjustableHub key={hub.id+'/'+hub.offset.join('/')} hub={hub} edit={edit}/>}
    {panels.length>0&&<div className="trayControls">
       {items.some(p=>p.forCable)&&<small>{$t("已为电源线的弯折空间自动取下空盘托。")}</small>}
@@ -235,21 +256,43 @@ function RailOptions({loop,fit,edit,v,gpu=false}){
      <RailFit key={chosen?.id+':'+chosen?.flip} mount={fixture} pose={chosen} edit={edit}/>
    </>
 }
+function FanHeight({slide:s,config,edit}){
+ const limit=Math.min(200,Math.ceil((s.max-s.auto)/s.step))
+ const stops=Array.from({length:limit+1},(_,i)=>Math.min(s.max,+(s.auto+i*s.step).toFixed(6))).filter(Boolean)
+ const lift=n=>n?'+'+n+' mm':$t('原位')
+ const update=value=>{
+  const towerLifts={...config.towerLifts}
+  if(value)towerLifts[s.id]=Number(value)
+  else delete towerLifts[s.id]
+  edit({towerLifts:Object.keys(towerLifts).length?towerLifts:undefined})
+ }
+ return <label className="towerLift"><span>{$t(s.label)}</span>
+  <select aria-label={$t(s.label)+$t('抬高量')} value={s.manual?s.raise:''} onChange={e=>update(e.target.value)}>
+   <option value="">{$t("自动")} · {lift(s.auto)}</option>
+   {stops.map(n=><option key={n} value={n}>{lift(n)}</option>)}
+  </select>
+ </label>
+}
 function TowerControls({fit,config,tower,edit}){
- const pose=tower.frontFit
+ const pose=tower.frontFit||tower.airFit
  const single=pose?.single??!!config.singleFan
  function choose(singleFan){
   const rotors=pose?changeRotor(config,'cooler',pose.site).rotors:config.rotors
   edit({singleFan,rotors})
  }
  return <>
-  <div className="fitOptions"><span>{$t("风扇布局")}</span>
+  {tower.dual&&<div className="fitOptions"><span>{$t("风扇布局")}</span>
    <button aria-pressed={single} onClick={()=>choose(true)}>{$t("中央单风扇")}</button>
    <button aria-pressed={!single} onClick={()=>choose(false)}>{$t("双风扇")}</button>
    <small>{fit.raise>0&&<>{$t("前风扇上移")} {fit.raise} mm · </>}{$t("总高")} {fit.air} mm</small>
-  </div>
+  </div>}
+  {pose?.slides?.length>0&&<div className="fitOptions"><span>{$t("风扇高度")}</span>
+   <small>{$t("总高")} {fit.air} mm</small>
+   {pose.slides.map(s=><FanHeight key={s.id} slide={s} config={config} edit={edit}/>)}
+   <small>{$t("自动避让内存。可再抬高风扇，为出线留出空间。")}</small>
+  </div>}
   {pose?.positions.length>1&&<div className="fitOptions"><span>{$t("扣具安装位置")}</span>
-   {pose.positions.map(p=><button key={p.id} aria-pressed={pose.position===p.id} onClick={()=>edit({coolerPosition:p.id})}>{!p.offset.some(Boolean)?$t("居中安装"):p.offset[0]===0&&p.offset[2]===0&&p.offset[1]<0?<>{$t("向下偏移")} {-p.offset[1]} mm</>:p.offset.join(' / ')+' mm'}</button>)}
+   {pose.positions.map(p=><button key={p.id} aria-pressed={pose.position===p.id} onClick={()=>edit({coolerPosition:p.id})}>{!p.offset.some(Boolean)?$t("居中安装"):p.offset[0]===0&&p.offset[2]===0&&p.offset[1]<0?<>{$t("向下偏移")} {-p.offset[1]} mm</>:p.offset[0]>0&&!p.offset[1]&&!p.offset[2]?<>{$t("向右偏移")} {p.offset[0]} mm</>:p.offset.join(' / ')+' mm'}</button>)}
    <Ref url={tower.manual}>{$t("依据")}</Ref>
   </div>}
  </>
@@ -294,13 +337,13 @@ function Options({config,result,edit,k,choose}){
    </>
  }
  if(k==='cooler'&&fit.coolerTurn!=null)return <>
-    {v.cooler?.dual&&<TowerControls {...{fit,config,edit}} tower={v.cooler}/>}
-    <div className="fitOptions" role="group" aria-label={$t("散热器朝向")}>
+    {(v.cooler?.dual||v.cooler?.airFit)&&<TowerControls {...{fit,config,edit}} tower={v.cooler}/>}
+    {v.cooler?.mountTurns?.includes(2)&&<div className="fitOptions" role="group" aria-label={$t("散热器朝向")}>
       <span>{$t("散热器朝向")}</span>
       {[[0,'正装'],[2,'反装 180°']].map(([n,label])=><button key={n} aria-pressed={fit.coolerTurn===n} onClick={()=>edit({coolerTurn:n})}>{$t(label)}</button>)}
       <Ref url={v.cooler.orientationUrl}>{$t("依据")}</Ref>
       <small>{$t(fit.coolerAuto?'自动避让竖卡 · ':fit.coolerAutoClearance?'自动避让主板 · ':'')}{$t(v.cooler.swapMount?(fit.coolerTurn?'弯管朝内存':'弯管朝后置 I/O')+' · '+(fit.case?.swapFan||v.cooler.changedFans?'自定义下置扇':'原配风扇下置'):fit.coolerTurn?'反装 180°':'标准朝向')}{$t(fit.extension?.coolerGap>0?' · 竖卡净距约 '+fit.extension.coolerGap+' mm':fit.extension?.omitted?' · 竖卡已取下':fit.extension?.coolerCheck==='bounds'?fit.extension.coolerClear?' · 竖卡外廓分离（估算）':' · 按外廓估算':'')}</small>
-    </div>
+    </div>}
     {$t(extension)}
     {$t(inlet)}
     {fit.coolerMemory?.length>0&&<small className="fitRamGap">{$t("散热器净距 ·")} {$t(fit.coolerMemory.map(m=>m.id+' '+m.gap+' mm').join(' / '))}</small>}
@@ -370,7 +413,7 @@ function Options({config,result,edit,k,choose}){
    {$t(extension)}
    </>
  }
- if(k==='cooler'&&v.cooler?.dual)return <TowerControls {...{fit,config,edit}} tower={v.cooler}/>
+ if(k==='cooler'&&(v.cooler?.dual||v.cooler?.airFit))return <TowerControls {...{fit,config,edit}} tower={v.cooler}/>
  return null
 }
 const formNames=[

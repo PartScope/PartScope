@@ -79,18 +79,36 @@ export function validatePlate(data) {
 }
 export function validCarrier(c) {
   const washer = c?.washer
+  const banks = c?.requiredBanks
   return (
     c?.version === 1 &&
     pos(c.sheet) &&
     pos(c.headroom) &&
     pair(c.travel) &&
     good(c.travel) &&
+    (c.throughFans === undefined || typeof c.throughFans === 'boolean') &&
+    (banks === undefined ||
+      (c.throughFans === true &&
+        Array.isArray(banks) &&
+        banks.length > 0 &&
+        banks.length <= 16 &&
+        banks.every((i) => Number.isInteger(i) && i >= 0 && i < 16) &&
+        new Set(banks).size === banks.length &&
+        pair(c.bearing))) &&
+    (c.bearing === undefined || (c.throughFans === true && pair(c.bearing) && c.bearing[0] < c.bearing[1])) &&
+    (c.overhang === undefined || (!!banks && pos(c.overhang))) &&
     (!washer ||
       (pos(washer.outside) && pos(washer.inside) && pos(washer.height) && washer.outside > washer.inside)) &&
     Array.isArray(c.slots) &&
     c.slots.length >= 1 &&
     c.slots.length <= 256 &&
-    c.slots.every((s) => pair(s?.at) && typeof s.owner === 'string' && s.owner.length > 0) &&
+    c.slots.every(
+      (s) =>
+        pair(s?.at) &&
+        typeof s.owner === 'string' &&
+        s.owner.length > 0 &&
+        (s.profile === undefined || !!throat(s.profile)),
+    ) &&
     (!c.stops ||
       (Array.isArray(c.stops) &&
         c.stops.length <= 128 &&
@@ -98,6 +116,110 @@ export function validCarrier(c) {
     !!throat(c.profile)
   )
 }
+// A short carrier can clamp a complete fan through to the core while the
+// remaining fans bolt only to the core. Match by physical row after turning
+// the loop. Missing holes in a supported row must never become optional.
+function fanSupport(loop, carrier, flip, holes, headRadius) {
+  const fans = Array.isArray(loop.fans) ? loop.fans : []
+  const count = fans.length
+  const width = loop.span / count
+  const vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)
+  if (
+    !count ||
+    !pos(width) ||
+    holes.length !== 4 * count ||
+    !fans.every((f) => vector(f?.center)) ||
+    ![loop.into, loop.along, loop.at, loop.size, loop.center].every(vector)
+  )
+    return issue('风扇穿装需逐位登记扇框和四角安装孔。')
+  const side = cross(loop.into, loop.along)
+  const xy = (point) => {
+    const delta = minus(point, loop.at)
+    return [sign(flip) * dot(delta, loop.along), -sign(flip) * dot(delta, side)]
+  }
+  const rows = fans
+    .map((f, index) => {
+      const [u, v] = xy(f.center)
+      const depth = f.frameDepth ?? f.thickness ?? loop.fanThickness
+      return { f, index, u, v, depth }
+    })
+    .sort((a, b) => a.u - b.u)
+  const required = carrier.requiredBanks || rows.map((_, i) => i)
+  if (required.some((i) => i >= count)) return issue('支架与冷排扇位数量不符。')
+  const grip = rows[required[0]].depth
+  if (!pos(grip)) return issue('支承位置缺少可夹紧的风扇。')
+  const held = new Set(),
+    selected = [],
+    hideScrews = []
+  const fasteners = (f) => (f.fastenerParts?.length ? f.fastenerParts : [f.screws].flat().filter(Boolean))
+  const travel = [...carrier.travel]
+  const support = carrier.bearing
+  const margin = 0.01
+  const core = dot(minus(loop.center, loop.at), loop.into) + loop.size[2] / 2
+  if (!pos(core) || Math.abs(core - loop.size[2]) > 0.05)
+    return issue('冷排基准不在排体背面，无法确认穿装面。')
+  for (const [bank, { f, index, u, v, depth }] of rows.entries()) {
+    const fixed = required.includes(bank)
+    const pattern = holes.map((p, i) => ({ p, i })).filter(({ p }) => Math.abs(p[0] - u) < width / 2)
+    if (pattern.length !== 4 || (bank && u - rows[bank - 1].u < width - 0.1))
+      return issue('风扇中心距与冷排四孔分组不符。')
+    if (!fixed && f.mountDepth === 0) continue
+    if (!pos(depth)) return issue('未取得风扇夹持厚度。')
+    if (!fixed) {
+      // The free row still needs space below the core. The longitudinal
+      // edge must miss its screw heads and any projecting fan frame.
+      const right = u > (support[0] + support[1]) / 2
+      const edge = (distance, radius) => {
+        if (right) travel[0] = Math.max(travel[0], support[1] - distance + radius + margin)
+        else travel[1] = Math.min(travel[1], support[0] - distance - radius - margin)
+      }
+      for (const { p } of pattern) edge(p[0], Math.max(headRadius, (f.fastener?.head || 0) / 2))
+      const extent = Math.max(depth, (f.mountDepth ?? f.thickness ?? depth) - (f.fastenerDepth || 0))
+      if (extent > grip + eps) edge(u, width / 2)
+      if (extent > grip + (carrier.overhang || 0) + eps) return issue('外伸风扇超过支架下方可用空间。')
+      continue
+    }
+    if (
+      Math.abs(depth - grip) > 0.05 ||
+      (f.mountDepth ?? f.thickness ?? depth) - (f.fastenerDepth || 0) > depth + 0.05
+    )
+      return issue('风扇夹持面不共面或护网挡住支架。')
+    const free = f.envelopeDepth ?? f.thickness
+    const uncompressed = free > f.thickness ? free - f.thickness : 0
+    if (
+      !f.changed &&
+      Math.abs(dot(minus(f.center, loop.at), loop.into) - (depth + uncompressed) / 2 - core) > 0.25
+    )
+      return issue('风扇未贴合冷排夹持面。')
+    const corners =
+      Array.isArray(f.holes) && f.holes.length === 4 && f.holes.every(vector)
+        ? f.holes.map(xy)
+        : pos(f.pitch) && !f.holes
+          ? [-1, 1].flatMap((x) => [-1, 1].map((y) => [u + (x * f.pitch) / 2, v + (y * f.pitch) / 2]))
+          : []
+    for (const { p, i } of pattern) {
+      const j = corners.findIndex(([x, y]) => Math.hypot(x - p[0], y - p[1]) <= 0.15)
+      if (j < 0 || held.has(i)) return issue('支承扇框的四个通孔与冷排螺孔未对齐。')
+      corners.splice(j, 1)
+      if (support) {
+        travel[0] = Math.max(travel[0], support[0] - p[0] + headRadius)
+        travel[1] = Math.min(travel[1], support[1] - p[0] - headRadius)
+      }
+      held.add(i)
+    }
+    selected.push(index)
+    hideScrews.push(...fasteners(f))
+  }
+  if (!good(travel)) return issue('外伸扇框或螺钉头与支架端部相碰。')
+  if (
+    rows.some(
+      ({ index, f }) => !selected.includes(index) && fasteners(f).some((key) => hideScrews.includes(key)),
+    )
+  )
+    return issue('支架两侧的风扇螺钉需要独立分件。')
+  return { held, travel, grip, core, selected, hideScrews }
+}
+
 export function mountPattern(loop, seat, flip = false, request) {
   const c = seat?.carrier,
     m = loop?.mount
@@ -105,44 +227,56 @@ export function mountPattern(loop, seat, flip = false, request) {
   const holeRadius = m.fastener.major / 2,
     head = m.fastener,
     w = c.washer
-  const reach = c.sheet + (w?.height || 0)
+  const outer = (w?.outside || head.head) / 2
+  const holes = m.holes.map(([u, v]) => [sign(flip) * u, sign(flip) * (c.throughFans ? -v : v)])
+  const support = c.throughFans && fanSupport(loop, c, flip, holes, outer)
+  if (support?.reason) return support
+  const grip = support?.grip || 0
+  const reach = c.sheet + grip + (w?.height || 0)
   const depth = head.length == null ? head.insert : head.length - reach
   if (head.major > m.bore + eps) return issue('螺杆外径大于冷排最窄通孔。')
   if (head.height + (w?.height || 0) > c.headroom + eps) return issue('螺钉头或垫片顶住外盖。')
   if (depth <= 0 || depth >= m.depth - eps) return issue('螺钉未进入安装孔或伸入排芯。')
   if (w && (w.inside + eps < head.major || w.inside >= head.head))
     return issue('垫片孔径与螺杆或头部不匹配。')
-  const edge = throat(c.profile),
-    outer = (w?.outside || head.head) / 2
-  const ys = c.profile.map((v) => v[1])
-  if (2 * outer <= Math.max(...ys) - Math.min(...ys)) return issue('螺钉头无法跨过长槽，需核对垫片。')
-  const holes = m.holes.map((p) => p.map((v) => sign(flip) * v))
-  let ranges = [c.travel]
+  const slotProfiles = new Map()
+  const edges = c.slots.map((s) => {
+    const profile = s.profile || c.profile
+    if (!slotProfiles.has(profile)) {
+      const ys = profile.map((v) => v[1])
+      slotProfiles.set(profile, 2 * outer > Math.max(...ys) - Math.min(...ys) ? throat(profile) : null)
+    }
+    return slotProfiles.get(profile)
+  })
+  if (!edges.some(Boolean)) return issue('螺钉头无法跨过长槽，需核对垫片。')
+  let ranges = [support?.travel || c.travel]
   const fits = []
   for (const [i, [u, v]] of holes.entries()) {
     if (holes.slice(0, i).some(([x, y]) => Math.hypot(x - u, y - v) < 2 * outer - eps))
       return issue('两处紧固件的头部相交或安装孔重复。')
+    if (support && !support.held.has(i)) continue
     const group = []
     for (const [slot, s] of c.slots.entries()) {
+      if (!edges[slot]) continue
       const dx = u - s.at[0],
         dy = v - s.at[1]
-      const limits = allowance(edge, dx, dy, holeRadius)
+      const limits = allowance(edges[slot], dx, dy, holeRadius)
       if (limits) group.push({ slot, owner: s.owner, limits, dx, dy })
     }
     if (!group.length) return issue('第 ' + (i + 1) + ' 个安装孔未对准接收槽。')
-    fits.push(group)
+    fits[i] = group
     ranges = merge(ranges.flatMap((r) => group.map((g) => joint(r, g.limits))))
     if (!ranges.length) return issue('各孔可移动的区间没有交集。')
   }
   const offset = minus(loop.center, loop.at)
   const along = sign(flip) * dot(offset, loop.along),
-    across = sign(flip) * dot(offset, cross(loop.into, loop.along))
+    across = sign(flip) * (support ? -1 : 1) * dot(offset, cross(loop.into, loop.along))
   const halfLength = loop.size[0] / 2,
     halfWidth = loop.size[1] / 2
   // Remove only the interval where the end of a stop reaches the tank.
   // Keep disconnected windows disconnected, even if the UX uses a slider.
   for (const stop of c.stops || []) {
-    if (stop.depth <= dot(offset, loop.into) - loop.size[2] / 2) continue
+    if (stop.depth <= (support ? grip : dot(offset, loop.into) - loop.size[2] / 2)) continue
     const dy = Math.max(0, Math.abs(stop.at[1] - across) - halfWidth)
     if (dy >= stop.radius) continue
     const extent = halfLength + Math.sqrt(stop.radius ** 2 - dy ** 2)
@@ -164,10 +298,13 @@ export function mountPattern(loop, seat, flip = false, request) {
   const at = seat.at.map((v, i) => v + seat.along[i] * slide)
   const screws = []
   for (const [i, [u, v]] of holes.entries()) {
+    if (!fits[i]) continue
     const choices = fits[i]
       .filter((g) => g.limits[0] <= slide + eps && g.limits[1] + eps >= slide)
       .map((g) => {
-        const clearance = Math.min(...edge.map(([a, b, c]) => a * (g.dx + slide) + b * g.dy - c - holeRadius))
+        const clearance = Math.min(
+          ...edges[g.slot].map(([a, b, c]) => a * (g.dx + slide) + b * g.dy - c - holeRadius),
+        )
         return { ...g, clearance }
       })
     const hit = choices.sort((a, b) => b.clearance - a.clearance)[0]
@@ -177,7 +314,7 @@ export function mountPattern(loop, seat, flip = false, request) {
       owner: hit.owner,
       slot: hit.slot,
       clearance: hit.clearance,
-      at: at.map((x, k) => x + seat.along[k] * u + side[k] * v),
+      at: at.map((x, k) => x + seat.along[k] * u + side[k] * v + grip * seat.into[k]),
     })
   }
   return {
@@ -187,7 +324,17 @@ export function mountPattern(loop, seat, flip = false, request) {
     ranges,
     screws,
     into: seat.into,
-    sheet: c.sheet,
+    sheet: c.sheet + grip,
+    ...(support
+      ? {
+          fanSupport: {
+            grip,
+            core: support.core,
+            selected: support.selected,
+            hideScrews: support.hideScrews,
+          },
+        }
+      : {}),
     washer: w,
     depth,
     fastener: head,

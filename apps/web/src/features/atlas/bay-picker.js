@@ -1,6 +1,6 @@
 import { category, inventory } from '@partscope/fit/inventory'
 import { carrierOf, trayLink, backplaneBudget } from '@partscope/fit/optical'
-import { cardDriveSeat, mismatch, mountedCardTray } from '@partscope/fit/storage'
+import { cardDriveSeat, gpuDrivePort, mismatch, mountedCardTray } from '@partscope/fit/storage'
 
 // Use physical socket/tray IDs, independent of assembly instance keys.
 export const bayStorageKey = (id) => 'partscope.atlas.bay.v1.' + id
@@ -12,20 +12,24 @@ const cardDock = (t) =>
 export const isBay = (p) =>
   !!p?.id &&
   (category[p.type] === 'bay' ||
-    (category[p.type] === 'aic' && Array.isArray(p.rig?.info?.drives) && p.rig.info.drives.some(cardDock)))
+    (category[p.type] === 'aic' && Array.isArray(p.rig?.info?.drives) && p.rig.info.drives.some(cardDock)) ||
+    (category[p.type] === 'gpu' && Array.isArray(p.rig?.info?.drives) && p.rig.info.drives.some(gpuDrivePort)))
 const isDrive = (p) => category[p?.type] === 'drive'
 export function bayCatalog(p, products = []) {
   if (!isBay(p)) return null
   const { groups } = inventory([p, ...products.filter(isDrive)])
-  const card = groups.aic.find((r) => r.id === p.id)
+  const gpu = category[p.type] === 'gpu'
+  const card = (gpu ? groups.gpu : groups.aic).find((r) => r.id === p.id)
   const spec = !card && carrierOf(groups.bay.find((r) => r.id === p.id))
-  const trays = card ? card.info.drives.filter(cardDock) : spec?.trays
+  const trays = gpu
+    ? card?.info.drives.filter(gpuDrivePort).map((d) => ({ ...d, m2: true }))
+    : card ? card.info.drives.filter(cardDock) : spec?.trays
   if (!trays?.length || trays.some((t) => typeof t.id !== 'string' || !t.id.trim())) return null
   if (new Set(trays.map((t) => t.id.toLowerCase())).size !== trays.length) return null
   const adapter = spec && { key: 'a1', spec, label: spec.name }
   const seats = trays.map((tray, index) => {
     const seat = card
-      ? { ...cardDriveSeat(tray, card.id), id: tray.id, location: '独立试装' }
+      ? { ...cardDriveSeat(tray, card.id), id: tray.id, location: '独立试装', ...(gpu && { m2: tray, tray }) }
       : trayLink(adapter, index, {
           id: tray.id,
           label: spec.labels[index],
@@ -37,7 +41,7 @@ export function bayCatalog(p, products = []) {
     const compatible = [],
       excluded = []
     for (const row of groups.drive) {
-      const reason = mismatch(seat, row.info)
+      const reason = mismatch(seat, row.info) || (gpu && !row.product ? '缺少金手指定位模型' : undefined)
       if (reason) excluded.push({ row, reason })
       else compatible.push(row)
     }

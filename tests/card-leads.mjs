@@ -281,7 +281,14 @@ test('a spare dedicated FSP receptacle never turns a daisy-chain end into anothe
 })
 
 test('unknown cable set, unloaded PSU or stale data produce a pending line without a fictitious plug', () => {
-  for (const config of [via(k10), { ...gene, psu: undefined }, { ...gene, psu: sf }]) {
+  // The MasterFrame now has an SFX adapter. Keep the missing-seat case
+  // on a genuine ATX-only mounting position.
+  const adapted = scene({ ...gene, psu: sf })
+  assert.equal(adapted.result.unplaced.has('psu'), false)
+  assert.match(adapted.lines()[0].psuPort, /^cpu-pcie-/)
+  const mismatch = scene(via(sf))
+  assert.ok(mismatch.result.unplaced.has('psu'))
+  for (const config of [via(k10), { ...gene, psu: undefined }, via(sf)]) {
     const [{ path, report }] = scene(config).solve()
     assert.ok(report.unassessed)
     assert.ok(!report.ok && !path && !report.psuPort)

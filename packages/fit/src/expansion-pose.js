@@ -27,6 +27,7 @@ export function trayPose(seat, d) {
   if (!finite(seat?.at) || !finite(seat.normal) || !finite(seat.along)) return
   const rot = xz(seat.along, seat.normal)
   if (!rot) return
+  if (seat.m2) return { center: V(seat.at), rot, shift: V(seat.normal).multiplyScalar(40) }
   const forward = V(seat.normal).cross(V(seat.along)).normalize()
   const travel = Number.isFinite(seat.travel) && seat.travel > 0 && seat.travel <= 500 ? seat.travel : 128
   const shift = forward.multiplyScalar(-travel)
@@ -117,12 +118,13 @@ export function mountExpansion({ plan, fit, assets, b, pos, standby, registered,
     const rack = unit.place?.rack,
       card = unit.place?.card ?? unit.m2?.slot?.card
     if (!rack && !card) return false
-    const parent = rack ? racks.get(rack) : cards.get(card)
+    const gpu = unit.m2?.slot?.gpu
+    const parent = gpu ? plan.gpu?.find((p) => p.slot === card) : rack ? racks.get(rack) : cards.get(card)
     const k = unit.role,
       key = k === 'second' ? 'disk@' + unit.key : k
     const d = unit.row.info,
       seat = unit.place?.tray ?? unit.m2?.slot
-    if (!parent || !finite(seat?.at) || !finite(seat.normal) || !finite(seat.along)) {
+    if (!parent || !parent.datum || !finite(seat?.at) || !finite(seat.normal) || !finite(seat.along)) {
       standby.push(unit.label + ' · 缺少装配基准')
       return true
     }
@@ -153,7 +155,7 @@ export function mountExpansion({ plan, fit, assets, b, pos, standby, registered,
       ;(parent.trays ??= []).push({ members, key: unit.key, shift: p.shift.clone().sub(parent.shift) })
     }
     if (unit.row.product) {
-      if (assets[key]) parent.hide.push(...(seat.hide || []))
+      if (assets[key] && Array.isArray(seat.hide) && seat.hide.length) (parent.hide ??= []).push(...seat.hide)
       ;(plan[k] ??= []).push(p)
     } else if (d.size?.length === 3 && !seat.dock) {
       // A spec-only drive must never masquerade as an installed GLB.

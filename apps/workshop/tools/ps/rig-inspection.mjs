@@ -8,6 +8,7 @@ import { profileBasis, profileCheckKey } from '@partscope/fit/case-profiles'
 import { fanSeat, parkedHardware } from '@partscope/fit/case-fit'
 import { storageHidden } from '@partscope/fit/storage'
 import { replacedFans } from '@partscope/fit/liquid'
+import { gpuHidden } from '@partscope/fit/cooling'
 import { point3, tongueSize } from '@partscope/fit/pcie'
 import { readHeader } from '../../engine/glb.mjs'
 import { fixture, scanBoxes, scanMeshes, trayReview, nearestSurface, contactRegion } from './fixture.mjs'
@@ -214,13 +215,15 @@ export async function inspectRig({ row, products, source, bytes, components, rea
   const card = layout.plan.gpu?.[0]
   if (graphics && card?.datum && card.face === 'pegTip') {
     const datum = card.datum.toArray()
-    const omitted = new Set(layout.swaps.filter((s) => s.owner === 'gpu').flatMap((s) => s.hide))
+    const omitted = new Set(gpuHidden(r.v.gpu, fit, layout.swaps))
     const bodies = installedParts(graphics, card, datum, omitted)
     const other = { ...boxes }
     delete other.gpu
     result.gpu = {
       id: gp.id,
       release: gp.modelUrl,
+      bracket: fit.gpuBracket,
+      hidden: [...omitted],
       bodies: bodies.length,
       datum,
       at: card.center.toArray(),

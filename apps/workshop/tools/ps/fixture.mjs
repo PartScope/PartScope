@@ -45,7 +45,13 @@ export async function fixture(bytes,shift=[0,0,0],hide=[]){
    if(!groups.has(id))groups.set(id,{id,bounds:new Box3(),meshes:[]})
    const part=groups.get(id)
    part.bounds.union(bounds)
-   part.meshes.push({g,bounds,m,inv:m.clone().invert()})
+   const material=prim.getMaterial()
+   // Preserve transparent label sheets for rendering and general inspection.
+   // Cable contours distinguish a coplanar decal from a solid metal flange.
+   const maskedSheet=material?.getAlphaMode()==='MASK' && !!material.getBaseColorTexture() &&
+    (g.getIndex()?.count ?? g.getAttribute('position').count)===6 &&
+    bounds.max.z-bounds.min.z<.001
+   part.meshes.push({g,bounds,m,inv:m.clone().invert(),...(maskedSheet?{maskedSheet:true}:{})})
   }
  })
  return [...groups.values()]

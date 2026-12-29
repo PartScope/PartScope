@@ -102,6 +102,38 @@ export function gpuFrame(seat, origin, lift = 0) {
   return { axes: seat.axes, at: [origin[0] + x, origin[1] - y, origin[2] + z + lift] }
 }
 
+// Raised plates and screw heads can project beyond the nominal slot
+// thickness. Bounds are registered to the physical edge tip, independent
+// of any shorter host socket or adapter insertion datum.
+export function gpuBackBoxes(info, frame, tip = info.edge?.tip) {
+  const list = info.backKeepouts
+  if (
+    !Array.isArray(list) ||
+    list.length > 256 ||
+    !point3(tip) ||
+    !point3(info.edge?.tip) ||
+    !point3(frame?.at) ||
+    frame.axes?.length !== 3 ||
+    !frame.axes.every(point3)
+  )
+    return []
+  const offset = info.edge.tip.map((x, i) => x - tip[i])
+  return list.flatMap((b) => {
+    if (!point3(b?.min) || !point3(b.max) || !b.min.every((x, i) => x < b.max[i])) return []
+    const min = [...frame.at],
+      max = [...frame.at]
+    for (const [i, a] of frame.axes.entries()) {
+      for (const [j, component] of a.entries()) {
+        const lo = (b.min[i] + offset[i]) * component
+        const hi = (b.max[i] + offset[i]) * component
+        min[j] += Math.min(lo, hi)
+        max[j] += Math.max(lo, hi)
+      }
+    }
+    return [{ id: b.id, label: b.label, min, max }]
+  })
+}
+
 // Unmeasured legacy cards retain the chassis drawing's corner. A measured
 // body follows its own edge datum even in a lower slot or on a rotated PCB.
 export function directGpuBox(info, frame, fallback, tip = info.edge?.tip) {

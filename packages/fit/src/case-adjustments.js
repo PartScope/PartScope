@@ -1,3 +1,5 @@
+import { atxBranch, PowerPlug, wireClearance } from './specs-power.js'
+
 // Optional chassis fittings use the same installed coordinate frame as
 // fan seats, tray windows and PSU sockets. Only package-issued IDs can move.
 export function chassisSettings(value) {
@@ -12,6 +14,22 @@ export function chassisSettings(value) {
       ),
     ]
     if (ids.length || !value.removedTrays.length) clean.removedTrays = ids
+  }
+  if (Array.isArray(value.slideOffsets)) {
+    const offsets = new Map()
+    for (const row of value.slideOffsets.slice(0, 16)) {
+      if (!Array.isArray(row) || row.length !== 2) continue
+      const [id, n] = row
+      if (
+        typeof id === 'string' &&
+        /^[a-zA-Z0-9_.:-]{1,96}$/.test(id) &&
+        Number.isFinite(n) &&
+        n >= 0 &&
+        n <= 5000
+      )
+        offsets.set(id, +n.toFixed(2))
+    }
+    if (offsets.size) clean.slideOffsets = [...offsets]
   }
   const v = value.hubOffset
   if (
@@ -97,12 +115,53 @@ export function adjustChassis(source, config, occupied, add, power) {
   return result
 }
 
-// A slide is registered in the active tray frame. The reference PCB edge
-// includes the designer's stock gap. Only excess board width consumes travel.
-export function boardSlideMoves(h, board) {
+// Reserve one pass through a declared ATX window at the connector row.
+// The cable solver still checks both branches and their actual bend limits.
+// Work in signed slide coordinates; diagonal rails have no 2D gate model.
+function harnessTravel(h, board, slide, power) {
+  const seat = h.mounts?.board?.at
+  const port = board.headers?.find((p) => PowerPlug.is(p.type, PowerPlug.ATX) && p.pins === 24)
+  const d = slide.axis.findIndex((x, i) => i < 2 && Math.abs(x) > 0.999999)
+  if (!seat || !power || !port?.at || d < 0 || !h.routing?.patterns?.length) return 0
+  const sign = Math.sign(slide.axis[d]),
+    cross = 1 - d
+  const plug = [seat[0] + port.at[0], seat[1] - port.at[1]]
+  const span = 2 * (atxBranch(power, 0).radius + wireClearance)
+  if (!Number.isFinite(span) || span <= 0) return 0
+  const ids = new Set(h.routing.patterns.filter((p) => p.family === 'atx').flatMap((p) => p.via))
+  let best = Infinity
+  for (const zone of h.routing.zones || []) {
+    if (!ids.has(zone.id) || zone.role !== 'window' || zone.axis !== 2) continue
+    const { at, size } = zone.gate || zone
+    if (!at || !size || size[d] < span || 2 * Math.abs(at[cross] - plug[cross]) + span > size[cross]) continue
+    const start = at[d] * sign - size[d] / 2,
+      end = start + size[d]
+    if (end < plug[d] * sign) continue
+    let edge = Infinity
+    for (const box of h.keepouts || []) {
+      if (
+        !slide.owners.includes(box.owner) ||
+        box.max[2] <= seat[2] ||
+        box.min[cross] > plug[cross] + span / 2 ||
+        box.max[cross] < plug[cross] - span / 2
+      )
+        continue
+      const face = sign > 0 ? box.min[d] : -box.max[d]
+      if (face + box.max[d] - box.min[d] <= start || face >= end) continue
+      edge = Math.min(edge, face)
+    }
+    best = Math.min(best, Math.max(0, Math.ceil(start + span - edge)))
+  }
+  return Number.isFinite(best) ? best : 0
+}
+
+// The PCB imposes a hard travel minimum. An explicit rail position may
+// override the wire allowance but cannot drive a cover into a wider board.
+export function boardSlideMoves(h, board, power, config) {
   const width = Math.max(board?.w || 0, board?.mount?.width || 0)
   if (!Number.isFinite(width) || width <= 0 || !Array.isArray(h?.boardSlides)) return []
   const moves = []
+  const chosen = new Map(chassisSettings(config).slideOffsets)
   for (const slide of h.boardSlides.slice(0, 16)) {
     const { axis, owners, travel, baseWidth } = slide ?? {}
     if (
@@ -115,7 +174,10 @@ export function boardSlideMoves(h, board) {
       ![travel, baseWidth].every((n) => Number.isFinite(n) && n > 0 && n <= 5000)
     )
       continue
-    const requested = Math.max(0, width - baseWidth)
+    const minimum = Math.max(0, width - baseWidth)
+    const allowance = harnessTravel(h, board, slide, power)
+    const manual = chosen.has(slide.id)
+    const requested = Math.max(minimum, chosen.get(slide.id) ?? allowance)
     const offset = Math.min(requested, travel)
     moves.push({
       id: slide.id,
@@ -124,7 +186,11 @@ export function boardSlideMoves(h, board) {
       width,
       travel,
       offset,
-      limited: requested > travel + 1e-4,
+      manual,
+      minimum: Math.min(travel, minimum),
+      allowance,
+      automatic: Math.min(travel, Math.max(minimum, allowance)),
+      limited: requested > travel + 1e-4 || (manual && chosen.get(slide.id) < minimum - 1e-4),
       ids: owners,
       translation: axis.map((n) => n * offset),
     })

@@ -13,13 +13,20 @@ void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}
 `
 const common = `
 varying vec2 coord;
-uniform sampler2D colorTex,depthTex;
+uniform sampler2D colorTex;
+uniform highp sampler2D depthTex;
 uniform vec2 unit;
 uniform float n,f,localScale;
 uniform bool ortho;
-float distanceAt(vec2 uv){
- float d=textureLod(depthTex,uv,0.).x;
+float viewDepth(float d){
  return (ortho?mix(n,f,d):n*f/(f-d*(f-n)))/localScale;
+}
+ivec2 depthPixel(vec2 uv){
+ ivec2 size=textureSize(depthTex,0);
+ return clamp(ivec2(uv*vec2(size)),ivec2(0),size-1);
+}
+float distanceAt(vec2 uv){
+ return viewDepth(texelFetch(depthTex,depthPixel(uv),0).x);
 }
 `
 const indirect =
@@ -27,19 +34,26 @@ const indirect =
   `
 uniform vec2 slopes;
 uniform float phase;
-vec3 vp(vec2 uv){
- float z=distanceAt(uv);
+// The indirect pass runs below the depth buffer's resolution. Reconstruct
+// both XY and Z at the same depth texel, including the tangent stencil.
+vec3 vp(ivec2 pixel){
+ vec2 uv=(vec2(pixel)+.5)*unit;
+ float z=viewDepth(texelFetch(depthTex,pixel,0).x);
  return vec3((uv*2.-1.)*slopes*(ortho?1./localScale:z),-z);
 }
-vec3 tangent(vec2 d,vec3 p){
- vec3 a=vp(coord+d)-p;
- vec3 b=p-vp(coord-d);
+vec3 tangent(ivec2 pixel,ivec2 d,vec3 p){
+ ivec2 last=textureSize(depthTex,0)-1;
+ if(any(greaterThan(pixel+d,last)))return p-vp(max(pixel-d,ivec2(0)));
+ if(any(lessThan(pixel-d,ivec2(0))))return vp(pixel+d)-p;
+ vec3 a=vp(pixel+d)-p;
+ vec3 b=p-vp(pixel-d);
  return abs(a.z)<abs(b.z)?a:b;
 }
 void main(){
- vec3 p=vp(coord);
+ ivec2 pixel=depthPixel(coord);
+ vec3 p=vp(pixel);
  if(-p.z>f*.98/localScale){gl_FragColor=vec4(0.);return;}
- vec3 N=normalize(cross(tangent(vec2(unit.x,0.),p),tangent(vec2(0.,unit.y),p)));
+ vec3 N=normalize(cross(tangent(pixel,ivec2(1,0),p),tangent(pixel,ivec2(0,1),p)));
  float seed=fract(phase+52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
  float theta=seed*6.283;
  vec2 dir=vec2(sin(theta),cos(theta));
@@ -50,7 +64,7 @@ void main(){
    dir=mat2(-.73737,-.67549,.67549,-.73737)*dir;
    float r=(float(j)+seed)/40.;
    vec2 uv=coord+dir*(1.6+span*r*r)*unit;
-   vec3 delta=vp(uv)-p;
+   vec3 delta=vp(depthPixel(uv))-p;
    float dist=length(delta);
    float gain=max(0.,dot(delta,N)/max(.01,dist)-.085)*(1.-smoothstep(2.,77.,dist));
    occ+=gain;

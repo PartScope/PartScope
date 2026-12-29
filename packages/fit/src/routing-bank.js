@@ -179,3 +179,58 @@ export function bankReturns(s, sample, submit) {
     submit([av, start, turn, pass, end, bv])
   }
 }
+
+// Offset a modular feed across the outlet bank before returning behind the
+// tray. Both straight departures, the bend limit, and all existing leads
+// are fixed. This search never replaces a route which already fits.
+export function bridgeBank(s, scene, check, selected, { clearanceTest, longestConductor, rearTravel }) {
+  const { h, av, bv, ta, tb, minR: r, allowSlack } = s
+  const tray = scene.tray
+  if (
+    !tray ||
+    !allowSlack ||
+    h.kind !== 'wire' ||
+    !h.psuPort ||
+    !h.cores ||
+    h.bundle ||
+    h.module ||
+    h.joint ||
+    Math.abs(ta.x) < 0.999999 ||
+    Math.abs(tb.y) < 0.999999 ||
+    !(bv.z < tray.plane && av.z > tray.plane) ||
+    (av.y - bv.y) * tb.y < 4 * r
+  )
+    return
+  const locked = [...selected.values()]
+  const approach = bv.clone().addScaledVector(tb, 2 * r)
+  let best
+  for (const lead of [1.25, 1.5, 1.75, 2]) {
+    const first = av.clone().addScaledVector(ta, r * lead)
+    for (const reach of [1, 1.25, 1.5, 1.75])
+      for (const offset of [0.75, 1, 1.25])
+        for (const crossing of [0.25, 0.5])
+          for (const rise of [-0.25, 0, 0.25]) {
+            const bend = first
+              .clone()
+              .addScaledVector(ta, r * reach)
+              .addScaledVector(tb, r * offset)
+            const mid = bend.clone().setZ(av.z + (bv.z - av.z) * crossing)
+            const rear = first
+              .clone()
+              .addScaledVector(tb, r * rise)
+              .setZ(bv.z)
+            const c = check(s, [av, first, bend, mid, rear, approach, bv])
+            if (
+              !c ||
+              (best && c.score >= best.score) ||
+              locked.some((o) => !clearanceTest(c.segments, o.segments))
+            )
+              continue
+            c.longest = longestConductor(c.path, h)
+            if (!Number.isFinite(c.longest) || c.longest > h.length + 1e-6) continue
+            c.backRun = rearTravel(c.segments, tray.plane)
+            best = c
+          }
+  }
+  return best
+}

@@ -91,9 +91,15 @@ const carrier = z
     travel: uv,
     sheet: length,
     headroom: length,
+    // Bank indices follow the installed carrier's U axis, not the hose end.
+    // The measured bearing excludes the cantilevered portion of the bank.
+    throughFans: z.boolean().optional(),
+    requiredBanks: z.array(z.number().int().min(0).max(15)).min(1).max(16).optional(),
+    bearing: uv.optional(),
+    overhang: length.optional(),
     profile: z.array(uv).min(3).max(128),
     slots: z
-      .array(z.object({ owner: id, at: uv }))
+      .array(z.object({ owner: id, at: uv, profile: z.array(uv).min(3).max(128).optional() }))
       .min(1)
       .max(256),
     stops: z
@@ -148,12 +154,18 @@ const fanMount = seat.extend({
   label: name,
   size: length,
   pitch: length.optional(),
+  // Obround opening at each corner. Gauge is the diameter probed through the rail.
+  slotHole: z
+    .object({ width: length.max(12), length, gauge: length })
+    .refine((s) => s.gauge <= s.width && s.width <= s.length, '固定件量规应不大于槽宽，槽宽应不大于槽长')
+    .optional(),
   owner: id,
   group: id.optional(),
   pattern: id.optional(),
   requirePsu: z.array(name).max(12).optional(),
   note: name.optional(),
   reducesGpuLength: z.boolean().optional(),
+  reducesGpuThickness: z.boolean().optional(),
   maxThickness: length.optional(),
   thicknessByGpuSlots: z
     .array(z.object({ slots: length, max: mm.nonnegative() }))
@@ -171,6 +183,8 @@ const fanMount = seat.extend({
   outside: z.boolean().optional(),
 })
 const radiatorMount = seat.extend({
+  // Zero reserves the entire graphics-card compartment for this rail.
+  maxGpuLength: mm.nonnegative().optional(),
   railGroup: id.optional(),
   railFace: id.optional(),
   ...changeParts,
@@ -233,6 +247,7 @@ const screws = z
     length,
     sheet: length,
     diameter: length.optional(),
+    thread: name.optional(),
     points: z
       .array(z.tuple([mm, mm]))
       .min(1)
@@ -277,6 +292,7 @@ const riser = z.object({
   face: z.literal('pegTip').default('pegTip'),
   gen: z.number().int().positive(),
   lanes: z.union([1, 2, 4, 8, 16].map((n) => z.literal(n))),
+  folds: z.array(id).min(2).max(8).optional(),
   ribbon: z
     .strictObject({
       stock: bracket.min(1),
@@ -416,12 +432,18 @@ const obstruction = z
   .object({
     id,
     label: name,
-    owners: bracket.min(1),
+    owners: bracket,
+    driveDepth: z.literal(true).optional(),
     bays: bracket.max(64).optional(),
     note: name.optional(),
     length: length.optional(),
     width: length.optional(),
   })
+  .refine(
+    (o) =>
+      o.driveDepth ? !!o.bays?.length && !!o.length && !o.width && !o.owners.length : !!o.owners.length,
+    '按盘厚扣减卡长时只登记盘位和兜底限长，其他限位件须提供可拆分件',
+  )
   .refine((o) => o.length != null || o.width != null, '可拆限位件缺少显卡长度或宽度上限')
 // Bundled fans can ship in the accessories box. Kits describe recommended
 // layouts by seat, without turning them into fixed nodes of the chassis.
@@ -505,15 +527,22 @@ const fanHub = z.object({
           })
           .optional(),
         tach: z.boolean().optional(),
+        pins: z.union([z.literal(3), z.literal(4)]).optional(),
         extensionLength: mm.nonnegative().optional(),
         amps: length.optional(),
       }),
     )
     .min(1)
     .max(64),
-  control: plugEnd.extend({ fixed: z.array(point).min(2).max(96).optional(), hide: bracket.optional() }),
+  control: plugEnd.extend({
+    fixed: z.array(point).min(2).max(96).optional(),
+    hide: bracket.optional(),
+    cores: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional(),
+  }),
   power: plugEnd,
   ratedAmps: length.optional(),
+  requiresPwmTach: z.boolean().optional(),
+  maxOutputWatts: length.optional(),
 })
 const rigidGuard = z
   .object({
@@ -607,7 +636,7 @@ const chassis = z.object({
         .object({ owner: id, label: name, min: point, max: point })
         .refine((o) => o.min.every((a, i) => a <= o.max[i]), '占位边界颠倒'),
     )
-    .max(512)
+    .max(1024)
     .optional(),
   assemblyGuide: z.array(guide).max(16).optional(),
   rearOptions: z.array(rearOption).max(12).optional(),
@@ -647,6 +676,12 @@ const chassis = z.object({
           key: z.enum(['board', 'psu', 'gpu']),
           id,
           refVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+          when: z
+            .record(
+              z.string().regex(/^(board|cpu|cooler|gpu|psu)$/),
+              z.string().regex(/^[a-zA-Z0-9_.:-]{1,96}@\d+\.\d+\.\d+$/),
+            )
+            .optional(),
           riserMount: id.optional(),
           label: name,
           text: z.string().trim().min(1).max(1200),
@@ -683,6 +718,13 @@ const chassis = z.object({
       rearDirect: rearDirect.optional(),
       receiver: receiver.optional(),
       obstructions: z.array(obstruction).max(32).optional(),
+      heightWithCable: z
+        .object({
+          maximum: length,
+          source: webLink,
+          steps: z.array(z.object({ fanSlots: bracket.min(1), limit: length })).max(32),
+        })
+        .optional(),
     }),
     psu: seat.extend({
       positionLabel: name.optional(),
@@ -823,7 +865,10 @@ function inspectSpec(body, ids) {
   }
   const seenContacts = new Set()
   for (const report of body.observedContacts || []) {
-    const tag = [report.key, report.id, report.refVersion, report.riserMount, report.label].join('|')
+    const required = Object.entries(report.when || {}).sort()
+    const tag = [report.key, report.id, report.refVersion, report.riserMount, report.label, ...required].join(
+      '|',
+    )
     if (seenContacts.has(tag)) issues.push('接触复核记录重复 · ' + report.label)
     seenContacts.add(tag)
     if (
@@ -859,6 +904,9 @@ function inspectSpec(body, ids) {
         if (!ids.has(id)) issues.push('后窗引用不存在的挡片 · ' + id)
       for (const cover of r.host.covers || [])
         for (const id of cover.ids) if (!ids.has(id)) issues.push('主板端引用不存在的挡片 · ' + id)
+      for (const id of r.folds || [])
+        if (!ids.has(id) || !body.keepouts?.some((p) => p.owner === id))
+          issues.push('转接排线弯曲分件缺少实体或分段禁区 · ' + id)
       if (r.ribbon) {
         for (const key of [...r.ribbon.stock, ...r.ribbon.paths.map((p) => p.owner)])
           if (!ids.has(key) || !body.keepouts?.some((p) => p.owner === key))
@@ -1050,6 +1098,8 @@ function inspectSpec(body, ids) {
   if (body.fanHub) {
     const hub = body.fanHub
     checkLead(hub.control, hub.label)
+    if (hub.requiresPwmTach && hub.ports.filter((p) => p.tach && p.pins === 4).length !== 1)
+      issues.push('联动调速需标明唯一的四针测速口')
     const wired = new Set()
     for (const port of hub.ports) {
       const harness = port.factory
@@ -1058,6 +1108,8 @@ function inspectSpec(body, ids) {
       const lead = seat?.lead ?? body.fanLeads?.[harness.slot]
       if (!seat?.installed?.length || !lead || lead.chain || !port.up || wired.has(harness.slot))
         issues.push('集线器预接须对应唯一的独立原装扇、线束和有方向的端口 · ' + port.label)
+      if ((port.pins === 3 && lead?.pins !== 3) || (port.tach && hub.requiresPwmTach && lead?.pins !== 4))
+        issues.push('集线器预接风扇针数不符合端口要求 · ' + port.label)
       wired.add(harness.slot)
     }
     if (hub.adjustment) {
@@ -1114,6 +1166,10 @@ function inspectSpec(body, ids) {
     }
     if (rail.carrier) {
       const { slots, stops, inspect } = rail.carrier
+      if (rail.carrier.throughFans && (rail.sandwich || rail.stackSteps || rail.stepClearance))
+        issues.push(rail.label + ' 风扇穿装不能叠加夹层或阶梯安装面')
+      if (rail.carrier.requiredBanks?.some((i) => i >= rail.fanIds.length))
+        issues.push(rail.label + ' 支承位置超出已登记的风扇数量')
       const locs = slots.map((q) => q.at.join())
       if (new Set(locs).size !== locs.length) issues.push(rail.label + ' 接收槽中心重复')
       for (const item of [...slots, ...(stops || [])])
@@ -1259,6 +1315,15 @@ function inspectSpec(body, ids) {
   }
   const limits = new Set(),
     removable = new Set()
+  const cable = m.gpu.heightWithCable
+  for (const step of cable?.steps || []) {
+    if (
+      step.limit > cable.maximum ||
+      step.fanSlots.some((id) => !faces.has(id)) ||
+      new Set(step.fanSlots).size !== step.fanSlots.length
+    )
+      issues.push('显卡含线限高超出上限或引用了未知、重复的风扇位')
+  }
   for (const o of m.gpu.obstructions || []) {
     if (limits.has(o.id)) issues.push('显卡限位标识重复 · ' + o.id)
     limits.add(o.id)

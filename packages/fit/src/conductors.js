@@ -236,8 +236,13 @@ export function conductorPaths(path, h, insideShell = true) {
 
 // Measure only the portion between the two cable exits. The short
 // extensions drawn inside closed GPU plug housings do not consume slack.
+// A captive motor pigtail can have three or four wires and just one plug.
+// It has a free-run budget, but no second pin grid to map to the first.
+export function hasPinFrames(h) {
+  return !!(h.cores && h.plugs?.[0]?.up && (h.commonPlug || h.plugs[1] || h.tail)?.up)
+}
 export function longestConductor(path, h) {
-  if (!h.cores || !h.plugs?.[0]?.up || !(h.commonPlug || h.plugs[1] || h.tail)?.up) return
+  if (!hasPinFrames(h)) return
   const tracks = conductorPaths(path, h, false)
   if (!tracks?.length) return
   let max = 0

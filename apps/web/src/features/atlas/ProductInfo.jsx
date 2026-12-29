@@ -5,7 +5,7 @@ import {buildPath} from './case-profile.js'
 import {encode} from '@partscope/fit/selection'
 import {withFans} from '@partscope/fit/fan-bank'
 import {BayPicker} from './BayPicker.jsx'
-import { installedDemos } from '@partscope/fit/demos'
+import { demoForProduct } from '@partscope/fit/demos'
 import {microscope,chipName,lensSummary} from '@partscope/renderer/microscopy'
 import React from 'react'
 import {Fan,PcCase,Share2,ChevronRight,ExternalLink,Info,LocateFixed,Layers3,Database,Cpu,PanelTop,Network,Microchip,Search} from 'lucide-react'
@@ -48,7 +48,7 @@ export function ProductInfo({caseLayout,chooseProfile,shellLayout,visibility,fin
  const matches=tab===1?p.parts.flatMap((row,i)=>layout?.blocked(i)?[]:!needle||row.some(v=>typeof v==='string'&&(v.toLowerCase().includes(needle)||$t(v).toLowerCase().includes(needle)))?[i]:[]):[]
  const chassis=caseLayout?.spec||p.chassis
  const specs=layout?p.specs.map(([title,rows])=>[title,rows.filter(([,,part])=>!layout.blocked(part))]).filter(([,rows])=>rows.length):p.specs
- const demo=React.useMemo(()=>!standalone && installedDemos(products).find(d=>[d.demo,d.config.chassis,d.config.gpu].includes(p.id)),[standalone,products,p.id])
+ const demo=React.useMemo(()=>!standalone && !p.draft && !p.trial && demoForProduct(products,p.id),[standalone,products,p.id,p.draft,p.trial])
  return (   <section className="inspector" aria-label={$t("配件详情")}>
     <div className="headInfo">
      <div className="brandRow">

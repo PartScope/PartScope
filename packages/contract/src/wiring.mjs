@@ -106,6 +106,8 @@ const pattern = z
 export const wiringSpec = z
   .object({
     version: z.literal(1),
+    // Require separate swept envelopes even for flexible leads sharing a channel.
+    separateWires: z.literal(true).optional(),
     zones: z.array(zone).max(96),
     passages: z.array(passage).max(192).optional(),
     patterns: z.array(pattern).max(48),

@@ -22,9 +22,9 @@ import { blockFan, finishFans, pairedSpeed } from './fan-bank.js'
 import { fanBounds, inletAway, removedFanKeys, fanContact } from './fan-pose.js'
 import { packagePlanes, seatOffset } from './cpu-seat.js'
 import { gpuLimits, occupiedFan } from './bay-clearance.js'
-import { cardOverlaps, checkRearDirect, checkRiser, rearPowerAxis } from './riser.js'
+import { cardOverlaps, checkRearDirect, checkRiser, rearPowerAxis, riserHidden } from './riser.js'
 import { fastenerBounds } from './fasteners.js'
-import { gpuCards, gpuWindows, gpuSeat, gpuTip, directGpuBox, gpuFrame } from './gpu-frames.js'
+import { gpuCards, gpuWindows, gpuSeat, gpuTip, directGpuBox, gpuFrame, gpuBackBoxes } from './gpu-frames.js'
 import { CardProfile } from './specs-storage.js'
 import { cardTrial, cardEdgeAt, slotCount } from './expansion.js'
 import { reference, plateRegistration, plateRegistrationAt, alternatePlate } from './pcie.js'
@@ -54,6 +54,21 @@ export function psuSeat(seat, p) {
   const center = along(at, into, depth / 2)
   const size = center.map((_, k) => axes.reduce((n, a, i) => n + Math.abs(a[k]) * p.size[i], 0))
   return { center, axes, size, box: box(center, size) }
+}
+
+// Seat axes are depth, height, breadth. PSU GLBs point +X at the AC face,
+// +Y across the shell and +Z at the fan, matching placement.plan().
+// An outer envelope can disprove adequate service space, never prove it.
+export function outletSpace(h, seat, p) {
+  const axis = p?.sideClearanceAxis
+  if (!(p?.sideClearance > 0) || !xyz(axis) || !xyz(h.size) || !xyz(h.center) || !seat?.axes) return
+  const d = seat.axes[0].map((v, k) => -axis[0] * v - axis[1] * seat.axes[2][k] - axis[2] * seat.axes[1][k])
+  const i = d.findIndex((v) => Math.abs(Math.abs(v) - 1) < 1e-6)
+  if (i < 0 || d.some((v, j) => i !== j && Math.abs(v) > 1e-6)) return
+  const sign = Math.sign(d[i])
+  const outer = h.center[i] + (sign * h.size[i]) / 2
+  const face = seat.box[sign === 1 ? 'max' : 'min'][i]
+  return { axis: d, required: p.sideClearance, upperBound: mm(sign * (outer - face)) }
 }
 // Package boxes are in chassis XYZ. A projection can overlap along X even
 // though the two bodies are in separate vertical chambers. Only a shared
@@ -312,18 +327,36 @@ function zoneRamMargin(v, rows, fit, zones) {
   }
   return gaps.sort((a, b) => a.gap - b.gap)[0]
 }
-export function matchingSurvey(rows, role = 'cooler', profile) {
+function sameFanLifts(lifts, slides) {
+  return (
+    Array.isArray(slides) &&
+    !!lifts &&
+    slides.length === Object.keys(lifts).length &&
+    slides.every((s) => s.raise === lifts[s.id])
+  )
+}
+export function matchingSurvey(rows, role = 'cooler', profile, cooler) {
   const root = rows?.[role]?.product?.coolerSurvey
   if (!root) return
   const studies = [root, ...(Array.isArray(root.variants) ? root.variants : [])]
   const paired = studies.filter((s) => sameRelease(rows.board, s?.board))
-  const shells = paired.filter((s) => sameRelease(rows.chassis, s.chassis))
-  return shells.find((s) => s.caseProfile === profile) || shells[0] || paired[0]
+  const slides = cooler?.airFit?.slides
+  const lifted = slides?.length
+    ? paired.filter((s) => sameFanLifts(s.runs?.[cooler.turns ?? 0]?.fanLifts, slides))
+    : []
+  const studiesAtHeight = lifted.length ? lifted : paired
+  const shells = studiesAtHeight.filter((s) => sameRelease(rows.chassis, s.chassis))
+  return shells.find((s) => s.caseProfile === profile) || shells[0] || studiesAtHeight[0]
 }
-function matingSample(v, rows, config, study = matchingSurvey(rows, 'cooler', v.chassis?.activeProfile?.id)) {
+function matingSample(
+  v,
+  rows,
+  config,
+  study = matchingSurvey(rows, 'cooler', v.chassis?.activeProfile?.id, v.cooler),
+) {
   if (
     !study ||
-    v.cooler?.frontFit?.offset.some(Boolean) ||
+    (v.cooler?.frontFit || v.cooler?.airFit)?.offset.some(Boolean) ||
     !sameRelease(rows.board, study.board) ||
     config.fanSlot === 'cooler' ||
     !v.cpu ||
@@ -336,6 +369,15 @@ function matingSample(v, rows, config, study = matchingSurvey(rows, 'cooler', v.
   const run = runs?.[v.cooler?.turns]
   if (!xyz(base) || !xyz(run?.offset) || run.offset.some((x, i) => Math.abs(x - base[i]) > 0.01)) return
   if (![run.board, run.extension, run.chassis].every(validGroup)) return
+  // A raised stock fan is still the measured fan, as long as both the clip
+  // positions and all moving owners match. A swap invalidates that evidence.
+  if (run.fanLifts) {
+    const slides = v.cooler?.airFit?.slides
+    if (!sameFanLifts(run.fanLifts, slides)) return
+    const moving = slides.filter((s) => s.raise > 0).flatMap((s) => s.parts)
+    const removed = v.cooler.removedForSwap || []
+    if (moving.length === removed.length && moving.every((id) => removed.includes(id))) return run
+  }
   if (v.cooler?.changedFans && !v.cooler.radiator) {
     // Preserve witnesses for unmoved bars, caps and fins. Clearances to
     // the removed rotor envelope do not apply to its replacement.
@@ -381,7 +423,9 @@ export function clearCoolerTurn(v, rows, fit, config) {
   if (
     config.coolerTurn != null ||
     fit.coolerTurn !== 0 ||
+    (v.cooler.mountTurns && !v.cooler.mountTurns.includes(2)) ||
     v.cooler.frontFit ||
+    v.cooler.airFit ||
     !topFan(v.cooler) ||
     v.cooler.changedFans ||
     (fit.extension && !fit.extension.omitted)
@@ -444,7 +488,7 @@ export function checkCoolerMating({ v, rows, fit, config, unplaced, add }) {
     : fit.coolerTurn
       ? '反装'
       : '正装'
-  const study = matchingSurvey(rows, 'cooler', v.chassis?.activeProfile?.id)
+  const study = matchingSurvey(rows, 'cooler', v.chassis?.activeProfile?.id, v.cooler)
   const run = matingSample(v, rows, config, study)
   const ext = fit.extension
   const variant = fit.case?.rear
@@ -472,19 +516,21 @@ export function checkCoolerMating({ v, rows, fit, config, unplaced, add }) {
   checkTopFan({ v, rows, fit, unplaced, add }, run, measuredDimm)
   if (!run) return
   if (validGroup(run.mating) && run.mating.length) {
-    const touch = run.mating.flatMap(
-      ({ sections, ...link }) =>
-        sections
-          ?.filter(validContact)
-          .map((section) => ({ ...link, ...section, key: 'board', mating: true })) || [],
+    const touch = run.mating.flatMap(({ sections, ...link }) =>
+      (Array.isArray(sections) ? sections : link.face === 'shoulder' ? [link] : [])
+        .filter(validContact)
+        .map((section) => ({ ...link, ...section, key: 'board', mating: true })),
     )
     if (touch.length) {
       fit.fixedContact = touch
+      const shoulder = touch.some((x) => x.face === 'shoulder')
       add(
         'note',
         ['cooler', 'board'],
-        '背面扣具 · ' + touch.length + ' 处贴合',
-        '固定件的最高面与主板背面共面，可在冷头测量里查看各接触点。仍需核对绝缘垫和实物公差。',
+        (shoulder ? '安装扣具' : '背面扣具') + ' · ' + touch.length + ' 处贴合',
+        shoulder
+          ? '承压肩与安装面贴合，未测得穿入。螺纹、预紧力和实物公差需另行核对。'
+          : '固定件的最高面与主板背面共面，可在冷头测量里查看各接触点。仍需核对绝缘垫和实物公差。',
         rows.cooler.url,
         'cooler',
       )
@@ -695,6 +741,110 @@ export function parkedHardware(h, selected, installed) {
   for (const p of powerPositions(h)) for (const id of p.show || []) if (!shown.has(id)) hidden.add(id)
   return hidden
 }
+// An empty chassis uses the stock ribbon bend. The installed assembly
+// selects one bend after card and motherboard placement has settled.
+export function emptyCaseHidden(h) {
+  const hidden = parkedHardware(h, null, false)
+  for (const key of riserHidden(h, null)) hidden.add(key)
+  return hidden
+}
+
+function chooseRiserFold({ v, fit, unplaced }) {
+  const h = v.chassis,
+    c = fit.case,
+    seat = c?.riser,
+    folds = h?.mounts?.gpu?.riser?.folds
+  if (!seat || !folds?.length || !h.keepouts?.length || unplaced.has('chassis')) return
+  seat.fold = folds[0]
+  if (!v.board || !xyz(c.origin) || unplaced.has('board')) return
+  // Profile solids already include the common movement of both sockets.
+  const obstacles = (v.board.mount?.outliers || [])
+    .filter(
+      (q) =>
+        validContact(q) &&
+        q.min[2] < 0 &&
+        !(fit.extension?.omitted && v.board.extension?.members?.includes(q.id)),
+    )
+    .map((q) => move(q, c.origin))
+  const card = gpuCards({ fit, v }).find(
+    (q) => q.bank === 'riser' && q.place !== false && !unplaced.has(q.assetKey),
+  )
+  if (card) {
+    const g = card.info,
+      data = g.cableBounds,
+      frame = { at: c.rearLocks?.[card.key]?.at ?? seat.at, axes: seat.axes }
+    const back = gpuBackBoxes(g, frame)
+    if (back.length) obstacles.push(...back)
+    else if (
+      data?.version === 1 &&
+      data.frame?.base === 'edge.tip' &&
+      data.frame?.unit === 'mm' &&
+      data.frame?.axes?.join?.() === 'tail,awayFromBoard,fanSide' &&
+      xyz(g.edge?.tip) &&
+      xyz(data.frame.tip) &&
+      data.frame.tip.every((n, i) => Math.abs(n - g.edge.tip[i]) <= 0.001)
+    )
+      obstacles.push(...gpuBackBoxes({ edge: g.edge, backKeepouts: data.boxes }, frame))
+  }
+  if (!obstacles.length) return
+  // Compare the portion of each ribbon envelope occupied by nearby parts.
+  // Use the worst overlap per slice so nested GPU boxes do not count twice.
+  // A small difference from coarse bounds (e.g. screw springs) cannot justify
+  // displacing the stock bend. This is a preference, never a fit verdict.
+  let best = Infinity
+  for (const key of folds) {
+    let volume = 0,
+      occupied = 0
+    for (const q of h.keepouts) {
+      if (q.owner !== key || !validContact(q)) continue
+      const dims = q.max.map((v, i) => v - q.min[i])
+      volume += dims[0] * dims[1] * dims[2]
+      let peak = 0
+      for (const solid of obstacles) {
+        const [x, y, z] = overlap(q, solid)
+        if (x > 0 && y > 0 && z > 0) peak = Math.max(peak, x * y * z)
+      }
+      occupied += peak
+    }
+    if (!volume) return
+    const score = occupied / volume
+    if (score + 0.01 < best) {
+      best = score
+      seat.fold = key
+    }
+  }
+}
+
+// Apply measured observations after all mounting checks. A joint observation
+// is only evidence for the tested releases, with all of them still installed.
+export function finishCaseHardware(ctx) {
+  const { v, rows, fit, unplaced, add } = ctx
+  const h = v.chassis,
+    c = fit.case
+  if (!h || !c || unplaced.has('chassis')) return
+  chooseRiserFold(ctx)
+  if (!Array.isArray(h.observedContacts)) return
+  for (const report of h.observedContacts) {
+    if (!['board', 'psu', 'gpu'].includes(report?.key)) continue
+    const { key, id, refVersion, riserMount, label, text, when } = report
+    if (typeof label !== 'string' || typeof text !== 'string' || !label || !text) continue
+    if (riserMount !== undefined && riserMount !== c.riser?.id) continue
+    if (!sameRelease(rows[key], id + '@' + refVersion)) continue
+    const extra = Object.keys(when || {})
+    if (when && (unplaced.has(key) || extra.some((k) => unplaced.has(k) || !sameRelease(rows[k], when[k]))))
+      continue
+    add(
+      'check',
+      ['chassis', key, ...extra],
+      label,
+      text,
+      h.manual || rows.chassis.url,
+      key,
+      'observedContact',
+    )
+  }
+}
+
 export const powerKnown = (p) =>
   PsuForm.of(p?.factor) !== undefined &&
   Array.isArray(p.size) &&
@@ -759,13 +909,19 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
   if (h.activeProfile) c.activeProfile = h.activeProfile
   if (h.caseParts) c.accessoryMoves = h.caseParts.moves
   if (mounted && h.boardSlides?.length) {
-    c.boardSlides = boardSlideMoves(h, b)
+    c.boardSlides = boardSlideMoves(h, b, p, config)
     for (const slide of c.boardSlides) {
-      if (slide.offset > 0)
+      if (slide.offset > 0 || slide.manual)
         add(
           slide.limited ? 'check' : 'note',
           ['chassis', 'board'],
-          slide.limited ? '滑轨已到限位' : '按主板宽度调整',
+          slide.limited
+            ? '滑轨已到限位'
+            : slide.manual
+              ? '手动调整滑轨'
+              : slide.allowance > slide.minimum
+                ? '为主板供电线留出通道'
+                : '按主板宽度调整',
           slide.label +
             ' · ' +
             mm(slide.width) +
@@ -823,18 +979,6 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
   }
   if (CardLayout.is(h.layout, CardLayout.RISER)) checkRiser({ v, rows, fit, config, add, unplaced })
   if (CardLayout.is(h.layout, CardLayout.BKB)) checkRearDirect({ v, fit, add, unplaced })
-  // A full-resolution check can detect a lip or a screw that is absent from
-  // the fast envelopes. It never substitutes for fit calculations.
-  if (Array.isArray(h.observedContacts)) {
-    for (const report of h.observedContacts) {
-      if (!['board', 'psu', 'gpu'].includes(report?.key)) continue
-      const { key, id, refVersion, riserMount, label, text } = report
-      if (typeof label !== 'string' || typeof text !== 'string' || !label || !text) continue
-      if (riserMount !== undefined && (!c.riser || riserMount !== c.riser.id)) continue
-      if (!sameRelease(rows[key], id + '@' + refVersion)) continue
-      add('check', ['chassis', key], label, text, h.manual || url, key, 'observedContact')
-    }
-  }
   // A physical opening, the moving edge and the fastener registration
   // must refer to the same slot, even when the board starts on window 2.
   const registerPlate = (id, role, first, seat, tip, plate, profile, bank = 'direct') => {
@@ -1042,11 +1186,17 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
     )
     const seat = gpuSeat(b, card)
     const tip = gpuTip(card)
-    const profile = seat?.engagement?.profiles?.[row.id + '@' + row.product?._bundle?.version]
+    const profile =
+      (card.socket && cardTrial(card.socket, g, fit.expansion)) ??
+      seat?.engagement?.profiles?.[row.id + '@' + row.product?._bundle?.version]
     if (!unplaced.has(assetKey)) registerPlate(key, 'gpu', first, seat, tip, plate, profile, bank)
     const lock = c.rearLocks?.[key]
     const lift = lock?.lift ?? card.insertion?.lift ?? 0
     const frame = mounted && gpuFrame(seat, origin, lift)
+    if (g.backKeepouts?.length && !unplaced.has(assetKey)) {
+      const pose = oriented ? { at: lock?.at ?? oriented.at, axes: oriented.axes } : frame
+      unit.backBoxes = gpuBackBoxes(g, pose, tip)
+    }
     if (oriented) {
       unit.gpu = orientedBox
       if (lock?.lift && unit.gpu) unit.gpu = move(unit.gpu, times(oriented.axes[1], lock.lift))
@@ -1169,6 +1319,23 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
       unplaced.add('psu')
     }
     if (!unplaced.has('psu')) c.psu = psuSeat(powerMount, p)
+    const gap = outletSpace(h, c.psu, p)
+    if (gap) {
+      c.outletSpace = gap
+      const short = gap.upperBound < gap.required
+      add(
+        short && p.sideClearanceGrade === 'verified' ? 'bad' : 'check',
+        ['psu', 'chassis'],
+        short ? '侧出线净空不足' : '侧出线净空待核',
+        '模组侧至机箱外廓最多 ' +
+          fmt(gap.upperBound) +
+          '，要求留出 ' +
+          fmt(gap.required) +
+          (short ? '。请换电源位置或机箱。' : '。还需扣除侧板、内框和走线障碍。'),
+        p.sideClearanceSource || rows.psu.url,
+        'psu',
+      )
+    }
   }
   if (mounted && board) {
     const { io, trayZ } = m.board
@@ -1446,6 +1613,29 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
         if (v.cooler?.modules) c.coolerInsert = insertAt(v.cooler.modules, config.insert).current?.id
         c.coldPlate = details.seat
         if (!unplaced.has('cooler')) {
+          for (const card of c.gpus) {
+            if (!card.backBoxes?.length || unplaced.has(card.assetKey)) continue
+            const hits = new Map()
+            for (const body of card.backBoxes) {
+              for (const part of details.zones) {
+                const depth = Math.min(...overlap(body, part))
+                const name = body.label || body.id || '显卡背板'
+                if (depth > 0.01 && depth > (hits.get(name)?.depth ?? 0))
+                  hits.set(name, { part: part.label || part.id, depth })
+              }
+            }
+            if (hits.size)
+              add(
+                'warn',
+                ['gpu', 'cooler'],
+                (card.location ? card.location + ' · ' : '') + '显卡背面与散热器可能干涉',
+                [...hits]
+                  .map(([name, hit]) => name + ' 与 ' + hit.part + ' 的包络重叠约 ' + fmt(hit.depth))
+                  .join('，') + '。请核对局部轮廓，尝试调整散热器朝向或更换安装槽。',
+                rows.gpu?.url,
+                'cooler',
+              )
+          }
           const rail = m.fans.filter((s) => h.groups?.sideBracket?.includes(s.owner) && s.into[2] < -0.99)
           const railZ = Math.min(...rail.map((a) => a.at[2]))
           const exceedsSide = Number.isFinite(h.maxAirWithSideBracket) && fit.air > h.maxAirWithSideBracket
@@ -1648,6 +1838,9 @@ export function checkStockGpu({ v, fit, unplaced, add }, replacedFans) {
   const front = fans
     .filter((f) => f.reducesGpuLength === true && f.thickness > 0)
     .sort((a, b) => b.thickness - a.thickness)[0]
+  const side = fans
+    .filter((f) => f.reducesGpuThickness === true && f.thickness > 0)
+    .sort((a, b) => b.thickness - a.thickness)[0]
   const installed = []
   for (const card of c.gpus || []) {
     const { gpu, assetKey, bank, key } = card
@@ -1656,6 +1849,59 @@ export function checkStockGpu({ v, fit, unplaced, add }, replacedFans) {
     if (!gpu || !g?.size || !card.gpuClearance) continue
     const label = main ? '' : (card.location || key) + ' · '
     const independent = bank === 'direct' && (c.riser || c.rearDirect)
+    if (side && !independent && Number.isFinite(h.gpuD)) {
+      const metric = c.metrics.find((m) => m.key === 'gpu' && m.label === label + '卡厚')
+      const limit = Math.max(0, Math.min(metric?.limit ?? Infinity, h.gpuD - side.thickness))
+      const free = mm(limit - g.size[2])
+      card.gpuClearance.thickness = mm(limit)
+      if (main) c.gpuClearance = card.gpuClearance
+      const comment = '按' + side.label + '占用 ' + fmt(side.thickness) + ' 计算'
+      if (metric)
+        Object.assign(metric, {
+          limit: mm(limit),
+          free,
+          comment: [metric.comment, comment].filter(Boolean).join('，'),
+        })
+      if (g.size[2] > limit + 1e-6 && !unplaced.has(assetKey)) {
+        unplaced.add(assetKey)
+        add(
+          'bad',
+          ['gpu', 'fan', 'chassis'],
+          label + '安装侧扇后显卡过厚',
+          comment +
+            '，限厚 ' +
+            fmt(limit) +
+            '，显卡厚 ' +
+            fmt(g.size[2]) +
+            '。请移除对应风扇、改用薄扇或换用较薄的显卡。',
+          h.manual,
+          'fan',
+        )
+      }
+    }
+    const cable = h.mounts?.gpu.heightWithCable
+    if (cable && !independent && !unplaced.has(assetKey)) {
+      const steps = cable.steps.filter((s) => fans.some((fan) => s.fanSlots.includes(fan.id)))
+      const limit = Math.min(cable.maximum, ...steps.map((s) => s.limit))
+      const left = mm(limit - g.size[1])
+      card.gpuClearance.heightWithCable = limit
+      const powered = g.powerSocket || g.powerSockets?.length || g.gpu8 || g.gpu16
+      if (left < 0) unplaced.add(assetKey)
+      if (left < 0 || powered)
+        add(
+          left < 0 ? 'bad' : 'check',
+          ['gpu', 'chassis', ...(steps.length ? ['fan'] : [])],
+          label + (left < 0 ? '卡身超过含线限高' : '显卡含线限高 ' + fmt(limit)),
+          (steps.length ? '当前风扇布局下，' : '') +
+            '卡身高 ' +
+            fmt(g.size[1]) +
+            (left < 0
+              ? '，超过限高 ' + fmt(-left) + '。'
+              : '，卡顶以上余 ' + fmt(left) + '。还需核对插头出线方向、插座下沉量及折弯空间。'),
+          cable.source,
+          'gpu',
+        )
+    }
     if (front && !independent && Number.isFinite(h.maxGpu)) {
       const limit = Math.max(0, Math.min(card.gpuClearance.length ?? h.maxGpu, h.maxGpu - front.thickness))
       card.gpuClearance.length = limit
@@ -1924,7 +2170,7 @@ function checkUnit({ v, rows, fit, config, add, unplaced, c, details, quarter })
         ]) {
           if (!limit || unplaced.has(key)) continue
           const d = overlap(limit, seat.box)
-          if (key === 'gpu' && seat.reducesGpuLength === true) continue
+          if (key === 'gpu' && (seat.reducesGpuLength || seat.reducesGpuThickness)) continue
           if (
             Math.min(...d) > 0.5 &&
             (key !== 'gpu' || !(c.riser || c.rearDirect) || cardOverlaps(c, seat.box, 0.5))

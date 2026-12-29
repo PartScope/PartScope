@@ -624,7 +624,6 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
   }
   // An orientation is a rigid rotation about the socket, independent of
   // daughtercard selection, fan setting, and case installation.
-  const turns = v.cooler?.mountTurns
   if (v.cooler?.modules) {
     const selected = selectCoolerModule(v.cooler, config.insert)
     fit.insert = selected.current
@@ -659,6 +658,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
         v.cooler.manual || rows.cooler.url,
       )
   }
+  const turns = v.cooler?.mountTurns
   if (v.cooler?.radiator && Array.isArray(turns) && turns.length) {
     const pose = config.pumpTurn ?? config.coolerTurn
     const n = turns.includes(pose) ? pose : turns[0]

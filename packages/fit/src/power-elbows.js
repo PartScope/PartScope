@@ -26,6 +26,7 @@ const keyedGpuLead = (line) =>
   gpu16Lead(line.termination) || line.commonPlug?.pins === 16 || (line.family === 'gpu' && line.cores === 16)
 
 export function fittedLine(h, report) {
+  if (h?.lightChain && report?.chainEnd) return { ...h, ...report.chainEnd }
   if (report?.swivel && h.swivel) return { ...h, from: report.swivel.from, fromAxis: report.swivel.fromAxis }
   if (keyedGpuLead(h) && (report?.elbow || report?.sourceElbow)) return h
   if (report?.outlet) {
@@ -82,11 +83,8 @@ function hull(p, offset, w, h, start, end) {
 
 // Two cable tails share one motherboard plug. Its long straight shell
 // reaches well past either tail, including the area beside the last pins.
-export function straightBoardShell(line) {
-  const p = line?.commonPlug
+export function straightPlugShell(p) {
   if (
-    line?.family !== 'atx' ||
-    !line.bundle ||
     !p ||
     ![p.at, p.axis, p.up].every(finite3) ||
     !Array.isArray(p.size) ||
@@ -95,7 +93,13 @@ export function straightBoardShell(line) {
     v(p.axis).cross(v(p.up)).lengthSq() < 1e-8
   )
     return
-  const shell = hull(p, 0, p.size[0], p.size[1], 0, p.depth)
+  return hull(p, 0, p.size[0], p.size[1], 0, p.depth)
+}
+
+export function straightBoardShell(line) {
+  if (line?.family !== 'atx' || !line.bundle) return
+  const shell = straightPlugShell(line.commonPlug)
+  if (!shell) return
   shell.shared = line.bundle
   return shell
 }

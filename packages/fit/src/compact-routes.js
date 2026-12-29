@@ -89,14 +89,166 @@ function belowSupply(s, submit) {
   }
 }
 
-export function compactRoutes(spec, scene, evaluate) {
+// A side-mounted PSU can face a row of header latches under the roof fan.
+// Stay close to the plane of the far plug and crest the row, instead of
+// sampling the full depth of the compartment. The extra station lets the
+// run gain height before it reaches the latches. Both turns are still
+// validated by the normal analytic fillet and whole-loom clearance tests.
+function alongHeaderRow(s, submit) {
+  const { av, bv, ta, tb, minR, h } = s
+  if (Math.abs(ta.dot(tb)) > 1e-5) return
+  const delta = bv.clone().sub(av)
+  const along = ta.clone().cross(tb)
+  if (Math.abs(delta.dot(along)) < minR * 4 || delta.dot(ta) < minR * 0.75) return
+  const start = delta.dot(ta)
+  for (const rise of [1.24, 1.62, 2.1, 2.5, 3]) {
+    const end = bv.clone().addScaledVector(tb, rise * minR)
+    for (const shift of [0, -0.7, -1.4, -2]) {
+      const reach = start + h.radius * shift
+      if (reach < minR * 0.75) continue
+      const first = av.clone().addScaledVector(ta, reach)
+      submit([av, first, end, bv])
+      for (const t of [1 / 3, 0.48]) {
+        const across = first.clone().lerp(end, t)
+        for (const lift of [1.5, 3, 5]) {
+          const crest = across.clone().addScaledVector(tb, lift * h.radius)
+          submit([av, first, crest, end, bv])
+        }
+      }
+    }
+  }
+  // An overhanging flange or screw can obstruct a level run. Dip below
+  // it before passing the headers and rise over the DIMM latches nearer
+  // the source. Sample bends relative to the connector axes, independent
+  // of which side of a rotated board is up.
+  if (delta.dot(along) < 0) along.negate()
+  const span = delta.dot(along)
+  if (span < 9 * minR) return
+  for (let i = 1; i <= 72; i++) {
+    const phase = (step) => (i * step) % 1
+    const first = av.clone().addScaledVector(ta, start + h.radius * (phase(Math.sqrt(3)) * 1.1 - 0.9))
+    const end = bv.clone().addScaledVector(tb, (1.07 + phase(0.618033989) * 0.2) * minR)
+    const far = end
+      .clone()
+      .addScaledVector(along, -minR * (1.8 + phase(Math.SQRT2) * 1.8))
+      .addScaledVector(ta, -minR * (0.68 + phase(Math.sqrt(5)) * 0.29))
+      .addScaledVector(tb, -minR * phase(Math.PI) * 0.45)
+    const crest = av
+      .clone()
+      .lerp(bv, 0.28 + phase(Math.sqrt(7)) * 0.1)
+      .addScaledVector(tb, (phase(0.131596834) * 0.85 + 0.71) * minR)
+    crest.addScaledVector(ta, bv.clone().sub(crest).dot(ta) + (phase(Math.sqrt(11)) - 0.5) * 0.95 * h.radius)
+    const near = bv
+      .clone()
+      .addScaledVector(along, -span * (0.43 + phase(0.62453841) * 0.1))
+      .addScaledVector(ta, -minR * (0.6 + phase(0.742116) * 0.36))
+      .addScaledVector(tb, -minR * phase(0.4535678) * 0.64)
+    submit([av, first, crest, near, far, end, bv])
+    submit([av, first, crest, far, end, bv])
+  }
+}
+
+// An outward-facing fan exit needs a U return around the end of its
+// frame, with room to choose either side of the power loom on the way back.
+function aroundFrame({ av, bv, ta, tb, minR: r }, submit, count) {
+  const d = bv.clone().sub(av)
+  if (Math.abs(ta.dot(tb)) > 1e-5 || d.dot(ta) > -3 * r) return
+  const drop = ta.clone().cross(tb)
+  if (d.dot(drop) < 0) drop.negate()
+  const height = d.dot(drop)
+  for (let i = 1; i <= count; i++) {
+    const phase = (step) => (i * step) % 1
+    const first = av.clone().addScaledVector(ta, (1.01 + 0.78 * phase(Math.sqrt(3))) * r)
+    const end = bv.clone().addScaledVector(tb, (1.12 + phase(0.618033989) * 1.34) * r)
+    const far = first
+      .clone()
+      .addScaledVector(drop, height + r * phase(Math.SQRT2) * 2.4)
+      .addScaledVector(tb, r * (phase(Math.sqrt(5)) * 5.4 + 0.42))
+    const near = end.clone().lerp(far, phase(Math.PI) * 0.45 + 0.42)
+    near.addScaledVector(drop, bv.clone().sub(near).dot(drop) + r * (phase(Math.sqrt(7)) * 1.7 - 0.15))
+    near.addScaledVector(tb, r * (phase(0.131596834) - 0.5) * 2)
+    submit([av, first, far, end, bv])
+    submit([av, first, far, near, end, bv])
+  }
+}
+
+// A lead leaving a thin gap on the back of a radiator can turn down only
+// AFTER its far end tank. Infer that edge in the two connector bases.
+// This works with either port direction and any radiator mount.
+function aroundTank({ av, bv, ta, tb, minR: r, h }, scene, submit) {
+  if (Math.abs(ta.dot(tb)) > 1e-5) return
+  const down = ta.clone().cross(tb),
+    d = bv.clone().sub(av)
+  if (down.dot(d) < 0) down.negate()
+  const height = d.dot(down)
+  if (height < r || d.dot(ta) >= 0) return
+  const edge = (box, axis) =>
+    axis.toArray().reduce((sum, v, i) => sum + v * (box[v > 0 ? 'max' : 'min'][i] - av.getComponent(i)), 0)
+  const back = ta.clone().negate(),
+    up = down.clone().negate(),
+    left = tb.clone().negate()
+  let gap = 0,
+    rise = Infinity
+  for (const box of scene.obstacles) {
+    const reach = edge(box, ta),
+      offset = -edge(box, up)
+    if (
+      offset >= h.radius - 0.02 &&
+      offset < Math.min(3 * r, rise) &&
+      reach > 2 * r &&
+      edge(box, back) > 0 &&
+      edge(box, tb) >= 0 &&
+      edge(box, left) >= 0
+    ) {
+      gap = reach
+      rise = offset
+    }
+  }
+  if (!gap) return
+  let kept = 0
+  for (let i = 1; i <= 320 && kept < 256; i++) {
+    const t = (k) => (i * k) % 1
+    const first = av.clone().addScaledVector(ta, gap * (0.3 + 0.42 * t(Math.SQRT2)))
+    const end = bv.clone().addScaledVector(tb, r * (1.03 + t(Math.sqrt(11)) * 4.5))
+    const heightOverEdge = h.radius * 1.73 + r * t(0.1142314) * 0.63
+    const side = av
+      .clone()
+      .addScaledVector(down, rise - heightOverEdge)
+      .addScaledVector(tb, r * (t(0.352917089) - 0.625) * 0.378)
+    const low = av
+      .clone()
+      .addScaledVector(down, height + r * t(Math.sqrt(5)) * 3.2)
+      .addScaledVector(tb, r * (t(Math.sqrt(7)) - 0.94) * 4)
+    for (const radius of [r * 1.4, r * 1.17, r]) {
+      // Sagitta leaves room for the jacket halfway round the tank lip.
+      const dy = Math.max(0, radius - heightOverEdge)
+      const reach = gap + h.radius * (1 + 1.14 * t(0.6937453)) + radius - Math.sqrt(radius * radius - dy * dy)
+      const corner = side.clone().addScaledVector(ta, reach)
+      const foot = low.clone().addScaledVector(ta, reach + (t(0.729192196) - 0.5) * 0.19 * height)
+      const near = foot
+        .clone()
+        .lerp(end, 0.65 + 0.25 * t(0.828427))
+        .addScaledVector(down, r * (t(0.80247) - 0.7) * 1.7)
+        .addScaledVector(tb, r * (t(0.48713) - 0.5) * 1.9)
+      if (submit([av, first, corner, foot, end, bv], radius)) kept++
+      if (submit([av, first, corner, foot, near, end, bv], radius)) kept++
+    }
+  }
+}
+
+export function compactRoutes(spec, scene, evaluate, budget = 480) {
   if (!spec.allowSlack || !scene.tray) return []
   const accepted = []
-  const submit = (points) => {
-    const route = evaluate(points)
+  const submit = (points, radius) => {
+    const route = evaluate(points, radius)
     if (route) accepted.push(route)
+    return !!route
   }
   if (spec.h.family === 'ac') acrossDivider(spec, scene.tray, submit)
+  if (spec.h.family === 'eps' && scene.separateWires && !spec.fitting) alongHeaderRow(spec, submit)
+  if (scene.separateWires && ['pwm', 'argb'].includes(spec.h.family))
+    aroundFrame(spec, submit, budget > 1000 ? 300 : 36)
+  if (scene.separateWires && spec.h.usage === 'pump') aroundTank(spec, scene, submit)
   if (
     spec.h.family === 'eps' &&
     scene.tray.windows?.some((w) => w.open && w.gate && Math.abs(spec.tb.getComponent(w.axis)) > 0.9999)

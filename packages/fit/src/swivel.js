@@ -1,3 +1,5 @@
+import { fitLoop } from './loop-fit.js'
+
 // Alternate family of fixed-length paths for a swivelling elbow feeding a
 // remote radiator. Solve the two ends together; do not stretch the hoses.
 function swing(s, scene, skeleton, accept, tries = 300) {
@@ -53,12 +55,36 @@ function swing(s, scene, skeleton, accept, tries = 300) {
     if (curve && accept(curve)) return
   }
 }
-export function swivelPair(
-  requests,
-  banks,
-  scene,
-  { parse, point, skeleton, inspect, clearanceTest, boxGap, valid },
-) {
+// A crimp sleeve is wider than the pivot stem. A single circumscribed
+// cylinder can bury the *stem* in its fixed socket for every angle. Use the
+// same measured, tip-relative sections as the installed collar geometry.
+// An incomplete profile may never shrink the conservative moving envelope.
+export function steppedArm(arm, sections) {
+  if (!Array.isArray(sections) || !sections.length || sections.length > 16) return [arm]
+  const length = arm.u.length()
+  let reach = 0,
+    widest = 0
+  const pieces = []
+  for (const s of sections) {
+    if (
+      !s ||
+      ![s.offset, s.length, s.radius].every(Number.isFinite) ||
+      Math.abs(s.offset - reach) > 1e-5 ||
+      s.length <= 0 ||
+      s.radius <= 0 ||
+      s.radius > arm.r
+    )
+      return [arm]
+    reach += s.length
+    widest = Math.max(widest, s.radius)
+    const b = arm.b.clone().addScaledVector(arm.flat, -s.offset)
+    const a = arm.b.clone().addScaledVector(arm.flat, -reach)
+    pieces.push({ a, b, u: b.clone().sub(a), flat: arm.flat, r: s.radius })
+  }
+  return Math.abs(reach - length) < 1e-5 && widest === arm.r ? pieces : [arm]
+}
+export function swivelPair(requests, banks, scene, tools) {
+  const { point, skeleton, inspect, clearanceTest, boxGap, valid, parse } = tools
   const bundles = new Map()
   for (const [i, s] of requests.entries()) {
     const h = s?.h,
@@ -96,11 +122,49 @@ export function swivelPair(
     if (a.choices.some((x) => b.choices.some((y) => clearanceTest(x.segments, y.segments)))) continue
     const owners = ids.map((i) => requests[i].h.fromOwner)
     const room = { ...scene, obstacles: scene.obstacles.filter((o) => !owners.includes(o.port)) }
-    const options = ids.map((i) => {
-      const { h } = requests[i],
+    const pose = (request, angle) => {
+      const { h } = request,
         { swivel: v } = h
       const pivot = point(v.pivot),
         axis = point(v.axis).normalize()
+      if (!Number.isFinite(angle) || angle < v.min || angle > v.max) return null
+      const turn = (x) => x.applyAxisAngle(axis, (angle * Math.PI) / 180)
+      const tip = turn(point(h.from).sub(pivot)).add(pivot)
+      const u = tip.clone().sub(pivot)
+      if (u.length() < v.radius || u.length() > 150) return null
+      const arm = { a: pivot, b: tip, u, r: v.radius, flat: u.clone().normalize() }
+      // A circumscribed elbow can overlap the seat at the fixed
+      // bearing. Never deepen that contact or allow a new one.
+      const rest = { ...arm, b: point(h.from), u: point(h.from).sub(pivot), flat: point(h.fromAxis) }
+      const sections = steppedArm(arm, h.inletCollar)
+      const original = steppedArm(rest, h.inletCollar)
+      if (
+        room.obstacles.some((o) => {
+          if (
+            o.bearing === h.fromOwner &&
+            v.pivot.every((x, i) => x >= o.min[i] - 0.02 && x <= o.max[i] + 0.02)
+          )
+            return false
+          return sections.some((piece, i) => {
+            const d = boxGap(piece, o)
+            return d < -0.0001 && (d < -0.15 || d < boxGap(original[i] || rest, o) - 0.0001)
+          })
+        })
+      )
+        return null
+      const spec = parse({
+        ...h,
+        from: tip.toArray(),
+        fromAxis: turn(point(h.fromAxis)).toArray(),
+        swivelAngle: angle,
+      })
+      if (!spec) return null
+      spec.guides = request.guides
+      spec.arm = arm
+      return spec
+    }
+    const options = ids.map((i) => {
+      const { swivel: v } = requests[i].h
       const angles = new Set([0, v.min, v.max])
       for (const sign of [1, -1])
         for (const n of [
@@ -111,34 +175,8 @@ export function swivelPair(
       const options = []
       for (const angle of angles) {
         if (options.length >= 256) break
-        const turn = (x) => x.applyAxisAngle(axis, (angle * Math.PI) / 180)
-        const tip = turn(point(h.from).sub(pivot)).add(pivot)
-        const u = tip.clone().sub(pivot)
-        if (u.length() < v.radius || u.length() > 150) continue
-        const arm = { a: pivot, b: tip, u, r: v.radius, flat: u.clone().normalize() }
-        // A circumscribed elbow can overlap the seat at the fixed
-        // bearing. Never deepen that contact or allow a new one.
-        const rest = { ...arm, b: point(h.from), u: point(h.from).sub(pivot), flat: point(h.fromAxis) }
-        if (
-          room.obstacles.some((o) => {
-            if (
-              o.bearing === h.fromOwner &&
-              v.pivot.every((x, i) => x >= o.min[i] - 0.02 && x <= o.max[i] + 0.02)
-            )
-              return false
-            const d = boxGap(arm, o)
-            return d < -0.0001 && (d < -0.15 || d < boxGap(rest, o) - 0.0001)
-          })
-        )
-          continue
-        const spec = parse({
-          ...h,
-          from: tip.toArray(),
-          fromAxis: turn(point(h.fromAxis)).toArray(),
-          swivelAngle: angle,
-        })
-        spec.guides = requests[i].guides
-        spec.arm = arm
+        const spec = pose(requests[i], angle)
+        if (!spec) continue
         swing(spec, room, skeleton, (curve) => {
           const c = inspect(curve, spec, room, () => null)
           if (c) options.push(c)
@@ -155,7 +193,10 @@ export function swivelPair(
           pairs.push({ x, y, score: cost(x) + cost(y) })
         }
       }
-    if (!pairs.length) continue
+    if (!pairs.length) {
+      if (room.bounds && room.separateWires) fitLoop(ids, requests, banks, room, pose, tools)
+      continue
+    }
     pairs.sort((a, b) => a.score - b.score)
     for (const [bank, key] of [
       [a, 'x'],

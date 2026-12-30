@@ -1,4 +1,5 @@
 {
+  "从顶扇前端绕至显卡侧回接（空间推算）": "Around the front edge of the top fan and back to the GPU side (estimated from clearances)",
   "EPS 绕电源端沿主板边缘回接（间隙推算）": "EPS around the PSU end and along the board edge (estimated from clearances)",
   "沿前扇内框下行，经卡底换面（空间推算）": "Along the front fan frame and under the card to the other chamber (estimated from clearances)",
   "沿前扇内框与扩展卡底边回接（空间推算）": "Along the front fan frame and the lower edge of the expansion card (estimated from clearances)",

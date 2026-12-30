@@ -1,4 +1,8 @@
 {
+  "电源端朝向侧板，保留直出段后，单芯弯折净空估算还差约 {} mm": "PSU plug faces the side panel. An individual wire needs about {0} mm more room after the straight run.",
+  "电源端朝向机箱内壁，保留直出段后，单芯弯折净空估算还差约 {} mm": "PSU plug faces the case wall. An individual wire needs about {0} mm more room after the straight run.",
+  "显卡端朝向侧板，保留直出段后，单芯弯折净空估算还差约 {} mm": "GPU plug faces the side panel. An individual wire needs about {0} mm more room after the straight run.",
+  "显卡端朝向机箱内壁，保留直出段后，单芯弯折净空估算还差约 {} mm": "GPU plug faces the case wall. An individual wire needs about {0} mm more room after the straight run.",
   "{} · 外观预览，未确认零售版本": "{0} · Exterior preview, retail version unconfirmed",
   "{}点阵绘制区，方向键移动，空格上色，删除键擦除": "{0} pixel editor. Use the arrow keys to move, Space to paint and Delete to erase.",
   "点阵预览，{} 列 × {} 行": "Pixel preview, {0} columns × {1} rows",

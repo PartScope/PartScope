@@ -37,6 +37,12 @@ const leads = {
     // One 12+4 end on two Type 5 plugs. Combined test and cable table:
     // https://hwbusters.com/psus/corsair-sf1000-atx-v3-1-psu-review/2/
     twinLength: 400,
+    // Guidance for the common GPU end only. Not a Type 5 socket dimension.
+    twinGuide: {
+      mm: 30,
+      source:
+        'https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/is-bending-a-12v-2x6-cable-bad/',
+    },
     // Reference only. The vendor specifies the cable length and which side
     // of the 90° bend the clip is on, but not the installed backshell depth.
     // https://www.corsair.com/ww/en/explorer/diy-builder/power-supply-units/corsair-12v-2x6-90-degree-angled-gpu-power-cable/
@@ -185,6 +191,7 @@ export function twinOutlets(data, dc, outlet, power) {
     ports,
     length: spec.twinLength,
     source: spec.twinSource ?? spec.source,
+    ...(spec.twinGuide && { exitGuide: spec.twinGuide }),
     angledReferences: spec.angledReferences,
   }
 }

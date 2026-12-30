@@ -36,7 +36,7 @@ function conflicts(d, i) {
   }
   return new Set(ctx.scan(probes, 0.02).flatMap((c) => (c.b && c.b.line !== i ? [c.b.line] : [])))
 }
-function shift(trial, j, old) {
+export function shiftNeighbor(trial, j, old) {
   const { line: h } = old
   const tracks = old.tracks.map((t) => ({ ...t, p: t.p.map((v) => v.slice()) }))
   if (!settle({ ...movingScan(trial, j, true), i: j, h }, tracks, false, 56).good) return false
@@ -126,7 +126,7 @@ function tryGroup(d, group, blockers, validate, commit, choice) {
   }
   const moved = new Set()
   for (const j of blockers) {
-    if (shift(trial, j, d.sol[j])) continue
+    if (shiftNeighbor(trial, j, d.sol[j])) continue
     if (!choice?.reflow || !reroute(trial, j, d.sol[j])) return false
     moved.add(j)
   }

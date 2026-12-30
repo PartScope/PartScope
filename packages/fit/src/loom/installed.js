@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { flatReturn, gpuClearances, exitMessage, pairedReturn } from './flat-exit.js'
 import { withFlexibleCores } from '../conductors.js'
 import { pairedOpenings, rearReturns } from './choices.js'
-import { repack } from './repack.js'
+import { repack, shiftNeighbor } from './repack.js'
 import { returnFold } from './return-fold.js'
 import { gpuDuctRoute, retryStraight } from './gpu-straight.js'
 import { solveFlexible, fittedLine, installedExit } from '../flex.js'
@@ -176,7 +177,7 @@ function dress(d) {
     }
   }
 }
-function validate(d) {
+function validate(d, target, neighbors) {
   const ws = chains(d.sol),
     failed = new Map()
   const fail = (i, issue) => {
@@ -192,6 +193,8 @@ function validate(d) {
       if (c.box) fail(c.a.line, '干涉 · ' + c.box.label)
       else if (c.a.line === c.b.line) fail(c.a.line, '同束导线相交')
       else {
+        if (neighbors && c.a.line === target) neighbors.add(c.b.line)
+        if (neighbors && c.b.line === target) neighbors.add(c.a.line)
         fail(c.a.line, '干涉 · ' + c.b.h.id)
         fail(c.b.line, '干涉 · ' + c.a.h.id)
       }
@@ -513,6 +516,60 @@ function adjust(d, solved, failed) {
     const trial = { world: d.world, sol: d.sol.slice() }
     trial.sol[i] = next
     if (!validate(trial).has(i)) commit(i, next)
+  }
+  for (const [i, entry] of d.sol.entries()) {
+    const { line: h, report } = entry
+    if (!report.ok && h.commonPlug && !report.blockedConnector) {
+      const pair = pairedReturn(d, i, (trial, group) => {
+        const issues = validate(trial)
+        return group.every((k) => !issues.has(k))
+      })
+      if (pair)
+        for (const [k, branch] of pair) {
+          commit(k, branch)
+          const result = solved[k].report
+          result.sharedReturn = true
+          delete result.noVerifiedElbow
+          delete result.angledReferences
+        }
+    }
+    if (report.ok || !report.exitWall) continue
+    const spaces = gpuClearances(h, d.world.bounds, d.world.obstacles)
+    if (!spaces.length) continue
+    report.exitSpace = spaces[0]
+    report.reason = exitMessage(spaces[0])
+    const next = flatReturn(d, i, spaces, (copy) => {
+      const neighbors = new Set()
+      if (!validate(copy, i, neighbors).has(i)) return true
+      // A previously routed motherboard lead can rest across the GPU exit.
+      // Relax only contacts with this turn. Keep its original sockets and
+      // every opening, and commit both paths together after a fresh scan.
+      if (!neighbors.size || neighbors.size > 2) return false
+      for (const j of neighbors) {
+        const old = d.sol[j]
+        if (
+          !old.report.ok ||
+          !['atx', 'eps'].includes(old.line.family) ||
+          old.line.boot ||
+          old.line.joint ||
+          old.line.fixed?.length ||
+          old.line.factoryHarness ||
+          old.line.factoryRoute ||
+          !shiftNeighbor(copy, j, old)
+        )
+          return false
+      }
+      const after = validate(copy)
+      if (after.has(i) || [...neighbors].some((j) => after.has(j))) return false
+      for (const j of neighbors) d.sol[j].tracks = copy.sol[j].tracks
+      return true
+    })
+    if (next) {
+      commit(i, next)
+      delete solved[i].report.blockedConnector
+      delete solved[i].report.exitWall
+      solved[i].report.flatReturn = true
+    }
   }
   return changed ? validate(d) : failed
 }

@@ -174,6 +174,23 @@ function LoomSummary({wires}){
  </details>
 }
 const exits={'+x':'向右出线','-x':'向左出线','+y':'向上出线','-y':'向下出线'}
+function ExitClearance({row,en}){
+ const s=row.exitSpace
+ if(!s||row.axisToWall!=null)return null
+ const end=s.end==='from'?(en?'PSU end':'电源端'):s.shared?(en?'Shared GPU plug':'显卡共用插头'):(en?'GPU end':'显卡端')
+ const face=s.axis===2?(en?'side panel':'侧板'):(en?'inner wall':'机箱内壁')
+ return <div className="routeGuide" data-exit-space={s.end}>
+  <small>{end} · {row.flatReturn?(en?'Individual conductors routed':'逐芯回弯已接通'):(en?'Estimated bend clearance':'弯折净空估算')}</small>
+  <dl>
+   <dt>{en?'Distance to '+face:'插座至'+face+'垂距'}</dt><dd>{mm(s.travel)}</dd>
+   <dt>{en?'Plug housing (est.)':'插头外露估计'}</dt><dd>{mm(s.housing)}</dd>
+   <dt>{en?'Straight cable along axis':'沿轴线保留直线'}</dt><dd>{mm(s.straight-s.housing)}</dd>
+   <dt>{s.available>=0?(en?'Room after straight run':'直出后剩余垂距'):(en?'Straight run overhang':'直出段超出内壁')}</dt><dd>{mm(Math.abs(s.available))}</dd>
+   {!row.ok&&<><dt>{en?'Single-wire minimum (est.)':'单芯转弯所需垂距'}</dt><dd>{mm(s.need)}</dd></>}
+  </dl>
+  {!row.ok&&s.short<=0&&<small>{en?'A single wire can turn here. The full set still needs a clear path.':'单芯余量够，整排导线仍需同时避开邻线与结构件。'}</small>}
+ </div>
+}
 function Route({row,index,pickOpening,pickLabel,issueText}){
  const en=useLocale()==='en'
  const wire=row.kind==='wire'
@@ -184,6 +201,8 @@ function Route({row,index,pickOpening,pickLabel,issueText}){
   <header>{wire?<Cable/>:<Waves/>}<b>{routeLabel(label,row.connectionKey||row.family)}</b><span>{row.ok?<><CheckCircle2/>{$t(clip?'风扇侧出线':bend?'需配弯头':'有解')}</>:<><AlertTriangle/>{$t(row.unassessed?'待核实':'未接通')}</>}</span></header>
   {row.exitGuide?.mm>0&&!bend&&typeof row.exitGuide.source==='string'&&row.exitGuide.source.startsWith('https://')&&<small>{en?'Straight run from the plug housing':'从插头外壳末端直出'} {mm(row.exitGuide.mm)} · <a href={row.exitGuide.source} target="_blank" rel="noopener noreferrer">{en?'Cable guide ↗':'线材手册 ↗'}</a></small>}
   {row.socketTilt>0&&<small>{$t('显卡插座倾角')} {row.socketTilt}°{row.ok&&<> · {$t(row.elbow?'沿插座轴线插入，尾端转向':'沿插座轴线插入')}</>}</small>}
+  {row.sharedReturn&&<small>{en?'Two PSU leads · one GPU plug · verified together':'电源双分支 · 显卡共用插头 · 已联合校验'}</small>}
+  <ExitClearance row={row} en={en}/>
   {row.axisToWall!=null&&<dl>
    <dt>{$t('沿插座轴线到机箱内壁')}</dt><dd>{mm(row.axisToWall)}</dd>
    <dt>{$t('直头和出线段预留')}</dt><dd>{mm(row.straightDepth)}</dd>

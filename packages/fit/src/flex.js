@@ -944,7 +944,7 @@ function findPaths(spec, scene, budget, channel) {
   if (spec.h.installed && (spec.h.family === 'eps' || spec.h.family === 'atx')) budget = Math.min(budget, 920)
   const choices = []
   const wall = wallDeficit(spec, scene.bounds)
-  if (wall) return { choices, terminal: true, reason: wall }
+  if (wall) return { choices, terminal: true, exitWall: true, reason: wall }
   const hits = new Map()
   // Discard volumes outside the ellipsoid reachable with this length.
   const delta =
@@ -2241,6 +2241,7 @@ function solveRoutes(lines, world) {
     // Preserve hard connector and placement failures for the strand solver.
     if (world.installed && !candidate && (candidates[i].terminal || !s || blocked.has(i)))
       row.blockedConnector = true
+    if (row.blockedConnector && !blocked.has(i) && candidates[i].exitWall) row.exitWall = true
     // A wire can have a geometric solution with no documented cable length.
     // Keep electrical evidence on failed and pending rows as well.
     if (candidate && scene.tray && line.kind === 'wire') {

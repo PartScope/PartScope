@@ -1,4 +1,5 @@
 import { sandwichFanLeads } from './paths/sandwich-anchors.js'
+import { registerSandwichSeat } from './sandwich-seat.js'
 import { isFrontSignal } from './specs-signal.js'
 import { PsuForm } from './specs-power.js'
 import { fanFitDepth } from './cooling.js'
@@ -7,6 +8,7 @@ import { factoryDrawing } from './factory-drawings.js'
 // Never mutate the catalog, which is shared by the picker, previews and saved lists.
 // Native metadata wins. Legacy registrations only apply to the measured geometry.
 export function caseEquipment(h, hash, p) {
+  h = registerSandwichSeat(h, hash)
   if (h.mounts?.fans?.some((s) => s.installedPadDepth > 0)) {
     const fans = h.mounts.fans.map((seat) => {
       const { installedPadDepth: padDepth, installedThickness: thickness } = seat

@@ -240,7 +240,7 @@ function seeds(s, room, pose, mode) {
   const { h, minR: r } = s,
     front = s.ta,
     up = s.tb.clone().negate()
-  if (Math.abs(front.dot(up)) > 0.001 || Math.abs(axis(h.swivel.axis).dot(up)) > 0.001) return []
+  if (Math.abs(front.dot(up)) > 0.001) return []
   const along = up.clone().cross(front).normalize()
   if (along.dot(s.bv.clone().sub(s.av)) < 0) along.negate()
   const limit = (n) =>
@@ -249,7 +249,11 @@ function seeds(s, room, pose, mode) {
     bottom = -limit(s.tb),
     top = s.bv.dot(up) - h.radius
   const sign = axis(h.swivel.axis).cross(front).dot(s.tb) > 0 ? 1 : -1
-  const starts = []
+  // A quarter turn of the cold plate may align the hinge with the
+  // radiator normal. In this pose the elbow sweeps sideways, so begin
+  // at rest and let the constrained fit adjust each angle independently.
+  const lateral = Math.abs(axis(h.swivel.axis).dot(up)) > 0.001
+  const starts = lateral ? [pose(s, 0)].filter(Boolean) : []
   for (let i = 1; i <= 6; i++) {
     const aim = pose(s, sign * i * 10)
     if (aim) starts.push(aim)

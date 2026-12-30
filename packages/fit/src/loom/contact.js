@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Vector3 } from 'three'
 // All dimensions in mm. Endpoints are the cable exits, not the mating faces.
 const clip = (x) => Math.max(0, Math.min(1, x))
 export const norm = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
@@ -148,9 +149,51 @@ export function blocks(W) {
   }
   return blocks.sort((a, b) => a.min[1] - a.w.r - b.min[1] + b.w.r)
 }
+// Match the same installation-space rotation used by installSwivels.
+// Only the moving port is rotated. The bearing and its support stay put.
+function swivelBox(box, turn) {
+  const pivot = new Vector3(...turn.pivot),
+    axis = new Vector3(...turn.axis).normalize()
+  const rotate = (v) => v.applyAxisAngle(axis, (turn.angle * Math.PI) / 180)
+  const half = box.min.map((l, i) => (box.max[i] - l) / 2)
+  const at = new Vector3(...box.min.map((l, i) => l + half[i]))
+  const center = rotate(at.sub(pivot)).add(pivot).toArray()
+  const v = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ].map((u) => rotate(new Vector3(...u)).toArray())
+  const span = center.map((_, i) => half.reduce((a, x, k) => a + x * Math.abs(v[k][i]), 0))
+  return {
+    ...box,
+    min: center.map((x, i) => x - span[i]),
+    max: center.map((x, i) => x + span[i]),
+    obb: { center, v, min: half.map((x) => -x), max: half },
+  }
+}
+function endPlaneDistance(box, axis, origin) {
+  const b = box.obb
+  if (!b) return axis.reduce((v, d, k) => v + d * ((d >= 0 ? box.max : box.min)[k] - origin[k]), 0)
+  let distance = axis.reduce((v, d, k) => v + d * (b.center[k] - origin[k]), 0)
+  for (const [k, u] of b.v.entries()) {
+    const dot = u.reduce((v, d, i) => v + d * axis[i], 0)
+    distance += dot * (dot >= 0 ? b.max[k] : b.min[k])
+  }
+  return distance
+}
+
 export function obstacles(rec, inline = true) {
   const { bounds: b } = rec.world
-  let o = rec.world.obstacles.map((b, id) => ({ ...b, id }))
+  const rotated = new Map()
+  for (const { line, report } of rec.sol) {
+    const turn = report?.swivel
+    if (report?.ok && line?.fromOwner && turn?.angle && turn.parts?.includes(line.fromOwner))
+      rotated.set(line.fromOwner, turn)
+  }
+  const o = rec.world.obstacles.map((b, id) => {
+    const turn = b.port && !b.bearing && rotated.get(b.port)
+    return { ...(turn ? swivelBox(b, turn) : b), id }
+  })
   for (let i = 0; i < 3; i++)
     for (const s of [-1, 1]) {
       const min = [-2000, -2000, -2000],
@@ -233,10 +276,7 @@ export function scan(W, boxes, dist = 0, opts = {}) {
           if ((lead || tail) && (a.bundle === 1 || a.h.flatFan)) {
             const axis = lead ? a.h.fromAxis : a.h.toAxis,
               origin = lead ? a.h.from : a.h.to
-            const endPlane = axis.reduce(
-              (v, d, k) => v + d * ((d >= 0 ? box.max : box.min)[k] - origin[k]),
-              0,
-            )
+            const endPlane = endPlaneDistance(box, axis, origin)
             const depth = (p) => axis.reduce((v, d, k) => v + d * (p[k] - origin[k]), 0)
             // The collar's dimension is rounded to 0.01 mm in the source drawing.
             // Resolve half a division only at a registered mate on its own end.

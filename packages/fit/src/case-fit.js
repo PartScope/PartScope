@@ -417,6 +417,67 @@ function dimmWitnesses(run, rows, fit) {
   if (kit && fit.dimm.every((id) => validWitness(kit.slots?.[id]))) return kit.slots
 }
 
+// Pump orientation is an installation choice. Inspect the rigid outlet
+// relative to the actual CPU pad and to the fitted board keepouts. Rotating
+// a pump moves both collars, so both hoses must still reach the selected rail.
+export function alternatePumpTurns({ v, fit, unplaced }, config) {
+  const t = v.cooler,
+    c = fit.case,
+    ports = c?.loop?.ports
+  const hoses = t?.radiator?.hoses,
+    fields = v.board?.mount?.outliers
+  if (
+    config.pumpTurn != null ||
+    config.coolerTurn != null ||
+    !Array.isArray(t?.mountTurns) ||
+    t.mountTurns.length < 2 ||
+    !xyz(c?.coldPlate) ||
+    !xyz(c.origin) ||
+    !xyz(t.contact) ||
+    !Array.isArray(fields) ||
+    !ports?.length ||
+    !Array.isArray(hoses) ||
+    hoses.length !== ports.length ||
+    ['board', 'cpu', 'cooler', 'chassis'].some((k) => unplaced.has(k))
+  )
+    return []
+  const sleeves = t.loopLeads?.fixed?.filter((q) => !q.only && xyz(q.bootSize) && xyz(q.bootCenter)) || []
+  if (!sleeves.length) return []
+  const center = c.coldPlate.map((x, i) => x - c.origin[i])
+  const blocked = (n) =>
+    sleeves.some((lead) => {
+      const zone = move(
+        turned(
+          {
+            min: lead.bootCenter.map((x, k) => x - lead.bootSize[k] / 2),
+            max: lead.bootCenter.map((x, k) => x + lead.bootSize[k] / 2),
+          },
+          n,
+        ),
+        center,
+      )
+      return fields.some((q) => validContact(q) && Math.min(...overlap(zone, q)) > 0.1)
+    })
+  if (!blocked(fit.coolerTurn)) return []
+  const reach = (n) =>
+    Math.min(
+      ...hoses.map((h, i) => {
+        if (!xyz(h?.from) || !xyz(ports[i].to) || !(h.length > 0)) return -Infinity
+        const p = plus(
+          c.coldPlate,
+          turn(
+            h.from.map((x, k) => x - t.contact[k]),
+            n,
+          ),
+        )
+        return h.length - Math.hypot(...p.map((x, k) => x - ports[i].to[k]))
+      }),
+    )
+  return t.mountTurns
+    .filter((n) => n !== fit.coolerTurn && !blocked(n) && reach(n) >= 0)
+    .sort((a, b) => reach(b) - reach(a))
+}
+
 // Only a measured collision and a verified alternative may change the
 // default. Respect explicit choices and independent daughtercard checks.
 export function clearCoolerTurn(v, rows, fit, config) {

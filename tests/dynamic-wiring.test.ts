@@ -144,3 +144,86 @@ test('tray markings behind a panel are not service holes', () => {
   assert.deepEqual(service({ ...w, obstacles: [section(-70, 3), section(65, 3)] }), [])
   assert.equal(service({ ...w, obstacles: [section(-70, 0), section(65, 0)] }, true)[0].min[2], 0)
 })
+
+const { alternatePumpTurns } = await load('@partscope/fit/case-fit')
+const { obstacles, chains, scan } = await load('@partscope/fit/loom/contact')
+
+test('automatic pump clearance follows the installed pad, both hoses and explicit pins', () => {
+  const obstacle = { min: [18, 19, 4], max: [22, 21, 8] }
+  const hoses = [
+    { from: [110, 101, 0], length: 14 },
+    { from: [110, 99, 0], length: 14 },
+  ]
+  const layout = {
+    v: {
+      cooler: {
+        mountTurns: [0, 1, 2, 3],
+        contact: [100, 100, 0],
+        loopLeads: { fixed: [{ bootSize: [4, 2, 2], bootCenter: [10, 0, 6] }] },
+        radiator: { hoses },
+      },
+      board: { mount: { outliers: [obstacle] } },
+    },
+    fit: {
+      coolerTurn: 0,
+      case: {
+        origin: [-20, -20, 0],
+        coldPlate: [-10, 0, 0],
+        loop: { ports: [{ to: [-11, 19, 1] }, { to: [-9, 19, 1] }] },
+      },
+    },
+    unplaced: new Set<string>(),
+  }
+  assert.deepEqual(alternatePumpTurns(layout, {}), [1])
+  assert.deepEqual(alternatePumpTurns(layout, { pumpTurn: 0 }), [])
+  assert.deepEqual(alternatePumpTurns(layout, { coolerTurn: 0 }), [])
+  layout.unplaced.add('board')
+  assert.deepEqual(alternatePumpTurns(layout, {}), [])
+  layout.unplaced.clear()
+  hoses[1]!.length = 7
+  assert.deepEqual(alternatePumpTurns(layout, {}), [])
+  hoses[1]!.length = 14
+  layout.v.board.mount.outliers = []
+  assert.deepEqual(alternatePumpTurns(layout, {}), [])
+})
+
+test('a turned collar moves with its joint without moving the bearing or waiving collisions', () => {
+  const port = { port: 'joint', min: [-2, -2, 0], max: [2, 2, 14] }
+  const bearing = { ...port, bearing: 'joint', min: [-3, -3, -3], max: [3, 3, 0] }
+  const world = { bounds, obstacles: [port, bearing] }
+  const swivel = { angle: 45, axis: [0, 1, 0], pivot: [0, 0, 0], parts: ['joint'] }
+  const report = { ok: true, swivel }
+  const sol = [{ line: { fromOwner: 'joint' }, report }]
+  const [rotated, base] = obstacles({ world, sol })
+  assert.deepEqual(base.min, bearing.min)
+  assert.deepEqual(base.max, bearing.max)
+  assert.ok(Math.abs(rotated.obb.center[0] - 7 * Math.SQRT1_2) < 1e-8)
+  const intersect = (x: number, z: number) => {
+    const from = [x, -5, z],
+      to = [x, 5, z]
+    return scan(
+      chains([
+        { line: { from, to, fromAxis: [0, 1, 0], toAxis: [0, -1, 0] }, tracks: [{ p: [from, to], r: 0.4 }] },
+      ]),
+      [rotated],
+    )
+  }
+  assert.equal(intersect(0, 10).length, 0)
+  assert.ok(intersect(6, 6).length > 0)
+  const at = (d: number) => [d * Math.SQRT1_2, 0, d * Math.SQRT1_2]
+  const collar = (l: number) =>
+    scan(
+      chains([
+        {
+          line: { fromOwner: 'joint', from: at(l), to: at(24), fromAxis: at(1), toAxis: at(-1) },
+          tracks: [{ p: [at(l), at(24)], r: 1 }],
+        },
+      ]),
+      [rotated],
+    )
+  assert.equal(collar(14).length, 0)
+  assert.ok(collar(13).length > 0)
+  assert.deepEqual(port.min, [-2, -2, 0])
+  report.ok = false
+  assert.deepEqual(obstacles({ world, sol })[0].min, port.min)
+})

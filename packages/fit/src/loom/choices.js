@@ -81,3 +81,19 @@ export function rankOpenings(h, world, usage = new Map()) {
   }
   return ranking.sort((x, y) => x.cost - y.cost)
 }
+
+// A signal lead with both endpoints on the component side needs two legs:
+// the solver may enter the back anywhere clear, then come out near the socket.
+// A registered edge with an actual gate is usable just like a punched window.
+export function rearReturns(h, world) {
+  const plane = world.tray?.plane
+  if (!Number.isFinite(plane) || h.requiredWindow || !h.to || !h.from || h.to[2] < plane) return []
+  const allowed = new Set(
+    portals(world)
+      .filter((g) => g.axis === 2 && Math.abs(g.at[2] - plane) < 18)
+      .map((g) => g.id),
+  )
+  return rankOpenings(h, world)
+    .filter((g) => allowed.has(g.id) && g.firstSide !== 1)
+    .map((g) => g.id)
+}

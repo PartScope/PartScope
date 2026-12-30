@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { rearReturns } from './choices.js'
 import { repack } from './repack.js'
 import { returnFold } from './return-fold.js'
 import { gpuDuctRoute, retryStraight } from './gpu-straight.js'
@@ -284,10 +285,56 @@ function presentationCost(entry, plane) {
   }
   return { front, cost: front + 0.017 * depth + 0.11 * rear }
 }
+// A direct lead can be collision-free yet cut across the entire show side.
+// Compare real return openings with the other branches still in place. Keep
+// the original if the extra rear leg is marginal or any strand loses clearance.
+function tidyCrossings(d, commit, plane, width) {
+  let remaining = 10
+  const families = new Set(['atx', 'usb19', 'type-e', 'usb2', 'panel', 'audio', 'sata', 'argb'])
+  for (const [i, entry] of d.sol.entries()) {
+    const h = entry.line
+    if (!remaining) break
+    if (
+      !families.has(h.family) ||
+      !entry.report.ok ||
+      !entry.tracks.length ||
+      !refinable(entry) ||
+      h.requiredWindow ||
+      through(entry, d.world).some((q) => q.kind !== 'strap')
+    )
+      continue
+    const current = presentationCost(entry, plane)
+    if (current.front < Math.max(120, width * 0.35)) continue
+    let best,
+      cost = current.cost * 0.86
+    for (const gate of rearReturns(h, d.world).slice(0, 2)) {
+      if (!remaining) break
+      remaining--
+      const trial = { world: d.world, sol: d.sol.slice() }
+      const result = solveOne(trial, i, gate, {
+        firstSide: -1,
+        seed: 3,
+        steps: 180000,
+        front: 2.4,
+        pitch: 4.2,
+        count: 2,
+        sag: 0.3,
+        limit: 82,
+      })
+      if (!result.success) continue
+      const next = presentationCost(result.solution, plane)
+      if (next.front >= current.front || next.cost >= cost || validate(trial).has(i)) continue
+      best = result.solution
+      cost = next.cost
+    }
+    if (best) commit(i, best)
+  }
+}
 function tidyLeads(d, commit) {
   const plane = d.world.tray?.plane
   if (!Number.isFinite(plane)) return
   const width = d.world.bounds.max[0] - d.world.bounds.min[0]
+  tidyCrossings(d, commit, plane, width)
   let remaining = 5
   for (const family of ['pwm', 'panel', 'usb19', 'type-e']) {
     for (const [i, s] of d.sol.entries()) {

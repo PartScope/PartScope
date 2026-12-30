@@ -251,3 +251,62 @@ test('long returns use real openings even with arbitrary case, port and socket I
   assert.deepEqual(rearReturns({ ...source, to: [71, 0, -17] }, other), [])
   assert.deepEqual(rearReturns(source, { ...base, tray: { windows: base.tray.windows } }), [])
 })
+
+test('without a cable spine each end selects its own opening, on either side of an unseen board', async () => {
+  const { traySpace } = await load('../packages/fit/src/tray-routes.js')
+  const { pairedOpenings } = await load('@partscope/fit/loom/choices')
+  const gate = (id: string, x: number, y: number, width: number, height: number) => {
+    const at = [x, y, 0]
+    return {
+      role: 'window',
+      id,
+      owner: 'panel',
+      axis: 2,
+      at,
+      size: [width, height, 4],
+      gate: { at, size: [width, height, 1] },
+    }
+  }
+  for (const x of [-130, 10]) {
+    const zones = [gate('feed', -22, -166, 112, 68), gate('socket-end', x, 190, 53, 19)]
+    const tray = traySpace({ version: 1, zones }, new Map(), new Set(), { z: 7 })
+    assert.equal(tray.channel, undefined)
+    assert.equal(traySpace({ version: 1, zones }, new Map(), new Set(['panel']), { z: 7 }), undefined)
+    const raw = {
+      ...lead,
+      from: [-60, -185, 95],
+      to: [x, 163, 36],
+      fromAxis: [1, 0, 0],
+      toAxis: [0, 0, 1],
+      fromStraight: 12,
+      toStraight: 4,
+      plugs: [
+        { at: [-79, -185, 95], axis: [1, 0, 0], up: [0, -1, 0], depth: 19, size: [17, 10] },
+        { at: [x, 163, 20], axis: [0, 0, 1], up: [0, 1, 0], depth: 16, size: [17, 10] },
+      ],
+    }
+    const w = {
+      installed: true,
+      bounds: { min: [-210, -240, -34], max: [210, 230, 182] },
+      obstacles: [],
+      tray,
+    }
+    const { lines, world } = planInstallation([raw], w, {
+      chassis: 'arbitrary',
+      board: 'unknown',
+      freeRoute: true,
+    })
+    assert.deepEqual(pairedOpenings(lines[0], world)[0], { into: 'feed', out: 'socket-end' })
+    assert.deepEqual(pairedOpenings({ ...raw, requiredWindow: 'missing' }, world), [])
+    assert.deepEqual(pairedOpenings({ ...raw, from: [-60, -185, -30] }, world), [])
+    const [r] = solveInstallation(lines, world)
+    assert.equal(r.report.ok, true, r.report.reason)
+    assert.equal(r.report.strandCheck, null)
+    assert.deepEqual(
+      r.report.through.map((g: { id: string }) => g.id),
+      ['feed', 'socket-end'],
+    )
+    assert.equal(r.tracks.length, 8)
+    for (const t of r.tracks) assert.ok(t.p.some((p: number[]) => p[2]! < 0))
+  }
+})

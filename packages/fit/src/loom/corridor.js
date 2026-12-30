@@ -180,7 +180,11 @@ function propose(ctx, gate, n, opts = {}) {
     const targets = []
     if (axis === 2 && pass < 0 && opts.guides?.length) {
       for (const tag of opts.guides) {
-        const tie = [...world.tray.anchors, ...world.tray.passages].find((q) => q.id === tag)
+        const tie = [
+          ...(world.tray.anchors || []),
+          ...(world.tray.passages || []),
+          ...(world.tray.windows || []),
+        ].find((q) => q.id === tag)
         if (!tie) continue
         const k = tie.axis,
           z = tie.gate || tie

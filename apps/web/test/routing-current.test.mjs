@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {mountTrials,completeTrial} from '../src/features/builder/mount-trial.js'
 import assert from 'node:assert/strict'
 import {decode,encode,sanitize} from '@partscope/fit/selection'
 import {fanWiringState} from '@partscope/fit/fan-wiring'
@@ -43,4 +44,52 @@ test('the editor must wait for the right run and verify actual openings before c
  assert.equal(wiringFailures(previous,{error:'timeout'},{} )[0].code,'error')
  assert.equal(wiringFailures(previous,{wires:[{connectionKey:'eps',ok:false}]},{windows:{eps:'roof'}})[0].code,'failed')
  assert.deepEqual(wiringFailures(previous,{wires:[{connectionKey:'eps',ok:false}]},{}),[])
+})
+
+function orientationRig(){
+ const config=sanitize({chassis:'unlisted',board:'new-board',gpu:'new-card',psu:'other-supply',cooler:'loop',
+  rail:'frame',railOffset:3,pumpTurn:0,routing:{windows:{eps:'high'}}})
+ const pose=c=>({fit:{coolerTurn:c.pumpTurn,case:{loop:{id:c.rail,flip:!!c.flipRail,fixture:{slide:c.railOffset}}}},
+  counts:{bad:0},v:{cooler:{mountTurns:[0,3]}},unplaced:new Set()})
+ const hoses=['out','back'].map(name=>({name,kind:'hose',ok:false}))
+ const wires=[{kind:'wire',family:'eps',connectionKey:'eps',through:[{id:'high'}],ok:true},
+  {kind:'wire',family:'pwm',name:'short lead',slot:'bank/left/link',ok:true},
+  {kind:'wire',family:'pwm',name:'end link',slot:'bank/right/link',ok:true}]
+ const report={config,hoses,wires}
+ return {config,report,pose}
+}
+test('mount search uses compatible orientations only, without moving the seat or committing over manual choices',()=>{
+ const {config,report,pose}=orientationRig(),before=JSON.stringify(config)
+ const accepted=mountTrials(config,pose(config),report,c=>{
+  const alt=pose(c)
+  if(c.pumpTurn===3&&c.flipRail)alt.fit.case.loop.fixture.slide+=1
+  if(c.pumpTurn===3&&!c.flipRail)alt.unplaced.add('gpu')
+  return alt
+ })
+ assert.equal(accepted.length,1)
+ assert.deepEqual(accepted[0].candidate,{...config,flipRail:true})
+ assert.equal(JSON.stringify(config),before)
+ assert.deepEqual(mountTrials(config,pose(config),{...report,config:{...config}},pose),[])
+ assert.deepEqual(mountTrials(config,pose(config),{...report,hoses:report.hoses.map(h=>({...h,ok:true}))},pose),[])
+})
+test('reversing a daisy chain keeps both physical slots, both hoses and every pinned cable',()=>{
+ const {config,report,pose}=orientationRig(),[{candidate}]=mountTrials(config,pose(config),report,pose)
+ const after={config:candidate,hoses:report.hoses.map(h=>({...h,ok:true})),wires:report.wires.map((w,i)=>
+  i?{...w,name:report.wires[3-i].name}:w)}
+ assert.equal(completeTrial(report,after,candidate),true)
+ for(const invalid of [
+  {hoses:after.hoses.slice(1)},{wires:after.wires.slice(1)},
+  {wires:[after.wires[0],after.wires[1],after.wires[1]]},
+  {wires:[{...after.wires[0],through:[]},...after.wires.slice(1)]},
+  {hoses:[{...after.hoses[0],ok:false},after.hoses[1]]},
+  {config},{routing:true},{screws:{checks:[{basis:'contact'}]}},
+ ])assert.equal(completeTrial(report,{...after,...invalid},candidate),false)
+})
+test('a GPU hose fault can turn its own radiator without moving the CPU loop',()=>{
+ const {config,report,pose}=orientationRig()
+ const gpuPose=c=>{const p=pose(c);p.fit.case.gpuLoop={id:'side',flip:!!c.flipGpuRail};return p}
+ const gpuReport={...report,hoses:report.hoses.map(h=>({...h,kind:'gpu-hose'}))}
+ const [one,...rest]=mountTrials(config,gpuPose(config),gpuReport,gpuPose)
+ assert.equal(rest.length,0)
+ assert.deepEqual(one.candidate,{...config,flipGpuRail:true})
 })

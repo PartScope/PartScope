@@ -5,6 +5,7 @@ import {RotateCcw} from 'lucide-react'
 import {fanWiringState} from '@partscope/fit/fan-wiring'
 import {browseButtons} from '../../shared/navigation.js'
 import Routing from './Routing.jsx'
+import MountSuggestions from './MountSuggestions.jsx'
 import FanConnections from './FanConnections.jsx'
 import {LeadAngles,Openings} from './WiringChoices.jsx'
 import {choiceCount,sameWiring,setChoice,reconcileGroups,readyWiring} from './wiring-draft.js'
@@ -48,7 +49,7 @@ export default function CablePanel(props){
  const plan=useMemo(()=>fanWiringState(report?.fanLines,routing),[report?.fanLines,routing])
  const tabs=[['overview',t('总览','Results')],['fans',t('风扇接法','Fans')],['turns',t('出线角','Rotation')],['windows',t('穿线孔','Openings')]]
  const change=next=>{
-  if(failures)cancel()
+  if(failures||wiring.search)cancel()
   setDraft({base:config,routing:next})
  }
  const update=(field,key,value)=>{
@@ -63,7 +64,10 @@ export default function CablePanel(props){
  const invalid=overrides>0&&topologyChanged&&plan.errors.length>0
  const feedback=invalid?plan.errors.map(m=>wiringReason(t,m)):(failures||[]).map(f=>failureText(t,f))
  const controls={plan,routing:routing||{},report,update,t}
- const prompt=<CurrentBuild {...{missing,choose,t,edit}} disabled={pending||changed} advice={ready&&report.xpanderAdvice}/>
+ const prompt=<>
+  {ready&&!missing.length&&<MountSuggestions {...props} disabled={changed||pending} t={t}/>}
+  <CurrentBuild {...{missing,choose,t,edit}} disabled={pending||changed} advice={ready&&report.xpanderAdvice}/>
+ </>
  const empty=missing.length===3&&!config.cooler&&!config.gpu
  return <div className="cablePanel">
   <div className="cableTabs" role="group" aria-label={t('接线设置','Cable settings')} onKeyDown={browseButtons}>
@@ -71,7 +75,7 @@ export default function CablePanel(props){
     onClick={()=>setTab(id)}>{label}</button>)}
   </div>
   {empty?<section className="fitChecks cableEditor">{prompt}</section>:
-   tab==='overview'?<Routing {...props} prompt={prompt} pickOpening={ready&&report.windows?.length?openWire:null}
+   tab==='overview'?<Routing {...props} prompt={prompt} pickOpening={ready&&!pending&&report.windows?.length?openWire:null}
     pickLabel={t('选择穿线孔','Choose opening')} issueText={m=>wiringReason(t,m)}/>:
    <section className="cableEditor fitChecks" aria-label={t('接线方案','Cable plan')} key={tab}>
     {ready?<fieldset disabled={pending}>
@@ -80,7 +84,7 @@ export default function CablePanel(props){
     </fieldset>:report?.config===config&&report.error?<p role="alert">{wiringReason(t,report.error)}</p>:
      <p role="status">{t('正在读取安装位置与接口…','Reading mounts and connectors…')}</p>}
    </section>}
-  {!empty&&(tab!=='overview'||changed||overrides>0)&&<div className="cableFooter">
+  {!empty&&!wiring.search?.candidate&&(tab!=='overview'||changed||overrides>0)&&<div className="cableFooter">
    {!!feedback.length&&<div role="alert" className="cableMessages">{[...new Set(feedback)].map(m=><p key={m}>{m}</p>)}</div>}
    <div className="cableStatus" role="status">
     {pending?t('正在试算，原方案已保留…','Checking paths. Original plan kept…'):

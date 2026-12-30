@@ -1,14 +1,14 @@
 import { Box3, Quaternion, Vector3 } from 'three'
-import { caseProfiles, profileMatrices, selectCaseProfile } from '@partscope/fit/case-profiles'
+import { caseEditions, caseProfiles, profileMatrices, selectCaseProfile } from '@partscope/fit/case-profiles'
 import { emptyCaseHidden } from '@partscope/fit/case-fit'
 import { chassisMarkers } from './chassis-markers.js'
 
 // The BOM and the shot anchors use top-left, downward-positive millimetres.
 // Only owner moves belong here. The chassis-to-board basis is a fit transform.
-export function caseView(h, id, scene, parts, { width, height }, insert) {
+export function caseView(h, id, scene, parts, { width, height }, insert, editionId) {
   const options = caseProfiles(h)
   if (!options.length) return
-  const spec = selectCaseProfile(h, id)
+  const spec = selectCaseProfile(h, id, editionId)
   // A loose spacer can be installed by an optional PSU mount. It must
   // remain off the empty chassis even when the active profile allows it.
   const hidden = emptyCaseHidden(spec)
@@ -30,7 +30,7 @@ export function caseView(h, id, scene, parts, { width, height }, insert) {
     return [...members]
   }
   const moves = new Map()
-  const alternatives = new Set(options.flatMap((o) => o.hide || []))
+  const alternatives = new Set([...options, ...caseEditions(h)].flatMap((o) => o.hide || []))
   const matrices = profileMatrices(spec)
   const local = ([x, y, z]) => new Vector3(x - width / 2, height / 2 - y, z)
   const drawing = ({ x, y, z }) => [x + width / 2, height / 2 - y, z]
@@ -97,6 +97,11 @@ export function caseView(h, id, scene, parts, { width, height }, insert) {
   return {
     def: { ...scene, shots, views },
     markers,
-    pose: { id: spec.activeProfile.id, moves, hidden, alternatives },
+    pose: {
+      id: spec.activeProfile.id + (spec.activeEdition ? '/' + spec.activeEdition.id : ''),
+      moves,
+      hidden,
+      alternatives,
+    },
   }
 }

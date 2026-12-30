@@ -83,3 +83,7 @@ Trace every included fan from the motor to its connector in same-revision rear b
 ## DIMM registration
 
 Cross-check board and module against the memory modeling guide. Register the seated PCB edge and polarity with `at`, `axis` and `edgeTurn`. Measure the pad gap and mechanical notch independently. Check every substrate layer against the key and retain views of both latches and adjacent populated slots in full and compact geometry.
+
+## Catalogue and comparison
+
+Check the [category requirements](../catalog-fields.zh-CN.md) and [field definitions](../../packages/fit/src/catalog-fields.js) before publishing. Supply measured assembly data and evidence for every required value. Keep extra specifications grouped and link each row to its part where available. Compare at least two models from the same category, checking that units, optional rows and links align. Keep unknown values distinct from zero.

@@ -9,6 +9,7 @@ import {
   pairedReturn,
 } from './flat-exit.js'
 import { withFlexibleCores } from '../conductors.js'
+import { rearFeed, rearArrival } from './rear-feed.js'
 import { pairedOpenings, rearReturns } from './choices.js'
 import { repack, shiftNeighbor, neighbours, reroute } from './repack.js'
 import { gapId, gapLabel } from '../paths/bracket-gap.js'
@@ -196,6 +197,10 @@ function validate(d, target, neighbors) {
     failed = new Map()
   const fail = (i, issue) => {
     if (!failed.has(i)) failed.set(i, issue)
+  }
+  for (const [i, e] of d.sol.entries()) {
+    if (e.report.ok && !rearArrival(rearFeed(e.line, d.world.tray), e.tracks))
+      fail(i, 'CPU 供电未从电源仓沿背面到达主板穿线孔')
   }
   for (const w of ws) {
     const r = curvature(w).r,
@@ -530,6 +535,31 @@ function adjust(d, solved, failed, progress) {
     solved[i] = ready
     changed = true
   }
+  // Reserve the supply side before the general repair budget is consumed.
+  for (const [i, e] of d.sol.entries()) {
+    const feed = rearFeed(e.line, d.world.tray)
+    if (!feed || !refinable(e) || (e.report.ok && !failed.has(i))) continue
+    const h = e.line
+    const order = feed.candidates.slice().sort((a, b) => norm(h.to, a.gate.at) - norm(h.to, b.gate.at))
+    for (const w of order.slice(0, 2)) {
+      const trial = { world: d.world, sol: d.sol.slice() }
+      const next = solveOne(trial, i, w.id, {
+        pitch: 3.5,
+        count: 3,
+        fieldScale: 0.55,
+        behindAccess: true,
+        steps: 150000,
+        bias: 1.85,
+        strap: 0.1,
+        sag: 0.2,
+        limit: 96,
+      })
+      if (!next.success || validate(trial).has(i)) continue
+      commit(i, next.solution)
+      break
+    }
+  }
+  if (changed) failed = validate(d)
   const tuning = { steps: 185000, sag: 0.3, limit: 86 }
   let budget = 5
   for (const [i, entry] of d.sol.entries()) {

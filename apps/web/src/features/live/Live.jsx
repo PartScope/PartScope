@@ -1,3 +1,5 @@
+import LensControl from '../../shared/LensControl.jsx'
+import {lensDefaults} from '@partscope/renderer/lens'
 import { $t, getLocale } from '@partscope/i18n'
 import '@partscope/i18n/studio'
 import FinishPicker from '../FinishPicker.jsx'
@@ -135,6 +137,7 @@ function Canvas({activeFrame,current,active,lens,request,sequence}){
  const model=current?liveEdition(source,sequence):source
  const displayedCurrent=!!model&&displayed===activeFrame.id+'|'+(model.edition||model.hash)
  const channel=lampProfile(model,atlas)
+ const [focal,changeFocal]=useState(lensDefaults.studio)
  const [lamp,editLamp]=useState(),[panel,switchPanel]=useState(false),[identify,indicate]=useState(null)
  const value=React.useMemo(()=>channel?(lamp?.id===channel?lamp:recall(channel)):null,[channel,lamp])
  useEffect(()=>{switchPanel(false);indicate(null)},[channel,active])
@@ -187,6 +190,7 @@ function Canvas({activeFrame,current,active,lens,request,sequence}){
   }
  },[active,activeFrame?.id,model?.hash,model?.edition,retry])
  useEffect(()=>()=>{stage.current?.close();stage.current=null},[])
+ useEffect(()=>{if(active&&displayedCurrent)stage.current?.act('focal',focal)},[active,displayedCurrent,displayed,focal,retry])
  const refresh=()=>{stage.current?.close();stage.current=null;previous.current=null;again(v=>v+1)}
  return <>
   <div className="live-camera" ref={host} data-ready={displayedCurrent&&status.progress==='ready'} data-model={displayedCurrent?activeFrame.id+'|'+(source.edition||source.hash):''} data-print={source?.print?.model} data-finish={source?.edition} hidden={!model}/>
@@ -199,7 +203,7 @@ function Canvas({activeFrame,current,active,lens,request,sequence}){
      ready={active&&status.loaded&&displayed===activeFrame.id+'|'+(model.edition||model.hash)&&!problem}/>
    {displayedCurrent&&!picked&&!problem&&status.view==='explode'&&stagedExplosion(model)&&
     <SpreadControl amount={Math.round(status.amount*100)} setAmount={n=>act('explode',n/100)}/>}
-   <div className="live-zoom" role="group" aria-label={$t("视图工具")}>{value&&<><Icon icon={Lightbulb} name="RGB 灯光" click={()=>switchPanel(!panel)}/><i/></>}<Icon icon={Plus} name="放大" click={()=>act('zoom',.82)}/><Icon icon={Minus} name="缩小" click={()=>act('zoom',1.22)}/><i/><Icon icon={RotateCcw} name="重置视角" click={()=>interact.current?.reset()}/></div>
+   <div className="live-zoom" role="group" aria-label={$t("视图工具")}>{value&&<><Icon icon={Lightbulb} name="RGB 灯光" click={()=>switchPanel(!panel)}/><i/></>}<LensControl value={focal} initial={lensDefaults.studio} onChange={changeFocal}/><Icon icon={Plus} name="放大" click={()=>act('zoom',.82)}/><Icon icon={Minus} name="缩小" click={()=>act('zoom',1.22)}/><i/><Icon icon={RotateCcw} name="重置视角" click={()=>interact.current?.reset()}/></div>
    {value&&panel&&<RGBPanel key={channel} value={value} inspect={indicate} close={()=>switchPanel(false)} clay={status.view==='clay'} onShow={()=>act('view','angle')} onChange={v=>{remember(v);editLamp(v)}}/>}
    {displayed&&displayed!==activeFrame.id+'|'+(model.edition||model.hash)&&!problem&&<span className="live-switching" role="status">{$t("正在加载新画面…")}</span>}
   </>}

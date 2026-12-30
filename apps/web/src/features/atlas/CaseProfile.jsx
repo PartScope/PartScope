@@ -25,6 +25,35 @@ export function CaseProfileSelect({ profile, choose }) {
   )
 }
 
+export function CaseEditionSelect({ profile, choose, compact=false }) {
+  const e=profile?.edition
+  if(!e || typeof choose!=='function')return null
+  const title=$t('机箱套装')
+  const select=(
+    <div className="stageProfile editionSelect" title={$t(e.note||e.label)}>
+      <span className="editionSwatch" data-finish={e.finish} data-front={e.front} aria-hidden="true"/>
+      <select aria-label={title} value={e.id} onChange={event=>choose(event.target.value)}>
+        {profile.editions.map(item=><option value={item.id} key={item.id}>{$t(item.label)}</option>)}
+      </select>
+      <ChevronDown size={15} aria-hidden="true" />
+    </div>
+  )
+  if(compact)return select
+  return (
+    <section className="editionCard" aria-label={title}>
+      <div className="caseProfileHeading">
+        <strong>{title}</strong>
+        <span>{e.dimensions.join(' × ')} mm</span>
+      </div>
+      {select}
+      <div className="editionFoot" aria-live="polite">
+        {e.note&&<span>{$t(e.note)}</span>}
+        {/^https:\/\//i.test(e.url)&&<a href={e.url} rel="noopener noreferrer" target="_blank">{e.sku}<ExternalLink size={12}/></a>}
+      </div>
+    </section>
+  )
+}
+
 export function CaseProfileNote({ profile }) {
   if (!profile) return null
   const { note, url } = profile.active

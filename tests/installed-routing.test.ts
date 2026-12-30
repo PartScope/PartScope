@@ -107,3 +107,37 @@ test('worker restoration retains the relaxed strands and sampled route endpoints
   assert.deepEqual(row.path.getPointAt(1).toArray(), wire.to)
   assert.ok(row.path.getLength() > 160)
 })
+
+test('each EPS lead must enter the rear before the shroud and stay there until its chosen window', async () => {
+  const { rearFeed, rearArrival } = await load('@partscope/fit/loom/rear-feed')
+  for (const sign of [1, -1]) {
+    const pos = (x: number, y: number, z: number) => [x, sign * y, z]
+    const deck = { axis: 1, id: 'graphics', gate: { at: pos(0, 20, 15), size: [25, 2, 24] } }
+    const gate = { axis: 2, id: 'cpu', gate: { at: pos(33, 80, 0), size: [20, 20, 2] } }
+    const alt = { ...gate, id: 'alt', gate: { ...gate.gate, at: pos(-45, 80, 0) } }
+    const tray = { plane: 0, windows: [gate, alt, deck] }
+    const eps = {
+      family: 'eps',
+      from: pos(0, 0, 15),
+      to: pos(33, 92, 10),
+      routes: [{ rear: true, via: ['cpu'] }],
+    }
+    const feed = rearFeed(eps, tray)
+    assert.ok(feed)
+    assert.equal(feed.sign, sign)
+    assert.equal(rearFeed({ ...eps, family: 'gpu' }, tray), undefined)
+    assert.equal(rearFeed(eps, { ...tray, windows: [gate] }), undefined)
+    const path = (x: number, ...intermediate: number[][]) => ({
+      r: 1,
+      p: [eps.from, ...intermediate, pos(x, 80, -5), pos(x, 80, 6), eps.to],
+    })
+    const behind = pos(12, 10, -5),
+      good = path(33, behind)
+    assert.ok(rearArrival(feed, [good]))
+    assert.ok(!rearArrival(feed, [good, path(33, pos(0, 20, 15), pos(0, 26, -5))]))
+    assert.ok(!rearArrival(feed, [good, path(33, behind, pos(0, 30, -0.5))]))
+    assert.ok(!rearArrival(feed, [good, path(33, behind, pos(20, 40, 10), pos(20, 65, -2))]))
+    assert.ok(!rearArrival(feed, [path(-45, behind)]))
+    assert.ok(rearArrival(rearFeed({ ...eps, requiredWindow: 'alt' }, tray), [path(-45, behind)]))
+  }
+})

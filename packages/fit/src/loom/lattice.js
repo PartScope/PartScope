@@ -79,6 +79,19 @@ export class Field {
           this.neighbors.push({ dx, dy, dz, d, delta: dx + dy * X + dz * W })
         }
   }
+  // A local view shares the search buffers. Only the supply-to-rear leg
+  // is confined; the final leg must be free to reach a front-facing socket.
+  behindDeck({ y, z, sign }, clearance) {
+    const cost = this.cost.slice()
+    const [nx, ny, nz] = this.n
+    const j = clamp(Math.round((y - this.lo[1] - sign * clearance) / this.step), 0, ny)
+    const k = clamp(Math.ceil((z - this.lo[2] - clearance) / this.step), 0, nz)
+    for (let i = k; i < nz; i++) {
+      const start = i * ny * nx
+      cost.fill(255, start + (sign > 0 ? j : 0) * nx, start + (sign > 0 ? ny : j) * nx)
+    }
+    return cost
+  }
   point(id) {
     const n = this.n,
       z = Math.floor(id / (n[0] * n[1])),
@@ -90,19 +103,19 @@ export class Field {
       cell = point.map((a, i) => clamp(Math.round((a - this.lo[i]) / this.step), 2, n[i] - 3))
     return cell[0] + n[0] * (cell[1] + n[1] * cell[2])
   }
-  costAt(p) {
-    return this.cost[this.index(p)]
+  costAt(p, cost = this.cost) {
+    return cost[this.index(p)]
   }
-  localFree(p, r = 5, axis = null, slide = true) {
+  localFree(p, r = 5, axis = null, slide = true, cost = this.cost) {
     const k = this.index(p)
-    if (this.cost[k] < 255) return k
+    if (cost[k] < 255) return k
     let score = 1e9,
       best
     for (let z = -r; z <= r; z++)
       for (let y = -r; y <= r; y++)
         for (let x = -r; x <= r; x++) {
           const i = k + x + y * this.jump[1] + z * this.jump[2]
-          if (this.cost[i] >= 255 || this.cost[i] === undefined) continue
+          if (cost[i] >= 255 || cost[i] === undefined) continue
           const q = this.point(i)
           let d = norm(p, q)
           if (d > r * this.step) continue
@@ -111,7 +124,7 @@ export class Field {
             if (!slide && Math.abs(t) > this.step) continue
             d += Math.max(0, -t) * 2.5
           }
-          d += this.cost[i] * 0.053
+          d += cost[i] * 0.053
           if (d < score) {
             score = d
             best = i
@@ -121,9 +134,10 @@ export class Field {
   }
   trace(a, b, opts = {}) {
     if (norm(a, b) < 0.001) return [a]
-    const { n, step, lo, neighbors, cost, val, dir, visited, closed } = this
-    const start = this.localFree(a, opts.reach ?? 5, opts.axis1),
-      end = this.localFree(b, opts.reach ?? 5, opts.axis2)
+    const { n, step, lo, neighbors, val, dir, visited, closed } = this
+    const cost = opts.cells ?? this.cost
+    const start = this.localFree(a, opts.reach ?? 5, opts.axis1, true, cost),
+      end = this.localFree(b, opts.reach ?? 5, opts.axis2, true, cost)
     if (start === undefined || end === undefined) return
     if (start === end) return [a, b]
     const [X, Y, Z] = n,

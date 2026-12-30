@@ -11,6 +11,7 @@ import { profileCheckKey } from './case-profiles.js'
 import {
   insertAt,
   compatibleSeat,
+  matchesCaseFanPattern,
   fanPitchLabel,
   matchesFanPitch,
   matchesCaseFanPitch,
@@ -2111,7 +2112,7 @@ function checkUnit({ v, rows, fit, config, add, unplaced, c, details, quarter })
   } else if (f) {
     const available = fanChoices(h, f, v, config).filter((a) => a.id !== 'cooler')
     const slot = config.fanSlot ? available.find((a) => a.id === config.fanSlot) : available[0]
-    if (slot && (slot.pattern || f.pattern) && slot.pattern !== f.pattern) {
+    if (slot && !matchesCaseFanPattern(slot, f, quarter)) {
       unplaced.add('fan')
       add(
         'bad',
@@ -2149,6 +2150,9 @@ function checkUnit({ v, rows, fit, config, add, unplaced, c, details, quarter })
     } else {
       const pair = available.find((a) => fanGroup(a) === fanGroup(slot) && a.id !== slot.id)
       c.fans = (config.fanCount === 2 ? [slot, pair] : [slot]).map((a) => fanSeat(a, f, config))
+      if (f.pattern && !slot.pattern && f.mountNote) {
+        add('check', ['fan', 'chassis'], '复核风扇安装孔与螺钉', f.mountNote, rows.fan.url, 'fan')
+      }
       if (slot.pitch && f.pitch && !matchesFanPitch(f, slot.pitch, quarter))
         add(
           'check',

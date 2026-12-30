@@ -105,7 +105,7 @@ export default function LightPanel({studio:s, report, result,config,adjust,setCh
    <div className="routeMode">{[['studio','原模影棚'],['compact','轻量预览']].map(([id,label])=><button key={id} aria-pressed={s.quality===id} onClick={()=>adjust({quality:id})}>{$t(label)}</button>)}</div>
    <Range label="曝光" min={-1.5} max={1.5} step={0.1} unit=" EV" value={s.ev} onChange={ev=>adjust({ev})}/>
    <Range label="光位" min={-180} max={180} unit="°" value={s.yaw} onChange={yaw=>adjust({yaw})}/>
-   <p className="studioHint">{$t(s.quality==='studio'?'原始模型 · 斜视 65 mm · 正视与测量为平行投影。':'优先简化网格，保留灯区原模，关闭屏幕空间遮蔽和反弹光。')}{$t("切换画质会重新载入场景。")}</p>
+   <p className="studioHint">{$t(s.quality==='studio'?'原始模型 · 斜视焦距可调，正视与测量为平行投影。':'优先简化网格，保留灯区原模，关闭屏幕空间遮蔽和反弹光。')}{$t("切换画质会重新载入场景。")}</p>
   </div>
   <p className="studioFoot">{$t("仅网页模拟，偏好保存在本机。整机设置不会改写图鉴的单件配色。")}</p>
   <button className="backToView" onClick={()=>setCheck(false)}>{$t("返回试装")}</button>

@@ -1,3 +1,5 @@
+import LensControl from '../../shared/LensControl.jsx'
+import {lensDefaults} from '@partscope/renderer/lens'
 import { $t } from '@partscope/i18n'
 import {routeStatus} from './route-summary.js'
 import {RouteProgress} from './route-progress.js'
@@ -16,6 +18,7 @@ const views=[['iso','斜视'],['front','正视'],['rear','后置'],['under','仰
 export default function Rig({wide,openRoutes,needsReport,onExpand,config,result,active,choose,change,studio,openLights,lights,reportLights,routeProgress}){
  const en=useLocale()==='en'
  const pixel=usePixelScreen(config.chassis,result.v.chassis?.pixelDisplay)
+ const [focal,changeFocal]=useState(lensDefaults.assembly)
  const sceneLights=React.useMemo(()=>pixel?{...studio,screenProgram:pixel.program}:studio,[pixel,studio])
  const fallback=useRef(false)
  const surface=useRef(),controller=useRef(),latest=useRef()
@@ -56,6 +59,7 @@ export default function Rig({wide,openRoutes,needsReport,onExpand,config,result,
   controller.current?.sync(result,config)
  },[needed,result,config,retry,routeProgress])
  useEffect(()=>{controller.current?.lighting(sceneLights)},[sceneLights,needed,visible,retry])
+ useEffect(()=>{controller.current?.focal(focal)},[focal,needed,visible,retry])
  const panelMode=mode=>{setPanels(mode);controller.current?.panels(mode)}
  const ruler=panels!=='brackets'&&!open&&measurable.includes(metric)?metric:''
  useEffect(()=>{if(visible)controller.current?.measure(ruler)},[ruler,visible,retry])
@@ -110,6 +114,7 @@ export default function Rig({wide,openRoutes,needsReport,onExpand,config,result,
    !config.board&&!isCase&&!busy?<div className="rigBlank"><Box/><strong>{$t("从主板开始装机")}</strong><button onClick={()=>choose('board')}>{$t("挑选主板")}</button></div>:null}
   <div className="rigTools">
    {onExpand&&<button className="rigExpand" title={$t(wide?'返回选件 (Esc)':'展开试装视图')} aria-pressed={wide} onClick={onExpand}>{wide?<Minimize/>:<Maximize/>}</button>}
+   <LensControl value={focal} initial={lensDefaults.assembly} onChange={changeFocal} parallel={!!ruler||['front','rear','back','mount'].includes(view)} perspective={()=>{inspect('');selectView('iso')}}/>
    <button title={$t("放大整机")} onClick={()=>controller.current?.zoom(1.24)}><Plus/></button>
    <button title={$t("缩小整机")} onClick={()=>controller.current?.zoom(1/1.24)}><Minus/></button>
    <button title={$t('定位'+title[active])} disabled={!canFocus} onClick={focus}><Focus/></button>

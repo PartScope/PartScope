@@ -1,7 +1,7 @@
 import { $t } from '@partscope/i18n'
 import {LanguageSwitch, useLocale} from '@partscope/i18n/react'
 import {atlasShell} from '../features/atlas/shell.js'
-import {atlasProfile,buildPath,buildRoute,catalogProfileId,catalogShellOff} from '../features/atlas/case-profile.js'
+import {atlasProfile,buildPath,buildRoute,catalogEditionId,catalogProfileId,catalogShellOff} from '../features/atlas/case-profile.js'
 import {useBayPicker} from '../features/atlas/BayPicker.jsx'
 import {productFinish} from '@partscope/fit/finishes'
 import {microscope,chipIndex} from '@partscope/renderer/microscopy'
@@ -17,7 +17,7 @@ import {Stage,IconBtn} from '../features/atlas/Stage.jsx'
 import {ViewBoundary} from '../shared/ViewBoundary.jsx'
 import {profileFor} from '@partscope/renderer/boards'
 import Dialogs from './Dialogs.jsx'
-import products,{byId,cats} from '../platform/data.js'
+import products,{byId,cats,match} from '../platform/data.js'
 import {usePartVisibility} from '../features/atlas/PartVisibility.jsx'
 import {ProductInfo} from '../features/atlas/ProductInfo.jsx'
 
@@ -27,6 +27,7 @@ import '../features/atlas/pairs.css'
 import './shell.css'
 import {browseButtons,followSelection} from '../shared/navigation.js'
 import './workspace.css'
+import './atlas-layout.css'
 import {PanelsTopLeft,Wrench,ListTodo,PcCase} from 'lucide-react'
 const Builder=React.lazy(()=>import('../features/builder/Builder.jsx'))
 const studio=import.meta.env.MODE==='studio'
@@ -47,6 +48,7 @@ function currentArea(){
 if(studio&&/^#[a-z0-9_-]+\/(identity|sources|board|facts|align|bom|model|review|release|stock)(\/|$)/.test(location.hash))
  history.replaceState(null,'','#workshop/'+location.hash.slice(1))
 
+import {GpuSupportIcon} from '../shared/GpuSupportIcon.jsx'
 import {asset} from '../platform/preview.js'
 export {asset}
 const art=[
@@ -57,7 +59,7 @@ const art=[
  <><rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="10" r="4"/><path d="m9 13 3-3m-4 8h1m3 0h4"/></>,
  null,
  <><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="9" cy="12" r="4.25"/><path d="M16 9h3v5h-3zM16 17h3M9 10v4m-2-2h4"/></>]
-function Category({i}){return i===9||i===10?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{i===9?<><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 12h20M6 8h7m-7 8h7m4-8h1m-1 8h1"/></>:<><path d="M1.5 3H5v18M5 6h16v10H5m3 0v2h8v-2m-6-7h4v4h-4zM18 9v4"/></>}</svg>:i===8?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18M3 7.5h18M3 11h18M3 14.5h18M6 3v12c0 3 2 4 4 4h6m2-16v12a4 4 0 0 1-4 4M8 21h8"/></svg>:i===7?<PcCase/>:i===5?<Fan/>:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{art[i]}</svg>}
+function Category({i}){return i===11?<GpuSupportIcon/>:i===9||i===10?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{i===9?<><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 12h20M6 8h7m-7 8h7m4-8h1m-1 8h1"/></>:<><path d="M1.5 3H5v18M5 6h16v10H5m3 0v2h8v-2m-6-7h4v4h-4zM18 9v4"/></>}</svg>:i===8?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18M3 7.5h18M3 11h18M3 14.5h18M6 3v12c0 3 2 4 4 4h6m2-16v12a4 4 0 0 1-4 4M8 21h8"/></svg>:i===7?<PcCase/>:i===5?<Fan/>:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{art[i]}</svg>}
 function read(key,init){try{return JSON.parse(localStorage.getItem('ps:'+key))??init}catch{return init}}
 export function local(key,init){
  const [value,set]=useState(()=>read(key,init))
@@ -69,7 +71,7 @@ function fromHash(){
  if(!products.length)return [emptySelection,-1,0]
  const product=byId(currentArea().id)||products[0],k=h[1]==='die'?chipIndex(product,h[2]):Number(h[1])
  const index=resolvePartId(product,k)
- const layout=atlasProfile(product,catalogProfileId(location.hash))||atlasShell(product,catalogShellOff(location.hash))
+ const layout=atlasProfile(product,catalogProfileId(location.hash),catalogEditionId(location.hash))||atlasShell(product,catalogShellOff(location.hash))
  const selected=layout?.blocked(index)?-1:index
  const n=/^p[1-9]\d{0,2}$/.test(h[2])?Number(h[2].slice(1)):0
  return [product,selected,resolveSite(product,selected,n)?.n||0]
@@ -84,9 +86,11 @@ export default function App({revision,catalogPending}){
  const choosePlate=next=>pickPlate(prior=>({...prior,[p.id]:next}))
  const [route,navigate]=useState(currentArea)
  const inCatalog=route.area==='catalog'
- const finish=productFinish(p,location.hash.match(/\/finish\/([a-z][a-z0-9_-]*)$/)?.[1])
+ const finishId=location.hash.match(/\/finish\/([a-z][a-z0-9_-]*)$/)?.[1]
+ const editionId=catalogEditionId(location.hash)
  const profileId=catalogProfileId(location.hash)
- const caseLayout=React.useMemo(()=>atlasProfile(p,profileId),[p,profileId])
+ const caseLayout=React.useMemo(()=>atlasProfile(p,profileId,editionId,finishId),[p,profileId,editionId,finishId])
+ const finish=productFinish(p,caseLayout?.edition?.finish??finishId)
  const finishSuffix=finish&&finish.id!==p.rig.finishes.default?'/finish/'+finish.id:''
  const bare=inCatalog&&catalogShellOff(location.hash)
  const shellLayout=React.useMemo(()=>atlasShell(p,bare),[p,bare])
@@ -102,11 +106,19 @@ export default function App({revision,catalogPending}){
    setActive([p,part,site])
  }
  function chooseProfile(id){
-   const next=atlasProfile(p,id)
+   const next=atlasProfile(p,id,caseLayout?.edition?.id)
    if(!next||next.active.id===caseLayout?.active.id)return
    const part=next.blocked(selected)?-1:selected
    history.replaceState(null,'',catalogPath(p,part,siteIndex)+next.suffix+finishSuffix)
    setActive([p,part,siteIndex])
+ }
+ function chooseEdition(id){
+   const next=atlasProfile(p,profileId,id)
+   if(!next?.edition||next.edition.id!==id||id===caseLayout?.edition?.id)return
+   const part=next.blocked(selected)?-1:selected
+   const site=part<0?0:siteIndex
+   history.replaceState(null,'',catalogPath(p,part,site)+next.suffix)
+   setActive([p,part,site])
  }
  function selectFinish(id){
    const next=productFinish(p,id)
@@ -122,7 +134,9 @@ export default function App({revision,catalogPending}){
  if(route.area==='workshop'&&!inQueue){previous.current[route.id]=location.hash;previous.current.workshopId=route.id}
  const [tab,setTab]=useState(0),[full,setFull]=useState(false),[modal,writeModal]=useState(route.mate?'pair':'')
  const [favorite,favs]=local('favorites',[]),[savedCompare,setCompare]=local('compare',[])
- const compare=savedCompare.filter(id=>byId(id))
+ const compare=Array.isArray(savedCompare)?[...new Set(savedCompare.filter(id=>byId(id)))]:[]
+ const [compareType,setCompareType]=useState(p.type)
+ useEffect(()=>{setCompareType(p.type)},[p.type])
  const [filtered,setFiltered]=useState(null),[toast,message]=useState(''),[canInstall,setInstall]=useState(window.psPrompt)
  const [installApps,apps]=local('apps',[])
  const [partQuery,setPartQuery]=useState('')
@@ -157,7 +171,12 @@ export default function App({revision,catalogPending}){
   setFiltered(null);setTab(0);writeModal('')
  },[revision])
  const all=products.filter(x=>x.type===p.type)
- const list=filtered?all.filter(x=>filtered.includes(x.id)):all
+ const [term,searchShelf]=useState('')
+ const [wide,setWide]=useState(()=>matchMedia('(min-width:1280px)').matches)
+ useEffect(()=>{const media=matchMedia('(min-width:1280px)'),onChange=()=>setWide(media.matches);media.addEventListener('change',onChange);return ()=>media.removeEventListener('change',onChange)},[])
+ useEffect(()=>{searchShelf('')},[p.type])
+ const pool=filtered?all.filter(x=>filtered.includes(x.id)):all
+ const list=term&&wide?pool.filter(x=>match(x,term)):pool
  function setModal(name){
   if(route.mate&&name!=='pair'){
    history.replaceState(null,'',catalogPath(p,selected,siteIndex))
@@ -238,8 +257,8 @@ export default function App({revision,catalogPending}){
  }
  function toggleCompare(id){
   if(compare.includes(id)){setCompare(compare.filter(x=>x!==id));notify('已移出对比台');return}
-  if(compare.length===4){notify('最多同时对比 4 款，请先移除一款');return}
-  setCompare([...compare,id]);notify('已加入对比台')
+  if(compare.filter(q=>byId(q)?.type===byId(id)?.type).length>=4){notify('最多同时对比 4 款，请先移除一款');return}
+  setCompareType(byId(id)?.type??p.type);setCompare([...compare,id]);notify('已加入对比台')
  }
  async function share(){
   const link=location.href.split('#')[0]+catalogPath(p,selected,siteIndex)+suffix
@@ -266,10 +285,10 @@ export default function App({revision,catalogPending}){
  }
  return <div className={'app'+(studio?' unified':'')} data-area={route.area} data-version={p._bundle?.version} data-product={p.id} data-revision={revision}>
   <header className="header">
-   <button className="brand" onClick={()=>resolving?switchTo('catalog'):select(products[0])}><img src={window.PS_ASSETS?.mark||"./mark.svg"} alt=""/>PartScope</button>
+   <button className="brand" aria-label="PartScope" onClick={()=>resolving?switchTo('catalog'):select(products[0])}><img src={window.PS_ASSETS?.mark||"./mark.svg"} alt=""/>PartScope</button>
    <nav aria-label={$t("主导航")} onKeyDown={browseButtons}>
-    <button aria-current={inCatalog?'page':undefined} className={inCatalog?'active':''} onClick={()=>switchTo('catalog')}><Box/>{$t("硬件图鉴")}</button>
-    <button className={route.area==='build'?'active':''} aria-current={route.area==='build'?'page':undefined} onClick={()=>switchTo('build')}><PcCase/>{$t("装机台")}</button>
+    <button data-nav="catalog" aria-current={inCatalog?'page':undefined} className={inCatalog?'active':''} onClick={()=>switchTo('catalog')}><Box/>{$t("硬件图鉴")}</button>
+    <button data-nav="build" className={route.area==='build'?'active':''} aria-current={route.area==='build'?'page':undefined} onClick={()=>switchTo('build')}><PcCase/>{$t("装机台")}</button>
     {studio?<><button aria-current={route.area==='live'?'page':undefined} className={route.area==='live'?'active':''} onClick={()=>switchTo('live')}><PanelsTopLeft/>{$t("实时预览")}</button>
     <button aria-current={route.area==='workshop'&&!inQueue?'page':undefined} className={route.area==='workshop'&&!inQueue?'active':''} onClick={()=>switchTo('workshop')}><Wrench/>{$t("建模工坊")}</button>
     <button className={'queueNav'+(inQueue?' active':'')} aria-current={inQueue?'page':undefined} aria-label={$t("自动建模队列")} title={$t("自动建模队列")} onClick={()=>switchTo('queue')}><ListTodo/><span><span className="queuePrefix">{$t("自动")}</span>{$t("建模队列")}</span></button></>:<>
@@ -299,10 +318,10 @@ export default function App({revision,catalogPending}){
    <IconBtn title={$t("使用帮助")} className="help" onClick={()=>setModal('help')}><CircleHelp/></IconBtn>
   </aside>
   <main className="workspace" inert={!inCatalog||!!route.die}>
-   <ViewBoundary key={p.id+'@'+p._bundle?.version}><Stage caseLayout={caseLayout} chooseProfile={chooseProfile} shellLayout={shellLayout} chooseShell={chooseShell} visibility={visibility} plate={plate} bayPicker={bayPicker} pickedFinish={finish?.id} changeFinish={selectFinish} active={inCatalog&&!resolving&&!route.die} {...{p,full,setFull,selected,setSelected,siteIndex}}/></ViewBoundary>
-   <ProductInfo caseLayout={caseLayout} chooseProfile={chooseProfile} shellLayout={shellLayout} chooseShell={chooseShell} visibility={visibility} finish={finish?.id} plate={plate} choosePlate={choosePlate} bayPicker={bayPicker} products={products} variants={p.family?all.filter(x=>x.family===p.family):[]} {...{select,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def}}>
+   <ViewBoundary key={p.id+'@'+p._bundle?.version}><Stage caseLayout={caseLayout} chooseProfile={chooseProfile} chooseEdition={chooseEdition} shellLayout={shellLayout} chooseShell={chooseShell} visibility={visibility} plate={plate} bayPicker={bayPicker} pickedFinish={finish?.id} changeFinish={selectFinish} active={inCatalog&&!resolving&&!route.die} {...{p,full,setFull,selected,setSelected,siteIndex}}/></ViewBoundary>
+   <ProductInfo caseLayout={caseLayout} chooseProfile={chooseProfile} chooseEdition={chooseEdition} shellLayout={shellLayout} chooseShell={chooseShell} visibility={visibility} finish={finish?.id} plate={plate} choosePlate={choosePlate} bayPicker={bayPicker} products={products} variants={p.family?all.filter(x=>x.family===p.family):[]} {...{select,p,selected,setSelected,tab,setTab,partQuery,setPartQuery,share,review,def}}>
     {p.draft?<div className="actions reviewActions"><button className="primary" onClick={()=>location.hash='#live/'+p.id}>{$t("返回实时预览")}</button><button className="filter" onClick={()=>location.hash='#workshop/'+p.id+'/model'}>{$t("查看工单")}</button></div>:<div className="actions">
-     <button className="primary" onClick={()=>chosen?setModal('compare'):toggleCompare(p.id)}>{chosen?<Check/>:<Plus/>}{$t(chosen?'查看对比台':'加入对比')}</button>
+     <button className="primary" onClick={()=>chosen?(setCompareType(p.type),setModal('compare')):toggleCompare(p.id)}>{chosen?<Check/>:<Plus/>}{$t(chosen?'查看对比台':'加入对比')}</button>
      <button className="toBuild" title={$t("加入装机清单")} onClick={()=>{previous.current.catalog=location.hash||'#'+p.id;location.hash=buildPath('add',p.id,finish?.id,caseLayout,shellLayout?.bare)}}><PcCase/>{$t("装机")}</button>
      <IconBtn title={$t(saved?'取消收藏':'收藏此型号')} className={'save '+(saved?'saved':'')} onClick={()=>toggleFav(p.id)}><Heart fill={saved?'currentColor':'none'}/></IconBtn>
     </div>}
@@ -310,13 +329,15 @@ export default function App({revision,catalogPending}){
    <section className="shelf" aria-label={$t("切换型号")}>
     <div className="shelfHead">
      <h2>{$t(cats[p.type])}{locale==='zh-CN'?'型号':''} <small>{list.length}</small></h2>
-     <button className={'filter '+(filtered?'lit':'')} onClick={()=>setModal('filter')}><SlidersHorizontal/>{$t("筛选")}{$t(filtered?'中':'')}</button>
+     <button aria-label={$t('筛选型号')} title={$t('筛选型号')} className={'filter '+(filtered?'lit':'')} onClick={()=>setModal('filter')}><SlidersHorizontal/>{$t("筛选")}{$t(filtered?'中':'')}</button>
      {(p.drive||p.module)&&<button className="filter atlasOpen" onClick={()=>setModal('atlas')}><Network/>{$t("用料图谱")}</button>}
      {filtered&&<button className="link clear" onClick={()=>setFiltered(null)}>{$t("清除")}</button>}
      <button className="link all" onClick={()=>setModal('catalog')}>{$t("全部型号")}<ChevronRight/></button>
      {overflow&&<div className="shelfNav" aria-label={$t("翻看型号")}><IconBtn title={$t("向左浏览")} disabled={!prev} onClick={()=>page(-1)}><ChevronLeft/></IconBtn><IconBtn title={$t("向右浏览")} disabled={!next} onClick={()=>page(1)}><ChevronRight/></IconBtn></div>}
     </div>
-    <div className="track" ref={track} onKeyDown={browseButtons}>
+    <label className="shelfQuick"><Search/><input type="search" aria-label={$t('在当前类别中搜索')} placeholder={$t('在当前类别中搜索')} value={term} onChange={e=>searchShelf(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')searchShelf('');if(e.key==='Enter'&&list.length&&!e.nativeEvent.isComposing)select(list[0],filtered)}}/></label>
+     {!list.length&&term&&wide&&<button className="shelfEmpty link" onClick={()=>searchShelf('')}>{$t('无匹配型号，清空搜索')}</button>}
+     <div className="track" ref={track} onKeyDown={browseButtons}>
      {list.map(x=><button aria-pressed={p===x} title={$t(x.name)} key={x.id} className={'product '+(p===x?'chosen':'')} onClick={()=>select(x,filtered)}>
       {/* Cache the entire active shelf while online, including its horizontal overflow. */}
       <img src={asset(x)} loading="eager" decoding="async" alt=""/><span><small>{$t(x.brand)}{$t(x.variant&&' · '+x.variant)}</small><b>{$t(x.name)}</b></span>
@@ -325,7 +346,7 @@ export default function App({revision,catalogPending}){
    </section>
   </main></>}
   {inCatalog&&route.die&&microscope(p)&&<ViewBoundary key={p.id+'/die'}><React.Suspense fallback={<div className="paneBusy">{$t("正在打开芯片结构…")}</div>}><DieLens p={p} dieId={route.die} onDie={id=>{history.replaceState(null,'','#'+p.id+'/die/'+id);navigate(currentArea());setActive(fromHash())}} close={()=>{history.replaceState(null,'',catalogPath(p,selected,siteIndex));navigate(currentArea());requestAnimationFrame(()=>(document.querySelector('.quickLens')||document.querySelector('.microEntry'))?.focus({preventScroll:true}))}}/></React.Suspense></ViewBoundary>}
-  {!!modal&&<Dialogs manage={studio?manage:null} key={modal} mate={route.mate} {...{modal,setModal,p,select,toggleFav,favorite,toggleCompare,compare,notify,installApps,apps,install,asset}}/>}
+  {!!modal&&<Dialogs manage={studio?manage:null} key={modal} mate={route.mate} {...{modal,setModal,p,select,toggleFav,favorite,toggleCompare,compare,compareType,setCompareType,notify,installApps,apps,install,asset}}/>}
   {toast&&<div className="notice" role="status">{$t(toast)}</div>}
  </div>
 }

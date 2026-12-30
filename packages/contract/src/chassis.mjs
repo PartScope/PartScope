@@ -781,7 +781,25 @@ const profiles = z.strictObject({
   default: caseProfileId,
   options: z.array(profile).min(1).max(16),
 })
-const registered = chassis.extend({ profiles: profiles.optional() })
+const edition = z.strictObject({
+  id: caseProfileId,
+  label: name,
+  sku: name,
+  url: profileUrl,
+  front: caseProfileId,
+  finish: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/),
+  base: caseProfileId,
+  hide: bracket,
+  dimensions: z.tuple([length, length, length]),
+  note: name.optional(),
+  disabledFans: z.array(id).max(64).optional(),
+})
+const editions = z.strictObject({
+  version: z.literal(1),
+  default: caseProfileId,
+  options: z.array(edition).min(2).max(48),
+})
+const registered = chassis.extend({ profiles: profiles.optional(), editions: editions.optional() })
 
 // Older single-layout work orders allowed extra authoring annotations.
 // Never silently strip a mistyped fit rule from a new layout or nested spec.
@@ -798,7 +816,29 @@ export function inspectChassis(input, p) {
   if (error) return { issues: error.issues.map((x) => '机箱 · ' + x.path.join('.') + ' · ' + x.message) }
   const ids = new Set(p.components.map((c) => c.id))
   const issues = inspectSpec(body, ids)
-  if (body.profiles || CardLayout.is(body.layout, CardLayout.BKB) || input.activeProfile !== undefined)
+  if (body.editions) {
+    const seen = new Set()
+    const shells = [body, ...(body.profiles?.options.map((opt) => opt.spec).filter(Boolean) || [])]
+    const mandatory = new Set(
+      shells.flatMap((h) => [h.mounts.board.owner, h.mounts.psu.owner, h.mounts.gpu.owner]),
+    )
+    const fans = new Set(shells.flatMap((h) => h.mounts.fans.map((f) => f.id)))
+    for (const [i, e] of body.editions.options.entries()) {
+      const at = 'editions.options.' + i + '.'
+      if (seen.has(e.id)) issues.push(at + 'id · 外观标识重复')
+      seen.add(e.id)
+      if (new Set(e.hide).size !== e.hide.length || e.hide.some((key) => !ids.has(key) || mandatory.has(key)))
+        issues.push(at + 'hide · 引用了未知、重复或必需的结构件')
+      if (e.disabledFans?.some((key) => !fans.has(key))) issues.push(at + 'disabledFans · 未知风扇位')
+    }
+    if (!seen.has(body.editions.default)) issues.push('editions.default · 缺少默认外观')
+  }
+  if (
+    body.editions ||
+    body.profiles ||
+    CardLayout.is(body.layout, CardLayout.BKB) ||
+    input.activeProfile !== undefined
+  )
     checkFields(input, body, '', issues)
   if (body.profiles) {
     const seen = new Set()

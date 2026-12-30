@@ -176,6 +176,7 @@ export function isolatedPackage(
 // Do not transfer board plans, event handlers, or the host's evolving DOM state.
 function viewState(state) {
   const keys = [
+    'focal',
     'ao',
     'gi',
     'rgb',

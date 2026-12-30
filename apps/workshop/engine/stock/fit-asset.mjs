@@ -157,6 +157,7 @@ export function removableOwners(info){
   }
  }
  register(info)
+ for(const e of info?.editions?.options||[])add(e.hide)
  for(const option of info?.profiles?.options||[]){
   add(option.hide)
   for(const move of option.moves||[])add(move.ids)
@@ -176,6 +177,12 @@ export async function buildFitAsset(bytes,kind,profile,removable=[],data){
  // Preserve the bearing surfaces in the installed asset as well as the atlas.
  if(kind==='ram')for(const key of ['PCB','pcb','edge','EDGE','contacts'])accurate.add(key)
  if(kind==='cpu')for(const key of ['lands','contacts','substrate','ihs','carrier'])accurate.add(key)
+ // A single-sided M.2 is seated at the substrate end and pad mid-plane.
+ // Keep these owners at full precision even when the rest of the drive is batched.
+ if(kind==='ssd'){
+  for(const key of ['pcb','PCB','board','m2','m-key','tail','edge','mount','test','contacts','fingers','interface','connector'])accurate.add(key)
+  for(const c of data?.components||[])if(c.id&&/(pcb|board|contacts?|edge|finger|mount|label|sticker|decal|seal|foil|insulator|plating)/i.test(c.id))accurate.add(c.id)
+ }
  // An attached PCB can carry drilled vias as small as those on its host.
  // Preserve each declared substrate owner before joining static surfaces.
  if(kind==='board'||kind==='ram')for(const c of data?.components||[])

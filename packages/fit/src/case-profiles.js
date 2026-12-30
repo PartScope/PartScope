@@ -31,17 +31,70 @@ export function caseProfile(h, id) {
   )
 }
 
-export function selectCaseProfile(h, id) {
+// A finish, its matching panels and the foot/handle hardware form one SKU.
+// Never combine independent hide lists from two successive selections.
+export function caseEditions(h) {
+  const e = h?.editions
+  if (e?.version !== 1 || !Array.isArray(e.options) || e.options.length < 2 || e.options.length > 48)
+    return []
+  const seen = new Set()
+  for (const o of e.options) {
+    if (
+      !validProfileId(o?.id) ||
+      seen.has(o.id) ||
+      !Array.isArray(o.hide) ||
+      typeof o.label !== 'string' ||
+      !validProfileId(o.finish) ||
+      !Array.isArray(o.dimensions) ||
+      o.dimensions.length !== 3 ||
+      !o.dimensions.every((n) => Number.isFinite(n) && n > 0) ||
+      (o.disabledFans != null && !Array.isArray(o.disabledFans))
+    )
+      return []
+    seen.add(o.id)
+  }
+  return seen.has(e.default) ? e.options : []
+}
+
+export function caseEdition(h, id, finish) {
+  const options = caseEditions(h)
+  return (
+    options.find((o) => o.id === (id ?? h?.activeEdition?.id)) ||
+    options.find((o) => o.finish === finish) ||
+    options.find((o) => o.id === h?.editions?.default)
+  )
+}
+
+export function changeCaseEdition(config, h, id) {
+  const option = caseEdition(h, id)
+  if (!option || option.id !== id) return config
+  if (config.caseEdition === id && config.finishes?.chassis === option.finish) return config
+  return { ...config, caseEdition: id, finishes: { ...config.finishes, chassis: option.finish } }
+}
+
+export function selectCaseProfile(h, id, editionId, finish) {
   const base = h?.[baseSpec] || h
   const option = caseProfile(base, id ?? h?.activeProfile?.id)
   if (!option || !base?.profiles) return h
   const { spec, ...activeProfile } = option
   const source = option.id === base.profiles.default ? base : spec
-  return { ...source, profiles: base.profiles, activeProfile, [baseSpec]: base }
+  const edition = caseEdition(base, editionId ?? h?.activeEdition?.id, finish)
+  const result = { ...source, profiles: base.profiles, activeProfile, [baseSpec]: base }
+  if (edition) {
+    result.editions = base.editions
+    result.activeEdition = edition
+    activeProfile.hide = [...new Set([...(option.hide || []), ...edition.hide])]
+    if (edition.disabledFans?.length && source.mounts?.fans)
+      result.mounts = {
+        ...source.mounts,
+        fans: source.mounts.fans.filter((f) => !edition.disabledFans.includes(f.id)),
+      }
+  }
+  return result
 }
 
 export function profileHidden(h, id) {
-  return new Set(caseProfile(h, id)?.hide || [])
+  return new Set([...(caseProfile(h, id)?.hide || []), ...(caseEdition(h)?.hide || [])])
 }
 
 // Models are authored in the physical shell's frame. An alternate owner pose

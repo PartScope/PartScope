@@ -1,3 +1,4 @@
+import { lensDefaults, focalLength } from './lens.js'
 import { reservePartLights } from './studio/part-lights.js'
 import { lightRig } from './studio/rgb.js'
 import { siteForRay } from './chip-sites.js'
@@ -125,7 +126,8 @@ export function mountView(root, product, state, onPick, onHover, partsKit, casti
       T.MathUtils.smoothstep(incidence, 0.05, 0.64)
     if (Math.abs(normal.z) < 0.17) catcher.visible = false
   }
-  let filmTan = 1
+  let focal = lensDefaults.atlas,
+    filmTan = 1
   let lastSite = null,
     siteCenter = null,
     siteOwner = null,
@@ -268,7 +270,8 @@ export function mountView(root, product, state, onPick, onHover, partsKit, casti
     )
     renderer.setSize(w, h, false)
     camera.aspect = w / h
-    camera.setFocalLength(68)
+    focal = focalLength(state.focal, lensDefaults.atlas)
+    camera.setFocalLength(focal)
     filmTan = Math.tan(T.MathUtils.degToRad(camera.fov * 0.5))
     const scale = mmScale(fitX, fitY)
     baseDist = h / (2 * filmTan * scale)
@@ -283,6 +286,13 @@ export function mountView(root, product, state, onPick, onHover, partsKit, casti
   function render(t) {
     raf = 0
     if (closed || !illuminated || !w || !h) return
+    const next = focalLength(state.focal, lensDefaults.atlas)
+    if (next !== focal) {
+      baseDist *= next / focal
+      filmTan *= focal / next
+      focal = next
+      camera.setFocalLength(focal)
+    }
     materials()
     if (
       lastVram !== state.vramMode ||

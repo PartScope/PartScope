@@ -346,9 +346,18 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
     .filter((t) => t?.i >= 0)
   const readCase = () =>
     p.chassis?.profiles
-      ? caseView(p.chassis, state.caseProfile, def, parts, p.data.dimensions, state.caseInsert)
+      ? caseView(
+          p.chassis,
+          state.caseProfile,
+          def,
+          parts,
+          p.data.dimensions,
+          state.caseInsert,
+          state.caseEdition,
+        )
       : undefined
   let profileId = state.caseProfile,
+    editionId = state.caseEdition,
     insertId = state.insertId,
     chassis = readCase()
   // Install the initial pose before the first GLB frame, including in a worker.
@@ -498,8 +507,13 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
     })
   }
   stage.overlay(overlay)
+  let lensSetting
   function sync(instant = false, force = false) {
     if (closed || !loaded) return
+    if (lensSetting !== state.focal) {
+      lensSetting = state.focal
+      stage.act('focal', lensSetting)
+    }
     const visibilityKey = state.hiddenParts?.join(',') || ''
     if (visibilityKey !== hiddenKey) {
       hiddenKey = visibilityKey
@@ -531,9 +545,13 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
       }
       return
     }
-    const profileChanged = profileId !== state.caseProfile || (!!chassis && insertId !== state.insertId)
+    const profileChanged =
+      editionId !== state.caseEdition ||
+      profileId !== state.caseProfile ||
+      (!!chassis && insertId !== state.insertId)
     if (profileChanged) {
       profileId = state.caseProfile
+      editionId = state.caseEdition
       insertId = state.insertId
       chassis = readCase()
       for (const { i } of labels) {
@@ -600,6 +618,7 @@ export function mountPackage(root, p, state, onPick, onHover, report, threadFall
       state.cpuSpread,
       state.insertId,
       state.caseProfile,
+      state.caseEdition,
       root.querySelector('.routeControl')?.offsetHeight,
       root.querySelector('.tip:not(.hovered),.groupGuide')?.offsetHeight,
     ].join('|')

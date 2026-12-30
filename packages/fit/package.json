@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./loom/*": "./src/loom/*.js",
+    "./catalog-fields": "./src/catalog-fields.js",
     "./case-profiles": "./src/case-profiles.js",
     "./conductors": "./src/conductors.js",
     "./fasteners": "./src/fasteners.js",

@@ -296,7 +296,7 @@
   "轻量预览": "Lightweight",
   "曝光": "Exposure",
   "光位": "Light angle",
-  "原始模型 · 斜视 65 mm · 正视与测量为平行投影。": "Full models with a 65 mm perspective view. Front and measurement views use orthographic projection.",
+  "原始模型 · 斜视焦距可调，正视与测量为平行投影。": "Full models with adjustable focal length in perspective view. Front and measurement views use orthographic projection.",
   "优先简化网格，保留灯区原模，关闭屏幕空间遮蔽和反弹光。": "Uses lighter meshes while keeping full lighting zones. Ambient occlusion and bounce lighting are off.",
   "切换画质会重新载入场景。": "Changing quality reloads the scene.",
   "仅网页模拟，偏好保存在本机。整机设置不会改写图鉴的单件配色。": "Simulation only. Settings stay on this device and do not overwrite individual atlas colors.",

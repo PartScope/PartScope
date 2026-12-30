@@ -1,3 +1,4 @@
+import { lensDefaults, focalLength, shiftLens } from '../lens.js'
 import { modelBuffer } from '../remote.js'
 import { bindCasePose } from './case-pose.js'
 import { trayDrives } from './tray-drives.js'
@@ -107,6 +108,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
   renderer.shadowMap.type = T.PCFShadowMap
   const camera = new T.PerspectiveCamera(31, 1, 0.00025, 8),
     scene = new T.Scene()
+  let focal = lensDefaults.studio
   camera.filmGauge = 36
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = false
@@ -457,7 +459,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
     renderer.setPixelRatio(d)
     renderer.setSize(w, h, false)
     camera.aspect = w / h
-    camera.setFocalLength(67)
+    camera.setFocalLength(focal)
     framing()
     camera.updateProjectionMatrix()
     if (loaded && fitAgain) compose(view === 'detail')
@@ -630,6 +632,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
       endUp = camera.up.clone()
     const startDir = eye.clone().sub(aim),
       endDir = endEye.clone().sub(endAim)
+    const travelFocal = focal
     const d1 = startDir.length(),
       d2 = endDir.length()
     startDir.normalize()
@@ -651,7 +654,7 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
       const ray = startDir.clone().applyQuaternion(q.identity().slerp(rotation, a))
       camera.position
         .copy(controls.target)
-        .addScaledVector(ray, Math.exp(Math.log(d1) * (1 - a) + Math.log(d2) * a))
+        .addScaledVector(ray, (Math.exp(Math.log(d1) * (1 - a) + Math.log(d2) * a) * focal) / travelFocal)
       verticalAt(camera.up, ray, a)
       shifted()
       straighten()
@@ -898,6 +901,15 @@ export function mountStage(host, source, data, onChange = () => {}, options = {}
       case 'sample':
         state.sample = v || null
         break
+      case 'focal': {
+        const next = focalLength(v, lensDefaults.studio)
+        if (next !== focal) {
+          shiftLens(camera, controls, focal, next)
+          focal = next
+          render(true)
+        }
+        return
+      }
       case 'zoom': {
         camera.position.sub(controls.target).multiplyScalar(v).add(controls.target)
         fitAgain = false

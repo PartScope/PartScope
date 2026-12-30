@@ -15,7 +15,7 @@ import {bindGpuSeats} from './gpu-seats.mjs'
 import {readHeader} from '../../engine/glb.mjs'
 import {packagePlates} from '../../engine/package-plates.mjs'
 import {boardFit} from '../../engine/stock/board-fit.mjs'
-import {projectProduct} from './product-view.mjs'
+import {projectProduct,missingCatalogFields} from './product-view.mjs'
 import {presentation} from './presentation.mjs'
 import {verifyLensAssets} from './lens-audit.mjs'
 import {bindOptions} from './options.mjs'
@@ -113,12 +113,14 @@ async function createEdition({dir,p,bytes,meta,result,sockets},{site,lib,store,v
    result.chassisPairs=Object.keys(entry.trayChecks)
   }catch(e){(result.warnings??=[]).push('托盘配合检查未运行。'+e.message)}
  }
+ const missing=missingCatalogFields(entry,rig.info)
+ need(!missing.length,'图鉴必填规格缺失 · '+missing.join('、'))
  const customMark=await productMark(dir,p,put)
  const previousMark=previous&&old('catalog').brandMark
  const notice=await markNotice(entry,site,!!customMark||!!previousMark?.src?.startsWith('pkg:/'))
  if(notice)result.warnings.unshift(notice)
  let fitBytes
- if(['board','ram','gpu','cpu','psu','chassis','cooler','fan','bay','aic','support'].includes(p.category)){
+ if(['board','ram','gpu','cpu','psu','chassis','cooler','fan','bay','aic','support','ssd'].includes(p.category)){
   try{
    const {buildFitAsset,removableOwners}=await import('../../engine/stock/fit-asset.mjs')
    const {asset,stats}=await buildFitAsset(bytes,p.category,profile||entry.chassis||(['cooler','fan','bay','aic','support','ram'].includes(p.category)?info:null),removableOwners(info),data)

@@ -85,7 +85,9 @@ export function traySpace(routing, moves, hidden, board) {
     } else if (z.role === 'window') windows.push(entry)
     else if (at.z < board.z && at.z + size.z / 2 < board.z) channels.push({ ...entry, depth: size.z })
   }
-  if (!channels.length) return
+  // A chassis can expose measured apertures without a dedicated cable spine.
+  // Retain their actual cross sections for the free-space search.
+  if (!channels.length && ![...windows, ...passages].some((q) => q.gate)) return
   channels.sort((a, b) => a.at[2] - b.at[2])
   let spine = channels.filter((q) => !q.branch)
   if (!spine.length) spine = channels
@@ -1126,12 +1128,14 @@ function panelReturns(s, scene, check, deep) {
 }
 export function trayRoutes(s, scene, check, deep) {
   const paths = standardRoutes(s, scene, check, deep)
-  if (scene.tray?.windows?.length && s.allowSlack) paths.push(...rearFanRim(s, scene, check))
+  if (scene.tray?.channel && scene.tray.windows?.length && s.allowSlack)
+    paths.push(...rearFanRim(s, scene, check))
   if (!s.allowSlack || s.h.owner !== 'chassis' || s.h.usage !== 'chassis' || (s.h.hub && !s.h.control))
     return paths
   return [...paths, ...panelReturns(s, scene, check, deep)]
 }
 function standardRoutes(s, scene, check, deep) {
+  if (!scene.tray?.channel) return []
   const { av, bv, ta, tb, minR: r, h } = s,
     { tray } = scene
   if (tray?.windows?.length && s.allowSlack && h.family === 'gpu' && Math.abs(ta.x) > 0.99999)
@@ -1252,7 +1256,7 @@ function standardRoutes(s, scene, check, deep) {
 // the full cable set have been packed. Keep all unrelated curves intact.
 export function refinePowerRoutes(selected, scene, check, separation, gap) {
   const tray = scene.tray
-  if (!tray?.windows?.length) return
+  if (!tray?.channel || !tray.windows?.length) return
   const pairs = new Map()
   for (const [i, c] of selected) {
     const { h, ta, tb, allowSlack, guides } = c.spec

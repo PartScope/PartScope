@@ -97,3 +97,31 @@ export function rearReturns(h, world) {
     .filter((g) => allowed.has(g.id) && g.firstSide !== 1)
     .map((g) => g.id)
 }
+
+// A supply in the front chamber needs its own crossing. Ranking a single
+// window from the load end can leave a long, unobstructed diagonal across
+// the graphics card. Rank the reverse lead as well, in the actual tray frame.
+export function pairedOpenings(h, world) {
+  const plane = world.tray?.plane
+  if (!Number.isFinite(plane) || !h.from || !h.to || h.from[2] <= plane || h.to[2] <= plane) return []
+  const reverse = {
+    ...h,
+    from: h.to,
+    fromAxis: h.toAxis,
+    fromStraight: h.toStraight,
+    to: h.from,
+    toAxis: h.fromAxis,
+    toStraight: h.fromStraight,
+    requiredWindow: undefined,
+  }
+  const dest = rearReturns({ ...h, requiredWindow: undefined }, world)
+  const source = rearReturns(reverse, world)
+  if (!source.length || !dest.length) return []
+  const result = []
+  for (const out of dest.slice(0, 2))
+    for (const into of source.slice(0, 2)) {
+      if (out === into || (h.requiredWindow && ![into, out].includes(h.requiredWindow))) continue
+      result.push({ into, out })
+    }
+  return result
+}

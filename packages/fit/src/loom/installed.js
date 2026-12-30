@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { rearReturns } from './choices.js'
+import { withFlexibleCores } from '../conductors.js'
+import { pairedOpenings, rearReturns } from './choices.js'
 import { repack } from './repack.js'
 import { returnFold } from './return-fold.js'
 import { gpuDuctRoute, retryStraight } from './gpu-straight.js'
@@ -330,6 +331,60 @@ function tidyCrossings(d, commit, plane, width) {
     if (best) commit(i, best)
   }
 }
+// Search a short inlet leg and a separate outlet leg when the direct
+// path hangs across the display side or an earlier search found no path.
+// Both actual crossings must survive independent wire relaxation, in order.
+function pairedFeeds(d, commit, plane, width) {
+  let budget = 6
+  for (const [i, entry] of d.sol.entries()) {
+    if (!budget) break
+    const raw = entry.line
+    if (
+      !['eps', 'atx', 'gpu'].includes(raw.family) ||
+      !refinable(entry) ||
+      raw.commonPlug ||
+      raw.bundle ||
+      entry.report.elbow ||
+      entry.report.sourceElbow ||
+      (entry.report.ok && raw.requiredWindow)
+    )
+      continue
+    const current = entry.report.ok && entry.tracks.length ? presentationCost(entry, plane) : null
+    if (
+      current &&
+      (current.front < Math.max(120, width * 0.35) || through(entry, d.world).some((q) => q.kind !== 'strap'))
+    )
+      continue
+    const h = withFlexibleCores(raw)
+    for (const { into, out } of pairedOpenings(h, d.world).slice(0, 2)) {
+      if (!budget) break
+      const trial = { world: d.world, sol: d.sol.slice() }
+      trial.sol[i] = { ...entry, line: h }
+      const res = solveOne(trial, i, out, {
+        guides: [into],
+        firstSide: -1,
+        count: Math.min(2, budget),
+        seed: 0,
+        pitch: 3.5,
+        fieldScale: 0.72,
+        steps: 235000,
+        front: 0.4,
+        behindAccess: true,
+        limit: 86,
+      })
+      budget -= res.success ? res.n + 1 : Math.min(2, budget)
+      if (!res.success) continue
+      const alt = res.solution
+      const steps = through(alt, d.world)
+      if (!ordered(steps, { via: [into, out] }) || !hasWindow(h, steps)) continue
+      const next = presentationCost(alt, plane)
+      if (current && (next.front >= current.front || next.cost >= current.cost * 0.86)) continue
+      if (validate(trial).has(i)) continue
+      commit(i, alt)
+      break
+    }
+  }
+}
 function tidyLeads(d, commit) {
   const plane = d.world.tray?.plane
   if (!Number.isFinite(plane)) return
@@ -438,6 +493,8 @@ function adjust(d, solved, failed) {
   }
   repack(d, validate, commit, refinable, changed ? validate(d) : failed)
   tidyLeads(d, commit)
+  if (Number.isFinite(d.world.tray?.plane))
+    pairedFeeds(d, commit, d.world.tray.plane, d.world.bounds.max[0] - d.world.bounds.min[0])
   for (const [i, s] of d.sol.entries()) {
     if (s.line.family !== 'eps' || !s.report.ok || !refinable(s) || s.report.elbow || s.tracks.length < 2)
       continue

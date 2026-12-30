@@ -384,3 +384,60 @@ test('switching a case edition keeps the mount profile and restores the previous
   assert.deepEqual(caseEditions({ ...shell, editions: { ...shell.editions, options: [plain, plain] } }), [])
   assert.equal(JSON.stringify(shell), original)
 })
+
+test('a keyed layout checks the exact board, PSU, each card and the installed DIMM height', () => {
+  const { index } = fixture()
+  const shell = index.lookup.get('two').info
+  const front = caseProfile(shell, 'tower').spec
+  const config = {
+    board: 'normal',
+    chassis: 'two',
+    caseProfile: 'tower',
+    psu: 'sf750',
+    memory: 'rd5',
+    gpu: 'zephyr-rtx-4070-itx',
+  }
+  const height = index.lookup.get(config.memory).info.height
+  const inspect = () => evaluate(index, config)
+  front.gpuSupport = ['Another card']
+  const blocked = (r: ReturnType<typeof evaluate>) =>
+    r.issues.filter((i: { text: string }) => i.text.startsWith('此布局仅支持以下型号。'))
+  assert.deepEqual(blocked(inspect()), [])
+  front.modelLimits = {
+    board: { ids: ['normal'], label: 'Matched board' },
+    psu: { ids: ['sf750'], label: 'Matched PSU' },
+    gpu: { ids: [config.gpu], label: 'Matched GPU' },
+    maxMemoryHeight: height,
+  }
+  const ok = inspect()
+  assert.deepEqual(blocked(ok), [])
+  assert.ok(!ok.issues.some((i: { label: string }) => i.label === '内存超过机箱限高'))
+  const mixed = evaluate(index, { ...config, gpus: [['g1', '5070fe', 'PEG']] })
+  assert.ok(mixed.unplaced.has('gpu@g1'))
+  assert.equal(blocked(mixed).length, 1)
+  assert.ok(blocked(mixed)[0].text.includes('Matched GPU'))
+  assert.equal(caseProfile(shell, 'dual').spec, undefined)
+  for (const key of ['board', 'psu', 'gpu']) front.modelLimits[key].ids = ['unavailable']
+  front.modelLimits.maxMemoryHeight = height - 0.1
+  const restored = evaluate(index, decode(encode(config).split('/').at(-1)))
+  assert.equal(blocked(restored).length, 3)
+  for (const key of ['board', 'gpu', 'psu', 'memory']) assert.ok(restored.unplaced.has(key), key)
+  assert.ok(restored.issues.some((i: { label: string }) => i.label === '内存超过机箱限高'))
+  assert.deepEqual(blocked(evaluate(index, { ...config, caseProfile: 'dual' })), [])
+})
+
+test('a standalone rotated shell and a real hinged stand keep independent axes', async () => {
+  const { fitToWorld } = await fit('case-profiles')
+  const { direct } = fixture()
+  const rotated = { ...direct, revision: 'Upright', rotation: [0, 0, -90] }
+  const view = selectCaseProfile(rotated)
+  assert.deepEqual(view.activeProfile.rotation, rotated.rotation)
+  const origin = fitToWorld(view).clone().multiply(profileBasis(view))
+  assert.ok(Math.abs(origin.elements[0] - 1) < 1e-8)
+  const { index } = fixture()
+  const h = index.lookup.get('two').info
+  caseProfile(h, 'tower').worldRotation = [0, 0, 17.5]
+  const c = selectCaseProfile(h, 'tower')
+  assert.ok(Math.abs(fitToWorld(c).elements[0] - Math.cos((17.5 * Math.PI) / 180)) < 1e-8)
+  assert.equal(profileBasis(c).elements[0], 1)
+})

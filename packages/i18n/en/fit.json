@@ -1,4 +1,13 @@
 {
+  "主板型号与机架不匹配": "Board does not match this frame",
+  "电源型号与支架不匹配": "PSU does not match this bracket",
+  "显卡型号与固定架不匹配": "GPU does not match this carrier",
+  "此布局仅支持以下型号。": "This layout accepts only the following models. ",
+  "内存高度待核对": "Check memory height",
+  "机箱内存限高 ": "Case memory height limit ",
+  "内存超过机箱限高": "Memory exceeds the case height limit",
+  "内存高度 ": "Memory height ",
+  " mm，机箱内存限高 ": " mm, case limit ",
   "复核风扇安装孔与螺钉": "Check fan holes and screws",
   "CPU 供电未从电源仓沿背面到达主板穿线孔": "CPU power did not reach the motherboard opening from behind the tray",
   "未从电源仓沿背面到达主板穿线孔": "The cable did not reach the opening from behind the tray",

@@ -12,7 +12,11 @@ export const validProfileId = (id) =>
 
 export function caseProfiles(h) {
   const p = h?.profiles
-  if (p?.version !== 1 || !Array.isArray(p.options) || !p.options.length || p.options.length > 16) return []
+  // Single inverted shells need the same fit-to-world transform as a
+  // multi-position design, even if there is no layout switch.
+  if (!p && (h?.rotation || h?.editions))
+    return [{ id: 'standard', label: h.revision, rotation: h.rotation ?? [0, 0, 0], hide: [] }]
+  if (p?.version !== 1 || !Array.isArray(p.options) || !p.options.length || p.options.length > 24) return []
   const seen = new Set()
   for (const opt of p.options) {
     if (!validProfileId(opt?.id) || seen.has(opt.id)) return []
@@ -27,7 +31,7 @@ export function caseProfile(h, id) {
   if (!options.length) return h?.activeProfile
   return (
     options.find((p) => p.id === (id ?? h.activeProfile?.id)) ||
-    options.find((p) => p.id === h.profiles.default)
+    options.find((p) => p.id === (h.profiles?.default ?? 'standard'))
   )
 }
 
@@ -75,14 +79,15 @@ export function changeCaseEdition(config, h, id) {
 export function selectCaseProfile(h, id, editionId, finish) {
   const base = h?.[baseSpec] || h
   const option = caseProfile(base, id ?? h?.activeProfile?.id)
-  if (!option || !base?.profiles) return h
+  if (!option || (!base?.profiles && !base?.rotation && !base?.editions)) return h
   const { spec, ...activeProfile } = option
-  const source = option.id === base.profiles.default ? base : spec
+  const source = !base.profiles || option.id === base.profiles.default ? base : spec
   const edition = caseEdition(base, editionId ?? h?.activeEdition?.id, finish)
   const result = { ...source, profiles: base.profiles, activeProfile, [baseSpec]: base }
   if (edition) {
     result.editions = base.editions
     result.activeEdition = edition
+    if (edition.frontIO) result.frontIO = edition.frontIO
     activeProfile.hide = [...new Set([...(option.hide || []), ...edition.hide])]
     if (edition.disabledFans?.length && source.mounts?.fans)
       result.mounts = {

@@ -75,7 +75,7 @@ export default function CablePanel(props){
     onClick={()=>setTab(id)}>{label}</button>)}
   </div>
   {empty?<section className="fitChecks cableEditor">{prompt}</section>:
-   tab==='overview'?<Routing {...props} prompt={prompt} pickOpening={ready&&!pending&&report.windows?.length?openWire:null}
+   tab==='overview'?<Routing {...props} prompt={prompt} cableLocked={pending||changed||!!wiring.search} pickOpening={ready&&!pending&&report.windows?.length?openWire:null}
     pickLabel={t('选择穿线孔','Choose opening')} issueText={m=>wiringReason(t,m)}/>:
    <section className="cableEditor fitChecks" aria-label={t('接线方案','Cable plan')} key={tab}>
     {ready?<fieldset disabled={pending}>

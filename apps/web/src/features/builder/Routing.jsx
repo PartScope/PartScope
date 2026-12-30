@@ -53,7 +53,8 @@ function InstalledSources({row}){
    const page=url.hash.match(/^#page=(\d+)$/)?.[1]
    const time=url.searchParams.get('t')
    const where=page?(en?'Page ':'第 ')+page+(en?'':' 页'):time&&/^\d+$/.test(time)?timestamp(Number(time)):null
-   links.push(<div className="routeShot" key={href}><a href={url.href} target="_blank" rel="noopener noreferrer">{url.hostname}{where&&' · '+where} ↗</a></div>)
+   const name=url.hostname==='www.eiga.works'?(url.pathname.endsWith('/assembly/')?(en?'EIGA · Assembly':'EIGA · 装机过程'):(en?'EIGA · Cable selection':'EIGA · 配线参考')):url.hostname
+   links.push(<div className="routeShot" key={href}><a href={url.href} target="_blank" rel="noopener noreferrer">{name}{where&&' · '+where} ↗</a></div>)
   }catch{ /* Only navigable sources appear in the public viewer. */ }
  }
  if(!links.length)return null
@@ -174,13 +175,50 @@ function LoomSummary({wires}){
  </details>
 }
 const exits={'+x':'向右出线','-x':'向左出线','+y':'向上出线','-y':'向下出线'}
+function GpuCableMode({config,edit,locked,en}){
+ const custom=config.gpuCable==='custom'
+ return <fieldset className="gpuCableMode" disabled={locked}>
+  <legend>{en?'GPU power cables':'显卡供电线'}</legend>
+  <div>{[['stock',en?'Supplied':'随附线'],['custom',en?'Custom':'定制线']].map(([mode,label])=>
+   <label key={mode}>
+    <input type="radio" name="gpuCable" value={mode} checked={custom===(mode==='custom')}
+     onChange={()=>edit({gpuCable:mode==='custom'?'custom':undefined})}/>
+    {label}
+   </label>)}</div>
+  <p>{locked?(en?'Finish or cancel the current wiring changes first.':'请先完成或取消当前接线修改。'):custom?
+   (en?'Estimates individual conductor paths for GPU power only. Other cables retain their bend settings.':'仅估算显卡供电线的逐芯路径。其他线缆沿用原折弯设置。'):
+   (en?'Uses the supplied cable model. Manufacturer recommendations are shown separately from physical clearances.':'按随附线建模，厂商建议与实际净空分开显示。')}</p>
+ </fieldset>
+}
+function GpuCableFit({row,en}){
+ const fit=row.cableFit,guide=row.exitGuide
+ if(row.family!=='gpu'||(!fit&&!guide))return null
+ const custom=fit?.mode==='custom'
+ const lengths=custom&&row.ok&&Array.isArray(fit.customLengths)?fit.customLengths:null
+ const source=typeof guide?.source==='string'&&guide.source.startsWith('https://')?guide.source:null
+ return <div className="routeGuide gpuCableFit" data-cable-mode={custom?'custom':'stock'}>
+  {fit&&<>
+   <b>{custom?(en?'Custom cable':'定制线'):(en?'Supplied cable':'随附线')} · {en?'Modeled straight runs after the plug housings':'外露壳体后直出长度估算'}</b>
+   <dl><dt>{en?'PSU end':'电源端'}</dt><dd>{mm(fit.from)}</dd>
+    <dt>{en?'GPU end':'显卡端'}</dt><dd>{mm(fit.to)}</dd></dl>
+  </>}
+  {guide?.mm>0&&<small>{en?'Manufacturer recommendation for the supplied cable':'原配线厂商建议'} · {fit?.guideEnds==='both'?(en?'each end':'两端各'):(en?'GPU end':'显卡端')} {mm(guide.mm)}
+   {source&&<> · <a href={source} target="_blank" rel="noopener noreferrer">{en?'Cable guide ↗':'线材手册 ↗'}</a></>}</small>}
+  {fit?.belowGuide&&<p className="gpuCableWarning">{en?'The modeled straight run is shorter than recommended. This estimate does not establish that the supplied cable can safely bend here.':'估算直出段短于原配线建议值，无法据此确认随附线可在此处安全弯折。'}</p>}
+  {!!lengths?.length&&<details>
+   <summary>{en?'Estimated conductor paths':'逐芯路径长度估算'} · {lengths.length}</summary>
+   <p>{en?'Excludes terminals and manufacturing tolerances. Do not use these estimates for fabrication or electrical design.':'不含端子和加工公差。请勿作为制线或电气设计依据。'}</p>
+   <ol>{lengths.map((n,i)=><li key={i}>{mm(n)}</li>)}</ol>
+  </details>}
+ </div>
+}
 function ExitClearance({row,en}){
  const s=row.exitSpace
  if(!s||row.axisToWall!=null)return null
  const end=s.end==='from'?(en?'PSU end':'电源端'):s.shared?(en?'Shared GPU plug':'显卡共用插头'):(en?'GPU end':'显卡端')
  const face=s.axis===2?(en?'side panel':'侧板'):(en?'inner wall':'机箱内壁')
  return <div className="routeGuide" data-exit-space={s.end}>
-  <small>{end} · {row.flatReturn?(en?'Individual conductors routed':'逐芯回弯已接通'):(en?'Estimated bend clearance':'弯折净空估算')}</small>
+  <small>{end} · {row.ok&&(row.flatReturn||row.sharedReturn)?(en?'Individual conductors routed':'逐芯回弯已接通'):(en?'Estimated bend clearance':'弯折净空估算')}</small>
   <dl>
    <dt>{en?'Distance to '+face:'插座至'+face+'垂距'}</dt><dd>{mm(s.travel)}</dd>
    <dt>{en?'Plug housing (est.)':'插头外露估计'}</dt><dd>{mm(s.housing)}</dd>
@@ -197,11 +235,16 @@ function Route({row,index,pickOpening,pickLabel,issueText}){
  const bend=row.elbow||row.sourceElbow
  const clip=row.sourceElbow?.rim&&!row.elbow
  const label=wire?row.name:(row.kind==='gpu-hose'?'显卡':'冷头')+'水管 '+(index+1)
+ const belowGuide=row.ok&&wire&&row.family==='gpu'&&row.cableFit?.belowGuide
  return <article className="routeItem" data-ok={row.ok} data-pending={!!row.unassessed}>
-  <header>{wire?<Cable/>:<Waves/>}<b>{routeLabel(label,row.connectionKey||row.family)}</b><span>{row.ok?<><CheckCircle2/>{$t(clip?'风扇侧出线':bend?'需配弯头':'有解')}</>:<><AlertTriangle/>{$t(row.unassessed?'待核实':'未接通')}</>}</span></header>
-  {row.exitGuide?.mm>0&&!bend&&typeof row.exitGuide.source==='string'&&row.exitGuide.source.startsWith('https://')&&<small>{en?'Straight run from the plug housing':'从插头外壳末端直出'} {mm(row.exitGuide.mm)} · <a href={row.exitGuide.source} target="_blank" rel="noopener noreferrer">{en?'Cable guide ↗':'线材手册 ↗'}</a></small>}
+  <header>{wire?<Cable/>:<Waves/>}<b>{routeLabel(label,row.connectionKey||row.family)}</b>
+   <span data-below-guide={!!belowGuide}>{belowGuide?<><AlertTriangle/>{en?'Fits · below guideline':'几何有解，低于建议'}</>:
+    row.ok?<><CheckCircle2/>{$t(clip?'风扇侧出线':bend?'需配弯头':'有解')}</>:<><AlertTriangle/>{$t(row.unassessed?'待核实':'未接通')}</>}</span>
+  </header>
+  {wire&&<GpuCableFit row={row} en={en}/>}
   {row.socketTilt>0&&<small>{$t('显卡插座倾角')} {row.socketTilt}°{row.ok&&<> · {$t(row.elbow?'沿插座轴线插入，尾端转向':'沿插座轴线插入')}</>}</small>}
   {row.sharedReturn&&<small>{en?'Two PSU leads · one GPU plug · verified together':'电源双分支 · 显卡共用插头 · 已联合校验'}</small>}
+  {row.frontRise&&<small>{en?'Runs below the GPU, around its front edge and up to the PSU.':'沿显卡下沿向前，绕过卡端再向上接回电源。'}</small>}
   <ExitClearance row={row} en={en}/>
   {row.axisToWall!=null&&<dl>
    <dt>{$t('沿插座轴线到机箱内壁')}</dt><dd>{mm(row.axisToWall)}</dd>
@@ -256,12 +299,12 @@ function Route({row,index,pickOpening,pickLabel,issueText}){
    {row.ties.map(tie=><p key={tie.id}><b>{routeLabel(tie.label,tie.id)}</b>{$t(tie.names.length>1?'，与 '+tie.names.filter(n=>n!==row.name).join('、')+' 共用扎带':'，单束固定')}</p>)}
   </details>}
   {row.datumGrade==='inferred'&&<small>{$t(row.family==='pwm'?(row.usage==='pump'?'泵线出口为推定位置，装机前请核对出线侧。':'出线口按模型估算，需核对实物方向。'):'接口朝向取自模型配准，实物插头和线束仍需复核。')}</small>}
-  {row.overall>0&&<small>{$t(row.joint?'两侧合计':'参考线长')} {$t(mm(row.overall))}  {typeof row.leadSource==='string'&&row.leadSource.startsWith('https://')&&<a href={row.leadSource} target="_blank" rel="noopener noreferrer">{$t("线长依据 ↗")}</a>}</small>}
+  {row.overall>0&&<small>{row.cableFit?.mode==='custom'?(en?'Supplied cable length':'随附线参考长度'):$t(row.joint?'两侧合计':'参考线长')} {$t(mm(row.overall))}  {typeof row.leadSource==='string'&&row.leadSource.startsWith('https://')&&<a href={row.leadSource} target="_blank" rel="noopener noreferrer">{$t("线长依据 ↗")}</a>}</small>}
   <Guidance row={row}/>
   <InstalledSources row={row}/>
  </article>
 }
-export default function Routing({report,config,edit,result,choose,prompt,pickOpening,pickLabel,issueText=$t}){
+export default function Routing({report,config,edit,result,choose,prompt,pickOpening,pickLabel,issueText=$t,cableLocked}){
  const english=useLocale()==='en'
  const [issueFilter,filter]=useState(false)
  const {rows:lines,waiting,error,issues,pending,disconnected,connected}=routeStatus(report,config)
@@ -269,16 +312,22 @@ export default function Routing({report,config,edit,result,choose,prompt,pickOpe
  const partial=gaps.length>0||result.unplaced?.size>0||result.counts?.bad>0
  const filtered=issueFilter&&issues.length>0
  const water=lines.filter(h=>h.kind!=='wire'),wires=lines.filter(h=>h.kind==='wire')
+ const belowGuide=new Set(wires.filter(w=>w.family==='gpu'&&w.ok&&w.cableFit?.belowGuide).map(w=>w.cableFit.shared||w)).size
  const options=result.v.chassis?1:0
  const advised=lines.filter(l=>l.advice?.used||l.ok&&l.routeEvidence?.length).length
  const preset=rows=>{const levels=new Set(rows.filter(l=>Number.isFinite(l.maxBendDegPer10)).map(l=>deg(l.maxBendDegPer10).slice(0,-1)))
   return levels.size===1?[...levels][0]:'自动'}
  return <section className="routePanel fitChecks" aria-label={$t("自动布管与布线")}>
   <header><strong>{$t("自动布管与布线")}</strong>{!!lines.length&&<span>{$t(connected)} / {lines.length} {$t("接通")}</span>}</header>
+  {!!belowGuide&&<p className="gpuCableWarning" role="status">{english?
+   'GPU plugs below the recommended straight run · '+belowGuide+'. Geometric fit only. Verify with the cable manufacturer.':
+   belowGuide+' 组显卡供电的直出段短于原配线建议值。仅表示几何上接通，请向线材厂商核实。'}</p>}
   {!!lines.length&&partial&&<div className="routeReview" role="status">
    <span>{english?'Only installed parts are counted. Check the build before treating it as complete.':'只统计已装入部件，整机仍有装机问题。'}</span>
    {!!gaps.length&&<button type="button" onClick={()=>choose(gaps[0])}>{english?'Check ':'检查'}{$t(title[gaps[0]])}</button>}
   </div>}
+  {(config.gpu||config.gpus?.length||config.gpuCable==='custom'||wires.some(w=>w.family==='gpu'))&&
+   <GpuCableMode config={config} edit={edit} locked={cableLocked} en={english}/>}
   {prompt}
   {!waiting&&report?.routingIssues?.map((issue,i)=><p key={i} role="alert">{issueText(issue)}</p>)}
   {!!issues.length&&<div className="routeReview">

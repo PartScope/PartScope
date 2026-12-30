@@ -120,6 +120,7 @@ export function sanitize(value, previous) {
   for (const k of ['hoseBend', 'wireBend'])
     if (Number.isFinite(value[k]) && value[k] >= 1 && value[k] <= 90) out[k] = Math.round(value[k] * 10) / 10
   if (out.chassis && value.freeRoute === true) out.freeRoute = true
+  if (value.gpuCable === 'custom') out.gpuCable = 'custom'
   if (value.hideWires === true) out.hideWires = true
   if (out.fan && out.chassis && value.reverseFan === true) out.reverseFan = true
   if (out.cooler && typeof value.insert === 'string' && slotName.test(value.insert)) out.insert = value.insert

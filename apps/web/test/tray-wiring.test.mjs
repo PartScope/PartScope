@@ -9,16 +9,24 @@ function hubLines(fans, maxOutputWatts = 30) {
     id:'f'+i,label:'Fan '+i, installed:['frame'+i],
     lead:{pins,ratedAmps,axis:[0,1,0],at:[20*i,30,0],wireLength:500},
   }))}
-  const fanHub = {label:'Hub',requiresPwmTach:true,maxOutputWatts,
+  const fanHub = {id:'built-in',label:'Hub',requiresPwmTach:true,maxOutputWatts,
     ports:[4,3,3,4].map((pins,i)=>({
       pins, label:(pins===3?'DC':'PWM')+i, tach:i===0, at:[i*10,120,0],axis:[0,0,1],up:[0,1,0]
     }))}
-  return fanLeadLines({v:{chassis:{mounts,fanHub}},fit:{case:{}},rows:{}},{plan:{}})
+  // Keep the load test on the hub. Automatic wiring can fall back to a board header.
+  const targets=Object.fromEntries(mounts.fans.map(f=>[f.id,'hub']))
+  const wires=fanLeadLines({v:{chassis:{mounts,fanHub}},fit:{case:{}},rows:{}},{plan:{}},{},{routing:{targets}})
+  const uplink=wires.filter(w=>w.slot==='hub/built-in')
+  assert.equal(uplink.length,1)
+  assert.equal(uplink[0].cores,4)
+  assert.match(uplink[0].unavailable,/缺少风扇出线口/)
+  return wires.filter(w=>w.slot!=='hub/built-in')
 }
 
 test('三针集线器按座型、测速信号与合计功率分配，三针母头在四针座按键偏移',()=>{
   const both=hubLines([[3,.2],[4,.3]])
   assert.deepEqual(both.map(w=>[w.header,w.cores]),[['Hub DC1',3],['Hub PWM0',4]])
+  assert.deepEqual(both.map(w=>w.feedback),[false,true])
   assert.match(both[0].note,/6 \/ 30 W/)
   const dc=hubLines([[3,.2],[3,.2],[3,.2],[3,.2]])
   assert.deepEqual(dc.slice(0,3).map(w=>w.header),['Hub DC1','Hub DC2','Hub PWM3'])
@@ -27,7 +35,7 @@ test('三针集线器按座型、测速信号与合计功率分配，三针母�
   assert.ok(dc[3].unavailable)
   const limited=hubLines([[3,.2],[4,.3]],3)
   assert.equal(limited[0].header,'Hub DC1')
-  assert.match(limited[1].unavailable,/合计负载超限/)
+  assert.match(limited[1].unavailable,/合计负载超过 0\.25 A/)
 })
 test('线窗、滑盖、板宽共同决定滑轨预设，手动位置随分享恢复',()=>{
  const key='cover',board={w:244,headers:[{type:'atx',pins:24,at:[238,82,13]}]}

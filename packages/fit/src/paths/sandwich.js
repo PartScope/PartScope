@@ -364,3 +364,67 @@ export function suggestions({ line, world, lines = [], chassis } = {}) {
   else guideHints(ctx)
   return ctx.out
 }
+
+// The T1 assembly reference shows the harness curling toward the front
+// panel, then climbing beside the card. Locations are derived from the
+// actual card, socket, front skin and floor, not the reference GPU's SKU.
+// The two branches stay on their respective sides of the shared plug.
+export function frontRise(world, h, end, space, variant) {
+  if (
+    world.chassis !== t1 ||
+    world.freeRoute ||
+    h.requiredWindow ||
+    space.axis !== 1 ||
+    space.sign !== -1 ||
+    end.toAxis[0] < 0.99 ||
+    h.fromAxis[1] < 0.99 ||
+    !h.commonPlug
+  )
+    return
+  const shells = world.obstacles || []
+  const card = shells.filter((b) => b.host === (h.owner || 'gpu') && b.max[0] > end.to[0])
+  if (!card.length) return
+  const edge = Math.max(...card.map((b) => b.max[0]))
+  const floor = h.commonPlug.at[1] - space.travel
+  const bottom = Math.min(...card.map((b) => b.min[1]))
+  const skin = Math.min(
+    world.bounds.max[0],
+    ...shells
+      .filter(
+        (b) => b.min[0] > edge && b.max[2] - b.min[2] > 0.6 * (world.bounds.max[2] - world.bounds.min[2]),
+      )
+      .map((b) => b.min[0]),
+  )
+  const r = h.radius,
+    pad = 2 * r + 1
+  if (skin - edge < 2 * r || bottom - floor < 2 * r || edge - end.to[0] < r * 5) return
+  const [sx, sy, sz] = h.from,
+    [tx, , tz] = end.to
+  const side = Math.sign(tz - h.commonPlug.at[2])
+  const x = clip(edge + pad + (variant > 0 ? 2 : 0), edge + r, skin - r)
+  const y = (floor + bottom) / 2
+  const z = tz + side * 0.55 * r
+  const crest = sy + h.fromStraight + 4 * r - side * 0.85 * r
+  const dz = sz - h.commonPlug.at[2]
+  const bend = pad * 1.2
+  const toe = Math.min(crest - 2 * pad, Math.max(...card.map((b) => b.max[1])) - r)
+  const points = [
+    [sx, crest, sz - dz * 0.26],
+    [x - bend, crest, sz + (z - sz) * 0.62],
+    [x, toe, z * 0.93],
+    [x, (toe + y) / 2, z],
+    [x, y + 2 * bend, z],
+    [x - bend, y, z],
+    [tx + (x - tx) * 0.62, y, z],
+    [tx + (x - tx) * 0.3, y, z],
+  ]
+  return {
+    points,
+    edge,
+    label: '沿显卡下沿向前，绕过卡端回接电源',
+    evidence: [
+      'https://www.eiga.works/builds/formd-t1-5090-air/assembly/',
+      'https://www.eiga.works/builds/formd-t1-5090-air/',
+    ],
+  }
+}

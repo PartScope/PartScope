@@ -822,7 +822,8 @@ function install(lines, world, inputs, solved, progress) {
               : positions.map((p, k) =>
                   p.map((_, j) => tracks.reduce((s, t) => s + t.p[k][j], 0) / tracks.length),
                 )
-          report.length = Math.round(polylen(center) * 10) / 10
+          const lead = entry.line.fixedCores?.length ? polylen(entry.line.fixed) : 0
+          report.length = Math.round((lead + polylen(center)) * 10) / 10
         }
       }
       if (entry.line.kind === 'wire') {
@@ -861,7 +862,11 @@ function install(lines, world, inputs, solved, progress) {
         delete report.noVerifiedElbow
         delete report.angledReferences
       }
-      if (tracks.length) report.longest = Math.round(Math.max(...tracks.map((t) => polylen(t.p))) * 10) / 10
+      if (tracks.length) {
+        const longest = (set) => Math.max(...set.map((t) => polylen(t.p)))
+        const lead = entry.line.fixedCores?.length ? longest(entry.line.fixedCores) : 0
+        report.longest = Math.round((lead + longest(tracks)) * 10) / 10
+      }
     }
   }
   for (const entry of d.sol) {

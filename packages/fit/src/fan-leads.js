@@ -995,6 +995,7 @@ function line(row, config) {
     maxBendDegPer10: config.wireBend ?? lead.maxBendDegPer10,
     bendGrade: config.wireBend ? 'manual' : lead.bendGrade,
     exit: input.at.toArray(),
+    ...(input.frame && lead.outletCores ? { outletCores: lead.outletCores } : {}),
     ...(input.exitBridge && input.owner === 'cooler' ? { fixed: [input.at.toArray(), from.toArray()] } : {}),
     ...(input.module ? { module: input.module, outlets: input.outlets } : {}),
     from: from.toArray(),

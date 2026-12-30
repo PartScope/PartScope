@@ -303,6 +303,21 @@ function approach(h, key, w) {
   }
   return distance
 }
+// A local cage can obstruct the PSU end while the GPU has ample
+// side-panel clearance. Only revisit a documented recommendation after
+// the original exit failed. Preserve both plug frames, any explicit bend
+// limit and the full device-side run. These are seeds for a swept check.
+export function supplyTurns(h, world) {
+  if (h.cores !== 16 || !plainGpuLead(h) || !guidance(h, 'from', h.plugs[0])) return []
+  const room = approach(h, 'from', world) - h.plugs[0].depth
+  const radius = coreTurn(h, gpuWireRadius(0))
+  if (room >= h.fromStraight + radius + h.radius || room <= radius) return []
+  const runs = [room - radius - 2 * h.radius, h.radius]
+  return [...new Set(runs)]
+    .filter((run) => run > 0 && run < h.fromStraight && run + radius < room)
+    .map((fromStraight) => ({ ...h, fromStraight }))
+}
+
 function adapted(h, w, space, variant = 0, fromReserve = 7) {
   if (h.cores !== 16 || h.commonPlug || !plainGpuLead(h)) return
   const custom = w.gpuCable === 'custom'
@@ -522,6 +537,90 @@ function attemptTurn(d, i, h, elbow, space, accept, n, query, points, required =
 // A common inclined plug may point straight at a floor. Roll both pin
 // rows around the same broad axis until the harness is tangent to the
 // panel. The short axis of each cavity then has its own concentric arc.
+// When the fan side and the panel form a shallow slot, keep the two
+// pin banks side by side. Carry each bank beyond the end of the card
+// before returning to the modular face. Work in the frame formed by the
+// card edge, the outward panel normal and the PSU connector direction.
+function sideReturn(world, lead, line, space) {
+  if (lead.requiredWindow || space.projection >= 0.999) return
+  const face = new V().setComponent(space.axis, space.sign)
+  const along = vec(line.toAxis),
+    down = vec(line.fromAxis)
+  if (
+    Math.abs(along.dot(down)) > 1e-4 ||
+    Math.abs(face.dot(down)) > 1e-4 ||
+    Math.abs(face.dot(along)) > 1e-4 ||
+    Math.max(...along.toArray().map(Math.abs)) < 0.999
+  )
+    return
+  const span = (box, v) => {
+    const e = v.toArray()
+    return e.reduce((s, x, k) => s + x * (x < 0 ? box.min : box.max)[k], 0)
+  }
+  const card = world.obstacles?.filter((b) => b.host === (lead.owner || 'gpu'))
+  if (!card?.length) return
+  const edge = Math.max(...card.map((b) => span(b, along)))
+  const faceAt = Math.max(...card.map((b) => span(b, face)))
+  const a = vec(line.from),
+    b = vec(line.to),
+    r = lead.radius
+  const sx = a.dot(along),
+    sy = a.dot(down),
+    sz = a.dot(face),
+    tx = b.dot(along),
+    ty = b.dot(down),
+    tz = b.dot(face)
+  if (
+    tz <= faceAt ||
+    tz - faceAt > 3 * r ||
+    edge - tx < 6 * r ||
+    ty - sy < 8 * r ||
+    tz - sz < 8 * r ||
+    Math.abs(sx - edge) > 8 * r
+  )
+    return
+  const x = Math.min(edge + 5 * r, span(world.bounds, along) - 4 * r)
+  if (x - edge < 2 * r) return
+  const points = [
+    [Math.max(sx + 2 * r, edge - 1.3 * r), sy + 4.6 * r, sz],
+    [x, sy + 5.7 * r, sz + 4.4 * r],
+    [x + 1.5 * r, ty - 2 * r, sz + 0.4 * (tz - sz)],
+    [x + 1.7 * r, ty, tz - 4.8 * r],
+    [x, ty, tz],
+    [edge - 3 * r, ty, tz],
+    [(edge + tx) * 0.5, ty, tz],
+  ].map(([u, v, w]) =>
+    along.clone().multiplyScalar(u).addScaledVector(down, v).addScaledVector(face, w).toArray(),
+  )
+  return { points, edge, along }
+}
+
+// Move only the boundary between the axial wire allowance and the
+// deformable segment. The rigid shell, key and pin datums stay intact.
+export function slantedAllowance(h, world) {
+  if (
+    world.gpuCable !== 'custom' ||
+    !twinExit(h) ||
+    h.terminal ||
+    h.factoryHarness ||
+    h.factoryRoute ||
+    h.joint ||
+    h.fixed?.length ||
+    h.deviceGuide ||
+    h.plugs?.[0]?.elbow
+  )
+    return h
+  const space = gpuClearances(h, world.bounds, world.obstacles)[0]
+  if (
+    !space ||
+    space.projection < 0.05 ||
+    space.projection >= 0.999 ||
+    space.travel >= space.projection * h.commonPlug.depth + space.need
+  )
+    return h
+  return rebase(h, 'to', gpuShell(h.commonPlug.depth) + 0.35)
+}
+
 function sweptExit(h, line, space, custom) {
   const p = h.commonPlug,
     end = vec(h.to)
@@ -533,9 +632,13 @@ function sweptExit(h, line, space, custom) {
   const angle = Math.asin(projection),
     c = Math.cos(angle)
   const r = modelCoreDiameter(8) / 2
-  const R = coreTurn(h, r) + Math.max(...gpuPlugPins.map(([, b]) => b * direction)) + (custom ? 2.2 : 0.55)
+  const tight = custom && p.depth < gpuShell(p.depth) + modelCoreDiameter(8)
+  const R =
+    coreTurn(h, r) +
+    Math.max(...gpuPlugPins.map(([, b]) => b * direction)) +
+    (tight ? 0.45 : custom ? 2.2 : 0.55)
   const rim = Math.max(...gpuPlugPins.map(([, b]) => -direction * b + r))
-  const margin = custom ? 1.3 : 0.6
+  const margin = tight ? 0.22 : custom ? 1.3 : 0.6
   const S = Math.min(h.toStraight, (travel - rim - R * (1 - c) - margin) / projection - p.depth)
   if (!(S > 0.12)) return
   const shift = end.clone().sub(vec(p.at)).dot(x)
@@ -666,9 +769,12 @@ export function pairedReturn(d, i, accept) {
       const lead = bent ? { ...raw, toStraight: bent.straight } : raw
       const toRun = bent ? bent.restore : straightRun(lead, line, 'to')
       const guide = bent && frontRise(d.world, lead, line, space, order[0] === i ? 0 : 1)
+      const side = !guide && bent && sideReturn(d.world, lead, line, space)
       const reply = solveOne(copy, k, lead.requiredWindow || '', {
         searchLine: line,
-        ...(guide ? { points: guide.points, count: 2, sag: 0.2 } : { count: 3 }),
+        ...(guide || side
+          ? { points: (guide || side).points, count: 2, sag: side ? 0.1 : 0.2 }
+          : { count: 3 }),
         pitch: 3.4,
         limit: 76,
         fieldScale: 0.72,
@@ -687,6 +793,10 @@ export function pairedReturn(d, i, accept) {
         // if every strand actually passes the front edge of the card.
         if (!s.tracks.every((t) => t.p.some((p) => p[0] > guide.edge + t.r))) break
         s.frontRise = { label: guide.label, evidence: guide.evidence }
+      }
+      if (side) {
+        if (!s.tracks.every((t) => t.p.some((p) => vec(p).dot(side.along) > side.edge + t.r))) break
+        s.sideReturn = true
       }
       ready.push([k, s])
     }

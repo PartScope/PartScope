@@ -1,4 +1,5 @@
 import { supportContact } from './support-contact.js'
+import { adapterPlateShape } from './psu-adapter.js'
 import { applyFanTurns } from './fan-orientation.js'
 import { bracketOwners, traySightline } from './bracket-view.js'
 import { pressureTabs } from './pressure-tabs.js'
@@ -499,6 +500,11 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     bounds = []
     mounts = []
   }
+  // A route can start while shaders are warming. Keep progress independent
+  // of scene snapshots and drop it as soon as a new selection takes over.
+  const routeProgress = (owner) => (progress) => {
+    if (!disposed && config === owner) callbacks.routeProgress?.(owner, progress)
+  }
   function prepareRoutes() {
     if (!result || disposed || typeof Worker !== 'function') return
     const assets = {}
@@ -510,7 +516,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     const layout = plan(result, assets, config)
     const pump = !!(assets.cooler && layout.plan.cooler && result.fit.case?.loop)
     const gpuPump = !!(assets.gpu && layout.plan.gpu && result.fit.case?.gpuLoop)
-    route.prepare({ result, layout, assets, config, pump, gpuPump })
+    route.prepare({ result, layout, assets, config, pump, gpuPump, onProgress: routeProgress(config) })
     globalThis.__partscopeLoad?.('routes', 'prepared')
   }
   const pool = resources(
@@ -930,7 +936,19 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     } else delete stats.screenMaterials
     const routed = waiting.length
       ? {}
-      : route({ result, layout, assets, config, hide, world, aux, pump, gpuPump, clones })
+      : route({
+          result,
+          layout,
+          assets,
+          config,
+          hide,
+          world,
+          aux,
+          pump,
+          gpuPump,
+          clones,
+          onProgress: routeProgress(config),
+        })
     if (routed.pending) {
       const token = installation
       routed.pending
@@ -952,15 +970,9 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       wires = routed.wires || []
     const seat = result.fit.case?.psu
     if (seat && result.fit.case.powerMount?.adapter && layout.plan.psu?.length && !hide.has('psu')) {
-      // Centred conversion plate envelope. No screw pattern is certified.
+      // A centred trial fit. Hole centres never certify thread engagement.
       const [inward, height, width] = seat.axes.map((axis) => V(...axis))
-      const shape = new T.Shape()
-      shape.moveTo(-75, -43)
-      shape.lineTo(75, -43).lineTo(75, 43).lineTo(-75, 43).closePath()
-      const opening = new T.Path()
-      opening.moveTo(-60, -29)
-      opening.lineTo(-60, 29).lineTo(60, 29).lineTo(60, -29).closePath()
-      shape.holes.push(opening)
+      const shape = adapterPlateShape(result.fit.case.powerMount.adapterSpec)
       const plate = new T.Mesh(
         new T.ExtrudeGeometry(shape, { depth: 1.5, bevelEnabled: false }),
         new T.MeshStandardMaterial({ color: 0x414952, metalness: 0.52, roughness: 0.55 }),
@@ -1079,6 +1091,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       waiting,
       planned: Object.keys(requested).length,
       routing: !!routed.pending,
+      error: routed.error,
       bad,
       display,
       devices,
@@ -1365,6 +1378,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       draw()
     },
     retry() {
+      route.retry()
       pool.retry()
       sync(result, config)
     },

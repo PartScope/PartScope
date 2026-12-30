@@ -1,3 +1,5 @@
+import { leadRoot } from './case-equipment.js'
+
 // Passive PWM splitter. Reserve a clearance envelope around the keyed
 // plugs, without inferring any cable length or current rating from it.
 // All dimensions here are in installed case coordinates, in millimetres.
@@ -6,6 +8,32 @@ const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 const intersects = (a, b) => a.min.every((n, k) => a.max[k] > b.min[k] && n < b.max[k])
 const box = (p, size) => ({ min: add(p, size, -1), max: add(p, size) })
 const face = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)
+
+// Front-panel circuits are assembled after the fans. A movable splitter
+// must leave their captive tails and first turn clear before sockets are
+// assigned. Keep these local to the placement search, not in the obstacle
+// set traversed by the leads themselves.
+export function splitterReservations(frontIO) {
+  const keep = []
+  for (const lead of frontIO || []) {
+    if (!face(lead?.at) || !face(lead.axis)) continue
+    const norm = Math.hypot(...lead.axis)
+    if (!norm) continue
+    const r = Number.isFinite(lead.radius) && lead.radius >= 0.4 && lead.radius < 6 ? lead.radius : 2
+    const fixed = leadRoot(lead) || [lead.at]
+    // Same 4 mm lead-out as front-io.js, plus the forward projection
+    // of the first 45 degrees at the six-radius default bend.
+    const end = add(lead.at, lead.axis, (4 + Math.SQRT1_2 * 6 * r) / norm)
+    for (const [i, a] of fixed.entries()) {
+      const b = fixed[i + 1] || end
+      keep.push({
+        min: a.map((x, k) => Math.min(x, b[k]) - r),
+        max: a.map((x, k) => Math.max(x, b[k]) + r),
+      })
+    }
+  }
+  return keep
+}
 
 export function splitterSeat(space, group, sources, target, reserved) {
   const { tray, bounds } = space || {}
@@ -77,13 +105,13 @@ export function splitterSeat(space, group, sources, target, reserved) {
   const side = [axis[1], -axis[0], 0]
   const anchor = add(p, axis, 1.1)
   const ends = (triple ? [-13.4, 0, 13.4] : [-6.7, 6.7]).map((d) => add(anchor, side, d))
-  // A loose two-way splitter can roll 180 degrees around its trunk. Match
-  // the order of the physical exits to the projected order of the leads
-  // without reassigning the tach signal or moving a mounted hub.
-  const flip =
-    !triple &&
-    sources.length === 2 &&
-    side.reduce((sum, n, i) => sum + n * (sources[0][i] - sources[1][i]), 0) > 1e-6
+  // Roll the loose adapter as a whole without reassigning the tach wire.
+  // When a radiator straddles a three-way splitter, its two end fans
+  // should approach on their own side. A one-sided run stays bundled.
+  const lateral = (source) => side.reduce((sum, n, i) => sum + n * (source[i] - anchor[i]), 0)
+  const first = lateral(sources[0]),
+    last = lateral(sources.at(-1))
+  const flip = sources.length === ends.length && first - last > 1e-6 && (!triple || first * last < 0)
   if (flip) ends.reverse()
   const core = add(p, axis, -5.4)
   const volume = {

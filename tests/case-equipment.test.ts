@@ -64,6 +64,94 @@ test('ATX conversion previews are scoped to ordinary rear mounts and known revis
   assert(displayLeads(frame).has('front-wires'))
 })
 
+test('Torrent Nano + SF1000 uses the included plate on each ATX stop with both hole patterns open', async () => {
+  const frame = {
+    power: ['ATX'],
+    mounts: {
+      psu: {
+        ...psu,
+        at: [-203.4, 136, 0],
+        owner: 'psu-window',
+        fasteners: {
+          points: [
+            [45, 37],
+            [-69, 27],
+            [69, -37],
+            [-69, -37],
+          ],
+        },
+        positions: ['atx', 'near', 'clear'].map((id) => ({
+          id,
+          label: id,
+          factors: ['ATX'],
+          depth: [1, id === 'near' ? 172 : 200],
+        })),
+      },
+    },
+  }
+  const source = structuredClone(frame)
+  const sf = {
+    ...small,
+    screwChecks: {
+      sha256: '6be692362b611813136f32aae4cf87e4f0b3efc159256e73548220f04b1cfec7',
+      holes: [-56.5, 56.5].flatMap((u) => [-25.75, 0, 25.75].map((v) => ({ u, v }))),
+    },
+  }
+  for (const hash of ['v-fb6e952e326f40', 'v-84503bbbe7b80c']) {
+    const fitted = caseEquipment(frame, hash, sf)
+    for (const id of ['atx', 'near', 'clear']) {
+      const mount = mountFor(fitted, { psuMount: id }, sf)
+      assert.equal(mount.position.id, id)
+      assert.equal(mount.position.adapter, true)
+      assert.equal(mount.position.estimatedFace, true)
+      assert.equal(mount.position.adapterSpec.sku, 'CP-9020257')
+      assert.deepEqual(mount.at, [-201.9, 136, 0])
+      assert.deepEqual(mount.position.factors, ['ATX', 'SFX'])
+    }
+    for (const other of [
+      small,
+      { ...sf, factor: 'SFX-L' },
+      { ...sf, screwChecks: { ...sf.screwChecks, sha256: 'unknown' } },
+    ]) {
+      assert(!matchesPowerPosition(powerPosition(caseEquipment(frame, hash, other), {}, other), other))
+    }
+  }
+  const hash = 'v-84503bbbe7b80c'
+  for (const override of [{ into: [0, 0, 1] }, { adapter: false }]) {
+    const no = {
+      ...frame,
+      mounts: {
+        psu: { ...frame.mounts.psu, positions: [{ ...frame.mounts.psu.positions[0], ...override }] },
+      },
+    }
+    assert(!matchesPowerPosition(powerPosition(caseEquipment(no, hash, sf), {}, sf), sf))
+  }
+  assert.deepEqual(frame, source)
+  const { adapterPlateShape } = await import('../packages/renderer/src/assembly/' + 'psu-adapter.js')
+  const { Raycaster, ExtrudeGeometry, Mesh, MeshBasicMaterial, DoubleSide } = await import(three)
+  const { adapterSpec } = powerPosition(caseEquipment(frame, hash, sf), {}, sf)
+  const shape = adapterPlateShape(adapterSpec)
+  assert.equal(shape.holes.length, 11)
+  assert.equal(adapterPlateShape().holes.length, 1)
+  const mesh = new Mesh(
+    new ExtrudeGeometry(shape, { depth: 1.5, bevelEnabled: false }),
+    new MeshBasicMaterial({ side: DoubleSide }),
+  )
+  const solid = (x: number, y: number) =>
+    new Raycaster(new V(x, y, 3), new V(0, 0, -1)).intersectObject(mesh).length > 0
+  for (const [u, v] of [
+    ...frame.mounts.psu.fasteners.points,
+    ...sf.screwChecks.holes.map((h) => [h.u, h.v]),
+  ] as [number, number][]) {
+    assert(!solid(-u, -v))
+    assert(solid(-u + 2.5, -v))
+  }
+  assert(!solid(-50.75, -26.23))
+  assert(!solid(-51.41, 13.76))
+  mesh.geometry.dispose()
+  mesh.material.dispose()
+})
+
 const vec = [0, 0, 1]
 const layout = {
   plan: {},

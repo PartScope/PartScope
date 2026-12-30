@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { cableFit, flatReturn, gpuClearances, exitMessage, pairedReturn } from './flat-exit.js'
+import {
+  slantedAllowance,
+  supplyTurns,
+  cableFit,
+  flatReturn,
+  gpuClearances,
+  exitMessage,
+  pairedReturn,
+} from './flat-exit.js'
 import { withFlexibleCores } from '../conductors.js'
 import { pairedOpenings, rearReturns } from './choices.js'
-import { repack, shiftNeighbor } from './repack.js'
+import { repack, shiftNeighbor, neighbours, reroute } from './repack.js'
+import { gapId, gapLabel } from '../paths/bracket-gap.js'
+import { repairVertical } from '../paths/vertical-eps.js'
 import { returnFold } from './return-fold.js'
 import { gpuDuctRoute, retryStraight } from './gpu-straight.js'
 import { solveFlexible, fittedLine, installedExit } from '../flex.js'
 import { hits, wires } from './native.js'
-import { chains, scan, obstacles, polylen, norm } from './contact.js'
+import { chains, scan, fixedContacts, obstacles, polylen, norm } from './contact.js'
 import { bendFloor, curvature, resample, freeze, bending, push } from './relax.js'
 import { curve, solveOne, shape, movingScan, settle } from './corridor.js'
 
@@ -160,8 +170,9 @@ function dress(d) {
     if (w.h.kind === 'wire') bending(w, w.bundle > 1 ? 66 : 12)
   }
   let last = Infinity
+  const frame = fixedContacts(boxes, [])
   for (let k = 0; k < 49; k++) {
-    const contacts = scan(ws, boxes, 0.016)
+    const contacts = scan(ws, boxes, 0.016, frame)
     const deficit = contacts.reduce((n, e) => n + Math.max(0, -e.gap), 0)
     if (deficit < 0.00003) break
     if (k % 8 === 0) {
@@ -267,6 +278,12 @@ function settleExtension(d, failed) {
 }
 function through(sol, world) {
   return sol.tracks.length ? hits(sol.tracks, world.tray) : []
+}
+// For a two-stage return search the real tray window first. The small
+// slot gap is on the component side and does not cross the tray itself.
+function preferredGate(h) {
+  const via = h.routes?.[0]?.via
+  return via?.at(-1) === gapId && via.length > 1 ? via.at(-2) : via?.at(-1)
 }
 function hasWindow(h, steps) {
   return !h.requiredWindow || steps.some((t) => t.id === h.requiredWindow && t.kind !== 'strap')
@@ -484,7 +501,7 @@ function tidyLeads(d, commit) {
     }
   }
 }
-function adjust(d, solved, failed) {
+function adjust(d, solved, failed, progress) {
   let changed = false
   function commit(i, alt) {
     const old = d.sol[i],
@@ -522,8 +539,7 @@ function adjust(d, solved, failed) {
       !['eps', 'gpu', 'pwm', 'sata', 'usb2', 'type-e', 'usb19', 'panel', 'audio'].includes(h.family)
     )
       continue
-    if (!entry.report.ok && h.family === 'audio' && h.routes?.[0]?.via?.includes('pcie-bracket-gap')) continue
-    const gate = h.requiredWindow || top || h.routes?.[0]?.via?.at(-1) || ''
+    const gate = h.requiredWindow || top || preferredGate(h) || ''
     const opts = top
       ? { seed: 6, pitch: 3.2, front: 1.1, firstSide: -1 }
       : { seed: 1, pitch: 3.7, front: 0.4 }
@@ -534,7 +550,28 @@ function adjust(d, solved, failed) {
     if (validate(next).has(i)) continue
     commit(i, result.solution)
   }
-  repack(d, validate, commit, refinable, changed ? validate(d) : failed)
+  for (const [i, entry] of d.sol.entries()) {
+    const h = entry.line
+    if (h.family !== 'gpu' || entry.report.ok || !refinable(entry) || entry.report.exitWall) continue
+    for (const candidate of supplyTurns(h, d.world)) {
+      const trial = { world: d.world, sol: d.sol.slice() }
+      const gate = h.requiredWindow || preferredGate(h) || ''
+      const result = solveOne(trial, i, gate, {
+        searchLine: candidate,
+        count: 2,
+        pitch: 3.7,
+        steps: 140000,
+        fieldScale: 0.8,
+        behindAccess: true,
+        limit: 114,
+      })
+      if (!result.success || !hasWindow(h, through(result.solution, d.world)) || validate(trial).has(i))
+        continue
+      commit(i, result.solution)
+      break
+    }
+  }
+  repack(d, validate, commit, refinable, changed ? validate(d) : failed, (i) => progress('repair', i))
   tidyLeads(d, commit)
   if (Number.isFinite(d.world.tray?.plane))
     pairedFeeds(d, commit, d.world.tray.plane, d.world.bounds.max[0] - d.world.bounds.min[0])
@@ -560,15 +597,36 @@ function adjust(d, solved, failed) {
   for (const [i, entry] of d.sol.entries()) {
     const { line: h, report } = entry
     if (!report.ok && h.commonPlug && (!report.blockedConnector || report.exitWall)) {
-      const pair = pairedReturn(d, i, (trial, group) => {
+      const group = d.sol.flatMap((s, j) => (s.line.bundle === h.bundle ? [j] : []))
+      const next = { ...d, sol: d.sol.slice() }
+      const moved =
+        h.termination === 'gpu-twin' &&
+        d.world.gpuCable === 'custom' &&
+        group[0] === i &&
+        group.length === 2 &&
+        group.every((k) => d.sol[k].report.exitWall)
+          ? neighbours(d, group, refinable)
+          : null
+      if (moved) for (const j of moved) next.sol[j] = { ...d.sol[j], tracks: [] }
+      const pair = pairedReturn(next, i, (trial, group) => {
+        for (const j of moved || []) {
+          if (!shiftNeighbor(trial, j, d.sol[j]) && !reroute(trial, j, d.sol[j])) return false
+        }
         const issues = validate(trial)
-        return group.every((k) => !issues.has(k))
+        if (![...group, ...(moved || [])].every((k) => !issues.has(k))) return false
+        for (const j of moved || []) commit(j, trial.sol[j])
+        return true
       })
       if (pair)
         for (const [k, branch] of pair) {
           commit(k, branch)
           const result = solved[k].report
           result.sharedReturn = true
+          if (branch.sideReturn) {
+            result.sideReturn = true
+            result.routeLabel = '沿显卡侧边并排走线，绕过卡尾回接电源（空间推算）'
+          }
+          result.sharedExit = { depth: branch.line.commonPlug.depth, straight: branch.line.toStraight }
           if (branch.frontRise) {
             result.frontRise = true
             result.routeLabel = branch.frontRise.label
@@ -622,16 +680,36 @@ function adjust(d, solved, failed) {
       solved[i].report.flatReturn = true
     }
   }
+  if (d.sol.some(({ line, report }) => line.family === 'eps' && !report.ok)) {
+    repairVertical(d, validate, commit, changed ? validate(d) : failed)
+  }
   return changed ? validate(d) : failed
 }
-export function solveInstallation(lines, world) {
+export function solveInstallation(lines, world, onProgress) {
   if (!world.installed) return solveFlexible(lines, world)
-  const inputs = lines.map((h) => installedExit(free(h), world.bounds))
-  const solved = solveFlexible(inputs, { ...world, separateWires: true })
+  const counts = {
+    total: lines.length,
+    unavailable: lines.filter((h) => h.unavailable).length,
+    missingPorts: lines.filter((h) => h.missingPowerPort).length,
+    missingDrives: lines.reduce((n, h) => n + (h.missingDriveCount || 0), 0),
+  }
+  const progress = (phase, done = 0) => onProgress?.({ phase, done, ...counts })
+  progress('prepare')
+  const inputs = lines.map((h) => slantedAllowance(installedExit(free(h), world.bounds), world))
+  progress('route')
+  const result = solveFlexible(inputs, { ...world, separateWires: true }, (solved) =>
+    install(lines, world, inputs, solved, progress),
+  )
+  progress('verify', lines.length)
+  return result
+}
+
+function install(lines, world, inputs, solved, progress) {
   const d = physical(world, inputs, solved)
   const canTrace = world.bounds?.min && world.bounds?.max && world.obstacles
   for (const [i, entry] of d.sol.entries()) {
     const { line: h, report } = entry
+    progress('route', i)
     if (h.kind !== 'wire') continue
     Object.assign(report, {
       ...(h.exitGuide && { exitGuide: h.exitGuide }),
@@ -669,10 +747,10 @@ export function solveInstallation(lines, world) {
         continue
       }
     }
-    const prefer = h.routes?.[0]?.via?.at(-1)
+    const prefer = preferredGate(h)
     const lift = prefer && !steps.some((s) => s.id === prefer) && ['eps', 'pwm', 'audio'].includes(h.family)
     if ((wrong || !report.ok || lift) && canTrace && movable && !h.terminal && !h.lightChain && !h.joint) {
-      const gate = h.requiredWindow || h.routes?.[0]?.via?.at(-1)
+      const gate = h.requiredWindow || prefer
       const reply = solveOne(d, i, gate, {
         count: wrong ? 6 : 2,
         steps: wrong ? 115000 : 50000,
@@ -705,14 +783,17 @@ export function solveInstallation(lines, world) {
     if (report.ok) associate(report, h)
   }
   if (canTrace) {
+    progress('dress')
     dress(d)
     let failed = validate(d)
     if (failed.size) {
       polish(d, failed)
       failed = validate(d)
     }
-    failed = adjust(d, solved, failed)
+    progress('repair')
+    failed = adjust(d, solved, failed, progress)
     if (failed.size) failed = settleExtension(d, failed)
+    progress('verify')
     const radii = new Map()
     for (const w of chains(d.sol)) {
       const radius = curvature(w).r,
@@ -754,6 +835,16 @@ export function solveInstallation(lines, world) {
         if (!tracks.length) report.strandCheck = '缺少实际导线轨迹'
         solved[i].tracks = tracks
         report.through = through(entry, world)
+        if (
+          entry.line.family === 'audio' &&
+          (report.routeLabel === gapLabel || report.through.some((t) => t.id === gapId))
+        ) {
+          report.routeLabel = undefined
+          report.routeEvidence = undefined
+          report.openingMatch = false
+          associate(report, entry.line)
+          if (report.through.some((t) => t.id === gapId)) report.routeLabel = gapLabel
+        }
         if (!hasWindow(entry.line, report.through)) report.strandCheck = '指定孔位未整束通过'
       }
       if (report.strandCheck) {

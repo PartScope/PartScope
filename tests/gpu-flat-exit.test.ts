@@ -313,3 +313,85 @@ test('A shared custom cable never creates a missing socket or passes through a s
     }
   }
 })
+
+test('A tilted split plug follows the side of a direct-mounted card and clears its tail on both banks', () => {
+  const a = Math.SQRT1_2
+  const { lines } = twin()
+  const start = [-3.72, -79.9, 52.92]
+  const plug = { ...lines[0]!.commonPlug, at: start, axis: [a, 0, a], up: [-a, 0, a] }
+  const leads = lines.map((h, i) => {
+    const x = i ? 66.53 : 89.23
+    return {
+      ...h,
+      exitGuide: guide(30),
+      from: [x, -24.76, -39.52],
+      fromAxis: [0, -1, 0],
+      plugs: [{ ...h.plugs[0]!, at: [x, -10.41, -39.52], axis: [0, -1, 0] }],
+      commonPlug: plug,
+      toAxis: plug.axis,
+      to: [start[0]! + 25 * a, start[1]! + (i ? 4.5 : -4.5), start[2]! + 25 * a],
+    }
+  })
+  const w = {
+    installed: true,
+    gpuCable: 'custom',
+    bounds: { min: [-164, -108, -65], max: [171, 112, 66.58] },
+    obstacles: [
+      { host: 'gpu', min: [10.42, -100.61, -39.74], max: [83.93, -61.96, 58.76] },
+      { host: 'gpu', min: [83.93, -97.92, -24.84], max: [88.67, -63, 43.85] },
+    ],
+  }
+  const baseline = structuredClone(leads)
+  const rows = solveInstallation(leads, w)
+  const pins = new Set<string>()
+  for (const row of rows) {
+    assert.equal(row.report.ok, true, row.report.reason)
+    assert.equal(row.report.sideReturn, true)
+    assert.equal(row.report.strandCheck, null)
+    assert.equal(row.report.cableFit.belowGuide, true)
+    assert.equal(row.report.cableFit.customLengths.length, 8)
+    assert.ok(row.report.sharedExit.depth >= 8.9)
+    for (const track of row.tracks) {
+      assert.ok(track.p.some((p: number[]) => p[0]! > 88.67 + track.r))
+      assert.ok(track.p.every((p: number[]) => p[2]! + track.r <= 66.581))
+      pins.add(track.tail.map((v: number) => v.toFixed(3)).join('/'))
+    }
+  }
+  assert.equal(pins.size, 16)
+  assert.deepEqual(leads, baseline)
+  for (const blocked of [
+    { ...w, gpuCable: 'stock' },
+    { ...w, bounds: { ...w.bounds, max: [171, 112, 61] } },
+    { ...w, obstacles: [...w.obstacles, { min: [25, -105, 58], max: [40, -60, 67] }] },
+  ]) {
+    const fail = solveInstallation(leads, blocked)
+    assert.ok(fail.every((r: { report: { ok: boolean } }) => !r.report.ok))
+  }
+  for (const override of [{ requiredWindow: 'missing' }, { factoryHarness: true }, { maxBendDegPer10: 8 }]) {
+    const fail = solveInstallation(
+      leads.map((h) => ({ ...h, ...override })),
+      w,
+    )
+    assert.ok(fail.every((r: { report: { ok: boolean } }) => !r.report.ok))
+  }
+})
+
+test('PSU-side turn around a drive cage preserves both plug frames and reports the short run', async () => {
+  const { supplyTurns, cableFit } = await load('flat-exit')
+  const { h, w } = scene(105)
+  const cage = { ...w, obstacles: [{ min: [-65, -115, -40], max: [-58, -78, 16] }] }
+  const guide = { mm: 35, source: 'https://example.com/cable-guide' }
+  const h0 = { ...h, installed: true, exitGuide: guide }
+  assert.deepEqual(supplyTurns(h0, w), [])
+  assert.deepEqual(supplyTurns({ ...h0, exitGuide: undefined }, cage), [])
+  assert.deepEqual(supplyTurns({ ...h0, boot: true }, cage), [])
+  assert.deepEqual(supplyTurns({ ...h0, fromStraight: 30 }, cage), [])
+  const trials = supplyTurns(h0, cage)
+  assert.ok(trials.length > 0)
+  for (const t of trials) {
+    assert.ok(t.fromStraight > 0 && t.fromStraight < h0.fromStraight)
+    assert.deepEqual(t, { ...h0, fromStraight: t.fromStraight })
+    assert.equal(cableFit(t, false, [], true).belowGuide, true)
+    assert.equal(cableFit(t, false, [], false).belowGuide, false)
+  }
+})

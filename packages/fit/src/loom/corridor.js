@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Field } from './lattice.js'
-import { chains, blocks, scan, obstacles, stats, norm, polylen } from './contact.js'
+import { chains, blocks, fixedContacts, scan, obstacles, stats, norm, polylen } from './contact.js'
 import { freeze, bending, bendFloor, curvature, push, resample } from './relax.js'
 import { hits, wires, V, F } from './native.js'
 import { fanWires } from './fanpaths.js'
@@ -336,7 +336,7 @@ export function movingScan(rec, i, behindAccess = false) {
   let fixed = chains(rec.sol).filter((w) => w.line !== i)
   for (const w of fixed) w.stationary = true
   const stat = blocks(fixed)
-  const frame = { stationary: stat }
+  const frame = fixedContacts(boxes, stat)
   return { boxes, fixed, scan: (ws, t) => scan(ws, boxes, t, frame) }
 }
 function updateArcs(w) {
@@ -424,6 +424,7 @@ export function settle(ctx, tracks, solor = false, limit = 62) {
   let gap,
     ev,
     ratio = 0
+  let barrier, best, since
   for (let k = 0; k <= limit; k++) {
     for (const w of ws) {
       if (k % 2 === 0) even(w)
@@ -440,7 +441,22 @@ export function settle(ctx, tracks, solor = false, limit = 62) {
       if (ratio > 0.968 && gap > -0.00003) return { good: true, ratio, gap, cs, k }
     }
     if (k > 8 && gap < -0.5 && k % 8 === 0 && ev && Math.abs(gap - ev) < 0.001) break
-    if (k % 8 === 0) ev = gap
+    if (k % 8 === 0) {
+      ev = gap
+      // If a rigid obstacle keeps blocking the same end despite three
+      // rounds of relaxation, spend the remaining effort on a different
+      // corridor. Never accept this candidate or abbreviate final checks.
+      if (!solor && ws.length > 1 && gap < -0.15) {
+        const hit = cs.find((c) => c.gap === gap)
+        const atEnd = hit && Math.min(hit.a.arc[hit.i], hit.a.L - hit.a.arc[hit.i + 1]) < 54
+        const solid = atEnd && (hit.box || (hit.b?.stationary && hit.b))
+        if (!solid || barrier !== solid || gap > best + 0.01) {
+          since = k
+          best = gap
+          barrier = solid
+        } else if (k - since >= 24) break
+      } else barrier = undefined
+    }
     if (k < limit) push(ws, cs, 0.06, k < 16 ? 1.62 : 0.9, k < 16 ? 1.22 : 1.34)
   }
   const cs = check(ws, 0.001)

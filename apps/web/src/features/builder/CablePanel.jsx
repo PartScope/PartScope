@@ -5,6 +5,7 @@ import {RotateCcw} from 'lucide-react'
 import {fanWiringState} from '@partscope/fit/fan-wiring'
 import {browseButtons} from '../../shared/navigation.js'
 import Routing from './Routing.jsx'
+import {RouteProgress} from './route-progress.js'
 import MountSuggestions from './MountSuggestions.jsx'
 import FanConnections from './FanConnections.jsx'
 import {LeadAngles,Openings} from './WiringChoices.jsx'
@@ -82,12 +83,12 @@ export default function CablePanel(props){
      {tab==='fans'?<FanConnections {...controls}/>:tab==='turns'?<LeadAngles {...controls}/>:
       <Openings {...controls} focusWire={focusWire} setFocusWire={setFocusWire}/>}
     </fieldset>:report?.config===config&&report.error?<p role="alert">{wiringReason(t,report.error)}</p>:
-     <p role="status">{t('正在读取安装位置与接口…','Reading mounts and connectors…')}</p>}
+     <p role="status"><RouteProgress channel={props.routeProgress} config={config} fallback={t('正在读取安装位置与接口…','Reading mounts and connectors…')} details/></p>}
    </section>}
   {!empty&&!wiring.search?.candidate&&(tab!=='overview'||changed||overrides>0)&&<div className="cableFooter">
    {!!feedback.length&&<div role="alert" className="cableMessages">{[...new Set(feedback)].map(m=><p key={m}>{m}</p>)}</div>}
    <div className="cableStatus" role="status">
-    {pending?t('正在试算，原方案已保留…','Checking paths. Original plan kept…'):
+    {pending?<RouteProgress channel={props.routeProgress} config={wiring.rigConfig} fallback={t('正在试算，原方案已保留…','Checking paths. Original plan kept…')}/>:
      failures?t('未应用，已保留原方案。','Not applied. Original plan kept.'):
      changed?overrides?t('有未应用的接线修改','Unapplied cable settings'):t('应用后恢复全自动接线','Apply to restore automatic wiring'):
      overrides?overrides+t(' 项手动设置',' custom settings'):t('自动接线','Automatic wiring')}

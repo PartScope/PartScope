@@ -1,4 +1,6 @@
 import { fitLoop } from './loop-fit.js'
+import { fitGpuHoses } from './gpu-hose-fit.js'
+import { fitCpuHoses, twinBearing } from './cpu-hoses.js'
 
 // Alternate family of fixed-length paths for a swivelling elbow feeding a
 // remote radiator. Solve the two ends together; do not stretch the hoses.
@@ -84,6 +86,7 @@ export function steppedArm(arm, sections) {
   return Math.abs(reach - length) < 1e-5 && widest === arm.r ? pieces : [arm]
 }
 export function swivelPair(requests, banks, scene, tools) {
+  fitGpuHoses(requests, banks, scene, tools)
   const { point, skeleton, inspect, clearanceTest, boxGap, valid, parse } = tools
   const bundles = new Map()
   for (const [i, s] of requests.entries()) {
@@ -122,6 +125,10 @@ export function swivelPair(requests, banks, scene, tools) {
     if (a.choices.some((x) => b.choices.some((y) => clearanceTest(x.segments, y.segments)))) continue
     const owners = ids.map((i) => requests[i].h.fromOwner)
     const room = { ...scene, obstacles: scene.obstacles.filter((o) => !owners.includes(o.port)) }
+    const spigot = twinBearing(
+      ids.map((i) => requests[i].h),
+      room.obstacles,
+    )
     const pose = (request, angle) => {
       const { h } = request,
         { swivel: v } = h
@@ -146,6 +153,14 @@ export function swivelPair(requests, banks, scene, tools) {
           )
             return false
           return sections.some((piece, i) => {
+            // The common stop plate encloses the rotating stem. Only the
+            // original seating sections can engage that one plate. Keep
+            // the outer ferrule, hose and every neighbouring solid active.
+            if (o === spigot && i > 0 && original[i]) {
+              const { a, r } = original[i]
+              const gap = a.toArray().map((x, j) => Math.max(o.min[j] - x, x - o.max[j], 0))
+              if (Math.hypot(...gap) < r) return false
+            }
             const d = boxGap(piece, o)
             return d < -0.0001 && (d < -0.15 || d < boxGap(original[i] || rest, o) - 0.0001)
           })
@@ -195,6 +210,8 @@ export function swivelPair(requests, banks, scene, tools) {
       }
     if (!pairs.length) {
       if (room.bounds && room.separateWires) fitLoop(ids, requests, banks, room, pose, tools)
+      if (room.bounds && requests[ids[0]].h.kind === 'hose')
+        fitCpuHoses(ids, requests, banks, room, pose, tools)
       continue
     }
     pairs.sort((a, b) => a.score - b.score)

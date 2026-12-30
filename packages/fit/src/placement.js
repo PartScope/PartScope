@@ -454,7 +454,7 @@ function attachCoolingFans(result, plan, assets) {
     if (assets[owner].parts && item.hide.some((k) => !assets[owner].parts.has(k.toLowerCase()))) continue
     swaps.push(item)
     if (item.off) continue
-    const local = site.radiator ? basis(...plate.axes.map((d) => vec(...d))) : body.rot
+    const local = site.radiator ? basis(...(plate.fanAxes || plate.axes).map((d) => vec(...d))) : body.rot
     const center = vec(...item.hub)
     if (site.radiator)
       center

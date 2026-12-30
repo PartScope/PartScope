@@ -25,11 +25,13 @@ function solveSystem(A, b) {
   return b
 }
 
-function adjust(request, room, pose, tools, seed, others = [], warmup = false) {
+// With fixed fittings only the straight runs and interior bends can move.
+// The optional spatial index accelerates the search, never the final test.
+export function adjust(request, room, pose, tools, seed, others = [], warmup = false, near) {
   const { h, minR: r, start: leadIn, end } = request,
-    pivot = axis(h.swivel.pivot)
+    pivot = pose ? axis(h.swivel.pivot) : request.a
   const k = h.radius,
-    joint = axis(h.swivel.axis).normalize(),
+    joint = pose && axis(h.swivel.axis).normalize(),
     up = request.ta,
     rest = request.a.clone().sub(pivot),
     out = request.tb,
@@ -37,18 +39,18 @@ function adjust(request, room, pose, tools, seed, others = [], warmup = false) {
   // Keep a little margin above the specified radius to allow the final
   // analytic arc length solve to move in either direction.
   const rad = r + 0.72,
-    lo = ((h.swivel.min * Math.PI) / 180) * r,
-    hi = ((h.swivel.max * Math.PI) / 180) * r
+    lo = pose ? ((h.swivel.min * Math.PI) / 180) * r : 0,
+    hi = pose ? ((h.swivel.max * Math.PI) / 180) * r : 0
   const obstacles = room.obstacles.filter((o) => o.port !== h.toOwner)
   const dense = others.length > 0
   const pad = dense ? 0.56 : 0.6,
-    arcSteps = dense ? 14 : 9,
-    lineSteps = dense ? 14 : 8
+    arcSteps = pose ? (dense ? 14 : 9) : 20,
+    lineSteps = pose ? (dense ? 14 : 8) : 24
   // x = [swivel * radius, lead0, lead1, interior vertices]
   function model(x) {
     const angle = x[0] / r,
-      n = up.clone().applyAxisAngle(joint, angle)
-    const a = rest.clone().applyAxisAngle(joint, angle).add(pivot)
+      n = pose ? up.clone().applyAxisAngle(joint, angle) : up
+    const a = pose ? rest.clone().applyAxisAngle(joint, angle).add(pivot) : request.a
     const av = a.clone().addScaledVector(n, leadIn)
     const p = [av, av.clone().addScaledVector(n, x[1])]
     for (let i = 3; i < x.length; i += 3) p.push(new V(x[i], x[i + 1], x[i + 2]))
@@ -129,7 +131,7 @@ function adjust(request, room, pose, tools, seed, others = [], warmup = false) {
       add(i, max[0] - x - R, -1, 0, 0)
       add(i, max[1] - y - R, 0, -1, 0)
       add(i, max[2] - z - R, 0, 0, -1)
-      for (const o of obstacles) {
+      for (const o of near ? near(x, y, z) : obstacles) {
         if (
           x < o.min[0] - R ||
           x > o.max[0] + R ||
@@ -140,6 +142,16 @@ function adjust(request, room, pose, tools, seed, others = [], warmup = false) {
         )
           continue
         const d = [o.min[0] - x, x - o.max[0], o.min[1] - y, y - o.max[1], o.min[2] - z, z - o.max[2]]
+        // Use the radial normal near box edges. A face-only hint can
+        // trap a fixed outlet at a corner, where no swivel is available.
+        if (!pose && d.some((t) => t > 0)) {
+          const dx = Math.max(d[1], 0) - Math.max(d[0], 0)
+          const dy = Math.max(d[3], 0) - Math.max(d[2], 0)
+          const dz = Math.max(d[5], 0) - Math.max(d[4], 0)
+          const len = Math.hypot(dx, dy, dz)
+          add(i, len - R, dx / len, dy / len, dz / len)
+          continue
+        }
         const dist = Math.max(...d),
           j = d.indexOf(dist),
           s = j % 2 ? 1 : -1
@@ -224,7 +236,7 @@ function adjust(request, room, pose, tools, seed, others = [], warmup = false) {
     }
   }
   if (warmup) return { x, loss }
-  const spec = pose(request, ((x[0] / r) * 180) / Math.PI)
+  const spec = pose ? pose(request, ((x[0] / r) * 180) / Math.PI) : request
   if (!spec) return null
   const path = tools.skeleton(m.p, spec)
   if (!path) return null
@@ -292,7 +304,7 @@ function seeds(s, room, pose, mode) {
   return results
 }
 
-function occupied(q) {
+export function occupied(q) {
   const parts = q.segments
     .filter((s) => s.u.lengthSq() > 1e-10)
     .map(({ a, b, u }) => ({

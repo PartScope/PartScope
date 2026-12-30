@@ -78,8 +78,10 @@
   background:var(--floating);border:1px solid var(--floating-line);border-radius:7px;padding:5px 8px;width:fit-content
 }
 .rig .rigNotes .rigProgress {
+  min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.45;
   display:inline-flex;align-items:center;gap:7px;max-width:100%;font-variant-numeric:tabular-nums
 }
+.routePanel .routeProgress {font-variant-numeric:tabular-nums;color:var(--t);overflow-wrap:anywhere}
 .rigProgress .rigProgressCount {border-left:1px solid var(--floating-line);padding-left:8px;color:var(--t);white-space:nowrap}
 .rigProgress .rigLoad {flex:none}
 .rig .rigNotes .rigLimit button {pointer-events:auto;color:var(--t)}

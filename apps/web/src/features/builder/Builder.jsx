@@ -20,6 +20,7 @@ import {restoreStudio,saveStudio,studioPreset} from '@partscope/renderer/assembl
 import {browseButtons,revealControl} from '../../shared/navigation.js'
 import {routesFor} from './Routing.jsx'
 import useWiringTrial from './useWiringTrial.js'
+import {createRouteProgress} from './route-progress.js'
 import './builder.css'
 import './workspace.css'
 
@@ -108,6 +109,7 @@ function Workbench({products,route,revision,notify,trial=false}){
  const partsRef=useRef(null)
  const [studio,setStudio]=useState(restoreStudio)
  const [stage,reportLights]=useState(null)
+ const routeProgress=useMemo(createRouteProgress,[])
  const wiring=useWiringTrial(config,stage,check==='routing',commit)
  const {report,rigConfig}=wiring
  const lights=check==='lighting'
@@ -337,9 +339,9 @@ function Workbench({products,route,revision,notify,trial=false}){
   </aside>
   <section className="fitCenter">
    <Rig wide={wide} openRoutes={openRoutes} needsReport={check===true||check==='routing'} onExpand={()=>setWide(open=>!open)} key={studio.quality} result={rigAssembly} config={rigConfig} change={wiring.pending?next=>change({...config,coolerTurn:next.coolerTurn}):change}
-    {...{active,choose,studio,openLights,lights,reportLights}}/>
+    {...{active,choose,studio,openLights,lights,reportLights,routeProgress}}/>
    <Summary result={result}/>
   </section>
-  <Selector key={route.id==='pick'?'pick-'+route.tab:'default'} initialRecent={route.id==='pick'&&route.tab===active} {...{active,fanFocus,diskFocus,gpuFocus,index,result,config,check,setCheck,change,choose,icons,studio,report,openLights,adjust,wiring}} edit={patch=>change({...config,...patch})}/>
+  <Selector key={route.id==='pick'?'pick-'+route.tab:'default'} initialRecent={route.id==='pick'&&route.tab===active} {...{active,fanFocus,diskFocus,gpuFocus,index,result,config,check,setCheck,change,choose,icons,studio,report,openLights,adjust,wiring,routeProgress}} edit={patch=>change({...config,...patch})}/>
  </main>
 }

@@ -17,9 +17,9 @@ export default function useWiringTrial(config,stage,open,commit){
  const cancel=()=>setTrial(null)
  // Show the original assembly again after the search. Only an explicit
  // acceptance enters the chosen pose into the build, undo and share state.
- const tryMounts=options=>{
+ const tryMounts=(options,mode)=>{
   if(pending||!readyWiring(stage,config))return
-  setTrial({base:config,baseline:stage,options,position:0,candidate:options[0]?.candidate})
+  setTrial({base:config,baseline:stage,options,mode,position:0,candidate:options[0]?.candidate})
  }
  const acceptMount=()=>{
   if(pending||!search?.found)return

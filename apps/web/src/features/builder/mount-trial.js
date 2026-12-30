@@ -12,7 +12,7 @@ export function blockedLoops(result,report){
  const gpu=!!result.fit.case.gpuLoop&&missed('gpu-hose')
  if(cpu||gpu)return {cpu,gpu}
 }
-function sameSeat(a,b,flip){
+export function sameSeat(a,b,flip){
  if(!a||!b)return !a&&!b
  return a.id===b?.id&&!!b.flip===flip&&
    Math.abs((a.fixture?.slide??0)-(b.fixture?.slide??0))<0.001

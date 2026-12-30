@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { flatReturn, gpuClearances, exitMessage, pairedReturn } from './flat-exit.js'
+import { cableFit, flatReturn, gpuClearances, exitMessage, pairedReturn } from './flat-exit.js'
 import { withFlexibleCores } from '../conductors.js'
 import { pairedOpenings, rearReturns } from './choices.js'
 import { repack, shiftNeighbor } from './repack.js'
@@ -224,6 +224,46 @@ function polish(d, failed) {
     if (report.through?.some((g) => g.kind !== 'strap' && !t.some((r) => r.id === g.id))) continue
     before.tracks = copy
   }
+}
+// The ATX harness can move away during adjustment, making room for
+// the middle of a retained IEC extension. Keep its exact plugs, terminal
+// tangents and already used openings. Recheck contacts on the whole build.
+function settleExtension(d, failed) {
+  for (const [i] of failed) {
+    const entry = d.sol[i],
+      { line: h, tracks, report } = entry
+    if (
+      h.kind !== 'wire' ||
+      h.family !== 'ac' ||
+      !report.ok ||
+      !h.fromAxis ||
+      !h.toAxis ||
+      h.terminal?.matrix?.length !== 16 ||
+      tracks.length !== 1 ||
+      tracks[0].p.length < 5 ||
+      h.fixed?.length ||
+      h.factoryHarness ||
+      h.joint ||
+      report.joint
+    )
+      continue
+    const trial = { ...tracks[0], p: tracks[0].p.map((p) => p.slice()) }
+    const result = settle({ ...movingScan(d, i), i, h }, [trial], false, 39)
+    if (!result.good || [0, 1, -2, -1].some((k) => norm(trial.p.at(k), tracks[0].p.at(k)) > 0.001)) continue
+    const steps = hits([trial], d.world.tray)
+    if (
+      !hasWindow(h, steps) ||
+      report.through?.some((g) => g.kind !== 'strap' && !steps.some((r) => r.id === g.id))
+    )
+      continue
+    const copy = { ...d, sol: d.sol.slice() }
+    copy.sol[i] = { ...entry, tracks: [trial] }
+    const check = validate(copy)
+    if (check.has(i) || [...check.keys()].some((k) => !failed.has(k))) continue
+    entry.tracks = [trial]
+    failed = check
+  }
+  return failed
 }
 function through(sol, world) {
   return sol.tracks.length ? hits(sol.tracks, world.tray) : []
@@ -519,7 +559,7 @@ function adjust(d, solved, failed) {
   }
   for (const [i, entry] of d.sol.entries()) {
     const { line: h, report } = entry
-    if (!report.ok && h.commonPlug && !report.blockedConnector) {
+    if (!report.ok && h.commonPlug && (!report.blockedConnector || report.exitWall)) {
       const pair = pairedReturn(d, i, (trial, group) => {
         const issues = validate(trial)
         return group.every((k) => !issues.has(k))
@@ -529,11 +569,21 @@ function adjust(d, solved, failed) {
           commit(k, branch)
           const result = solved[k].report
           result.sharedReturn = true
+          if (branch.frontRise) {
+            result.frontRise = true
+            result.routeLabel = branch.frontRise.label
+            result.routeEvidence = branch.frontRise.evidence
+          }
+          if (result.exitWall) {
+            result.exitSpace = gpuClearances(branch.line, d.world.bounds, d.world.obstacles)[0]
+            delete result.blockedConnector
+            delete result.exitWall
+          }
           delete result.noVerifiedElbow
           delete result.angledReferences
         }
     }
-    if (report.ok || !report.exitWall) continue
+    if (d.sol[i].report.ok || !report.exitWall) continue
     const spaces = gpuClearances(h, d.world.bounds, d.world.obstacles)
     if (!spaces.length) continue
     report.exitSpace = spaces[0]
@@ -568,6 +618,7 @@ function adjust(d, solved, failed) {
       commit(i, next)
       delete solved[i].report.blockedConnector
       delete solved[i].report.exitWall
+      solved[i].report.exitSpace = next.clearance
       solved[i].report.flatReturn = true
     }
   }
@@ -661,6 +712,7 @@ export function solveInstallation(lines, world) {
       failed = validate(d)
     }
     failed = adjust(d, solved, failed)
+    if (failed.size) failed = settleExtension(d, failed)
     const radii = new Map()
     for (const w of chains(d.sol)) {
       const radius = curvature(w).r,
@@ -714,6 +766,11 @@ export function solveInstallation(lines, world) {
       }
       if (tracks.length) report.longest = Math.round(Math.max(...tracks.map((t) => polylen(t.p))) * 10) / 10
     }
+  }
+  for (const entry of d.sol) {
+    if (entry.report.elbow || entry.report.sourceElbow) continue
+    const fit = cableFit(entry.line, world.gpuCable === 'custom', entry.tracks, entry.report.ok)
+    if (fit) entry.report.cableFit = fit
   }
   return solved
 }

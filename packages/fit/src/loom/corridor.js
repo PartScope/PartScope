@@ -468,13 +468,18 @@ export function solveOne(d, i, gid = '', options = {}) {
   for (let n = 0; n < attempt; n++) {
     if (!ctx || n % 3 === 0) {
       const k = Math.floor(n / 3)
-      const f = new Field(
-        fixed.boxes.filter((x) => x.own !== i),
-        fixed.fixed,
-        options.searchBounds || world.bounds,
-        r * (options.fieldScale ?? 1),
-        options.pitch ?? [3.5, 2.8, 2.1, 3.05][k % 4],
-      )
+      // A full waypoint sequence does not run the voxel search. Collision
+      // scans and bend verification still use every installed solid and wire.
+      const f =
+        options.points?.length && !gate && !options.scoreField
+          ? null
+          : new Field(
+              fixed.boxes.filter((x) => x.own !== i),
+              fixed.fixed,
+              options.searchBounds || world.bounds,
+              r * (options.fieldScale ?? 1),
+              options.pitch ?? [3.5, 2.8, 2.1, 3.05][k % 4],
+            )
       ctx = { f, h, r, R, world, plane, ...fixed, i }
       options.scoreField?.(f, h, world, n)
     }

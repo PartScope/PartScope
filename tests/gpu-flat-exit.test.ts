@@ -217,3 +217,99 @@ test('An oblique shared input measures the inner panel at the pins, not the roun
     assert.equal(s.path, undefined)
   }
 })
+
+const guide = (mm: number) => ({ mm, source: 'https://example.org/lead-spec' })
+test('Manufacturer straight runs are targets. A shorter fit has a warning and real, distinct pin paths', () => {
+  const { h, w } = scene(51.5)
+  const [s] = solveInstallation([{ ...h, exitGuide: guide(35) }], w)
+  assert.equal(s.report.ok, true)
+  assert.equal(s.report.strandCheck, null)
+  const fit = s.report.cableFit
+  assert.equal(fit.mode, 'stock')
+  assert.equal(fit.belowGuide, true)
+  assert.equal(fit.guideEnds, 'both')
+  near(fit.from, 35)
+  assert.ok(fit.to > 0 && fit.to < 35)
+  assert.equal(fit.customLengths, undefined)
+  assert.equal(s.report.exitGuide.mm, 35)
+  assert.equal(s.tracks.length, 16)
+})
+test('A custom lead moves only the flexible anchor; the outside of the plug, hard limits and locked openings are preserved', () => {
+  const { h, w } = scene(34)
+  const line = { ...h, exitGuide: guide(35) }
+  assert.equal(solveInstallation([line], w)[0].report.ok, false)
+  const world = { ...w, gpuCable: 'custom' }
+  const [s] = solveInstallation([line], world)
+  assert.equal(s.report.ok, true)
+  assert.equal(s.report.cableFit.mode, 'custom')
+  assert.equal(s.report.cableFit.customLengths.length, 16)
+  assert.equal(s.report.cableFit.belowGuide, true)
+  assert.equal(s.report.strandCheck, null)
+  near(s.report.exitSpace.housing, 8.9)
+  for (const track of s.tracks) {
+    near(track.tail[2], 8.9 - 0.16)
+    for (const pt of track.p) assert.ok(pt[2] + track.r <= 34.0001)
+  }
+  for (const override of [
+    { toStraight: 35 },
+    { maxBendDegPer10: 8 },
+    { requiredWindow: 'missing' },
+    { factoryHarness: true },
+    { deviceGuide: {} },
+  ]) {
+    const [skip] = solveInstallation([{ ...line, ...override }], world)
+    assert.equal(skip.report.ok, false)
+    assert.equal(skip.report.cableFit?.customLengths, undefined)
+  }
+})
+test('Both SF-style halves turn parallel to the floor and rise beyond the installed card in a T1', () => {
+  for (const mode of ['stock', 'custom']) {
+    const { w, lines } = twin(mode === 'custom' ? -84 : -82)
+    const gpu = { host: 'gpu', min: [-150, -70, -56], max: [145, 39, -9] }
+    const world = { ...w, chassis: 'formd-t1-sandwich', gpuCable: mode, obstacles: [...w.obstacles, gpu] }
+    const leads = lines.map((h) => ({ ...h, exitGuide: guide(30) }))
+    const before = structuredClone(leads)
+    const rows = solveInstallation(leads, world)
+    const pins = new Set<string>()
+    assert.equal(rows.length, 2)
+    for (const row of rows) {
+      assert.equal(row.report.ok, true, row.report.reason)
+      assert.equal(row.report.frontRise, true)
+      assert.ok(row.report.routeEvidence.some((url: string) => url.endsWith('/assembly/')))
+      assert.equal(row.report.sharedReturn, true)
+      assert.equal(row.report.strandCheck, null)
+      const fit = row.report.cableFit
+      assert.equal(fit.mode, mode)
+      assert.equal(fit.guideEnds, 'to')
+      assert.equal(fit.belowGuide, true)
+      assert.equal(fit.shared, 's')
+      assert.ok(fit.to > 0 && fit.to < 30)
+      assert.equal(fit.customLengths?.length, mode === 'custom' ? 8 : undefined)
+      for (const track of row.tracks) {
+        const end = track.p.at(-1)
+        pins.add(end.map((v: number) => v.toFixed(3)).join(','))
+        assert.ok(track.p.some((p: number[]) => p[0]! > 145 + track.r))
+        for (const pt of track.p) assert.ok(pt[1] - track.r >= -107.0001)
+      }
+    }
+    assert.equal(pins.size, 16)
+    assert.deepEqual(leads, before)
+  }
+})
+test('A shared custom cable never creates a missing socket or passes through a solid or a locked cutout', () => {
+  for (const fixture of ['shell', 'incomplete', 'same-port', 'locked', 'radius']) {
+    const { w, lines } = twin(fixture === 'shell' ? -96 : -82)
+    const leads = lines.slice(0, fixture === 'incomplete' ? 1 : 2).map((h, i) => ({
+      ...h,
+      exitGuide: guide(30),
+      ...(fixture === 'same-port' ? { psuPort: 'same' } : {}),
+      ...(fixture === 'locked' && i === 1 ? { requiredWindow: 'not-an-opening' } : {}),
+      ...(fixture === 'radius' ? { minBendRadius: 50 } : {}),
+    }))
+    for (const s of solveInstallation(leads, { ...w, gpuCable: 'custom' })) {
+      assert.equal(s.report.ok, false, fixture)
+      assert.equal(s.report.cableFit?.customLengths, undefined)
+      assert.equal(s.report.sharedReturn, undefined)
+    }
+  }
+})

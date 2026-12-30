@@ -5,7 +5,8 @@ import { gpuWireRadius, modelCoreDiameter, gpuShell, localBasis, grid } from '..
 import { gpuPlugPins } from '../gpu-plug.js'
 import { bendLimits } from '../flex.js'
 import { V, hits } from './native.js'
-import { norm } from './contact.js'
+import { norm, polylen } from './contact.js'
+import { frontRise } from '../paths/sandwich.js'
 import { solveOne } from './corridor.js'
 
 const vec = (a) => new V(...a)
@@ -283,41 +284,326 @@ function turn(h, space, direction, span, roll) {
   return { line, connect }
 }
 
+// Each end gets a preferred run. A near drive cage or panel can consume
+// the room needed to turn even at the opposite socket. Estimate that
+// space from the installed solids. All candidates still go through the
+// same per-strand sweep, including the real cage cut-outs.
+function approach(h, key, w) {
+  const plug = h.plugs[key === 'to' ? 1 : 0]
+  const axis = plug.axis.findIndex((a) => Math.abs(a) > 0.99999)
+  if (axis < 0) return Infinity
+  const sign = Math.sign(plug.axis[axis])
+  const at = plug.at
+  let distance = sign * ((sign > 0 ? w.bounds.max : w.bounds.min)[axis] - at[axis])
+  for (const b of w.obstacles || []) {
+    if (!point(b.min) || !point(b.max) || b.host === (key === 'to' ? 'gpu' : 'psu')) continue
+    if (at.some((v, k) => k !== axis && (v < b.min[k] - h.radius || v > b.max[k] + h.radius))) continue
+    const a = sign * ((sign > 0 ? b.min : b.max)[axis] - at[axis])
+    if (a > 0) distance = Math.min(distance, a)
+  }
+  return distance
+}
+function adapted(h, w, space, variant = 0, fromReserve = 7) {
+  if (h.cores !== 16 || h.commonPlug || !plainGpuLead(h)) return
+  const custom = w.gpuCable === 'custom'
+  let line = h
+  for (const key of ['from', 'to']) {
+    const p = h.plugs[key === 'to' ? 1 : 0]
+    if (!guidance(h, key, p) && (!custom || h.exitGuide)) continue
+    const affected = key === space.end
+    const min = coreTurn(h, gpuWireRadius(0))
+    const legacy = p.depth + h[key + 'Straight']
+    const available = affected ? space.travel : approach(h, key, w)
+    const margin = affected ? min + 6.75 : min + 13
+    const maxRun = available - margin
+    const reserve = variant ? (key === 'from' ? fromReserve : 6) : Infinity
+    const desired = Math.min(legacy, maxRun, p.depth + reserve)
+    if (!(desired < legacy - 0.01)) continue
+    const d = custom ? gpuShell(p.depth) + 3 * gpuWireRadius(0) * 2 : p.depth
+    const reach = Math.max(d + 0.6, desired)
+    if (custom && reach < p.depth + 1) line = rebase(line, key, d)
+    const base = line.plugs[key === 'to' ? 1 : 0].depth
+    line = { ...line, [key + 'Straight']: reach - base }
+  }
+  return line === h ? undefined : line
+}
+
+export function cableFit(line, custom, tracks, ok) {
+  if (
+    line.kind !== 'wire' ||
+    line.family !== 'gpu' ||
+    line.unavailable ||
+    line.boot ||
+    line.deviceGuide ||
+    !line.plugs?.length ||
+    line.plugs.some((p) => p?.elbow)
+  )
+    return
+  const shared = line.commonPlug?.pins === 16
+  const a = line.plugs[0],
+    b = shared ? line.commonPlug : line.plugs[1]
+  if (!a || !b || b.elbow) return
+  const start = line.cores === 16 ? a.depth - gpuShell(a.depth) : 0
+  const end = line.cores === 16 || shared ? b.depth - gpuShell(b.depth) : 0
+  const from = start + line.fromStraight,
+    to = end + line.toStraight
+  if (![from, to].every(Number.isFinite)) return
+  const guide = line.exitGuide?.mm,
+    advisory = shared ? to : Math.min(from, to)
+  const fit = {
+    mode: custom ? 'custom' : 'stock',
+    from,
+    to,
+    guideEnds: shared ? 'to' : 'both',
+    ...(shared && line.bundle ? { shared: line.bundle } : {}),
+    belowGuide: !!(ok && guide > 0 && advisory < guide - 0.01),
+  }
+  if (custom && ok && tracks?.length === line.cores) {
+    // The rendered bridge from the shell to the search origin belongs
+    // to the conductor. Do not count the tiny rendering overlap inside.
+    fit.customLengths = tracks.map((t) => Math.round((polylen(t.p) + start + end) * 10) / 10)
+  }
+  return fit
+}
+
+// A shroud can be a better approach than a distant tray cutout when a
+// drive cage sits directly in front of the modular sockets. Start at an
+// evidenced opening, never a case-specific point. All offsets are seeds
+// for the strand solver, not additional limits on the finished cable.
+function deckReturn(d, i, space, h, accept) {
+  const w = d.world
+  if (
+    h.cores !== 16 ||
+    space.end !== 'to' ||
+    space.axis !== 2 ||
+    !near(Math.abs(h.fromAxis[0]), 1) ||
+    !near(Math.abs(h.toAxis[2]), 1) ||
+    !near(Math.abs(localBasis(h.plugs[1]).y.y), 1)
+  )
+    return
+  const sx = Math.sign(h.fromAxis[0]),
+    sz = Math.sign(h.toAxis[2])
+  const passage = h.routes?.find(
+    (r) =>
+      r.via?.length === 1 &&
+      (!h.requiredWindow || h.requiredWindow === r.via[0]) &&
+      w.tray?.windows?.some((g) => g.id === r.via[0] && g.axis === 1 && g.owner === 'deck'),
+  )
+  if (!passage) return
+  const gate = w.tray.windows.find((g) => g.id === passage.via[0])
+  // Prefer ordinary rear routing whenever the first turn fits behind the
+  // cage. If a neighbouring lead already crossed here, try a separate lane.
+  const occupied = d.sol.some(
+    (s, j) =>
+      j !== i && s.line.family === 'gpu' && s.report.ok && s.report.through?.some((t) => t.id === gate.id),
+  )
+  const depth = h.plugs[0].depth + h.fromStraight
+  if (
+    !occupied &&
+    !h.requiredWindow &&
+    approach(h, 'from', w) >= depth + coreTurn(h, gpuWireRadius(0)) + h.radius
+  )
+    return
+  const [gx, gy, gz] = gate.at
+  const up = Math.sign(h.to[1] - h.from[1])
+  if ((gy - h.from[1]) * up < 24 || (h.to[1] - gy) * up < 76 || (h.from[2] - gz) * sz < 20) return
+  const dir = -up * Math.sign(localBasis(h.plugs[1]).y.y)
+  const probes = [
+    // PSU straight reserve, offset in the wire bay, GPU descent,
+    // lateral shift in the aperture and smoothing pass.
+    [4, -4, 59, 0, 1],
+    [5, 0, 59, -5, 1],
+    [7, 0, 46, 11, 0],
+  ]
+  if (w.gpuCable === 'custom') probes.push([-3, -4, 46, 0, 0])
+  for (const [reserve, shift, span, slide, n] of probes) {
+    const line = adapted(h, w, space, 1, reserve)
+    if (!line) continue
+    const fit = adjustSpace(line, space)
+    if (fit.short > 0) continue
+    const elbow = turn(line, fit, dir, span, 3 + n)
+    if (!elbow) continue
+    const [a, b, c] = elbow.line.from,
+      [x, y, z] = elbow.line.to
+    const half = gate.size[0] / 2 - h.radius
+    if (half <= 0 || (y - gy) * up <= 18) continue
+    const tx = gx + Math.max(-half, Math.min(half, x + slide * sx - gx))
+    const lane = b + shift * up,
+      xa = a + 14 * sx
+    const band = gy + up * Math.min(81, (y - gy) * up - 12)
+    const points = [
+      [xa, lane, c - 18 * sz],
+      [xa - 5 * sx, lane, gz + 5 * sz],
+      [tx, b + 13 * up, gz],
+      [tx, gy - 10 * up, gz],
+      [tx, gy + 15 * up, gz],
+      [x, band, gz + 13 * sz],
+      [x, y - 4 * up, z - 55 * sz],
+    ]
+    const next = attemptTurn(d, i, line, elbow, fit, accept, n, '', points, gate.id)
+    if (next) return next
+  }
+}
+
+function adjustSpace(line, space) {
+  const p = line.plugs[space.end === 'to' ? 1 : 0],
+    straight = p.depth + line[space.end + 'Straight']
+  const delta = (space.straight - straight) * space.projection
+  return {
+    ...space,
+    straight,
+    available: space.available + delta,
+    short: space.short - delta,
+    round: space.round - delta,
+  }
+}
+
 export function flatReturn(d, i, spaces, accept) {
-  const sol = d.sol[i],
-    h = sol.line,
-    w = d.world,
-    space = spaces[0]
-  if (!space || space.short > 0 || spaces.length !== 1 || !plainGpuLead(h)) return
+  const space = spaces[0],
+    h = d.sol[i].line,
+    w = d.world
+  if (!space || spaces.length !== 1 || !plainGpuLead(h)) return
+  if (space.short <= 0) {
+    const exact = tryReturn(d, i, space, h, accept)
+    if (exact) return exact
+  }
+  const viaDeck = deckReturn(d, i, space, h, accept)
+  if (viaDeck) return viaDeck
+  for (const variant of [0, 1]) {
+    const line = adapted(h, w, space, variant)
+    if (!line) continue
+    const adjusted = adjustSpace(line, space)
+    if (adjusted.short > 0) continue
+    const alt = tryReturn(d, i, adjusted, line, accept, variant)
+    if (alt) return alt
+  }
+}
+function tryReturn(d, i, space, h, accept, variant) {
+  const w = d.world
   const gate = h.requiredWindow || h.routes?.find((q) => q.via?.length)?.via.at(-1)
   const target = w.tray?.windows?.find((g) => g.id === gate)?.at || h[space.end === 'from' ? 'to' : 'from']
   const { y } = localBasis(h.plugs[space.end === 'to' ? 1 : 0])
   const first = Math.sign(vec(target).sub(vec(h[space.end])).dot(y)) || 1
-  for (const [n, span] of [22, 41, 11, 59, 32, 75].entries()) {
+  const spans = variant === undefined ? [22, 41, 11, 59, 32, 75] : variant === 0 ? [22, 41, 11] : [22, 59, 32]
+  for (const [n, span] of spans.entries()) {
     for (const direction of [first, -first]) {
       const elbow = turn(h, space, direction, span, 3 + (n % 3))
       if (!elbow) continue
-      const copy = { ...d, sol: d.sol.slice() }
       const query = h.requiredWindow || (n <= 1 ? gate : '') || ''
-      const reply = solveOne(copy, i, query, {
-        searchLine: elbow.line,
-        count: 1,
-        seed: n,
-        pitch: 3.65,
-        steps: 130000,
-        fieldScale: 0.7,
-        limit: 68,
-        sag: 0.28,
-      })
-      if (!reply.success) continue
-      const next = reply.solution,
-        tracks = next.tracks
-      if (tracks.length !== h.cores || !tracks.every(elbow.connect)) continue
-      restore(next, h)
-      if (h.requiredWindow && !hits(tracks, w.tray).some((v) => v.id === h.requiredWindow)) continue
-      if (accept(copy)) return next
+      const next = attemptTurn(d, i, h, elbow, space, accept, n, query)
+      if (next) return next
     }
   }
+}
+function attemptTurn(d, i, h, elbow, space, accept, n, query, points, required = h.requiredWindow) {
+  const copy = { ...d, sol: d.sol.slice() }
+  const reply = solveOne(copy, i, query, {
+    searchLine: elbow.line,
+    count: 1,
+    seed: n,
+    pitch: 3.65,
+    steps: 130000,
+    fieldScale: 0.7,
+    limit: points ? 76 : 68,
+    points,
+    sag: 0.28,
+  })
+  if (!reply.success) return
+  const next = reply.solution,
+    tracks = next.tracks
+  if (tracks.length !== h.cores || !tracks.every(elbow.connect)) return
+  restore(next, h)
+  if (required && !hits(tracks, d.world.tray).some((v) => v.id === required)) return
+  if (accept(copy)) {
+    next.clearance = space
+    return next
+  }
+}
+// A common inclined plug may point straight at a floor. Roll both pin
+// rows around the same broad axis until the harness is tangent to the
+// panel. The short axis of each cavity then has its own concentric arc.
+function sweptExit(h, line, space, custom) {
+  const p = h.commonPlug,
+    end = vec(h.to)
+  const { x, y, z } = localBasis(p)
+  const { axis: k, sign, travel, projection } = space
+  if (!(projection > 0.05 && projection < 0.999) || Math.abs(x.getComponent(k)) > 1e-5) return
+  const direction = -sign * Math.sign(y.getComponent(k))
+  const u = y.clone().multiplyScalar(direction)
+  const angle = Math.asin(projection),
+    c = Math.cos(angle)
+  const r = modelCoreDiameter(8) / 2
+  const R = coreTurn(h, r) + Math.max(...gpuPlugPins.map(([, b]) => b * direction)) + (custom ? 2.2 : 0.55)
+  const rim = Math.max(...gpuPlugPins.map(([, b]) => -direction * b + r))
+  const margin = custom ? 1.3 : 0.6
+  const S = Math.min(h.toStraight, (travel - rim - R * (1 - c) - margin) / projection - p.depth)
+  if (!(S > 0.12)) return
+  const shift = end.clone().sub(vec(p.at)).dot(x)
+  const at = end
+    .clone()
+    .addScaledVector(z, S + R * projection)
+    .addScaledVector(u, R * (1 - c))
+  const tangent = z.clone().multiplyScalar(c).addScaledVector(u, projection)
+  const up = u.clone().multiplyScalar(c).addScaledVector(z, -projection).multiplyScalar(direction)
+  line.to = at.toArray()
+  line.toAxis = tangent.toArray()
+  line.toStraight = 5
+  line.commonPlug = {
+    ...p,
+    at: at.clone().addScaledVector(x, -shift).toArray(),
+    axis: line.toAxis,
+    up: up.toArray(),
+  }
+  function restore(t) {
+    const diff = vec(t.p.at(-1)).sub(at)
+    const a = diff.dot(x),
+      b = diff.dot(up)
+    if (!near(diff.dot(tangent), 0) || !gpuPlugPins.some(([px, py]) => near(px, a + shift) && near(py, b)))
+      return false
+    const radius = R - b * direction
+    const origin = end.clone().addScaledVector(x, a),
+      N = Math.ceil(angle * 16)
+    const q = (phi) =>
+      origin
+        .clone()
+        .addScaledVector(z, S + radius * Math.sin(phi))
+        .addScaledVector(u, R - radius * Math.cos(phi))
+        .toArray()
+    for (let j = N - 1; j >= 0; j--) t.p.push(q((angle * j) / N))
+    const base = origin.addScaledVector(y, b)
+    t.p.push(base.toArray())
+    t.tail = base.addScaledVector(z, gpuShell(p.depth) - p.depth - 0.16).toArray()
+    return true
+  }
+  return { restore, straight: S }
+}
+
+// The original depth includes exposed cable. On a made-to-length lead
+// the flexible search can start earlier on that same axis. The mating
+// plane, keyed frame and entire physical housing must remain fixed.
+function rebase(h, key, depth) {
+  const i = key === 'from' ? 0 : 1
+  const shared = i === 1 && h.commonPlug
+  const plug = shared || h.plugs[i]
+  const delta = depth - plug.depth
+  if (delta >= 0 || depth <= gpuShell(plug.depth)) return h
+  const p = { ...plug, depth }
+  const term = shared ? { commonPlug: p } : { plugs: h.plugs.map((v, j) => (i === j ? p : v)) }
+  return {
+    ...h,
+    ...term,
+    [key]: vec(h[key]).addScaledVector(vec(plug.axis), delta).toArray(),
+    [key + 'Straight']: h[key + 'Straight'] - delta,
+  }
+}
+function guidance(h, key, p) {
+  const n = h.exitGuide?.mm
+  return (
+    Number.isFinite(n) &&
+    n > 0 &&
+    h.exitGuide.source?.startsWith?.('https://') &&
+    near(p.depth + h[key + 'Straight'], gpuShell(p.depth) + n)
+  )
 }
 // The moulded end is indivisible, but its two sets of eight wires have
 // separate modular sockets. Search on a copy, keeping both straight runs,
@@ -326,7 +612,10 @@ export function pairedReturn(d, i, accept) {
   const row = d.sol[i],
     h = row.line,
     slot = twinExit(h)
-  if (!slot || row.report.ok || row.report.blockedConnector || !h.psuPort) return
+  const custom = d.world.gpuCable === 'custom'
+  const sweep = !!row.report.exitWall
+  if (!slot || row.report.ok || (row.report.blockedConnector && !sweep) || !h.psuPort) return
+  if (sweep && !guidance(h, 'to', slot.plug) && (!custom || h.exitGuide)) return
   const group = d.sol.flatMap((s, k) => (s.line.bundle === h.bundle ? [k] : []))
   if (group.length !== 2 || group[0] !== i) return
   const j = group[1],
@@ -336,7 +625,9 @@ export function pairedReturn(d, i, accept) {
   if (
     !second ||
     other.report.ok ||
-    other.report.blockedConnector ||
+    !!other.report.exitWall !== sweep ||
+    (other.report.blockedConnector && !sweep) ||
+    (sweep && (!custom || line.exitGuide) && second && !guidance(line, 'to', second.plug)) ||
     !line.psuPort ||
     line.psuPort === h.psuPort ||
     slot.shift * second.shift >= 0 ||
@@ -357,16 +648,27 @@ export function pairedReturn(d, i, accept) {
     )
       return
   }
+  const space = sweep && gpuClearances(h, d.world.bounds, d.world.obstacles)[0]
+  if (sweep && !space) return
   for (const order of [group, [j, i]]) {
     const copy = { ...d, sol: d.sol.slice() }
     const ready = []
     for (const k of order) {
-      const lead = d.sol[k].line
-      const line = { ...lead, strandDiameter: modelCoreDiameter(8) }
-      const runs = ['from', 'to'].map((key) => straightRun(lead, line, key))
+      const original = d.sol[k].line
+      const raw =
+        sweep && custom
+          ? rebase(original, 'to', gpuShell(original.commonPlug.depth) + 6 * modelCoreDiameter(8))
+          : original
+      const line = { ...raw, strandDiameter: modelCoreDiameter(8) }
+      const fromRun = straightRun(raw, line, 'from')
+      const bent = sweep ? sweptExit(raw, line, space, custom) : null
+      if (sweep && !bent) break
+      const lead = bent ? { ...raw, toStraight: bent.straight } : raw
+      const toRun = bent ? bent.restore : straightRun(lead, line, 'to')
+      const guide = bent && frontRise(d.world, lead, line, space, order[0] === i ? 0 : 1)
       const reply = solveOne(copy, k, lead.requiredWindow || '', {
         searchLine: line,
-        count: 3,
+        ...(guide ? { points: guide.points, count: 2, sag: 0.2 } : { count: 3 }),
         pitch: 3.4,
         limit: 76,
         fieldScale: 0.72,
@@ -375,10 +677,17 @@ export function pairedReturn(d, i, accept) {
       if (!reply.success) break
       const s = reply.solution
       if (s.tracks.length !== 8) break
-      for (const track of s.tracks) for (const run of runs) run(track)
+      for (const t of s.tracks) fromRun(t)
+      if (s.tracks.some((t) => toRun(t) === false)) break
       if (lead.requiredWindow && !hits(s.tracks, d.world.tray).some((v) => v.id === lead.requiredWindow))
         break
       restore(s, lead)
+      if (guide) {
+        // A solver can smooth a guide away. Credit the reference only
+        // if every strand actually passes the front edge of the card.
+        if (!s.tracks.every((t) => t.p.some((p) => p[0] > guide.edge + t.r))) break
+        s.frontRise = { label: guide.label, evidence: guide.evidence }
+      }
       ready.push([k, s])
     }
     if (ready.length === 2 && accept(copy, group)) return ready

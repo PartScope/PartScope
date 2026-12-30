@@ -119,6 +119,11 @@ export function planInstallation(input, world, config = {}) {
     if (options.length) line.routes = options.slice(0, 8)
   }
   world.installed = true
+  // Include the cable choice in the serialised scene used by both workers.
+  if (config.gpuCable === 'custom') world.gpuCable = 'custom'
+  else delete world.gpuCable
+  if (config.freeRoute) world.freeRoute = true
+  else delete world.freeRoute
   world.chassis = chassis
   return {
     lines,

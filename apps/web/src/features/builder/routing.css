@@ -45,3 +45,16 @@
 .loomSummary p{margin:8px 0 1px}
 .routePassages li{margin-bottom:5px}
 .routeGuide.routePassages li span{color:#65ddce}
+.routePanel .gpuCableMode{margin:14px 0;border:0;padding:0;min-inline-size:0}
+.gpuCableMode legend{padding:0;font-weight:600}
+.gpuCableMode>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:7px}
+.gpuCableMode label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:5px;border:1px solid var(--line);border-radius:6px;cursor:pointer;overflow-wrap:anywhere}
+.gpuCableMode label:has(:checked){border-color:#357470;background:#183535;color:var(--t)}
+.gpuCableMode label:focus-within{outline:2px solid var(--t);outline-offset:1px}
+.gpuCableMode input{accent-color:var(--t);margin:0;flex:none}
+.gpuCableMode:disabled label{opacity:.65;cursor:default}
+.routePanel .gpuCableWarning{color:#ffca82;border-inline-start:2px solid currentColor;padding-inline-start:8px}
+.routePanel .routeItem header span[data-below-guide=true]{color:#ffca82;white-space:normal}
+.gpuCableFit details{margin-top:9px}
+.gpuCableFit ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));padding:0;gap:4px 9px;list-style-position:inside}
+.gpuCableFit li::marker{color:var(--muted)}

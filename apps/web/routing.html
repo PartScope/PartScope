@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>走线试装 · PartScope</title>
+    <link rel="icon" href="./mark.svg" />
+  </head>
+  <body>
+    <header>
+      <div class="identity">
+        <div id="mark">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="#55e2d1">
+            <path d="m18 1 16 8.5-6.1 3.3L18 7.5 8.2 13 2 9.6Z" />
+            <path d="m2 12.5 13 7.2v6.6l-7-3.9v7.4l-6-3.4Z" />
+            <path d="m18 10.7 7 3.8-7 3.9-7-3.9Z" />
+            <path d="M18 21.6 34 13v6.4l-10.1 5.5V32L18 35.1Z" />
+            <path d="M26.9 26.3 34 22.5v4.1l-7.1 3.8Z" fill="#31a4aa" />
+          </svg>
+        </div>
+        <b>PartScope</b><span class="sep"></span>
+        <h1>走线试装</h1>
+      </div>
+      <div class="links">
+        <a class="labhome" id="builder" href="./#build">装机台</a
+        ><a id="source" target="_blank" rel="noopener" href="https://github.com/PartScope/PartScope">源码</a
+        ><a id="language" href="?lang=en">EN</a><small id="headline">走线试装</small
+        ><button id="info" class="light" data-ico="book">依据与限制</button>
+      </div>
+    </header>
+    <nav id="cases" aria-label="选择配置"></nav>
+    <main>
+      <section id="viewer" aria-label="走线视图">
+        <div id="stage">
+          <div class="tools">
+            <div class="toggle" id="sides" aria-label="观察方向">
+              <button data-side="f" aria-pressed="true">正面</button><button data-side="r">背面</button>
+            </div>
+            <div class="toggle" id="modes" aria-label="显示模式">
+              <button data-mode="color" aria-pressed="true"><i class="wheel"></i>分色</button
+              ><button data-mode="plain">黑线</button><button data-mode="xray">透视</button>
+            </div>
+            <button id="compare" data-ico="compare" title="查看相同配置的调整前结果">调整前</button>
+          </div>
+          <div id="viewport">
+            <div id="art">
+              <img id="plate" draggable="false" alt="机箱内部" /><canvas
+                id="cables"
+                aria-label="按三维路径绘制的线缆"
+              ></canvas
+              ><img id="before" draggable="false" alt="改线前的同角度图" hidden />
+              <div id="markers"></div>
+            </div>
+          </div>
+          <div id="zoom" class="toggle">
+            <button id="minus" data-ico="minus" aria-label="缩小"></button
+            ><button id="pct" title="适合窗口">100%</button
+            ><button id="plus" data-ico="plus" aria-label="放大"></button>
+          </div>
+          <div id="tag" hidden></div>
+          <div id="veil"><span class="spinner"></span><span id="opening">载入试装模型</span></div>
+        </div>
+        <div id="meta">
+          <div id="kit"></div>
+          <div id="legend" aria-label="按线缆类型高亮"></div>
+        </div>
+      </section>
+      <aside>
+        <div class="rail">
+          <div id="tabs" role="tablist">
+            <button data-tab="fans" role="tab">风扇接法</button
+            ><button data-tab="gates" role="tab">穿线孔</button
+            ><button data-tab="list" role="tab">逐线查看</button>
+          </div>
+        </div>
+        <div id="sidebar" tabindex="-1"></div>
+        <div id="action">
+          <div role="status" id="report" aria-live="polite"></div>
+          <div class="row">
+            <button id="reset" class="light" data-ico="undo">恢复默认</button
+            ><button id="apply" class="primary">应用并重算</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+    <dialog id="help">
+      <div class="modaltop">
+        <h2>试装说明与依据</h2>
+        <button data-ico="close" aria-label="关闭说明" onclick="this.closest('dialog').close()"></button>
+      </div>
+      <div class="docs">
+        <p>
+          <a href="./LICENSE.txt" target="_blank" rel="noopener">PartScope · AGPL-3.0-only</a>　<a
+            href="https://github.com/PartScope/PartScope-Models"
+            target="_blank"
+            rel="noopener"
+            >PartScope Models · CC BY-SA 4.0</a
+          >
+        </p>
+        <h3>这版能检查什么</h3>
+        <p>
+          用鼠标滚轮缩放，放大后拖动查看细节。点「逐线查看」可高亮连接。点「透视」可隔着机箱看完整路径。数字标记与孔位按同一台相机投影。
+        </p>
+        <p>
+          选好风扇接法、测速来源或穿线孔后，点「应用并重算」。计算在本机进行。某条线没通过碰撞、折弯或穿孔检查时，画面保留上次结果。未找到路径不等于实物一定装不下。
+        </p>
+        <h3>测量范围</h3>
+        <p>
+          正背面用当前装配模型生成的底图和深度图。线缆按三维坐标实时绘制。供电线按独立导线检查，部分信号线按共同护套处理。只检查此处列出的连接，不包含未建模的灯效、额外硬盘和拓展配件。
+        </p>
+        <p>
+          原线长度不参与电线求解，水管仍使用原有长度约束。弯曲半径、软性护口、出线点与分线器外形含估算。手改路径按结构碰撞体及线间距离检查，未逐个重跑全部三角网格。额定电流核对不涵盖启动峰值。通过仅表示本次几何检查通过，不能代替实物试装。
+        </p>
+        <h3>Antec FLUX PRO Noctua Edition</h3>
+        <p>
+          四套采用后置电源，移除一个组合盘架，磁吸 NA-FH1 在背面。六把机箱扇默认走 Hub，SATA
+          供电，一个主板口调速，一路回传转速。分线器为假设另配的双路 PWM 线。主板全速口会单独提示。
+        </p>
+        <div class="refs">
+          <a
+            target="_blank"
+            rel="noopener"
+            href="https://cdn.noctua.at/media/f370cd72/Antec%20Flux%20Pro%20Noctua%20Edititon%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf?download=true#page=29"
+            >机箱安装手册</a
+          ><a target="_blank" rel="noopener" href="https://www.bilibili.com/video/BV1f4wRzgEqp/?t=597"
+            >实装背面 09:57</a
+          ><a
+            target="_blank"
+            rel="noopener"
+            href="https://cdn.noctua.at/media/noctua_na_fh1_manual_spot_en.pdf#page=1"
+            >NA-FH1 接线</a
+          ><a
+            target="_blank"
+            rel="noopener"
+            href="https://www.noctua.at/en/support/faqs/my-y-cable-is-missing-a-pin-at-one-of-the-two-connectors-is-it-faulty"
+            >Y 线测速</a
+          ><a
+            target="_blank"
+            rel="noopener"
+            href="https://dlcdnets.asus.com/pub/ASUS/mb/Socket%20AM5/ROG%20CROSSHAIR%20X670E%20GENE/E21171_ROG_CROSSHAIR_X670E_GENE_UM_V2_WEB.pdf#page=22"
+            >GENE 风扇口</a
+          ><a target="_blank" rel="noopener" href="https://seasonic.com/product/prime-tx-1600-noctua-edition/"
+            >海韵原厂线长</a
+          >
+        </div>
+        <h3>MasterFrame 400 Mesh Gold</h3>
+        <p>
+          本例为单后扇，冷头朝下出管。三把冷排扇在安装平面内旋转
+          180°，转子轴向不变。泵线出口、串接头和线径含估算。VRM
+          缝隙比当前线束薄，保留冷头上方短段。音频口、交流输入、前置接口及水管套环处存在模型端接重叠，详见检查记录。
+        </p>
+        <div class="refs">
+          <a
+            target="_blank"
+            rel="noopener"
+            href="https://www.coolermaster.com/en-us/products/masterframe-400-mesh-gold-limited-edition.html"
+            >MF400 规格</a
+          ><a
+            target="_blank"
+            rel="noopener"
+            href="https://gzhls.at/blob/ldb/0/2/2/6/42c1d488002dfe18dd20448f4b6434a7f47f.pdf#page=8"
+            >结构图</a
+          ><a target="_blank" rel="noopener" href="https://www.bilibili.com/video/BV1AXNx6hESW/?t=221.26"
+            >同款装机 03:41</a
+          ><a
+            target="_blank"
+            rel="noopener"
+            href="https://www.coolermaster.com/en-global/products/masterLiquid-atmos-II-pro-gold-limited-edition.html"
+            >G360 规格</a
+          ><a
+            target="_blank"
+            rel="noopener"
+            href="https://download-2.msi.com/archive/mnu_exe/mb/MPGZ890IEDGETIWIFI_English.pdf"
+            >Z890I 接口</a
+          >
+        </div>
+        <p>
+          参考资料用于确认固定点、装机方向和接法。精确路径由模型推算，未逐条实机测量。此页面在本机计算，装机方案不上传。
+        </p>
+      </div>
+    </dialog>
+    <script type="module" src="./src/features/cable-lab/ui.js"></script>
+  </body>
+</html>

@@ -3,7 +3,7 @@ import { conductorPaths } from './conductors.js'
 // A waypoint is a preference, not proof that a wire passed through an eye.
 // Work in the fitted case, test the whole sheet thickness, and keep open
 // edges, holes and fabric loops distinct. Distances are in millimetres.
-function aperture(z, strap) {
+export function aperture(z, strap) {
   if (![0, 1, 2].includes(z?.axis) || z.tieSlot || (strap && z.style && z.style !== 'strap')) return
   const section = z.gate || (strap ? z : null)
   if (!section) return
@@ -63,7 +63,7 @@ function margin(g, a, b, r) {
 
 // Follow one continuous crossing to both faces. Grazing a corner or
 // entering and retreating on the same side never counts.
-function witness(track, g, dir = 0) {
+export function witness(track, g, dir = 0) {
   const { points, radii, radius } = track
   const { axis: d, at, half } = g,
     w = half[d],

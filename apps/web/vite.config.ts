@@ -27,6 +27,17 @@ export default defineConfig(({ mode }) => {
     },
     server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
     build: {
+      ...(!studio && {
+        rollupOptions: {
+          input: { app: file('index.html'), routing: file('routing.html') },
+          output: {
+            assetFileNames: (asset) =>
+              asset.originalFileNames.some((p) => p.replaceAll('\\', '/').includes('cable-lab/media/'))
+                ? 'assets/routing-[name]-[hash][extname]'
+                : 'assets/[name]-[hash][extname]',
+          },
+        },
+      }),
       outDir: studio ? 'dist' : 'dist-public',
       chunkSizeWarningLimit: 1800,
       target: 'es2022',

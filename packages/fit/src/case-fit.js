@@ -27,6 +27,7 @@ import { fastenerBounds } from './fasteners.js'
 import { gpuCards, gpuWindows, gpuSeat, gpuTip, directGpuBox, gpuFrame, gpuBackBoxes } from './gpu-frames.js'
 import { CardProfile } from './specs-storage.js'
 import { cardTrial, cardEdgeAt, slotCount } from './expansion.js'
+import { sandwichBracketReview } from './sandwich-seat.js'
 import { reference, plateRegistration, plateRegistrationAt, alternatePlate } from './pcie.js'
 import { bearingDepth, registerStandoffs, postInstructions } from './board-posts.js'
 import { checkRearConnectors } from './rear-connectors.js'
@@ -1135,6 +1136,21 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
     const depthLimit = oriented?.depth ?? Math.min(slotLimit ?? depth, depth)
     const capacity = oriented?.capacity ?? Math.max(0, windows.slots - first)
     const required = bank === 'rear' || depth > windows.slots * pitch + 1e-4 ? span : slotCount(g)
+    if (
+      bank === 'riser' &&
+      !unplaced.has(assetKey) &&
+      g.size[2] <= depthLimit &&
+      sandwichBracketReview(h, span)
+    ) {
+      report(
+        'check',
+        ['gpu', 'chassis'],
+        '核对双槽挡板与后框间隙',
+        '2.00 槽档位的部分双槽挡板与后框或横梁局部相交。请核对挡板折边，散热器高度允许时优先选 2.25 槽或更宽档位。',
+        h.manual,
+        'chassis',
+      )
+    }
     if (bank === 'direct' && (position < start || slotLimit === 0 || g.size[2] > depthLimit)) {
       report(
         'bad',

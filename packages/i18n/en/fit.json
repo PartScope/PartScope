@@ -1,4 +1,6 @@
 {
+  "核对双槽挡板与后框间隙": "Check dual-slot bracket clearance at the rear frame",
+  "2.00 槽档位的部分双槽挡板与后框或横梁局部相交。请核对挡板折边，散热器高度允许时优先选 2.25 槽或更宽档位。": "In the 2.00-slot layout, some dual-slot brackets touch the rear frame or crossbar. Check the folded edge. Choose 2.25 slots or wider if CPU cooler height allows.",
   "最长芯线超出线长预算": "The longest conductor exceeds the cable length budget",
   "请核对实机固件，旧版本可能无法启动。": "Check the installed firmware. Older versions may fail to boot.",
   "内存限高单独核对。": "Check RAM height separately.",

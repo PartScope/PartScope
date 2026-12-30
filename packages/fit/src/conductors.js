@@ -55,6 +55,8 @@ function entries(n, p, sharedEnd) {
 export const gpuShell = (d) => Math.min(d, 8.9)
 export const gpuWireRadius = (i) => (i >= 12 ? 0.54 : 0.95)
 
+export const modelCoreDiameter = (n) => (n === 18 ? 1.62 : 1.704)
+
 function pack(n) {
   if (n === 16) return [...grid([4, 4, 4], 2.18, 2.18, 0.39), ...grid([4], 1.52, 0, -3.67)]
   const rows = { 5: [2, 3], 6: [3, 3], 8: [3, 2, 3], 10: [3, 4, 3], 18: [3, 4, 4, 4, 3] }[n]
@@ -141,7 +143,10 @@ export function conductorPaths(path, h, insideShell = true) {
     L = path.length,
     q = new Quaternion()
   const knots = new Set([0, L])
-  for (const piece of path.pieces) {
+  // A sampled centreline has no analytic pieces. Its full span still needs
+  // parallel-transport frames, including the section between the two crimps.
+  const spans = path.pieces.length ? path.pieces : [{ start: 0, end: L, radius: 1 }]
+  for (const piece of spans) {
     const steps = Math.max(1, Math.ceil((piece.end - piece.start) / (piece.radius ? 2.0 : 4)))
     for (let i = 0; i < steps; i++) knots.add(piece.start + ((piece.end - piece.start) * i) / steps)
   }
@@ -175,7 +180,7 @@ export function conductorPaths(path, h, insideShell = true) {
     layout,
     (outlet?.holes || endPins).map(([x, y]) => [-x, y]),
   )
-  const radii = layout.map((_, i) => (n === 16 ? gpuWireRadius(i) : n === 18 ? 0.81 : 0.852))
+  const radii = layout.map((_, i) => (n === 16 ? gpuWireRadius(i) : modelCoreDiameter(n) / 2))
   const scale = Math.min(1, h.radius / Math.max(...layout.map(([x, y], i) => Math.hypot(x, y) + radii[i])))
   const tracks = layout.map((_, i) => ({ radius: radii[i] * scale, points: [] }))
   for (const { s, p, x, y } of frames) {
@@ -240,6 +245,23 @@ export function conductorPaths(path, h, insideShell = true) {
 // It has a free-run budget, but no second pin grid to map to the first.
 export function hasPinFrames(h) {
   return !!(h.cores && h.plugs?.[0]?.up && (h.commonPlug || h.plugs[1] || h.tail)?.up)
+}
+export function withFlexibleCores(h) {
+  // Use the existing insulated-wire model only for unsleeved, unrated
+  // motherboard leads with physical contacts at both ends.
+  if (
+    !h?.installed ||
+    h.kind !== 'wire' ||
+    !['eps', 'atx'].includes(h.family) ||
+    ![8, 10, 18].includes(h.cores) ||
+    !hasPinFrames(h) ||
+    h.strandDiameter ||
+    h.boot ||
+    h.minBendRadius ||
+    h.maxBendDegPer10
+  )
+    return h
+  return { ...h, strandDiameter: modelCoreDiameter(h.cores), bendGrade: 'inferred' }
 }
 export function longestConductor(path, h) {
   if (!hasPinFrames(h)) return

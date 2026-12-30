@@ -19,6 +19,7 @@ import Rig from './Rig.jsx'
 import {restoreStudio,saveStudio,studioPreset} from '@partscope/renderer/assembly/sync'
 import {browseButtons,revealControl} from '../../shared/navigation.js'
 import {routesFor} from './Routing.jsx'
+import useWiringTrial from './useWiringTrial.js'
 import './builder.css'
 import './workspace.css'
 
@@ -55,7 +56,7 @@ function download(result,config,links){
     height:result.fit.memoryBridge.height,removed:result.fit.memoryBridge.removed,
     estimated:result.fit.memoryBridge.estimated,reason:result.fit.memoryBridge.reason},
   clearances:result.fit.case?.metrics,radiatorGap:result.fit.case?.radiatorGap,stockFanGaps:result.fit.case?.stockFanGaps,
-  routing:links&&{units:'mm',bend:'degrees / 10 mm',hoses:links.hoses,wires:links.wires},
+  routing:links&&{units:'mm',bend:'degrees / 10 mm',hoses:links.hoses,wires:links.wires,fanTurns:links.fanTurns,windows:links.windows,issues:links.routingIssues},
   sideStudy:result.fit.case?.stack,
   extension:result.fit.extension,
   intersections:result.fit.intersections,fixedContact:result.fit.fixedContact,
@@ -99,14 +100,16 @@ function Workbench({products,route,revision,notify,trial=false}){
  const demo=useMemo(()=>index.demos.find(d=>d.demo===route.tab),[index,route.tab])
  const example=useMemo(()=>route.id==='routes'?routeExample(index,route.tab):route.id==='case'?exampleFor(index,route.tab,route.finish,route.caseProfile):route.id==='demo'&&demo?sanitize(demo.config):undefined,[index,route.id,route.tab,route.finish,route.caseProfile,demo])
  const choices=useMemo(()=>availablePlans(index),[index])
- const [selection,set]=useState(()=>example||route.id==='list'&&decode(route.tab)||saved()||(route.id==='add'?{}:choices[0]?.config||{}))
+ const [selection,set]=useState(()=>example||route.id==='list'&&decode(route.tab)||saved()||(route.id==='add'||route.id==='wiring'?{}:choices[0]?.config||{}))
  const config=useMemo(()=>resolveConfig(index,selection),[index,selection])
- const [active,activate]=useState(example?'chassis':'board'),[check,setCheck]=useState(false),[past,record]=useState([]),[mobile,pane]=useState(example||route.id==='list'?'view':'list')
+ const [active,activate]=useState(example?'chassis':'board'),[check,setCheck]=useState(route.id==='wiring'?'routing':false),[past,record]=useState([]),[mobile,pane]=useState(route.id==='wiring'?'pick':example||route.id==='list'?'view':'list')
  const [wide,setWide]=useState(false)
  const [future,replay]=useState([])
  const partsRef=useRef(null)
  const [studio,setStudio]=useState(restoreStudio)
- const [report,reportLights]=useState(null)
+ const [stage,reportLights]=useState(null)
+ const wiring=useWiringTrial(config,stage,check==='routing',commit)
+ const {report,rigConfig}=wiring
  const lights=check==='lighting'
  const openRoutes=()=>{setWide(false);setCheck('routing');pane('pick')}
  const openLights=()=>{setWide(false);setCheck('lighting');pane('view')}
@@ -124,6 +127,7 @@ function Workbench({products,route,revision,notify,trial=false}){
  const [shared,shareFlag]=useState(route.id==='list'||!!example),received=useRef(),exampleHash=useRef()
  const memorySeats=report?.config?.board===config.board?report?.memorySeats:undefined
  const assembly=useMemo(()=>evaluate(index,config,memorySeats&&JSON.parse(memorySeats)),[index,config,memorySeats])
+ const rigAssembly=useMemo(()=>rigConfig===config?assembly:evaluate(index,rigConfig,memorySeats&&JSON.parse(memorySeats)),[index,rigConfig,config,assembly,memorySeats])
  const screws=report?.config===config&&!report.waiting?.length?report.screws:null
  const result=useMemo(()=>{
    if(!screws?.checks?.length)return assembly
@@ -137,8 +141,8 @@ function Workbench({products,route,revision,notify,trial=false}){
     url:first.source||assembly.v.chassis?.manual,text:intro+text}
    return {...assembly,issues:[note,...assembly.issues],counts:{...assembly.counts,[level]:assembly.counts[level]+1}}
  },[assembly,screws])
- const change=next=>{
-  const clean=sanitize(next)
+ const change=next=>commit(sanitize(next,config))
+ function commit(clean){
   if(JSON.stringify(config)===JSON.stringify(clean))return
   record(v=>[config,...v].slice(0,24));replay([]);set(clean)
  }
@@ -150,7 +154,8 @@ function Workbench({products,route,revision,notify,trial=false}){
  useEffect(()=>{
   if(received.current===route)return
   const {id,tab}=route
-  if(id==='pick'&&roles.includes(tab)){
+  if(id==='wiring')openRoutes()
+  else if(id==='pick'&&roles.includes(tab)){
    choose(tab)
   }else if(id==='add'&&tab){
    const row=index.lookup.get(tab)
@@ -290,11 +295,11 @@ function Workbench({products,route,revision,notify,trial=false}){
     <select aria-label={$t("装机方案")} value="" onChange={e=>action(e.target.value)}>
      <option value="" disabled>{$t("切换装机方案")}</option>
      {choices.map((p,i)=><option key={i} value={i}>{$t(p.demo?'整机演示 · ':'')}{$t(p.name)} · {$t(p.label)}</option>)}
-     <option value="routes">{routingLabel}</option>
+     <option value="routes">{cableLanguage==='en'?'Reference builds':'参考装机'}</option>
      <option value="blank">{$t("新建空白清单")}</option>
     </select>
    </div>}
-   {!trial&&import.meta.env.MODE!=='studio'&&<a className="fitHeadBtn fitCableLab" href="#build/routes" aria-label={routingLabel} title={routingLabel}><Cable/><span>{routingLabel}</span></a>}
+   {!trial&&import.meta.env.MODE!=='studio'&&<button type="button" className="fitHeadBtn fitCableLab" onClick={openRoutes} aria-pressed={check==='routing'} aria-label={routingLabel} title={routingLabel}><Cable/><span>{routingLabel}</span></button>}
    <div className="fitHistory" aria-label={$t("编辑历史")} role="group">
     <button className="fitHeadBtn" disabled={!past.length} title={$t("撤销上一步 (Ctrl Z)")} aria-label={$t("撤销")} aria-keyshortcuts="Control+z Meta+z" onClick={undo}><Undo2/></button>
     <button className="fitHeadBtn" disabled={!future.length} title={$t("重做 (Ctrl Shift Z)")} aria-label={$t("重做")} aria-keyshortcuts="Control+Shift+z Meta+Shift+z" onClick={redo}><Redo2/></button>
@@ -331,9 +336,10 @@ function Workbench({products,route,revision,notify,trial=false}){
    </button>
   </aside>
   <section className="fitCenter">
-   <Rig wide={wide} openRoutes={openRoutes} needsReport={check===true||check==='routing'} onExpand={()=>setWide(open=>!open)} key={studio.quality} {...{result:assembly,config,active,choose,change,studio,openLights,lights,reportLights}}/>
+   <Rig wide={wide} openRoutes={openRoutes} needsReport={check===true||check==='routing'} onExpand={()=>setWide(open=>!open)} key={studio.quality} result={rigAssembly} config={rigConfig} change={wiring.pending?next=>change({...next,routing:config.routing}):change}
+    {...{active,choose,studio,openLights,lights,reportLights}}/>
    <Summary result={result}/>
   </section>
-  <Selector key={route.id==='pick'?'pick-'+route.tab:'default'} initialRecent={route.id==='pick'&&route.tab===active} {...{active,fanFocus,diskFocus,gpuFocus,index,result,config,check,setCheck,change,choose,icons,studio,report,openLights,adjust}} edit={patch=>change({...config,...patch})}/>
+  <Selector key={route.id==='pick'?'pick-'+route.tab:'default'} initialRecent={route.id==='pick'&&route.tab===active} {...{active,fanFocus,diskFocus,gpuFocus,index,result,config,check,setCheck,change,choose,icons,studio,report,openLights,adjust,wiring}} edit={patch=>change({...config,...patch})}/>
  </main>
 }

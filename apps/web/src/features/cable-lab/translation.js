@@ -1,6 +1,6 @@
 // Display strings only. Keep the original slot, portal and line IDs in the model.
 const labels = {
-  走线方案: 'Wiring plans',
+  为我的配置走线: 'Wire my build',
   装机台: 'PC builder',
   走线试装: 'Cable routing',
   离线预览: 'Offline preview',

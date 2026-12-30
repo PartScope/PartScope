@@ -1,3 +1,5 @@
+import { hoseReturn } from './hose-detour.js'
+
 // For an axis-aligned arc the extrema on a wall's normal occur at an
 // endpoint or a stationary point of the corresponding sinusoid. A full
 // arc plus the tube radius is conservative, without chord sag inflation.
@@ -29,6 +31,7 @@ export function arcWallGap(arc, radius, bounds) {
 // the far end can pass beside a tall heatsink or an overhanging rail.
 // Inputs are local directions and measured lengths only.
 export function tryUpperHoses(spec, scene, skeleton, tryPath) {
+  hoseReturn(spec, scene, tryPath)
   const { av, bv, ta, tb, minR: r, free, h } = spec
   if (
     !scene.bounds ||

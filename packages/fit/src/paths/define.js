@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { separatedFeeds } from './define-geometry.js'
+
 // Define 7 XL and FLP02. Source footage identifies corridors, not the positions
 // of arbitrary board headers. Project the fitted endpoints onto the actual gates.
 // No cable-length budget, absolute pin map, or precomputed build key is used.
@@ -456,5 +459,9 @@ export function suggestions(input) {
     (family === 'pwm' && (side(from) || String(line.slot || '').startsWith('hub/')))
   )
     small(c)
+  if (isD && family === 'eps') {
+    const feeders = separatedFeeds(line, lines, world, c.result[0])
+    if (feeders.length) return [...feeders, ...c.result].slice(0, 8)
+  }
   return c.result
 }

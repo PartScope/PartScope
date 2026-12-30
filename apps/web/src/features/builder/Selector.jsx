@@ -14,7 +14,8 @@ import CoolingFans from './CoolingFans.jsx'
 import {fanSites} from '@partscope/fit/cooling-fans'
 import FanPicker from './FanPicker.jsx'
 import {browseButtons} from '../../shared/navigation.js'
-import Routing,{routesFor} from './Routing.jsx'
+import {routesFor} from './Routing.jsx'
+import CablePanel from './CablePanel.jsx'
 import LightPanel from './LightPanel.jsx'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Fan,AlertCircle,Check,ChevronRight,CircleCheck,ExternalLink,Info,Search,Trash2,TriangleAlert,X} from 'lucide-react'
@@ -607,6 +608,6 @@ export default function Selector(props){
    <button className="routeTab" aria-label={$t("管线")} aria-pressed={check==='routing'} onClick={()=>setCheck('routing')}>{$t("管线")}{!!failures&&<em title={$t(failures+' 条未接通或待核实')}>{$t(failures)}</em>}</button>
    <button aria-pressed={check==='lighting'} onClick={props.openLights}>{$t("影棚灯光")}</button>
   </div>
-  {check==='routing'?<Routing {...props}/>:check==='lighting'?<LightPanel {...props}/>:check?<Checks {...props}/>:active==='aic'||active==='bay'?<ExpansionPicker {...props} Photo={Photo} key={active}/>:active==='second'?<StoragePicker {...props} Photo={Photo}/>:active==='fan'&&result.v.chassis?.mounts?.fans?.length?<FanPicker {...props} Photo={Photo} key={props.config.chassis}/>:<Pick {...props} key={active} recent={recentFor===active} sort={v=>setRecentFor(v?active:null)}/>}
+  {check==='routing'?<CablePanel {...props}/>:check==='lighting'?<LightPanel {...props}/>:check?<Checks {...props}/>:active==='aic'||active==='bay'?<ExpansionPicker {...props} Photo={Photo} key={active}/>:active==='second'?<StoragePicker {...props} Photo={Photo}/>:active==='fan'&&result.v.chassis?.mounts?.fans?.length?<FanPicker {...props} Photo={Photo} key={props.config.chassis}/>:<Pick {...props} key={active} recent={recentFor===active} sort={v=>setRecentFor(v?active:null)}/>}
  </aside>
 }

@@ -413,14 +413,36 @@ function stockInput(fan, site, cooler, frame) {
   if (!xyz(at) || !xyz(axis)) return input
   input.at = world(at, frame)
   input.axis = direction(axis, frame)
-  if (fan.fixed && positive(fan.strainRadius)) {
+  // Some older assemblies register the cable at the frame lip, just
+  // inside the fan's own envelope. The flexible sweep starts on its face.
+  // Restrict this correction to a named fan volume and one wire radius.
+  const exitRadius =
+    fan.fixed && positive(fan.strainRadius)
+      ? fan.strainRadius
+      : !fan.fixed && site && fan.registeredFanSite === site.id && positive(fan.radius)
+        ? fan.radius
+        : 0
+  if (exitRadius) {
     const i = axis.findIndex((n) => Math.abs(n) === 1)
     const zone = cooler.zones?.find(
       (z) => site?.fanZones?.includes(z.id) && at.every((x, k) => x >= z.min[k] && x <= z.max[k]),
     )
-    if (zone && i >= 0) {
-      const dist = axis[i] > 0 ? zone.max[i] - at[i] : at[i] - zone.min[i]
-      if (dist > 0 && dist <= fan.strainRadius) input.fixedOverlap = dist
+    // A diagonal strain relief shares a small registered seam with its
+    // own fan root. Start the flexible sweep at the supporting plane of
+    // that seam. All neighbouring throat cells remain independent solids.
+    const seam =
+      zone &&
+      fan.outletZones?.includes(zone.id) &&
+      Array.isArray(fan.fixed) &&
+      xyz(fan.fixed.at(-1)) &&
+      vec(fan.fixed.at(-1)).distanceTo(vec(at)) < 0.01
+    if (zone && (i >= 0 || seam)) {
+      const normal = vec(axis).normalize().toArray()
+      const dist = normal.reduce((d, v, k) => d + v * ((v > 0 ? zone.max[k] : zone.min[k]) - at[k]), 0)
+      if (dist > 0 && dist <= exitRadius && (fan.fixed || zone.role === 'fan')) {
+        input.fixedOverlap = dist
+        input.exitBridge = !fan.fixed || seam
+      }
     }
   }
   return input
@@ -968,12 +990,15 @@ function line(row, config) {
     maxBendDegPer10: config.wireBend ?? lead.maxBendDegPer10,
     bendGrade: config.wireBend ? 'manual' : lead.bendGrade,
     exit: input.at.toArray(),
+    ...(input.exitBridge && input.owner === 'cooler' ? { fixed: [input.at.toArray(), from.toArray()] } : {}),
     ...(input.module ? { module: input.module, outlets: input.outlets } : {}),
     from: from.toArray(),
     fromAxis: input.axis.toArray(),
     ...(input.boot ? { boot: input.boot } : {}),
     ...(input.fromOwner ? { fromOwner: input.fromOwner } : {}),
-    fromStraight: (lead.fromStraight ?? 4) + (fixedJoint ? fixedJoint.before + fixedJoint.size[2] : 0),
+    fromStraight:
+      Math.max(0, (lead.fromStraight ?? 4) - (input.exitBridge ? input.fixedOverlap : 0)) +
+      (fixedJoint ? fixedJoint.before + fixedJoint.size[2] : 0),
     to: fit.tip.toArray(),
     toAxis: p.axis.toArray(),
     toStraight: lead.toStraight ?? 5,
@@ -1090,6 +1115,27 @@ function wireSplitter(group, rows, header, space, bodies, config) {
   return { branches, output }
 }
 
+// Rank the actual connector tail against already mounted parts. This is
+// only a tie-break between electrically allowed choices. Keep blocked
+// headers available for explicit selection and the full collision report.
+function hubTailBlocked(option, space, radius, straight) {
+  const axis = option.p.axis.toArray()
+  const k = axis.findIndex((x) => Math.abs(x) > 0.999999)
+  if (k < 0) return false
+  const start = option.fit.tip.toArray()
+  const end = start[k] + axis[k] * straight
+  const lo = Math.min(start[k], end)
+  const hi = Math.max(start[k], end)
+  return space.obstacles.some(({ min, max }) => {
+    if (min[k] >= hi || max[k] <= lo) return false
+    let gap2 = 0
+    for (let j = 0; j < 3; j++) {
+      if (j !== k) gap2 += Math.max(0, min[j] - start[j], start[j] - max[j]) ** 2
+    }
+    return gap2 < radius ** 2
+  })
+}
+
 // Pass boardHeaders(layout, result.v.board, 'pwm') after placement. No
 // collision volumes are discarded and unknown lengths have a null budget.
 export function fanLeadLines(result, layout, assets = {}, config = {}, headers = [], space) {
@@ -1196,6 +1242,13 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
         0,
       )
     : null
+  if (signal?.options.length > 1 && space?.obstacles?.length && !config.routing?.headers?.hub) {
+    const lead = signal.input.lead
+    const blocked = new Set(
+      signal.options.filter((opt) => hubTailBlocked(opt, space, lead.radius ?? 1.9, lead.toStraight ?? 5)),
+    )
+    signal.options.sort((a, b) => Number(blocked.has(a)) - Number(blocked.has(b)))
+  }
   const census = ports.filter(
     (p) =>
       (FanHeaderUse.has([FanHeaderUse.CHASSIS, FanHeaderUse.FULL_SPEED], p.usage) ||

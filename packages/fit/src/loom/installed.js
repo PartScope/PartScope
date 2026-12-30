@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { repack } from './repack.js'
 import { returnFold } from './return-fold.js'
-import { transfer } from '../paths/sample-start.js'
-import { solveFlexible, fittedLine } from '../flex.js'
+import { gpuDuctRoute, retryStraight } from './gpu-straight.js'
+import { solveFlexible, fittedLine, installedExit } from '../flex.js'
 import { hits, wires } from './native.js'
 import { chains, scan, obstacles, polylen, norm } from './contact.js'
 import { bendFloor, curvature, resample, freeze, bending, push } from './relax.js'
@@ -14,7 +15,7 @@ function free(h) {
   const a = { ...h, installed: true, lengthMode: 'maximum', length: 10000 }
   for (const key of ['budget', 'overall', 'nativeLength', 'plugBudget', 'referenceEndpoints']) delete a[key]
   if (h.joint?.optional) a.joint = undefined
-  else if (h.joint) a.joint = { ...h.joint, before: 10000, after: 10000 }
+  else if (h.joint) a.joint = { ...h.joint, before: h.joint.atRoot ? h.joint.before : 10000, after: 10000 }
   return a
 }
 export function sampledPath(points) {
@@ -34,10 +35,12 @@ function ordered(steps, route) {
 function offer(d, i, required) {
   const sol = d.sol[i],
     h = sol.line
-  if (!h.routes?.length || h.terminal || h.joint || h.lightChain || h.kind !== 'wire' || !h.from || !h.to)
-    return
+  if (h.terminal || h.joint || h.lightChain || h.kind !== 'wire' || !h.from || !h.to) return
   let fixed
-  for (const route of h.routes.slice(0, required ? 4 : 2)) {
+  const duct = sol.report.noVerifiedElbow && gpuDuctRoute(h, d.world)
+  const routes = h.routes?.slice(0, required ? 4 : 2) || []
+  if (duct) routes.unshift(duct)
+  for (const route of routes) {
     if (!route.points?.length || (h.requiredWindow && !route.via?.includes(h.requiredWindow))) continue
     const p = shape(h, d.world, route.points, 0)
     if (!p) continue
@@ -240,7 +243,7 @@ function associate(report, h) {
 // A thin lead can block the only accessible slot gap. Make
 // one local exchange after dressing the main looms. A candidate never
 // displaces fixed plugs or hoses and a failed exchange has no side effects.
-function refinable({ line: h, report }) {
+function refinable({ line: h, report }, paired = false) {
   return (
     h.kind === 'wire' &&
     h.from &&
@@ -249,7 +252,7 @@ function refinable({ line: h, report }) {
     h.toAxis &&
     !h.unavailable &&
     !report.blockedConnector &&
-    !report.noVerifiedElbow &&
+    retryStraight(h, report) &&
     !h.lightChain &&
     !h.joint &&
     !report.joint &&
@@ -258,8 +261,8 @@ function refinable({ line: h, report }) {
     !report.factoryRoute &&
     // The moulded section preceding the outlet stays attached to the fan.
     (!h.fixed?.length || (Array.isArray(h.fixed.at(-1)) && norm(h.fixed.at(-1), h.from) < 0.001)) &&
-    (!h.commonPlug || report.ok) &&
-    (!h.bundle || report.ok) &&
+    (paired || !h.commonPlug || report.ok) &&
+    (paired || !h.bundle || report.ok) &&
     !h.slot?.endsWith('/link')
   )
 }
@@ -286,9 +289,6 @@ function tidyLeads(d, commit) {
   if (!Number.isFinite(plane)) return
   const width = d.world.bounds.max[0] - d.world.bounds.min[0]
   let remaining = 5
-  const refs = new Map(
-    transfer(d, (s) => s.report.ok && ['usb19', 'type-e', 'panel'].includes(s.line.family)),
-  )
   for (const family of ['pwm', 'panel', 'usb19', 'type-e']) {
     for (const [i, s] of d.sol.entries()) {
       const h = s.line
@@ -305,13 +305,8 @@ function tidyLeads(d, commit) {
       if (original.front < Math.max(120, 0.35 * width)) continue
       const gate = h.routes.find((r) => r.via?.length)?.via?.at(-1)
       const trial = { world: d.world, sol: d.sol.slice() }
-      const ref = refs.get(i)
       let alt
-      if (ref) {
-        const context = { ...movingScan(trial, i), i, h }
-        if (settle(context, ref.tracks, false, 73).good) alt = ref
-      }
-      if (!alt && remaining > 0 && (family === 'pwm' || family === 'panel')) {
+      if (remaining > 0) {
         remaining--
         const module = h.module && h.outlets?.length
         const exitIndex = module
@@ -394,48 +389,7 @@ function adjust(d, solved, failed) {
     if (validate(next).has(i)) continue
     commit(i, result.solution)
   }
-  for (const [i, entry] of d.sol.entries()) {
-    const h = entry.line
-    if (h.family !== 'audio' || entry.report.ok || !refinable(entry)) continue
-    const proposal = transfer(d, (_, j) => j === i)[0]?.[1]
-    if (!proposal) continue
-    const throughFirst = through(proposal, d.world)
-    const neighbors = d.sol.flatMap((s, j) =>
-      s.line.family === 'pwm' &&
-      s.report.ok &&
-      refinable(s) &&
-      through(s, d.world).some((a) => throughFirst.some((b) => b.id === a.id))
-        ? [j]
-        : [],
-    )
-    for (const j of [-1, ...neighbors.slice(0, 2)]) {
-      const candidate = {
-        ...proposal,
-        tracks: proposal.tracks.map((t) => ({ ...t, p: t.p.map((v) => v.slice()) })),
-      }
-      const trial = { world: d.world, sol: d.sol.slice() }
-      trial.sol[i] = candidate
-      if (j >= 0) trial.sol[j] = { ...d.sol[j], tracks: [] }
-      if (!settle({ ...movingScan(trial, i), i, h }, candidate.tracks, false, 92).good) continue
-      if (!hasWindow(h, through(candidate, d.world))) continue
-      if (
-        !throughFirst.every(
-          (t) => t.kind === 'strap' || through(candidate, d.world).some((g) => g.id === t.id),
-        )
-      )
-        continue
-      if (j >= 0) {
-        const other = trial.sol[j].line
-        const gate = other.requiredWindow || other.routes?.[0]?.via?.at(-1) || ''
-        if (!solveOne(trial, j, gate, { ...tuning, pitch: 3.2, front: 0.75, count: 5 }).success) continue
-      }
-      const errors = validate(trial)
-      if (errors.has(i) || errors.has(j)) continue
-      commit(i, candidate)
-      if (j >= 0) commit(j, trial.sol[j])
-      break
-    }
-  }
+  repack(d, validate, commit, refinable)
   tidyLeads(d, commit)
   for (const [i, s] of d.sol.entries()) {
     if (s.line.family !== 'eps' || !s.report.ok || !refinable(s) || s.report.elbow || s.tracks.length < 2)
@@ -460,7 +414,7 @@ function adjust(d, solved, failed) {
 }
 export function solveInstallation(lines, world) {
   if (!world.installed) return solveFlexible(lines, world)
-  const inputs = lines.map(free)
+  const inputs = lines.map((h) => installedExit(free(h), world.bounds))
   const solved = solveFlexible(inputs, { ...world, separateWires: true })
   const d = physical(world, inputs, solved)
   const canTrace = world.bounds?.min && world.bounds?.max && world.obstacles
@@ -483,7 +437,7 @@ export function solveInstallation(lines, world) {
       !report.blockedConnector &&
       !h.unavailable &&
       (!h.commonPlug || report.ok) &&
-      !report.noVerifiedElbow &&
+      retryStraight(h, report) &&
       h.from &&
       h.to &&
       h.fromAxis &&
@@ -544,56 +498,6 @@ export function solveInstallation(lines, world) {
       polish(d, failed)
       failed = validate(d)
     }
-    const starts = transfer(d)
-    if (starts.length) {
-      const test = { world, sol: d.sol.slice() }
-      for (const [i, next] of starts) test.sol[i] = next
-      const active = new Set(starts.map(([i]) => i))
-      for (const [i, o] of test.sol.entries())
-        if (!active.has(i))
-          test.sol[i] = {
-            ...o,
-            tracks: o.tracks.map((t) => ({ ...t, p: t.p.map((x) => x.slice()) })),
-            constrained: true,
-          }
-      dress(test)
-      polish(test, validate(test))
-      const checked = validate(test)
-      if (
-        ![...checked.keys()].some((i) => !failed.has(i)) &&
-        starts.every(
-          ([i, e]) =>
-            !checked.has(i) &&
-            e.report.through.every((g) => g.kind === 'strap' || through(e, world).some((s) => s.id === g.id)),
-        )
-      ) {
-        d.sol = test.sol
-        for (const [i, next] of starts) {
-          next.path = sampledPath(next.center)
-          next.report.through = through(next, world)
-          associate(next.report, next.line)
-          solved[i] = next
-        }
-        starts.length = 0
-      }
-      for (const [i, next] of starts) {
-        if (checked.has(i)) continue
-        const steps = through(next, world)
-        if (!next.report.through.every((g) => g.kind === 'strap' || steps.some((t) => t.id === g.id)))
-          continue
-        const prev = d.sol[i]
-        d.sol[i] = next
-        if (validate(d).has(i)) {
-          d.sol[i] = prev
-          continue
-        }
-        next.path = sampledPath(next.center)
-        next.report.through = steps
-        associate(next.report, next.line)
-        solved[i] = next
-      }
-      failed = validate(d)
-    }
     failed = adjust(d, solved, failed)
     const radii = new Map()
     for (const w of chains(d.sol)) {
@@ -642,6 +546,9 @@ export function solveInstallation(lines, world) {
         report.ok = false
         report.unassessed = true
         report.reason = report.strandCheck
+      } else if (report.noVerifiedElbow && tracks.length === 16) {
+        delete report.noVerifiedElbow
+        delete report.angledReferences
       }
       if (tracks.length) report.longest = Math.round(Math.max(...tracks.map((t) => polylen(t.p))) * 10) / 10
     }

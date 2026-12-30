@@ -53,6 +53,28 @@ function entries(n, p, sharedEnd) {
 // the first part is a moulding. Exposed body length is an estimate based
 // on the 15 mm loose plug with the nose seated inside the header.
 export const gpuShell = (d) => Math.min(d, 8.9)
+// The plug depth already includes some exposed lead. A manufacturer
+// specifying a straight exit measures from the end of the housing, not
+// from the port or from that virtual anchor. Preserve larger clearances.
+export function nativeStraight(rule, start, finish) {
+  const { exitGuide, ...plain } = rule
+  if (
+    rule.boot ||
+    !Number.isFinite(exitGuide?.mm) ||
+    exitGuide.mm <= 0 ||
+    typeof exitGuide.source !== 'string' ||
+    !exitGuide.source.startsWith('https://') ||
+    ![start, finish].every((d) => Number.isFinite(d) && d > 0)
+  )
+    return plain
+  const extra = (depth, existing) => Math.max(existing || 0, exitGuide.mm + gpuShell(depth) - depth)
+  return {
+    ...plain,
+    exitGuide,
+    fromStraight: extra(start, rule.fromStraight),
+    toStraight: extra(finish, rule.toStraight),
+  }
+}
 export const gpuWireRadius = (i) => (i >= 12 ? 0.54 : 0.95)
 
 export const modelCoreDiameter = (n) => (n === 18 ? 1.62 : 1.704)

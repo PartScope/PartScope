@@ -2,6 +2,7 @@ import { coolerLightLines } from './front-io.js'
 import { SignalPlug, panelSignals, isFrontSignal } from './specs-signal.js'
 import { PowerPlug, gpu16Socket, atxBranch } from './specs-power.js'
 import { fanBounds } from './fan-pose.js'
+import { nativeStraight } from './conductors.js'
 import { installedStock } from './installed-ports.js'
 import { displayLeads } from './case-equipment.js'
 export { displayLeads }
@@ -819,21 +820,20 @@ export function powerLines(result, layout, assets, config, space) {
           ? { ...gpuPlug(src, { datum: 'housing', upSide: 'sense' }), plug: gpuPlugSize, keyed: true }
           : src
         const id = requested > 1 ? gpuName + ' · ' + (i + 1) : gpuName
+        const native = nativeStraight(
+          { radius: 5.4, fromStraight: 21, toStraight: 17, ...rule },
+          mating.depth,
+          dest.depth,
+        )
         lines.push({
+          ...(native.exitGuide && { exitGuide: native.exitGuide }),
           socketTilt: tilt,
           ...(input.channel ? { deviceGuide: input.channel } : {}),
           owner,
           datumGrade: input.grade,
           psuPort: source.id,
           ...(dest.keyed ? { termination: PowerPlug.GPU16 } : {}),
-          ...wire(
-            'gpu',
-            id,
-            mating,
-            dest,
-            { radius: 5.4, fromStraight: 21, toStraight: 17, ...rule },
-            config.wireBend,
-          ),
+          ...wire('gpu', id, mating, dest, native, config.wireBend),
         })
       }
     }

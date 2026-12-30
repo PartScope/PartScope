@@ -3,7 +3,7 @@ import test from 'node:test'
 const load = (name: string) => import(name)
 const { Vector3 } = await load('three')
 const { solveFlexible, fittedLine } = await load('@partscope/fit/flex')
-const { conductorPaths } = await load('@partscope/fit/conductors')
+const { conductorPaths, nativeStraight } = await load('@partscope/fit/conductors')
 const { powerHousing, signalHousing } = await load('../packages/renderer/src/assembly/harness.js')
 const { twinOutlets } = await load('../packages/fit/src/card-leads.js')
 const { elbowOptions } = await load('../packages/fit/src/power-elbows.js')
@@ -218,4 +218,25 @@ test('workshop stock requires the correct viewer fingerprint and respects per-pa
   assert.equal(installedStock(info, { ...p, hash: 'unknown' }), info)
   assert.equal(installedStock(info, { ...p, id: 'other' }), info)
   assert.equal('boardLead' in info, false)
+})
+
+test('native straight allowance starts at the shell and respects the installed cable', () => {
+  const p = { id: 'prime-tx-1600-noctua-edition', hash: 'v-3e1b062e22b94b' }
+  const stock = installedStock({}, p)
+  const v = { fromStraight: 21, toStraight: 17, ...stock.gpuLead }
+  assert.equal(v.exitGuide.mm, 35)
+  assert.ok(v.exitGuide.source.endsWith('.pdf#page=2'))
+  assert.equal(stock.cpuLead.exitGuide, undefined)
+  assert.equal(installedStock({ gpu16Ports: 2 }, p).gpuLead.exitGuide, undefined)
+  assert.equal(installedStock({ gpuLead: { overallLength: 650 } }, p).gpuLead.exitGuide, undefined)
+  const g = nativeStraight(v, 19, 25)
+  assert.equal(19 + g.fromStraight - 8.9, 35)
+  assert.equal(25 + g.toStraight - 8.9, 35)
+  assert.equal(nativeStraight({ ...v, toStraight: 30 }, 19, 25).toStraight, 30)
+  assert.equal(nativeStraight({ ...v, boot: {} }, 19, 25).exitGuide, undefined)
+  assert.equal(nativeStraight({ ...v, exitGuide: undefined }, 19, 25).toStraight, 17)
+  assert.equal(
+    nativeStraight({ ...v, exitGuide: { mm: 45, source: 'https://example.org/guide' } }, 19, 25).toStraight,
+    45 + 8.9 - 25,
+  )
 })

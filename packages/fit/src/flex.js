@@ -25,7 +25,7 @@ import { settleHoses } from './hose-gravity.js'
 import { refineEnds } from './cable-relief.js'
 import { fanApproaches } from './fan-leads.js'
 import { towerLeadPaths } from './tower-egress.js'
-import { longestConductor } from './conductors.js'
+import { longestConductor, withFlexibleCores } from './conductors.js'
 import { trayRoutes, refinePowerRoutes, rearTravel } from './tray-routes.js'
 // Dimensions are in mm. Departure axes point out of BOTH fittings. A bend
 // limit is a rotation per 10 mm of centreline, never per tessellation step.
@@ -847,6 +847,14 @@ function wallDeficit(s, bounds) {
       Math.max(1, Math.round(result.short * 10)) / 10 +
       ' mm'
     )
+}
+// A round envelope can predict an impossible turn where the independent
+// wires can fan out. Re-test that bound at the same two physical exits.
+export function installedExit(h, bounds) {
+  const flexible = withFlexibleCores(h)
+  if (flexible === h || !valid(bounds?.min) || !valid(bounds.max)) return h
+  const spec = parse(h)
+  return spec && wallDeficit(spec, bounds) ? flexible : h
 }
 // Equal-facing fittings in shallow cases can use a return bend parallel
 // to the panel. Reserve both exit radii first, then solve the lateral bow

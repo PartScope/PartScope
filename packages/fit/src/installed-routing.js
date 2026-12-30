@@ -111,6 +111,10 @@ export function planInstallation(input, world, config = {}) {
   for (const [index, line] of lines.entries()) {
     if (!xyz(line.from) || !xyz(line.to) || line.unavailable) continue
     const state = { line, lines, index, world, chassis, config }
+    if (config.freeRoute) {
+      delete line.routes
+      continue
+    }
     const options = providers.flatMap((get) => get(state) || [])
     if (options.length) line.routes = options.slice(0, 8)
   }

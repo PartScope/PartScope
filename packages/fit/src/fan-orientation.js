@@ -3,6 +3,7 @@ import { radiatorFrame } from './loop-leads.js'
 import { fanSeat } from './cooling.js'
 import { verifiedRotorTrial } from './cooling-fans.js'
 import { connectBank } from './fan-chains.js'
+import { pumpMemoryGuides } from './fan-memory.js'
 
 const vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)
 const vec = (v) => new V(...v)
@@ -309,6 +310,21 @@ function clearExits(h, space) {
     const open = (candidate) => {
       const start = vec(candidate.from),
         axis = vec(candidate.fromAxis)
+      // A lead may clear the frame and still run into the side panel
+      // before its first bend. Test the straight section plus a quarter
+      // turn at the smallest permitted radius along an axial departure.
+      if (candidate.standalone && space.bounds && h.fromStraight > 0) {
+        const k = candidate.fromAxis.findIndex((n) => Math.abs(n) > 0.999999)
+        if (k >= 0) {
+          const sign = Math.sign(candidate.fromAxis[k])
+          const wall = sign > 0 ? space.bounds.max[k] : space.bounds.min[k]
+          const bend =
+            h.maxBendDegPer10 > 0
+              ? 1800 / Math.PI / h.maxBendDegPer10
+              : h.minBendRadius || (h.looseTail ? 4 * Math.min(1.3, 0.75 * r) : 6 * r)
+          if ((wall - candidate.from[k]) * sign < h.fromStraight + bend + r) return false
+        }
+      }
       for (const step of [r + 0.15, Math.max(4.5, r + 1.5)]) {
         const p = start.clone().addScaledVector(axis, step).toArray()
         if (space.bounds && !inside(p, space.bounds, -r)) return false
@@ -340,8 +356,70 @@ function clearExits(h, space) {
   return updated
 }
 
+// A prewired case fan can already terminate on the back of the tray.
+// Travel behind the board, cross an existing side opening, then approach
+// the header along its row. A raised shoulder clears tall edge connectors.
+// The solver checks passage order, wall clearance and swept volume again.
+function behindTray(h, space) {
+  const tray = space?.tray
+  if (
+    h.family !== 'pwm' ||
+    h.owner !== 'chassis' ||
+    h.usage !== 'chassis' ||
+    !h.fanTurns?.length ||
+    !vector(h.from) ||
+    !vector(h.to) ||
+    !vector(h.fromAxis) ||
+    !vector(h.toAxis) ||
+    !tray?.windows?.length ||
+    !Number.isFinite(tray.plane) ||
+    h.unavailable ||
+    h.joint ||
+    h.module ||
+    Math.abs(h.toAxis[2]) < 0.999 ||
+    h.fromAxis[2] * h.toAxis[2] > -0.1
+  )
+    return h
+  const a = h.from,
+    b = h.to,
+    sign = Math.sign(h.toAxis[2])
+  if ((a[2] - tray.plane) * sign >= 0 || (b[2] - tray.plane) * sign <= 0) return h
+  const r = h.minBendRadius || h.radius * 6
+  const hints = []
+  for (const w of tray.windows) {
+    if (!w.id || w.axis !== 2 || !vector(w.at) || !vector(w.size) || w.size[1] < w.size[0]) continue
+    const [x, y] = w.at,
+      dy = w.size[1] / 2 - Math.ceil(2 * h.radius)
+    if (dy < 0 || Math.abs(b[1] - y) > dy + r || (x - a[0]) * (x - b[0]) >= 0 || Math.abs(x - b[0]) < 6 * r)
+      continue
+    const crossing = Math.max(y - dy, Math.min(y + dy, b[1]))
+    for (const advance of [1.5, 1.15]) {
+      const start = vec(a)
+        .addScaledVector(vec(h.fromAxis), h.fromStraight + Math.floor(advance * r))
+        .toArray()
+      const back = [x, crossing, start[2]]
+      for (const lift of [3, 4]) {
+        const end = vec(b)
+          .addScaledVector(vec(h.toAxis), Math.ceil(r * lift))
+          .toArray()
+        const shoulder = [x + Math.sign(b[0] - x) * Math.floor(r * 5), b[1], end[2]]
+        hints.push({
+          label: '原装风扇经托盘侧孔沿板边回接',
+          via: [w.id],
+          rear: true,
+          points: [start, back, [x, crossing, end[2]], shoulder, end],
+        })
+      }
+    }
+  }
+  return hints.length ? { ...h, hints: [...(h.hints || []), ...hints] } : h
+}
+
 export function expandFanChains(lines, space) {
-  const selected = lines.map((line) => clearExits(line, space))
+  const selected = lines.map((line) => {
+    const h = clearExits(line, space)
+    return h.owner === 'chassis' ? behindTray(h, space) : pumpMemoryGuides(h, space)
+  })
   updateVolumes(selected, space)
   return selected.flatMap((h) =>
     h.fanTurns?.length > 1 && h.fanTurns.every((t) => t.bank) && vector(h.to) && !h.problem

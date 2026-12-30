@@ -3,6 +3,7 @@ import {useLocale} from '@partscope/i18n/react'
 import React,{useState} from 'react'
 import {Cable,CheckCircle2,AlertTriangle,RotateCcw,Waves} from 'lucide-react'
 import {routeStatus} from './route-summary.js'
+import {routeLabel} from './wiring-text.js'
 export {routesFor} from './route-summary.js'
 import './routing.css'
 
@@ -40,6 +41,27 @@ function videoAt(shot){
   return link.href
  }catch{return}
 }
+function InstalledSources({row}){
+ const en=useLocale()==='en'
+ if(!row.ok||!row.routeEvidence?.length)return null
+ const links=[]
+ for(const href of new Set(row.routeEvidence)){
+  try{
+   const url=new URL(href)
+   if(url.protocol!=='https:'||url.username||url.password)continue
+   const page=url.hash.match(/^#page=(\d+)$/)?.[1]
+   const time=url.searchParams.get('t')
+   const where=page?(en?'Page ':'第 ')+page+(en?'':' 页'):time&&/^\d+$/.test(time)?timestamp(Number(time)):null
+   links.push(<div className="routeShot" key={href}><a href={url.href} target="_blank" rel="noopener noreferrer">{url.hostname}{where&&' · '+where} ↗</a></div>)
+  }catch{ /* Only navigable sources appear in the public viewer. */ }
+ }
+ if(!links.length)return null
+ return <details className="routeGuide" data-used="true">
+  <summary><b>{en?'Routing references':'走线参考'}</b> · {links.length}</summary>
+  <p>{en?'Sources describe sections of the route. The installed hardware determines the exact path.':'资料仅用于参考局部走向，实际路径按当前安装位置计算。'}</p>
+  {links}
+ </details>
+}
 function Guidance({row}){
  const guide=row.advice
  if(!guide)return null
@@ -63,7 +85,7 @@ function FanLeadInfo({row}){
  const basis=({start:'启动电流',maximum:'最大电流',label:'铭牌电流',rated:'额定电流'})[row.ampBasis]||'电流'
  const sources=[[row.headerSource,row.hub&&!row.control?'集线器资料':'主板手册'],[row.ratingSource,'设备规格'],[row.labelSource,'铭牌']]
  if(row.moduleSource)sources.push([row.moduleSource,'转接头说明书'])
- if(row.available>0&&row.leadSource!==row.ratingSource)sources.push([row.leadSource,'线长依据'])
+ if(row.leadSource!==row.ratingSource)sources.push([row.leadSource,'线长依据'])
  return <details className="routeGuide" data-fan-lead={row.slot}>
   <summary><b>{$t(row.location||'风扇供电')}</b> · {$t(row.control?'PWM 信号':row.header?'负载 / 上限 '+current(row.amps)+' / '+current(row.headerAmps):'接口待核')}</summary>
   {row.device&&<div className="routeChain">{$t(row.device)}{shared&&' × '+row.slots.length}{$t(row.header&&' → '+row.header)}</div>}
@@ -74,7 +96,7 @@ function FanLeadInfo({row}){
    {row.ledAmps>0&&<><dt>{$t("5 V 灯效另计")}</dt><dd>{$t(current(row.ledAmps))}</dd></>}
    {row.header&&<><dt>{$t("插座电流上限")}</dt><dd>{$t(current(row.headerAmps))}</dd></>}
    {(speed||row.sharedControl)&&<><dt>{$t("调速方式")}</dt><dd>{$t([speed,row.sharedControl&&'共用 '+row.sharedControl+' 组'].filter(Boolean).join(' · '))}</dd></>}
-   <dt>{$t(row.nativeLength?'含延长线':'线长')}</dt><dd>{$t(row.available>0?mm(row.available):'待核')}</dd>
+   <dt>{$t('参考线长')}</dt><dd>{row.nativeLength||row.overall?mm(row.nativeLength||row.overall):$t('待核')}</dd>
   </dl>
   {row.note&&<small>{$t(row.note)}</small>}
   {!row.control&&row.startingCurrent==null&&<small>{$t("启动电流待核。")}</small>}
@@ -105,7 +127,7 @@ function Threaded({row}){
  return <details className="routeGuide routePassages" data-used="true">
    <summary><b>{$t("经过位置")}</b> · {sequence.length} {$t("处")}</summary>
    <ol>{sequence.map(step=><li key={step.id}>
-     <span>{$t(passageKind[step.kind])}</span> {$t(step.label)}
+     <span>{$t(passageKind[step.kind])}</span> {routeLabel(step.label,step.id)}
      <small>{$t(step.count>1?step.count+' 根导线 · ':'')}{$t("截面余量约")} {$t(mm(step.clearance))}</small>
    </li>)}</ol>
    <small>{$t("按线材外径核对截面。插头能否穿过要另外确认。")}</small>
@@ -144,21 +166,20 @@ function LoomSummary({wires}){
  return <details className="loomSummary">
    <summary>{$t("背面理线")} <span>{$t(stats.join(' · '))}</span></summary>
    {[...anchors.values(),...openings.values(),...edges.values()].map(q=>
-    <div key={q.id}><b>{$t(q.label)}</b>{q.channel&&<span> · {$t(q.channel)}</span>}
-      <small>{$t(q.members.join('、'))}</small>
+    <div key={q.id}><b>{routeLabel(q.label,q.id)}</b>{q.channel&&<span> · {$t(q.channel)}</span>}
+      <small>{q.members.map((member,i)=>routeLabel(member,'#'+(i+1))).join(' · ')}</small>
     </div>)}
    <p>{$t("同一处只计一次。束间扎带随线束固定，原装织带和金属桥位于机箱上。")}</p>
  </details>
 }
 const exits={'+x':'向右出线','-x':'向左出线','+y':'向上出线','-y':'向下出线'}
-function Route({row,index}){
- const used=Math.max(row.longest||0,row.length||0)
+function Route({row,index,pickOpening,pickLabel,issueText}){
  const wire=row.kind==='wire'
  const bend=row.elbow||row.sourceElbow
  const clip=row.sourceElbow?.rim&&!row.elbow
  const label=wire?row.name:(row.kind==='gpu-hose'?'显卡':'冷头')+'水管 '+(index+1)
  return <article className="routeItem" data-ok={row.ok} data-pending={!!row.unassessed}>
-  <header>{wire?<Cable/>:<Waves/>}<b>{$t(label)}</b><span>{row.ok?<><CheckCircle2/>{$t(clip?'风扇侧出线':bend?'需配弯头':'有解')}</>:<><AlertTriangle/>{$t(row.unassessed?'待核实':'未接通')}</>}</span></header>
+  <header>{wire?<Cable/>:<Waves/>}<b>{routeLabel(label,row.connectionKey||row.family)}</b><span>{row.ok?<><CheckCircle2/>{$t(clip?'风扇侧出线':bend?'需配弯头':'有解')}</>:<><AlertTriangle/>{$t(row.unassessed?'待核实':'未接通')}</>}</span></header>
   {row.socketTilt>0&&<small>{$t('显卡插座倾角')} {row.socketTilt}°{row.ok&&<> · {$t(row.elbow?'沿插座轴线插入，尾端转向':'沿插座轴线插入')}</>}</small>}
   {row.axisToWall!=null&&<dl>
    <dt>{$t('沿插座轴线到机箱内壁')}</dt><dd>{mm(row.axisToWall)}</dd>
@@ -179,18 +200,16 @@ function Route({row,index}){
    {row.gravity?.acceleration>0&&row.gravity.below>.05&&<><dt>{$t("低于较低管口")}</dt><dd>{$t(mm(row.gravity.below))}</dd></>}
    {row.cores>0&&<><dt>{$t("独立导线")}</dt><dd>{$t(row.cores)} {$t("根")}</dd><dt>{$t("最长单线估计")}</dt><dd>{$t(mm(row.longest))}</dd></>}
    {row.backRun>0&&<><dt>{$t("托盘背面连续走线")}</dt><dd>{$t(mm(row.backRun))}</dd></>}
-   {wire&&row.available!=null&&<><dt>{$t("可用余量")}</dt><dd>{$t(mm(!row.joint&&used<=row.nativeLength?row.nativeLength-used:row.slack))}</dd></>}
    {row.joint&&<>
      <dt>{$t(row.joint.label)}</dt><dd>{$t("已配对")}</dd>
      <dt>{$t(row.family==='pwm'?'风扇原线':'电源侧')}</dt><dd>{$t(mm(row.joint.start))}{$t(row.joint.before>0?' / '+mm(row.joint.before):' · 待核')}</dd>
      <dt>{$t(row.family==='pwm'?'预接延长线':'机箱侧')}</dt><dd>{$t(mm(row.joint.end))}{$t(row.joint.after>0?' / '+mm(row.joint.after):' · 待核')}</dd>
    </>}
-   {wire&&!row.joint&&row.nativeLength>0&&<><dt>{$t(used>row.nativeLength?'需要延长线':'原线可达')}</dt><dd>{$t(mm(row.nativeLength))}{$t(used>row.nativeLength?' + '+mm(row.available-row.nativeLength):'')}</dd></>}
    {row.swivel&&<><dt>{$t("弯头转角（估算）")}</dt><dd>{deg(row.swivel.angle)}</dd></>}
    <dt>{$t("最大折弯 / 限制")}</dt><dd>{$t(deg(row.bendDegPer10))} / {$t(deg(row.maxBendDegPer10))}</dd>
    {Number.isFinite(row.tightestRadius)&&<><dt>{$t("最小弯曲半径")}</dt><dd>{$t(mm(row.tightestRadius))}</dd></>}
    {Number.isFinite(row.separation)&&<><dt>{$t(wire?"与水管及硬接头间距 ≥":"与其他管线间距 ≥")}</dt><dd>{$t(mm(row.separation))}</dd></>}
-  </dl>:row.axisToWall!=null?<p>{$t('直头沿插座轴线还差约')} {mm(row.straightDepth-row.axisToWall)}</p>:row.unassessed?<p>{$t(row.reason)}。</p>:<p>{$t(row.reason)}。{$t(row.reason==='长度不足'?'可用长度 '+mm(row.lengthLimit)+'，端点直距 '+mm(row.distance)+'。':row.noVerifiedElbow?'':wire?'请检查接头方向或调整安装位置。':'请尝试调转水室或冷头出管方向。')}</p>}
+  </dl>:row.axisToWall!=null?<p>{$t('直头沿插座轴线还差约')} {mm(row.straightDepth-row.axisToWall)}</p>:row.unassessed?<p>{issueText(row.reason)} </p>:<p>{issueText(row.reason)} {$t(!wire&&row.reason==='长度不足'?'可用长度 '+mm(row.lengthLimit)+'，端点直距 '+mm(row.distance)+'。':row.noVerifiedElbow?'':wire?'请检查接头方向或调整安装位置。':'请尝试调转水室或冷头出管方向。')}</p>}
   {row.noVerifiedElbow&&<small>{$t('缺少弯头装入后的尺寸，未计入接通。')}</small>}
   {row.angledReferences?.length>0&&<details className="routeGuide" data-angled-reference="">
    <summary>{$t('Type 5 弯头实物参考')}</summary>
@@ -209,29 +228,31 @@ function Route({row,index}){
    </div>}
   <CardLeadInfo key={[row.device,row.slot,row.psuPort,row.leadSource].join('/')} row={row}/>
   <Threaded row={row}/>
+  {pickOpening&&row.connectionKey&&<button type="button" className="routeJump" onClick={()=>pickOpening(row.connectionKey)}>{pickLabel}</button>}
   {row.ties?.length>0&&<details className="routeGuide routeTies" data-used="true">
    <summary>{$t("扎带固定 ·")} {row.ties.length} {$t("处")}</summary>
-   {row.ties.map(tie=><p key={tie.id}><b>{$t(tie.label)}</b>{$t(tie.names.length>1?'，与 '+tie.names.filter(n=>n!==row.name).join('、')+' 共用扎带':'，单束固定')}</p>)}
+   {row.ties.map(tie=><p key={tie.id}><b>{routeLabel(tie.label,tie.id)}</b>{$t(tie.names.length>1?'，与 '+tie.names.filter(n=>n!==row.name).join('、')+' 共用扎带':'，单束固定')}</p>)}
   </details>}
-  {row.longest>row.available&&row.available>0&&<small>{$t("弯道外侧的单线可能偏短，需复核实际余量。")}</small>}
   {row.datumGrade==='inferred'&&<small>{$t(row.family==='pwm'?(row.usage==='pump'?'泵线出口为推定位置，装机前请核对出线侧。':'出线口按模型估算，需核对实物方向。'):'接口朝向取自模型配准，实物插头和线束仍需复核。')}</small>}
-  {row.overall>0&&<small>{$t(row.joint?'两侧合计':bend&&!clip?'参考线长':'原线')} {$t(mm(row.overall))}{$t("，已预留两端插头。")} {typeof row.leadSource==='string'&&row.leadSource.startsWith('https://')&&<a href={row.leadSource} target="_blank" rel="noopener noreferrer">{$t("线长依据 ↗")}</a>}</small>}
+  {row.overall>0&&<small>{$t(row.joint?'两侧合计':'参考线长')} {$t(mm(row.overall))}  {typeof row.leadSource==='string'&&row.leadSource.startsWith('https://')&&<a href={row.leadSource} target="_blank" rel="noopener noreferrer">{$t("线长依据 ↗")}</a>}</small>}
   <Guidance row={row}/>
-  {wire&&row.available==null&&row.ok&&<small>{$t("未核实原配线长，仅计算两端护套间的用线。")}</small>}
+  <InstalledSources row={row}/>
  </article>
 }
-export default function Routing({report,config,edit,result,choose}){
+export default function Routing({report,config,edit,result,choose,prompt,pickOpening,pickLabel,issueText=$t}){
  const english=useLocale()==='en'
  const [issueFilter,filter]=useState(false)
  const {rows:lines,waiting,error,issues,pending,disconnected,connected}=routeStatus(report,config)
  const filtered=issueFilter&&issues.length>0
  const water=lines.filter(h=>h.kind!=='wire'),wires=lines.filter(h=>h.kind==='wire')
- const options=result.v.chassis?.routing?.patterns?.length
- const advised=lines.filter(l=>l.advice?.used).length
+ const options=result.v.chassis?1:0
+ const advised=lines.filter(l=>l.advice?.used||l.ok&&l.routeEvidence?.length).length
  const preset=rows=>{const levels=new Set(rows.filter(l=>Number.isFinite(l.maxBendDegPer10)).map(l=>deg(l.maxBendDegPer10).slice(0,-1)))
   return levels.size===1?[...levels][0]:'自动'}
  return <section className="routePanel fitChecks" aria-label={$t("自动布管与布线")}>
   <header><strong>{$t("自动布管与布线")}</strong>{!!lines.length&&<span>{$t(connected)} / {lines.length} {$t("接通")}</span>}</header>
+  {prompt}
+  {!waiting&&report?.routingIssues?.map((issue,i)=><p key={i} role="alert">{issueText(issue)}</p>)}
   {!!issues.length&&<div className="routeReview">
     <span>{$t([disconnected&&disconnected+' 未接通',pending&&pending+' 待核实'].filter(Boolean).join(' · '))}</span>
     <button aria-pressed={filtered} onClick={()=>filter(!filtered)}>{$t(filtered?'显示全部':'仅看待处理')}</button>
@@ -250,12 +271,13 @@ export default function Routing({report,config,edit,result,choose}){
    <Limit name="线缆" id="wireBend" {...{edit,config}} standard={preset(wires)}/>
    {options>0&&<div className="routePreference">
     <label className="routeVisible"><input type="checkbox" checked={!config.freeRoute} onChange={e=>edit({freeRoute:!e.target.checked})}/>{$t("优先采用机箱建议")}</label>
-    {!waiting&&<p>{$t(config.freeRoute?(english?'Free routing with bend and clearance checks.':'自由寻路，保留折弯和避让检查。'):advised>0?advised+' 根经过建议区域，展开各条管线可查看依据。':'当前未采用机箱建议。仅显示求解通过的管线。')}</p>}
+    {!waiting&&<p>{config.freeRoute?(english?'Automatic paths with bend and clearance checks.':'自由寻路，保留折弯和避让检查。'):advised>0?(english?advised+' paths use documented regions. Expand a lead for sources.':advised+' 根经过建议区域，展开管线可查看依据。'):(english?'No suggested regions used.':'当前未采用机箱建议。')}</p>}
+    {!!Object.keys(config.routing?.windows||{}).length&&<p>{english?'Selected openings remain required in either mode.':'两种模式都会保留手动指定的穿线孔。'}</p>}
    </div>}
    <label className="routeVisible"><input type="checkbox" checked={!config.hideWires} onChange={e=>edit({hideWires:!e.target.checked})}/>{$t("显示连接线")}</label>
   </div>
   <div aria-live="polite">
-   {error?<p role="alert">{$t(error)} {$t("可返回 3D 试装重试。")}</p>:waiting?<p role="status">{$t(report?.config===config&&report.routing?'正在核算接头、折弯和避让…':'正在读取安装位置…')}</p>:!lines.length?<p>{$t("当前选件没有可配对的管线端点。需要已定位的接头、接口和安装面。")}</p>:lines.map((row,i)=>(!filtered||!row.ok)&&<Route key={row.name+'-'+i} row={row} index={lines.slice(0,i).filter(r=>r.kind===row.kind).length}/>)}
+   {error?<p role="alert">{issueText(error)} {$t("可返回 3D 试装重试。")}</p>:waiting?<p role="status">{$t(report?.config===config&&report.routing?'正在核算接头、折弯和避让…':'正在读取安装位置…')}</p>:!lines.length?<p>{$t("当前选件没有可配对的管线端点。需要已定位的接头、接口和安装面。")}</p>:lines.map((row,i)=>(!filtered||!row.ok)&&<Route key={row.name+'-'+i} row={row} {...{pickOpening,pickLabel,issueText}} index={lines.slice(0,i).filter(r=>r.kind===row.kind).length}/>)}
   </div>
   {lines.some(l=>l.family==='storage')&&<button className="routeJump" onClick={()=>choose('second')}>{$t("查看硬盘接口与供电")}</button>}
   {!!result.v.gpu?.radiator&&result.fit.case&&<button className="routeJump" onClick={()=>choose('gpu')}>{$t("调整显卡冷排方向")}</button>}

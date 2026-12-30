@@ -326,8 +326,9 @@ export function curve(points) {
     },
   }
 }
-export function movingScan(rec, i) {
-  const boxes = obstacles(rec).concat(service(rec.world))
+export function movingScan(rec, i, behindAccess = false) {
+  // On a second pass allow a span behind the service opening, never through it.
+  const boxes = obstacles(rec).concat(service(rec.world, behindAccess))
   let fixed = chains(rec.sol).filter((w) => w.line !== i)
   for (const w of fixed) w.stationary = true
   const stat = blocks(fixed)
@@ -455,7 +456,7 @@ export function solveOne(d, i, gid = '', options = {}) {
     gate.size.some((n, k) => k !== gate.axis && n < 2 * (h.cores > 4 ? h.strandDiameter / 2 : r) - 0.01)
   )
     return { error: '孔口窄于线材净径' }
-  const fixed = movingScan(d, i)
+  const fixed = movingScan(d, i, options.behindAccess)
   const log = []
   const attempt = options.count || 6
   let ctx
@@ -467,7 +468,7 @@ export function solveOne(d, i, gid = '', options = {}) {
         fixed.boxes.filter((x) => x.own !== i),
         fixed.fixed,
         options.searchBounds || world.bounds,
-        r,
+        r * (options.fieldScale ?? 1),
         options.pitch ?? [3.5, 2.8, 2.1, 3.05][k % 4],
       )
       ctx = { f, h, r, R, world, plane, ...fixed, i }

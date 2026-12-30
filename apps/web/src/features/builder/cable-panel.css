@@ -1,0 +1,98 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* A shared toolbar and a single scrolling body keep Apply / Cancel in reach
+   on short builder panes. Labels can wrap without widening the part list. */
+.cablePanel{
+ display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;
+ color:var(--light);font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums;
+ overflow-wrap:anywhere;container-name:cable-pane;container-type:inline-size
+}
+.cablePanel :is(.cableTabs,.cableEditor,.cableFooter) :is(button,select){font:inherit;color:inherit;white-space:normal}
+.cableTabs,.cableAngles{display:grid;align-items:stretch;gap:3px;padding:3px;border:1px solid var(--line);background:#10141a;border-radius:8px}
+.cableTabs{flex:none;margin:12px 14px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+.cableAngles{margin-top:9px;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.fitApp :is(.cableTabs,.cableAngles) button{
+ display:flex;align-items:center;justify-content:center;text-align:center;color:#aab8c7;
+ font-weight:550;font-size:12px;line-height:1.25;padding:6px 2px;min-height:32px;border-radius:5px
+}
+.fitApp :is(.cableTabs,.cableAngles) button[aria-pressed=true]{background:#1b393a;color:var(--accent);box-shadow:inset 0 0 0 1px #295859}
+.fitApp .cablePanel :is(.cableAngles,.cableTabs,.cableList,.cableActions) button:hover:not(:disabled):not(.cableApply){color:var(--accent);background:#193033}
+.cablePanel .fitChecks{min-height:0;scrollbar-gutter:auto}
+.cablePanel .cableEditor{padding:17px 15px 23px;line-height:1.55}
+.cablePanel fieldset{padding:0;margin:0;border:0;min-inline-size:0}
+.cablePanel fieldset:disabled{opacity:.72}
+.cablePanel .cableEditor p{margin:5px 0 10px;color:#aab8c7;font-size:12px}
+.cableEditor small,.cableNotes{font-size:12px;color:#9dabbc;line-height:1.5}
+.cableHeading{display:flex;align-items:center;gap:6px}
+.cableHeading svg{color:var(--muted)}
+.cableHeading strong{font-weight:600;line-height:1.4}
+.cableHeading small{margin-left:auto;flex-shrink:0;max-width:42%;text-align:right}
+.cableEditor fieldset>.cableHeading,.cableReturns>.cableHeading{font-size:15px}
+.cableStack,.cableReturns{margin-top:14px}
+.cableFan,.cableReturns>.cableGroup{padding-block:14px;border-top:1px solid var(--line)}
+.cableFan>.cableHeading small,.cableReturns>.cableGroup>.cableHeading small{color:var(--accent)}
+.cableReturns{margin-top:10px}
+.cableReturns>.cableGroup>small,.cablePath{display:block;margin-top:7px}
+.cablePath{font-size:12px;color:#a4d4d4;text-align:right}
+.cableChoice{display:grid;grid-template-columns:minmax(57px,24%) minmax(0,1fr);align-items:center;gap:7px;margin-top:7px;cursor:pointer}
+.cableChoice span{font-size:12px;color:#b2bfcd}
+.fitApp .cableChoice select{
+ width:100%;height:35px;box-sizing:border-box;background:#19232e;color:#e4ecf2;
+ border:1px solid #354251;border-radius:6px;padding:4px 7px;cursor:pointer;font-size:12px
+}
+.cablePanel .cableChoice select:hover:not(:disabled){border-color:#4c8c8b}
+.cablePanel .cableGroup[data-error=true] select{border-color:#8b6246}
+.cablePanel .cableWarning,.cablePanel .cableEditor p.cableWarning,.cableMessages{color:#ffc18b}
+.cableNotes{margin:8px 0 0;padding-left:17px}.cableNotes li+li{margin-top:5px}
+.cableNote summary{font-size:12px;color:#8bded6;cursor:pointer}
+.cableList{background:#19232e;border:1px solid #354251;border-radius:7px;margin-block:14px 9px;overflow:hidden}
+.cableList summary,.fitApp .cableList button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:9px 11px;cursor:pointer;box-sizing:border-box;line-height:1.5}
+.cableList summary{list-style:none}.cableList summary::-webkit-details-marker{display:none}
+.cableList[open] summary svg{transform:rotate(180deg)}
+.cableList summary small,.cableOpenings small{display:block}
+.cableList>div{max-height:min(34vh,290px);overflow:auto;overscroll-behavior:contain}
+.fitApp .cableList button{background:#111820;border-top:1px solid var(--line);border-radius:0}
+.cableList button small{margin-left:auto;flex-shrink:0}
+.cableList button[aria-pressed=true],.cableList summary small{color:var(--accent)}
+.cablePanel .cableEditor .cableTrace{margin:8px 0 17px}
+.cableOpenings label{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:10px 7px;cursor:pointer}
+.cableOpenings label:is([data-selected=true],:hover){background:#152d30;color:var(--accent)}
+.cableOpenings label:focus-within,.cablePanel summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.cableOpenings input{accent-color:var(--accent);flex:none;margin:0}
+.cableOpenings svg{margin-left:auto}
+.cableFooter{
+ flex:none;padding:10px 14px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);
+ font-size:12px;background:#12171e;color:#b8c6d2
+}
+.cableMessages{max-height:min(16vh,128px);overflow:auto;margin-bottom:5px;overscroll-behavior:contain}
+.cableMessages p{margin:0 0 3px}
+.cableActions{display:flex;gap:7px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.cableStatus+.cableActions{margin-top:8px}
+.fitApp .cableActions button{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:6px 11px;min-height:34px;border:1px solid #374451;color:var(--light);font-size:12.5px}
+.fitApp .cableActions .cableReset{margin-right:auto;padding-inline:0;border-color:transparent;color:#adc2d2}
+.fitApp .cableActions .cableReset svg{width:14px;height:14px}
+.fitApp .cableActions .cableApply{color:#0c302e;font-weight:650;background:var(--accent);border-color:var(--accent)}
+.fitApp .cableActions .cableApply:hover:not(:disabled){filter:brightness(1.1)}
+@container cable-pane (max-width:310px){
+ .cableTabs{margin-inline:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cablePanel .cableEditor,.cableFooter{padding-inline:10px}
+ .cableChoice{grid-template-columns:minmax(0,1fr);gap:3px}
+ .fitApp .cableActions button{padding-inline:7px}
+}
+@media (pointer:coarse){
+ .fitApp .cablePanel :is(.cableTabs,.cableAngles,.cableActions) button,.fitApp .cableChoice select{min-height:40px}
+}
+@media (max-height:490px){
+ .cableTabs{margin-top:4px}
+ .cableFooter{padding-block:5px}
+ .cableStatus+.cableActions{margin-top:4px}
+}
+.cableCurrent{display:grid;gap:8px;margin-block:10px 16px}
+.cableCurrent a,.cableCurrent button{color:var(--accent);font-size:12px;text-align:left;justify-content:flex-start}
+.cableCurrent .cableMissing{display:flex;gap:6px;flex-wrap:wrap}
+.cableCurrent .cableMissing button{border:1px solid #325755;padding:6px 9px}
+.cableCurrent .cableReference{color:#b7c6d5;text-decoration:underline;text-underline-offset:3px;justify-self:start}
+.cableCurrent p{margin:0;overflow-wrap:anywhere}
+.cablePanel .routeItem header{flex-wrap:wrap}
+.cablePanel .routeItem dl{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+.cablePanel .routeItem dd{overflow-wrap:anywhere;max-width:55cqw}
+.cablePanel .routePanel [role=alert]{color:#ffc18b}

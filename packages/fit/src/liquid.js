@@ -433,6 +433,27 @@ function fanTravel(pose, axis, pcb) {
   return ranges
 }
 
+// Test the actual straight hose section in any of the three mounting
+// orientations. Its flat end starts at the collar, not one radius behind it.
+function blockedStub(pose, hoses, obstacles) {
+  return pose.ports.some(({ to, toAxis }, i) => {
+    const axis = toAxis.findIndex((x) => Math.abs(x) > 0.999999)
+    const hose = hoses[i]
+    if (axis < 0 || !(hose?.radius > 0)) return false
+    // Even a zero-length straight starts with a full-diameter exit disk.
+    const end = to[axis] + toAxis[axis] * Math.max(0, hose.toStraight || 0)
+    const lo = Math.min(to[axis], end),
+      hi = Math.max(to[axis], end)
+    const a = (axis + 1) % 3,
+      b = (axis + 2) % 3
+    return obstacles.some(({ min, max }) => {
+      if (!min || !max || min[axis] >= hi || max[axis] <= lo) return false
+      const gap = (j) => Math.max(0, min[j] - to[j], to[j] - max[j])
+      return Math.hypot(gap(a), gap(b)) < hose.radius - 1e-4
+    })
+  })
+}
+
 // For a remote radiator facing the board, its two stubs have to reach
 // the tray opening. Respect an explicit zero just like any manual slide.
 export function clearPortSlide(r, target, flip, offset, obstacles, pcb) {
@@ -453,26 +474,30 @@ export function clearPortSlide(r, target, flip, offset, obstacles, pcb) {
     if (Math.abs(suggested - slide) > 1e-7) initial = radiatorPose(r, target, flip, suggested)
     initial.fixture.ranges = ranges
   }
-  if (offset != null || !initial.fixture?.ok || !r.hoses.some((h) => h.swivel) || !obstacles?.length)
-    return initial
+  if (offset != null || !initial.fixture?.ok || !obstacles?.length) return initial
+  const swivel = r.hoses.some((h) => h.swivel)
+  const needsSlide = blockedStub(initial, r.hoses, obstacles)
+  if (!needsSlide && !swivel) return initial
   const obstructed = (pose) =>
-    pose.ports.some(({ to, toAxis }, i) => {
-      const axis = toAxis.findIndex((x) => Math.abs(x) > 0.99999)
-      if (axis < 0) return false
-      const radius = r.hoses[i].radius + 0.45
-      return obstacles.some((b) => {
-        if (!b.min || !b.max) return false
-        // Only check sheets that must be crossed before reaching the board side.
-        const t = toAxis[axis]
-        if (
-          axis !== 2 ||
-          t * to[axis] >= 0 ||
-          (t > 0 ? b.max[axis] < to[axis] || b.min[axis] > 0 : b.min[axis] > to[axis] || b.max[axis] < 0)
-        )
-          return false
-        return Math.hypot(...to.slice(0, 2).map((v, j) => Math.max(b.min[j] - v, v - b.max[j], 0))) < radius
-      })
-    })
+    blockedStub(pose, r.hoses, obstacles) ||
+    (swivel &&
+      pose.ports.some(({ to, toAxis }, i) => {
+        const axis = toAxis.findIndex((x) => Math.abs(x) > 0.99999)
+        if (axis < 0) return false
+        const radius = r.hoses[i].radius + 0.45
+        return obstacles.some((b) => {
+          if (!b.min || !b.max) return false
+          // Only check sheets that must be crossed before reaching the board side.
+          const t = toAxis[axis]
+          if (
+            axis !== 2 ||
+            t * to[axis] >= 0 ||
+            (t > 0 ? b.max[axis] < to[axis] || b.min[axis] > 0 : b.min[axis] > to[axis] || b.max[axis] < 0)
+          )
+            return false
+          return Math.hypot(...to.slice(0, 2).map((v, j) => Math.max(b.min[j] - v, v - b.max[j], 0))) < radius
+        })
+      }))
   if (!obstructed(initial)) return initial
   const { slide, ranges } = initial.fixture
   const points = new Set()
@@ -486,6 +511,13 @@ export function clearPortSlide(r, target, flip, offset, obstacles, pcb) {
   for (const x of [...points].sort((a, b) => Math.abs(a - slide) - Math.abs(b - slide))) {
     const pose = radiatorPose(r, target, flip, x)
     if (pose.fixture.ok && !obstructed(pose)) {
+      // A short slide may free the rubber while leaving the wider crimp
+      // or the radiator end tank in the wall. Try the next legal screw
+      // group on this same rail, keeping the specified orientation.
+      if (needsSlide) {
+        const parts = [...pose.solids, ...pose.ports.flatMap((p) => p.collar || [])]
+        if (obstacles.some((b) => b.min && b.max && parts.some((p) => collides(p, b)))) continue
+      }
       pose.fixture.ranges = ranges
       return pose
     }

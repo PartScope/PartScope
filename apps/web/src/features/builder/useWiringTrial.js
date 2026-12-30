@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {useEffect,useState} from 'react'
+import {completeTrial} from './mount-trial.js'
 import {sanitize} from '@partscope/fit/selection'
 import {sameWiring,readyWiring,wiringFailures} from './wiring-draft.js'
 
@@ -10,8 +11,20 @@ export default function useWiringTrial(config,stage,open,commit){
  const [trial,setTrial]=useState(null)
  const current=open&&trial?.base===config?trial:null
  const pending=!!current?.candidate
- const report=pending?current.baseline:stage
+ const search=current?.options?current:null
+ const report=pending||search?current.baseline:stage
  const cancel=()=>setTrial(null)
+ // Show the original assembly again after the search. Only an explicit
+ // acceptance enters the chosen pose into the build, undo and share state.
+ const tryMounts=options=>{
+  if(pending||!readyWiring(stage,config))return
+  setTrial({base:config,baseline:stage,options,position:0,candidate:options[0]?.candidate})
+ }
+ const acceptMount=()=>{
+  if(pending||!search?.found)return
+  setTrial(null)
+  commit(search.found.candidate)
+ }
  const start=routing=>{
   if(pending||!readyWiring(stage,config)||sameWiring(config.routing,routing))return
   const candidate=sanitize({...config,routing},config)
@@ -27,6 +40,15 @@ export default function useWiringTrial(config,stage,open,commit){
   if(!pending||stage?.config!==trial.candidate)return
   // On mobile the canvas can be off screen. We need a settled route, not a frame.
   if(!stage.error&&!readyWiring(stage,trial.candidate))return
+  if(trial.options){
+   const found=completeTrial(trial.baseline,stage,trial.candidate)
+   if(found)setTrial({...trial,found:trial.options[trial.position],candidate:null})
+   else{
+    const position=trial.position+1
+    setTrial({...trial,position,candidate:trial.options[position]?.candidate})
+   }
+   return
+  }
   const failures=wiringFailures(trial.baseline,stage,trial.candidate.routing)
   if(failures.length)setTrial({base:config,failures})
   else{
@@ -34,5 +56,5 @@ export default function useWiringTrial(config,stage,open,commit){
    commit(trial.candidate)
   }
  },[config,trial,current,pending,stage,commit])
- return {report,rigConfig:current?.candidate||config,pending,failures:current?.failures,start,cancel}
+ return {report,rigConfig:current?.candidate||config,pending,failures:current?.failures,start,cancel,search,tryMounts,acceptMount}
 }

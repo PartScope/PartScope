@@ -336,7 +336,7 @@ function Workbench({products,route,revision,notify,trial=false}){
    </button>
   </aside>
   <section className="fitCenter">
-   <Rig wide={wide} openRoutes={openRoutes} needsReport={check===true||check==='routing'} onExpand={()=>setWide(open=>!open)} key={studio.quality} result={rigAssembly} config={rigConfig} change={wiring.pending?next=>change({...next,routing:config.routing}):change}
+   <Rig wide={wide} openRoutes={openRoutes} needsReport={check===true||check==='routing'} onExpand={()=>setWide(open=>!open)} key={studio.quality} result={rigAssembly} config={rigConfig} change={wiring.pending?next=>change({...config,coolerTurn:next.coolerTurn}):change}
     {...{active,choose,studio,openLights,lights,reportLights}}/>
    <Summary result={result}/>
   </section>

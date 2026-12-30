@@ -96,3 +96,13 @@
 .cablePanel .routeItem dl{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
 .cablePanel .routeItem dd{overflow-wrap:anywhere;max-width:55cqw}
 .cablePanel .routePanel [role=alert]{color:#ffc18b}
+
+.mountSuggestions{margin:12px 0;padding:10px 12px;background:#1c242c;border-left:2px solid #e7b875;text-align:left}
+.mountSuggestions strong{display:flex;align-items:center;gap:5px;font-size:13px;color:#f3c586}
+.mountSuggestions[data-found=true]{border-color:var(--accent);background:#14282a}
+.mountSuggestions[data-found=true] strong{color:var(--accent)}
+.cablePanel .mountSuggestions p{font-size:12px;line-height:1.55;color:#c5cfda;margin:4px 0 0}
+.mountActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.fitApp .mountActions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;max-width:100%;padding:6px 9px;border:1px solid #405161;border-radius:6px;font-size:12px;line-height:1.4;color:var(--light);white-space:normal}
+.fitApp .mountActions button:hover:not(:disabled){background:#203638;color:var(--accent)}
+.fitApp .mountSuggestions[data-found=true] button:first-child{background:var(--accent);color:#092927;border-color:transparent;font-weight:600}

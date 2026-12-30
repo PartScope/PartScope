@@ -1,3 +1,4 @@
+import { sandwichFanLeads } from './paths/sandwich-anchors.js'
 import { isFrontSignal } from './specs-signal.js'
 import { PsuForm } from './specs-power.js'
 import { fanFitDepth } from './cooling.js'
@@ -20,11 +21,13 @@ export function caseEquipment(h, hash, p) {
   }
   const drawing = factoryDrawing(hash)
   const frontIO = h.frontIO ?? drawing?.layouts?.[h.activeProfile?.id] ?? drawing?.frontIO
-  const fanLeads = h.fanLeads ?? drawing?.fanLeads
+  const fanLeads = h.fanLeads ?? drawing?.fanLeads ?? sandwichFanLeads(hash)
   const fanHub = h.fanHub ?? drawing?.fanHub
   const shell = drawing
     ? { ...h, frontIO, fanLeads, fanHub, trialEnvelope: h.trialEnvelope ?? drawing.trialEnvelope }
-    : h
+    : fanLeads && !h.fanLeads
+      ? { ...h, fanLeads }
+      : h
   const psu = h.mounts?.psu
   const factor = PsuForm.of(p?.factor)
   if (!psu?.positions?.length || !PsuForm.has([PsuForm.SFX, PsuForm.SFX_L], factor)) return shell

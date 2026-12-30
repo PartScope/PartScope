@@ -23,29 +23,42 @@ const Halton = (n, b) => {
 }
 export function portals(world) {
   const t = world.tray
-  return [...t.windows, ...t.passages]
-    .filter((q) => q.axis === 2 && q.gate && !q.id.includes('hub-slant'))
-    .map((q) => ({ id: q.id, label: q.label, at: q.gate.at, size: q.gate.size, open: !!q.open }))
+  return [...(t?.windows || []), ...(t?.passages || [])]
+    .filter((q) => [0, 1, 2].includes(q.axis) && q.gate && !q.tieSlot && !q.guideOnly)
+    .map((q) => ({
+      id: q.id,
+      label: q.label,
+      axis: q.axis,
+      at: q.gate.at,
+      size: q.gate.size,
+      open: !!q.open,
+    }))
 }
 const scaleOf = (h) => (h.flatFan ? 1.36 : Math.max(0.6, h.radius || 1.65))
 const routeRadius = (h) => (h.flatFan ? 8 : Math.max(6, F.bendLimits(h).radius))
 function guidePoint(z, p, q, r, sign, f, n) {
   const center = z.at,
     size = z.size
-  const A = [0, 1].map((k) => Math.max(0, size[k] / 2 - r - 0.5))
+  const transverse = [0, 1, 2].filter((k) => k !== z.axis),
+    [u, w] = transverse
+  const axis = [0, 0, 0]
+  axis[z.axis] = 1
+  const A = transverse.map((k) => Math.max(0, size[k] / 2 - r - 0.5))
   const candidates = []
   for (let i = 0; i < 152; i++) {
     const j = i + 1 + 17 * n
-    let x = clip(q[0] - center[0], -A[0], A[0]),
-      y = clip(q[1] - center[1], -A[1], A[1])
+    let x = clip(q[u] - center[u], -A[0], A[0]),
+      y = clip(q[w] - center[w], -A[1], A[1])
     if (i) {
       x = A[0] * (2 * Halton(j, 2) - 1)
       y = A[1] * (2 * Halton(j, 3) - 1)
     }
-    const a = [center[0] + x, center[1] + y, center[2]]
+    const a = center.slice()
+    a[u] += x
+    a[w] += y
     let cost = 0
     for (let k = -11; k <= 9; k += 2.7) {
-      let g = f.costAt(add(a, [0, 0, 1], k))
+      let g = f.costAt(add(a, axis, k))
       cost += g === 255 ? 125 : g * 0.09
     }
     const target = norm(a, q)
@@ -131,37 +144,27 @@ function propose(ctx, gate, n, opts = {}) {
     y = endpoint(h, false, d2 + (1.1 + 0.36 * Halton(n, 3)) * R)
   const left = endpoint(h, true, d1),
     right = endpoint(h, false, d2)
-  const ifRear = (p) => p[2] < plane
-  const entersFromRear =
-    h.control ||
-    h.adapter ||
-    (h.flatFan && !h.deck && !h.rear) ||
-    ['gpu', 'pcie', 'atx', 'eps', 'usb2', 'panel', 'audio', 'type-e', 'usb19'].includes(h.family)
-  const firstSide =
-    opts.firstSide ??
-    (entersFromRear
-      ? -1
-      : ifRear(a) || ifRear(x) || (!ifRear(y) && a[1] > world.tray.windows[0].at[1] && !h.flatFan)
-        ? -1
-        : 1)
-  const pass = gate && firstSide === 1 ? 1 : -1
-  const dz = [0, 0, pass]
-  const march = clip(0.76 * R, 4, 10)
-  const enter = v ? add(v, dz, pass < 0 ? Math.min(march, 6) : march) : null
-  const leave = v ? add(v, dz, pass < 0 ? -march : -Math.min(march, 6)) : null
+  const axis = gate?.axis ?? 2
+  const sign = gate ? Math.sign(x[axis] - v[axis] || v[axis] - y[axis]) || 1 : 1
+  const pass = opts.firstSide ?? (n % 3 === 2 ? -sign : sign)
+  const dz = [0, 0, 0]
+  dz[axis] = pass
+  const march = Math.max(clip(0.76 * R, 4, 10), (gate?.size?.[axis] || 0) * 0.5 + r + 0.4)
+  const enter = v ? add(v, dz, march) : null,
+    leave = v ? add(v, dz, -march) : null
   const seed = (a, b, s, t, back) => {
     const settings = {
       axis1: s,
       axis2: t,
-      plate: world.tray.plane,
-      channel: world.tray.channel,
+      plate: world.tray?.plane,
+      channel: world.tray?.channel,
       strap: back ? 0.55 : 0.22,
       turn: [1.6, 2.7, 1.25, 0.65][n % 4],
       bias: n < 2 ? 1.24 : 1.1,
       front: h.family === 'pwm' && h.flatFan ? 0.34 : 0.12,
       ...opts,
     }
-    if (v) {
+    if (v && axis === 2 && Math.abs(v[2] - plane) < 14) {
       // If the two ends are on opposite faces, force the crossing to be the selected one.
       if (back && a[2] < plane + 1 && b[2] < plane + 1) settings.zMax = plane - 0.4
       if (!back && a[2] > plane - 1 && b[2] > plane - 1) settings.zMin = plane + 0.4
@@ -171,10 +174,11 @@ function propose(ctx, gate, n, opts = {}) {
     return streamline(run, f, n % 3 === 0 ? 17 : n % 3 === 1 ? 24 : 12)
   }
   let guide
-  if (v) {
+  if (opts.points?.length) guide = [x, ...opts.points, y]
+  else if (v) {
     let first
     const targets = []
-    if (pass < 0 && opts.guides?.length) {
+    if (axis === 2 && pass < 0 && opts.guides?.length) {
       for (const tag of opts.guides) {
         const tie = [...world.tray.anchors, ...world.tray.passages].find((q) => q.id === tag)
         if (!tie) continue
@@ -276,6 +280,18 @@ function propose(ctx, gate, n, opts = {}) {
   p[0] = h.from.slice()
   p[p.length - 1] = h.to.slice()
   return { p, guide: clean, v }
+}
+// Millimetre guide samples are a starting condition, never a collision waiver.
+export function shape(h, world, points, variant = 0) {
+  if (!points?.length || points.some((p) => p?.length !== 3 || !p.every(Number.isFinite))) return
+  const p = propose(
+    { h, world, R: routeRadius(h), r: scaleOf(h), plane: world.tray?.plane ?? world.bounds.min[2] },
+    null,
+    variant,
+    { points, sag: 0.18 },
+  )?.p
+  if (!p?.length || p.length > 4500 || p.some((v) => !v.every(Number.isFinite))) return
+  return p
 }
 export function curve(points) {
   const arc = [0]
@@ -429,12 +445,16 @@ export function solveOne(d, i, gid = '', options = {}) {
   const sol = d.sol[i],
     h = sol.line,
     world = d.world,
-    plane = world.tray.windows[0].at[2]
+    plane = world.tray?.plane ?? world.bounds.min[2]
   const gate = gid ? portals(world).find((g) => g.id === gid) : null
   const r = scaleOf(h),
     R = routeRadius(h)
   if (gid && !gate) return { error: '未识别的穿线孔' }
-  if (gate && gate.size.slice(0, 2).some((n) => n < 2 * r - 0.01)) return { error: '孔口窄于线材净径' }
+  if (
+    gate &&
+    gate.size.some((n, k) => k !== gate.axis && n < 2 * (h.cores > 4 ? h.strandDiameter / 2 : r) - 0.01)
+  )
+    return { error: '孔口窄于线材净径' }
   const fixed = movingScan(d, i)
   const log = []
   const attempt = options.count || 6
@@ -486,6 +506,7 @@ export function solveOne(d, i, gid = '', options = {}) {
       ...old,
       line: h,
       source: '自由布线',
+      center: p,
       tracks,
       pieces: [
         {

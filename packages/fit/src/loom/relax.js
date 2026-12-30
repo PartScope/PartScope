@@ -45,7 +45,12 @@ export function curvature(w, exclude = 0) {
 export function bendFloor(w) {
   // Cable/plug lead constraints apply to the parent centreline. A loose core gets an
   // additional five-insulation-diameter test. This is an estimate, not a cable rating.
-  return w.bundle > 1 ? 10 * w.r : F.bendLimits(w.h).radius
+  if (w.bundle <= 1) return F.bendLimits(w.h).radius
+  // Older Cable Lab scenes stored the plug limit on the whole loom.
+  // Installed builds also enforce explicit bend limits on each conductor.
+  if (!w.h.installed) return 10 * w.r
+  const explicit = w.h.maxBendDegPer10 > 0 || w.h.minBendRadius > 0 || w.h.boot
+  return Math.max(10 * w.r, explicit ? F.bendLimits(w.h).radius : 0)
 }
 const dirsafe = (w, i) => i > 0 && i < w.p.length - 1 && (!w.fixed || !w.fixed[i])
 function freeze(w, joint) {

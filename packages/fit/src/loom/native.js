@@ -27,7 +27,7 @@ export function wires(path, h) {
 }
 export function hits(tracks, tray) {
   const rec = []
-  for (const el of [...tray.windows, ...tray.passages, ...tray.anchors]) {
+  for (const el of [...(tray?.windows || []), ...(tray?.passages || []), ...(tray?.anchors || [])]) {
     const g = G.aperture(el, !!el.style)
     if (!g || !tracks?.length) continue
     const first = G.witness({ points: tracks[0].p, radius: tracks[0].r }, g)
@@ -59,8 +59,8 @@ export const lerp = (a, b, v) => a + (b - a) * v
 export const avg = (p) => p.reduce((s, b) => s + b, 0) / p.length
 export function metrics(tracks, tray) {
   const A = tracks[0].p
-  const floor = tray.passages.find((q) => q.axis === 1)?.at[1] ?? -Infinity
-  const t = tray.plane
+  const floor = tray?.passages?.find((q) => q.axis === 1)?.at?.[1] ?? -Infinity
+  const t = tray?.plane ?? -Infinity
   let front = 0,
     proj = 0,
     back = 0,

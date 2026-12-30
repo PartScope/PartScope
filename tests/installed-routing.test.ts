@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+const load = (path: string) => import(path)
+const { solveInstallation } = await load('@partscope/fit/loom/installed')
+const { hits } = await load('@partscope/fit/loom/native')
+const { fittedLine } = await load('@partscope/fit/flex')
+const { assignKeys, openings, planInstallation } = await load('@partscope/fit/installed-routing')
+const { restoreRoutes } = await load('../packages/renderer/src/assembly/route-planner.js')
+
+const wire = {
+  kind: 'wire',
+  family: 'audio',
+  id: 'HD AUDIO',
+  radius: 1.65,
+  from: [-80, 0, 0],
+  to: [80, 0, 0],
+  fromAxis: [1, 0, 0],
+  toAxis: [-1, 0, 0],
+  fromStraight: 5,
+  toStraight: 5,
+  length: 5,
+  overall: 5,
+}
+function scene() {
+  const gate = { at: [0, 0, 0], size: [4, 40, 40] }
+  return {
+    installed: true,
+    bounds: { min: [-105, -50, -50], max: [105, 50, 50] },
+    obstacles: [],
+    tray: {
+      plane: -28,
+      passages: [],
+      anchors: [],
+      windows: [{ ...gate, gate, axis: 0, id: 'side', label: 'Side' }],
+    },
+  }
+}
+test('installed routing preserves catalog lengths as metadata and enforces coolant hose limits', () => {
+  const before = structuredClone(wire)
+  const [c] = solveInstallation([wire], scene())
+  assert.ok(c.report.ok, c.report.reason)
+  assert.ok(c.report.length >= 160)
+  assert.equal(c.report.lengthMode, 'free')
+  assert.equal(c.report.overall, 5)
+  assert.equal(c.report.slack, null)
+  assert.deepEqual(wire, before)
+  assert.deepEqual(c.tracks[0].p[0], wire.from)
+  assert.deepEqual(c.tracks[0].p.at(-1), wire.to)
+  const [hose] = solveInstallation([{ ...wire, kind: 'hose', family: 'hose' }], scene())
+  assert.equal(hose.report.ok, false)
+  assert.match(hose.report.reason, /长度/)
+})
+test('only usable openings can be pinned, and every conductor must cross in the same direction', () => {
+  const world = scene()
+  const real = world.tray.windows[0]
+  const tray = {
+    ...world.tray,
+    windows: [real, { ...real, id: 'slot', tieSlot: true }, { ...real, id: 'hint', guideOnly: true }],
+  }
+  assert.deepEqual(
+    openings(tray).map((g: { id: string }) => g.id),
+    ['side'],
+  )
+  const track = { p: [wire.from, wire.to], r: 1 }
+  const opposite = { p: [wire.to, wire.from], r: 1 }
+  assert.equal(hits([track, track], world.tray)[0].count, 2)
+  assert.equal(hits([track, opposite], world.tray).length, 0)
+  const pinned = planInstallation([wire], world, { routing: { windows: { 'HD AUDIO': 'side' } } })
+  assert.equal(pinned.lines[0].requiredWindow, 'side')
+  const [pass] = solveInstallation(pinned.lines, world)
+  assert.ok(pass.report.ok, pass.report.reason)
+  assert.equal(pass.report.through[0].id, 'side')
+  const [fail] = solveInstallation([{ ...wire, requiredWindow: 'unknown' }], scene())
+  assert.equal(fail.report.ok, false)
+  assert.match(fail.report.reason, /指定/)
+  assert.equal(fail.path, null)
+})
+test('a keyed outlet follows the selected end of the fan rail without moving the fixed segment', () => {
+  const outlets = [
+    { from: [2, 1, 8], fromAxis: [0, 0, 1] },
+    { from: [2, 1, -8], fromAxis: [0, 0, -1] },
+  ] as const
+  const h = { ...wire, module: {}, outlets }
+  const selected = fittedLine(h, { exitIndex: 1 })
+  assert.deepEqual(selected.from, outlets[1].from)
+  assert.deepEqual(selected.fromAxis, outlets[1].fromAxis)
+  assert.deepEqual(h.from, wire.from)
+  const rows = assignKeys([
+    { ...wire, slot: 'fan-1' },
+    { ...wire, slot: 'fan-1' },
+  ])
+  assert.notEqual(rows[0].connectionKey, rows[1].connectionKey)
+})
+test('a solid obstruction at a plug cannot be bypassed by the fallback search', () => {
+  const world = { ...scene(), obstacles: [{ min: [-81, -8, -8], max: [-74, 8, 8], label: 'plate' }] }
+  const [result] = solveInstallation([wire], world)
+  assert.equal(result.report.ok, false)
+  assert.ok(!result.path)
+})
+test('worker restoration retains the relaxed strands and sampled route endpoints', () => {
+  const center = [wire.from, [0, 2, 0], wire.to]
+  const tracks = [{ p: center, r: 1.65 }]
+  const [row] = restoreRoutes(structuredClone([{ report: { ok: true }, tracks, center }]))
+  assert.deepEqual(row.tracks, tracks)
+  assert.deepEqual(row.path.getPointAt(0).toArray(), wire.from)
+  assert.deepEqual(row.path.getPointAt(1).toArray(), wire.to)
+  assert.ok(row.path.getLength() > 160)
+})

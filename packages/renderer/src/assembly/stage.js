@@ -1,4 +1,5 @@
 import { supportContact } from './support-contact.js'
+import { applyFanTurns } from './fan-orientation.js'
 import { bracketOwners, traySightline } from './bracket-view.js'
 import { pressureTabs } from './pressure-tabs.js'
 import { installSparePosts, removeSparePosts } from './board-posts.js'
@@ -945,6 +946,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       waiting.length ? 'loading' : routed.pending ? 'pending' : 'finished',
     )
     installSwivels(assets, routed.hoses || [], rearUndo)
+    applyFanTurns(world, mounts, rearUndo, routed.fanTurns, routed.holder, motors)
     wiring = routed.holder
     const hoses = [...(routed.hoses || []), ...(gpuHoses || [])],
       wires = routed.wires || []
@@ -1092,6 +1094,11 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       plates,
       loop: routed.hoses?.length ? (result.fit.case.loop?.id ?? result.fit.case.gpuLoop?.id) : undefined,
       wires,
+      fanTurns: routed.fanTurns || [],
+      fanLines: routed.fanLines || [],
+      windows: routed.windows || [],
+      xpanderAdvice: routed.xpanderAdvice,
+      routingIssues: routed.routingIssues || [],
       screws:
         layout.plan.psu &&
         powerScrewDepth(

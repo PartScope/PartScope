@@ -144,6 +144,7 @@ function sataCircuit(circuit, psu, assets, config, utils) {
   const base = {
     kind: 'wire',
     family: PowerPlug.SATA,
+    ...(circuit.hub ? { hubInput: true } : {}),
     owner: 'chassis',
     id: 'SATA · ' + name,
     chassisCircuit: name,
@@ -218,7 +219,7 @@ export function chassisCircuits(result, layout, assets, config, fans, usb, utils
   if (h.fanHub && fans.some((f) => f.hub && !f.control)) {
     items.push(
       sataCircuit(
-        { name: h.fanHub.label, source: h.fanHub.source, end: h.fanHub.power },
+        { name: h.fanHub.label, source: h.fanHub.source, end: h.fanHub.power, hub: true },
         result.v.psu,
         assets,
         config,

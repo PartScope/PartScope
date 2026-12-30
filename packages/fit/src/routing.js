@@ -7,7 +7,7 @@ import { displayLeads } from './case-equipment.js'
 export { displayLeads }
 import { compactPlugDepth } from './compact-routes.js'
 import { preferClearOutlet } from './routing-bank.js'
-import { bendLimits } from './flex.js'
+import { bendLimits, preferredLeadRadius } from './flex.js'
 import { fastenerBounds } from './fasteners.js'
 import { chassisCircuits } from './chassis-leads.js'
 import { boardPowerOutlet, expansionLeads, sharedOutlet, twinOutlets } from './card-leads.js'
@@ -99,6 +99,7 @@ export function routingSpace(result, layout, assets = {}, exclude) {
         label: label || b.label,
         ...(host ? { host } : {}),
         ...(b.owner ? { owner: b.owner } : {}),
+        ...(b.id ? { zoneId: b.id } : {}),
         ...(b.fanSeam ? { fanSeam: b.fanSeam } : {}),
         ...(b.port ? { port: b.port } : {}),
       })
@@ -650,7 +651,7 @@ export function boardHeaders(layout, board, type) {
   return headers
 }
 
-export function powerLines(result, layout, assets, config) {
+export function powerLines(result, layout, assets, config, space) {
   const { v: info, fit } = result,
     c = fit.case
   const plan = layout.plan,
@@ -936,15 +937,6 @@ export function powerLines(result, layout, assets, config) {
       if (eps.length === 1 && !blocked?.has('fan')) {
         const boxes = (c.fans || []).map((f) => f.box).filter((b) => xyz(b?.min) && xyz(b.max))
         const bend = bendLimits({ ...cpuLead, maxBendDegPer10: config.wireBend ?? cpuLead.maxBendDegPer10 })
-        // Prefer a port with room for a relaxed bend before resorting to
-        // individual-wire flexibility. Keep a specified limit authoritative.
-        const relaxed =
-          cpuLead.strandDiameter &&
-          !cpuLead.minBendRadius &&
-          !cpuLead.maxBendDegPer10 &&
-          config.wireBend == null
-            ? Math.max(bend.radius, 6 * cpuLead.radius)
-            : bend.radius
         preferClearOutlet(
           available,
           available.length - used,
@@ -952,7 +944,7 @@ export function powerLines(result, layout, assets, config) {
           inlet(eps[0]).at,
           boxes,
           cpuLead,
-          relaxed,
+          preferredLeadRadius(bend.radius),
         )
       }
       // On a floor mount, reach the furthest board socket with the
@@ -1084,7 +1076,17 @@ export function powerLines(result, layout, assets, config) {
   lines.push(...expansionLeads(result, layout, assets, config, sockets))
   const fans =
     layout.b?.valid || info.chassis?.fanHub || info.chassis?.mounts?.fans?.some((f) => f.installed?.length)
-      ? fanLeadLines(result, layout, assets, config, boardHeaders(layout, info.board, SignalPlug.PWM))
+      ? fanLeadLines(
+          result,
+          layout,
+          assets,
+          config,
+          boardHeaders(layout, info.board, SignalPlug.PWM),
+          space ??
+            (config?.routing?.targets || result.rows?.cooler?.id === 'noctua-nl-lc1-36'
+              ? routingSpace(result, layout, assets)
+              : undefined),
+        )
       : []
   lines.push(
     ...fans,

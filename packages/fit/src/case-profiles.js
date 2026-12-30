@@ -80,6 +80,7 @@ export function changeCaseProfile(config, h, id) {
     'riserMount',
     'removedTrays',
     'removedFans',
+    'routing',
     'sideTest',
     'hubOffset',
     'slideOffsets',

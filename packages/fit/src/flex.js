@@ -924,10 +924,16 @@ function channelPaths(spec, scene, budget) {
   return picks
 }
 function findPaths(spec, scene, budget, channel) {
-  const { av, bv, ta, tb, minR, free, allowSlack } = spec
+  const { av, bv, ta, tb, minR, allowSlack } = spec
+  // The search samples cover the volume of the build. The geometric length
+  // test still uses spec.free, independently of the random sample envelope.
+  const free = spec.h.installed
+    ? Math.min(spec.free, spec.distance * 1.75 + Math.max(110, minR * 12))
+    : spec.free
   const chord = bv.clone().sub(av),
     dist = chord.length()
   if (dist > free + epsilon) return { choices: [], reason: '长度不足' }
+  if (spec.h.installed && (spec.h.family === 'eps' || spec.h.family === 'atx')) budget = Math.min(budget, 920)
   const choices = []
   const wall = wallDeficit(spec, scene.bounds)
   if (wall) return { choices, terminal: true, reason: wall }
@@ -1022,6 +1028,33 @@ function findPaths(spec, scene, budget, channel) {
     const c = evaluate(curve)
     if (c) choices.push(c)
   }
+  // The case profile nominates corridors using the installed endpoints. They
+  // enter the same socket, bend, swept-volume and joint checks as free paths.
+  if (!channel && spec.h.installed && allowSlack) {
+    const routes = [...(spec.h.hints || []), ...(spec.h.routes || [])]
+    for (const route of routes) {
+      if (!route.points?.length || !route.points.every(valid)) continue
+      if (spec.h.requiredWindow && route.via?.length && !route.via.includes(spec.h.requiredWindow)) continue
+      const middles = route.points.map(point).filter((p, j, w) => !j || p.distanceTo(w[j - 1]) > 0.001)
+      for (const n of [0, 1.55, 2.5, 1.03]) {
+        const via = n
+          ? [av.clone().addScaledVector(ta, minR * n), ...middles, bv.clone().addScaledVector(tb, minR * n)]
+          : middles
+        const c = evaluate(skeleton([av, ...via, bv], spec), true)
+        if (!c) continue
+        if (route.via?.length) {
+          const touched = crossedSections(c, scene.tray)
+          let k = 0
+          for (const t of touched) if (t.id === route.via[k]) k++
+          if (k !== route.via.length) continue
+        }
+        c.route = route
+        c.score -= 18
+        choices.push(c)
+        break
+      }
+    }
+  }
   if (!channel && spec.h.deviceGuide) {
     const leads = channelPaths(spec, scene, budget)
     if (leads.length)
@@ -1072,6 +1105,7 @@ function findPaths(spec, scene, budget, channel) {
     choices.sort(
       (a, b) =>
         Number(!!b.factory) - Number(!!a.factory) ||
+        Number(!!b.route) - Number(!!a.route) ||
         (panel && Number(!!b.backRun) - Number(!!a.backRun)) ||
         Number(!!b.guide) - Number(!!a.guide) ||
         a.score - b.score,
@@ -2196,11 +2230,18 @@ function solveRoutes(lines, world) {
           unassessed: !!line?.unassessed,
           reason: line?.unavailable || reason,
         }
+    // Preserve hard connector and placement failures for the strand solver.
+    if (world.installed && !candidate && (candidates[i].terminal || !s || blocked.has(i)))
+      row.blockedConnector = true
     // A wire can have a geometric solution with no documented cable length.
     // Keep electrical evidence on failed and pending rows as well.
     if (candidate && scene.tray && line.kind === 'wire') {
       const through = crossedSections(candidate, scene.tray)
       if (through.length) row.through = through
+      if (candidate.route) {
+        row.routeLabel = candidate.route.label
+        row.routeEvidence = candidate.route.evidence || []
+      }
     }
     if (Number.isInteger(candidate?.spec.h.exitIndex)) {
       row.exitIndex = candidate.spec.h.exitIndex

@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
-import { fittedLine, FlexPath, solveFlexible } from '@partscope/fit/flex'
+import { solveInstallation, sampledPath } from '@partscope/fit/loom/installed'
+import { fittedLine, FlexPath } from '@partscope/fit/flex'
 import { pickRetainers } from '@partscope/fit/loom-ties'
 
 function openWorker() {
@@ -9,18 +10,21 @@ function openWorker() {
   })
 }
 export function restoreRoutes(rows) {
-  return rows.map(({ pieces, report }) => ({
+  return rows.map(({ pieces, report, tracks, center }) => ({
     report,
-    path:
-      pieces &&
-      new FlexPath(
-        pieces.map((p) => ({
-          ...p,
-          at: new Vector3().copy(p.at),
-          dir: new Vector3().copy(p.dir),
-          ...(p.side ? { side: new Vector3().copy(p.side) } : {}),
-        })),
-      ),
+    tracks,
+    center,
+    path: center
+      ? sampledPath(center)
+      : pieces &&
+        new FlexPath(
+          pieces.map((p) => ({
+            ...p,
+            at: new Vector3().copy(p.at),
+            dir: new Vector3().copy(p.dir),
+            ...(p.side ? { side: new Vector3().copy(p.side) } : {}),
+          })),
+        ),
   }))
 }
 
@@ -85,7 +89,7 @@ export function routePlanner(create = typeof Worker === 'function' ? openWorker 
         cancel()
       }
     }
-    if (!prepare) return remember(solveFlexible(lines, space))
+    if (!prepare) return remember(solveInstallation(lines, space))
   }
   return {
     get,

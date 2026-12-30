@@ -1,0 +1,121 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Group, Vector3 } from 'three'
+import {
+  expandFanChains,
+  fanSpin,
+  mountingTurns,
+  orientFanInputs,
+} from '../packages/fit/src/fan-orientation.js'
+import { applyFanTurns } from '../packages/renderer/src/assembly/fan-orientation.js'
+
+const z = [0, 0, 1]
+const v = (a) => new Vector3(...a)
+const square = [
+  [-1, -1, 0],
+  [-1, 1, 0],
+  [1, 1, 0],
+  [1, -1, 0],
+]
+const zero = [0, 0, 0]
+
+test('Only a matching hole pattern permits a roll', () => {
+  assert.deepEqual(mountingTurns(square, zero, z), [0, 1, 2, 3])
+  assert.deepEqual(
+    mountingTurns(
+      square.map(([x, y]) => [2 * x, y, 0]),
+      zero,
+      z,
+    ),
+    [0, 2],
+  )
+  assert.deepEqual(mountingTurns(square.slice(1), zero, z), [0])
+  assert.deepEqual(mountingTurns([zero, zero, zero], zero, z), [0])
+})
+
+test('Case frame, shaft and outlet roll together in world millimetres; the guard stays fixed', () => {
+  const seat = {
+    id: 'r',
+    at: [10, 20, 30],
+    into: [1, 0, 0],
+    size: 120,
+    pitch: 105,
+    installed: ['frame', 'rotor', 'guard', 'screws'],
+  }
+  const result = { v: { chassis: { mounts: { fans: [seat] } } } }
+  const fixed = [
+    [10, 20, 30],
+    [10, 20, 90],
+  ]
+  const root = { slot: 'r', factory: true, lead: { fixed }, at: v(fixed[1]), axis: v(z) }
+  orientFanInputs(result, {}, { routing: { turns: { r: 2 } } }, [root])
+  const t = root.fanTurns[0]
+  assert.deepEqual(t.parts, ['frame', 'rotor'])
+  assert.ok(v(t.from).distanceTo(v([10, 20, -30])) < 1e-7)
+  assert.deepEqual(root.lead.fixed[1], t.exit)
+  assert.deepEqual(fixed[1], [10, 20, 90])
+  const world = new Group(),
+    parent = new Group(),
+    guard = new Group(),
+    frame = new Group(),
+    pivot = new Group(),
+    blade = new Group()
+  world.scale.setScalar(0.001)
+  world.rotation.y = 0.31
+  world.add(parent)
+  parent.position.set(1, 2, 3)
+  parent.add(guard, frame, pivot)
+  frame.name = 'frame'
+  guard.name = 'guard'
+  pivot.userData.mountedRotor = { owner: 'rotor' }
+  pivot.add(blade)
+  blade.name = 'rotor'
+  const undo = []
+  applyFanTurns(world, [{ id: 'chassis', node: parent }], undo, [t])
+  assert.equal(undo.length, 2)
+  assert.ok(frame.quaternion.angleTo(pivot.quaternion) < 1e-6)
+  assert.ok(frame.quaternion.angleTo(guard.quaternion) > 3)
+  assert.equal(blade.quaternion.w, 1)
+  assert.equal(guard.quaternion.w, 1)
+  assert.deepEqual(fanSpin(t.pivot, t.axis, 2).direction(t.axis), t.axis)
+})
+
+test('The G360 bank uses two physical junctions, three drops and one tach feed', () => {
+  const turns = [-120, 0, 120].map((x, i) => ({
+    slot: 'cooler/rad-' + (i + 1),
+    label: 'Fan ' + (i + 1),
+    axis: [0, -1, 0],
+    pivot: [x, 132.87, 27.5],
+    source: [x - 24.8, 144.77, 87.5],
+    dir: z,
+    bank: true,
+    parts: ['fan-' + (i + 1) + '-frame', 'fan-' + (i + 1) + '-rotor'],
+    quarter: 2,
+    quarters: [0, 1, 2, 3],
+    from: [x + 24.8, 144.77, -32.5],
+    exit: [x + 24.8, 144.77, -32.5],
+    fromAxis: [0, 0, -1],
+  }))
+  const h = {
+    slot: turns[0].slot,
+    fanTurns: turns,
+    family: 'pwm',
+    owner: 'cooler',
+    amps: 0.51,
+    to: [-142.71, 110.58, -58.97],
+    toAxis: z,
+    toStraight: 5,
+  }
+  const space = { obstacles: [] }
+  const lines = expandFanChains([h], space)
+  assert.equal(lines.length, 5)
+  assert.equal(space.obstacles.length, 2)
+  assert.equal(lines.filter((h) => h.feedback).length, 1)
+  assert.equal(lines.filter((h) => h.usage === 'link').length, 4)
+  assert.ok(v(lines[0].from).distanceTo(v([-104.45, 138.77, -56.1])) < 1e-6)
+  assert.ok(lines.every((h) => h.hints[0].points.every((p) => p.every(Number.isFinite))))
+  const wires = new Group()
+  wires.name = 'installed-wires'
+  applyFanTurns(new Group(), [], [], lines[0].fanTurns, wires)
+  assert.equal(wires.children.length, 2)
+})

@@ -1,5 +1,6 @@
 import {useLocale} from '@partscope/i18n/react'
 import {Cable} from 'lucide-react'
+import RouteGallery,{routeExample} from './RouteGallery.jsx'
 import { $t } from '@partscope/i18n'
 import {productFinish,finishDescription} from '@partscope/fit/finishes'
 import {exportRotors} from '@partscope/fit/cooling-fans'
@@ -87,12 +88,16 @@ function Summary({result}){
   ].map(([label,value,warn])=><div key={label} className={warn?'over':''}><small>{$t(label)}</small><b>{$t(value)}</b></div>)}
  </footer>
 }
-export default function Builder({products,route,revision,notify,trial=false}){
+export default function Builder(props){
+ if(!props.trial&&props.route.id==='routes'&&!props.route.tab)return <RouteGallery products={props.products}/>
+ return <Workbench {...props}/>
+}
+function Workbench({products,route,revision,notify,trial=false}){
  const cableLanguage=useLocale()
- const routingLabel=cableLanguage==='en'?'Cable lab':'走线试装'
+ const routingLabel=cableLanguage==='en'?'Wiring plans':'走线方案'
  const index=useMemo(()=>inventory(products),[revision,products])
  const demo=useMemo(()=>index.demos.find(d=>d.demo===route.tab),[index,route.tab])
- const example=useMemo(()=>route.id==='case'?exampleFor(index,route.tab,route.finish,route.caseProfile):route.id==='demo'&&demo?sanitize(demo.config):undefined,[index,route.id,route.tab,route.finish,route.caseProfile,demo])
+ const example=useMemo(()=>route.id==='routes'?routeExample(index,route.tab):route.id==='case'?exampleFor(index,route.tab,route.finish,route.caseProfile):route.id==='demo'&&demo?sanitize(demo.config):undefined,[index,route.id,route.tab,route.finish,route.caseProfile,demo])
  const choices=useMemo(()=>availablePlans(index),[index])
  const [selection,set]=useState(()=>example||route.id==='list'&&decode(route.tab)||saved()||(route.id==='add'?{}:choices[0]?.config||{}))
  const config=useMemo(()=>resolveConfig(index,selection),[index,selection])
@@ -184,10 +189,10 @@ export default function Builder({products,route,revision,notify,trial=false}){
    }
    notify('已加入'+title[k]+' · '+row.name)
    history.replaceState(null,'','#build')
-  }else if(id==='case'||id==='demo'){
+  }else if(id==='case'||id==='demo'||id==='routes'){
    if(example){
     exampleHash.current=location.hash
-    set(example);shareFlag(true);record([]);replay([]);activate('chassis');setCheck(false);pane('view')
+    set(example);shareFlag(true);record([]);replay([]);activate('chassis');setCheck(id==='routes'?'routing':false);pane('view')
    }else{
     history.replaceState(null,'','#build');notify(id==='demo'?'整机方案缺少模型包，已保留清单':'尚无可用的机箱安装基准，已保留清单')
    }
@@ -203,7 +208,7 @@ export default function Builder({products,route,revision,notify,trial=false}){
   if(trial)return
   if(shared){
    if(route.id==='list'&&decode(route.tab))history.replaceState(null,'',encode(config))
-   else if((route.id==='case'||route.id==='demo')&&example)history.replaceState(null,'',config===example&&exampleHash.current?exampleHash.current:encode(config))
+   else if((route.id==='case'||route.id==='demo'||route.id==='routes')&&example)history.replaceState(null,'',config===example&&exampleHash.current?exampleHash.current:encode(config))
    return
   }
   try{localStorage.setItem(localKey,JSON.stringify(config))}catch{notify('当前浏览器未能保存清单，请导出备份')}
@@ -261,6 +266,7 @@ export default function Builder({products,route,revision,notify,trial=false}){
  }
  const action=(id)=>{
   if(!id)return
+  if(id==='routes'){location.hash='#build/routes';return}
   const chosen=choices[+id]
   if(chosen?.demo){
    if(location.hash==='#build/demo/'+chosen.demo){change(chosen.config);shareFlag(true);activate('chassis');setCheck(false);pane('view')}
@@ -284,10 +290,11 @@ export default function Builder({products,route,revision,notify,trial=false}){
     <select aria-label={$t("装机方案")} value="" onChange={e=>action(e.target.value)}>
      <option value="" disabled>{$t("切换装机方案")}</option>
      {choices.map((p,i)=><option key={i} value={i}>{$t(p.demo?'整机演示 · ':'')}{$t(p.name)} · {$t(p.label)}</option>)}
+     <option value="routes">{routingLabel}</option>
      <option value="blank">{$t("新建空白清单")}</option>
     </select>
    </div>}
-   {!trial&&import.meta.env.MODE!=='studio'&&<a className="fitHeadBtn fitCableLab" href={'./routing.html?lang='+cableLanguage} aria-label={routingLabel} title={routingLabel} target="_blank" rel="noopener"><Cable/><span>{routingLabel}</span></a>}
+   {!trial&&import.meta.env.MODE!=='studio'&&<a className="fitHeadBtn fitCableLab" href="#build/routes" aria-label={routingLabel} title={routingLabel}><Cable/><span>{routingLabel}</span></a>}
    <div className="fitHistory" aria-label={$t("编辑历史")} role="group">
     <button className="fitHeadBtn" disabled={!past.length} title={$t("撤销上一步 (Ctrl Z)")} aria-label={$t("撤销")} aria-keyshortcuts="Control+z Meta+z" onClick={undo}><Undo2/></button>
     <button className="fitHeadBtn" disabled={!future.length} title={$t("重做 (Ctrl Shift Z)")} aria-label={$t("重做")} aria-keyshortcuts="Control+Shift+z Meta+Shift+z" onClick={redo}><Redo2/></button>

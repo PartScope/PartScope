@@ -1,7 +1,15 @@
+import { planInstallation } from '@partscope/fit/installed-routing'
 import { fanTap } from './fan-tap.js'
 import { routePlanner } from './route-planner.js'
 import { renderRetainers } from './retainers.js'
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+function multiLoom(tracks) {
+  const parts = tracks.map((t) => loomMesh([t]))
+  const geo = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return geo
+}
 import {
   conductorPaths,
   loomMesh,
@@ -227,10 +235,10 @@ export function loom() {
       ...(pump ? waterLines(result, layout, config) : []),
       ...(gpuPump ? waterLines(result, layout, config, 'gpu') : []),
     ]
-    const cables = powerLines(result, layout, assets, config)
-    const lines = [...hoses, ...cables]
-    if (!lines.length) return {}
     const space = routingSpace(result, layout, assets)
+    const cables = powerLines(result, layout, assets, config, space)
+    if (!(hoses.length + cables.length)) return {}
+    const { lines, meta } = planInstallation([...hoses, ...cables], space, config)
     const data = planner.get(lines, space, prepare)
     if (prepare || data?.pending) return data
     const { solved, retainers } = data
@@ -275,13 +283,19 @@ export function loom() {
               style,
               channel,
             })),
-            available: h.budget,
+            connectionKey: h.connectionKey,
+            slot: h.slot,
+            header: h.header,
+            family: h.family,
+            requiredWindow: h.requiredWindow,
+            available: null,
             overall: h.overall,
             leadSource: h.source,
             datumGrade: h.datumGrade,
             nativeLength: h.nativeLength,
-            slack: h.budget ? report.slack : null,
-            lengthLimit: h.budget,
+            slack: null,
+            lengthLimit: null,
+            lengthMode: 'free',
           }
         : report
       resultRows.push(row)
@@ -303,9 +317,18 @@ export function loom() {
           wiring.add(copy)
         }
       }
-      const tracks = wire && h.cores && conductorPaths(path, h)
+      const installed = solved[i].tracks
+      const tracks =
+        wire && installed?.length
+          ? installed.map((t) => ({
+              radius: t.r,
+              points: [t.lead, ...t.p, t.tail].filter(Boolean).map(V),
+            }))
+          : wire && h.cores && conductorPaths(path, h)
       const geo = tracks
-        ? loomMesh(tracks)
+        ? tracks.every((t) => t.points.length === tracks[0].points.length)
+          ? loomMesh(tracks)
+          : multiLoom(tracks)
         : new T.TubeGeometry(
             path,
             Math.min(600, Math.max(88, Math.ceil(path.length / (wire ? 1.5 : 2)))),
@@ -323,7 +346,7 @@ export function loom() {
         )
       if (tracks) {
         insulation ??= new T.MeshStandardMaterial({ color: 0x2c2c30, roughness: 0.48, metalness: 0.025 })
-        row.cores = tracks.length
+        if (tracks.length > 1) row.cores = tracks.length
         const lengths = tracks.map((t) =>
           t.points.reduce((s, p, i) => (i ? s + p.distanceTo(t.points[i - 1]) : 0), 0),
         )
@@ -355,6 +378,32 @@ export function loom() {
         strain ??= new T.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.56, metalness: 0.025 })
         parent.add(inlineHousing(report.joint, strain))
       }
+      if (h.splitter) {
+        strain ??= new T.MeshStandardMaterial({ color: 0x17191c, roughness: 0.52 })
+        const { core, axis, volume, ends, id } = h.splitter
+        const head = new T.Group()
+        head.name = 'PWM · ' + id
+        const block = (pos, size, name) => {
+          const m = new T.Mesh(new T.BoxGeometry(...size), strain)
+          m.name = name
+          m.position.copy(V(pos))
+          m.castShadow = m.receiveShadow = true
+          head.add(m)
+        }
+        block(
+          core,
+          volume.max.map((v, n) => v - volume.min[n]),
+          'splitter',
+        )
+        ends.forEach((at, j) =>
+          block(
+            at.map((n, k) => n - axis[k] * 0.55),
+            axis[0] ? [1, 11.6, 6.7] : [11.6, 1, 6.7],
+            'PWM ' + (j + 1),
+          ),
+        )
+        parent.add(head)
+      }
       if (h.boot) {
         strain ??= new T.MeshStandardMaterial({ color: 0x191a1c, roughness: 0.62, metalness: 0.03 })
         parent.add(signalHousing(h.boot, 'boot', h.radius, strain))
@@ -365,7 +414,7 @@ export function loom() {
         fittings.push(h.commonPlug)
       }
       for (const p of fittings) {
-        if (tracks) {
+        if (tracks?.length > 1 && h.cores && h.plugs?.[0]?.up) {
           strain ??= new T.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.53, metalness: 0.02 })
           const common = p === h.commonPlug
           const branches =
@@ -401,7 +450,12 @@ export function loom() {
       world.add(wiring)
       aux.push(wires)
     }
-    return { hoses: resultRows.slice(0, hoses.length), wires: resultRows.slice(hoses.length), holder: wiring }
+    return {
+      ...meta,
+      hoses: resultRows.slice(0, hoses.length),
+      wires: resultRows.slice(hoses.length),
+      holder: wiring,
+    }
   }
   assemble.prepare = (input) => assemble(input, true)
   assemble.dispose = planner.dispose

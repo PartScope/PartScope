@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export function service(world) {
+  if (!world.tray?.windows) return []
   const b = world.obstacles.filter((q) => q.owner === 'tray')
   const cuts = b
     .map((q) => {

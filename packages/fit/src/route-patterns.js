@@ -13,6 +13,75 @@ const safeUrl = (s) => {
   }
 }
 const txt = (s) => typeof s === 'string' && s.length > 0 && s.length <= 256
+const supported = new Set([
+  'ac',
+  'eps',
+  'gpu',
+  'atx',
+  'pwm',
+  'hose',
+  'gpu-hose',
+  'usb19',
+  'type-e',
+  'usb2',
+  'audio',
+  'panel',
+  'sata',
+  'sata-data',
+  'argb',
+  'pcie',
+])
+const sourceRange = (s) =>
+  s.kind === 'manual'
+    ? s.scope === 'exact' &&
+      Number.isInteger(s.page) &&
+      s.page > 0 &&
+      s.page <= 10000 &&
+      s.start === undefined &&
+      s.end === undefined
+    : s.kind === undefined &&
+      s.page === undefined &&
+      Number.isFinite(s.start) &&
+      s.start >= 0 &&
+      Number.isFinite(s.end) &&
+      s.end > s.start &&
+      s.end <= 86400
+
+// Feed-throughs belong to a fitted device, not to everything sharing the
+// same plug standard. Match the actual line after fan grouping and changes
+// of bay. In particular, a hub's SATA feed is not an occupied drive bay.
+function matchesLine(w, line) {
+  if (!w) return true
+  if (
+    w.fanSlots &&
+    !array(w.fanSlots, 48).some((slot) => slot === line.slot || array(line.slots, 48).includes(slot))
+  )
+    return false
+  if (w.bays && !array(w.bays, 48).includes(line.bay)) return false
+  if (w.pins !== undefined && (line.cores !== w.pins || (line.hubPins && line.hubPins !== w.pins)))
+    return false
+  if (w.tach !== undefined && line.hubTach !== w.tach) return false
+  switch (w.circuit) {
+    case undefined:
+      return true
+    case 'case-fan':
+      return line.usage === 'chassis' && !line.control
+    case 'hub-fan':
+      return line.usage === 'chassis' && !!line.hub && !line.control
+    case 'radiator-fan':
+      return line.owner === 'cooler' && line.slot?.startsWith('cooler/rad-')
+    case 'hub-control':
+      return line.control === true && !!line.hub
+    case 'hub-input':
+      return line.owner === 'chassis' && !!line.hubInput && !line.bay
+    case 'front-io':
+      return line.owner === 'chassis' && line.usage === 'chassis' && !line.hubInput
+    case 'drive':
+      return !!line.bay
+    default:
+      return false
+  }
+}
 
 // One priority hint references one or more *areas*, never a set of control
 // points. Keep orientation so that a rotating owner doesn't enlarge a slot.
@@ -31,11 +100,7 @@ export function casePatterns(routing, placed, moves, hidden) {
       !safeUrl(s.url) ||
       !['exact', 'series'].includes(s.scope) ||
       !['direct', 'partial'].includes(s.visible) ||
-      !Number.isFinite(s.start) ||
-      s.start < 0 ||
-      !Number.isFinite(s.end) ||
-      s.end <= s.start ||
-      s.end > 86400
+      !sourceRange(s)
     )
       continue
     sources.set(s.id, s)
@@ -63,12 +128,7 @@ export function casePatterns(routing, placed, moves, hidden) {
     })
   }
   for (const p of array(routing.patterns, 48)) {
-    if (
-      !txt(p?.id) ||
-      !txt(p.label) ||
-      !['ac', 'eps', 'gpu', 'atx', 'pwm', 'hose', 'gpu-hose'].includes(p.family)
-    )
-      continue
+    if (!txt(p?.id) || !txt(p.label) || !supported.has(p.family)) continue
     const via = array(p.via, 6).map((id) => zones.get(id))
     const evidence = array(p.evidence, 8).map((id) => sources.get(id))
     if (
@@ -84,35 +144,40 @@ export function casePatterns(routing, placed, moves, hidden) {
       via.some((s) => s.hidden) ||
       array(w.present, 48).some((id) => hidden.has(id)) ||
       array(w.absent, 48).some((id) => !hidden.has(id))
-    const inactive = !exists('psuMount', placed.powerMount?.id)
-      ? '电源挂位不同'
-      : !exists('rail', placed.loop?.id)
-        ? '冷排位不同'
-        : 'flipRail' in w && placed.loop?.flip !== w.flipRail
-          ? '水室方向不同'
-          : !exists('rearMount', placed.rear?.id ?? 'default')
-            ? '后架方向不同'
-            : unavailable
-              ? '所需支架或过线件已变动'
-              : ''
+    const loop = p.family === 'gpu-hose' ? placed.gpuLoop : placed.loop
+    const direct = evidence.filter((s) => s.scope === 'exact' && s.family === p.family)
+    const inactive = !direct.length
+      ? '没有同版同线种的手册或实装依据'
+      : !exists('psuMount', placed.powerMount?.id)
+        ? '电源挂位不同'
+        : !exists('rail', loop?.id)
+          ? '冷排位不同'
+          : 'flipRail' in w && loop?.flip !== w.flipRail
+            ? '水室方向不同'
+            : !exists('rearMount', placed.rear?.id ?? 'default')
+              ? '后架方向不同'
+              : unavailable
+                ? '所需支架或过线件已变动'
+                : ''
     const exact = new Set(
-      evidence
-        .filter((s) => s.scope === 'exact' && s.family === p.family && s.visible === 'direct')
-        .map((s) => s.build),
+      direct.filter((s) => s.kind !== 'manual' && s.visible === 'direct').map((s) => s.build),
     ).size
     const grade =
       exact > 1
         ? '同版多例'
         : exact === 1
           ? '同版可见段'
-          : evidence.some((s) => s.family === p.family && s.scope === 'exact')
-            ? '同版局部'
-            : evidence.some((s) => s.family === p.family)
-              ? '同系参考'
-              : '线种推定'
+          : direct.some((s) => s.kind === 'manual')
+            ? '同版手册'
+            : direct.length
+              ? '同版局部'
+              : evidence.some((s) => s.family === p.family)
+                ? '同系参考'
+                : '线种推定'
     patterns.push({
       id: p.id,
       family: p.family,
+      when: p.when,
       label: p.label,
       grade,
       inactive,
@@ -128,7 +193,7 @@ export function guidesFor(patterns, line) {
   if (!line.family || !patterns?.length) return []
   const order = []
   for (const item of patterns) {
-    if (item.family !== line.family) continue
+    if (item.family !== line.family || !matchesLine(item.when, line)) continue
     const zones = item.via.map((v) => ({
       ...v,
       toWorld: new Matrix4().fromArray(v.frame),

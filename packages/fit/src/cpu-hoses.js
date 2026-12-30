@@ -1,6 +1,5 @@
-import { adjust, occupied } from './loop-fit.js'
+import { adjust, occupied, nearby } from './loop-fit.js'
 import { straightPlugShell } from './power-elbows.js'
-import { nearby } from './gpu-hose-fit.js'
 import { parallelSeeds } from './parallel-hoses.js'
 
 // A dual elbow pedestal is a single physical part containing two parallel

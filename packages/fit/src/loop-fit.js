@@ -2,6 +2,38 @@ import { Vector3 as V } from 'three'
 import { wireClearance } from './specs-power.js'
 import { straightPlugShell } from './power-elbows.js'
 
+// A coarse cell map for the iterative hints only. The exact path inspector
+// still checks the entire scene, including each outlet's own crimp.
+export function nearby(room, h) {
+  const cell = 22
+  const radius = h.radius + 1
+  const byCell = new Map(),
+    large = []
+  const key = (x, y, z) => x * 65536 + y * 256 + z
+  for (const q of room.obstacles) {
+    if (q.port && (q.port === h.toOwner || q.port === h.fromOwner)) continue
+    const min = q.min.map((u) => Math.floor((u - radius) / cell))
+    const max = q.max.map((u) => Math.floor((u + radius) / cell))
+    if (
+      min.some((v, i) => !Number.isSafeInteger(v) || !Number.isSafeInteger(max[i]) || max[i] - v > 80) ||
+      max.reduce((n, v, i) => n * (v - min[i] + 1), 1) > 4096
+    ) {
+      large.push(q)
+      continue
+    }
+    for (let x = min[0]; x <= max[0]; x++)
+      for (let y = min[1]; y <= max[1]; y++)
+        for (let z = min[2]; z <= max[2]; z++) {
+          const id = key(x, y, z)
+          if (!byCell.has(id)) byCell.set(id, [])
+          byCell.get(id).push(q)
+        }
+  }
+  if (large.length) for (const bins of byCell.values()) bins.push(...large)
+  return (x, y, z) =>
+    byCell.get(key(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell))) || large
+}
+
 // In a narrow side cavity a fixed-length loop sometimes has to leave the
 // block in the direction opposite its final destination. Find proposals
 // by least squares, with independent elbow angles and three movable bends.
@@ -365,35 +397,61 @@ export function fitLoop(ids, requests, banks, room, pose, tools) {
     .filter((c) => ['eps', 'atx', 'gpu', 'ac'].includes(c.spec.h.family))
     .map(occupied)
   const lower = pair[0].av.clone().sub(pair[1].av).dot(pair[0].tb) >= 0 ? 0 : 1
+  const local = pair.map((s) => nearby(installed, s.h))
   const solve = (j, mode, env = room) => {
     const s = pair[j],
       out = []
+    const warm = env === installed ? local[j] : nearby(env, s.h)
     for (const seed of seeds(s, room, pose, mode)) {
-      const start = adjust(s, env, pose, tools, seed, [], true)
+      const start = adjust(s, env, pose, tools, seed, [], true, warm)
       if (!start) continue
-      const c = adjust(s, installed, pose, tools, start.x, power)
+      const c = adjust(s, installed, pose, tools, start.x, power, false, local[j])
       if (c) out.push(c)
       if (out.length === 4) break
     }
     return out
+  }
+  const match = (low, high) => {
+    const safe = (a, b) => tools.clearanceTest(a.result.segments, b.result.segments)
+    for (const a of low)
+      for (const b of high) {
+        const other = safe(a, b)
+          ? b
+          : adjust(
+              pair[1 - lower],
+              installed,
+              pose,
+              tools,
+              b.x,
+              [...power, occupied(a.result)],
+              false,
+              local[1 - lower],
+            )
+        if (!other || !safe(a, other)) continue
+        for (const j of [0, 1]) {
+          const bank = banks[ids[j]]
+          bank.terminal = true
+          bank.freeChoices = bank.choices = [(j === lower ? a : other).result]
+        }
+        return true
+      }
+    return false
   }
   let low = solve(lower, 1)
   if (!low.length) low = solve(lower, 0, installed)
   if (!low.length) return
   let high = solve(1 - lower, 0)
   if (!high.length) high = solve(1 - lower, 0, installed)
-  const safe = (a, b) => tools.clearanceTest(a.result.segments, b.result.segments)
-  for (const a of low)
-    for (const b of high) {
-      const other = safe(a, b)
-        ? b
-        : adjust(pair[1 - lower], installed, pose, tools, b.x, [...power, occupied(a.result)])
-      if (!other || !safe(a, other)) continue
-      for (const j of [0, 1]) {
-        const bank = banks[ids[j]]
-        bank.terminal = true
-        bank.freeChoices = bank.choices = [(j === lower ? a : other).result]
-      }
-      return
-    }
+  if (match(low, high) || !high.length) return
+  // A thin accessory may deflect both trial bends into the same lane.
+  // Warm up against the larger solids, then optimise and inspect each
+  // candidate against *all* installed parts, connectors and power leads.
+  const thickness = Math.min(...pair.map((s) => s.h.radius)) / 2
+  const bulk = room.obstacles.filter((o) => o.port || o.max.every((u, k) => u - o.min[k] >= thickness))
+  if (bulk.length === room.obstacles.length) return
+  const rough = { ...room, obstacles: bulk }
+  const lowerTurns = solve(lower, 1, rough)
+  if (match(lowerTurns, high)) return
+  const upperTurns = solve(1 - lower, 0, rough)
+  match([...low, ...lowerTurns], upperTurns)
 }

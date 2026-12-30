@@ -1,4 +1,11 @@
 {
+  "机箱交流线导向": "Internal AC cable guides",
+  "冷排夹具不匹配": "Incompatible radiator clamp",
+  "弹簧夹持": "Spring clamp",
+  "夹持范围": "Clamping range",
+  "冷排与风扇总厚不在夹具行程内。": "The combined radiator and fan depth is outside the clamp range.",
+  "，夹持范围 ": " · Clamping range ",
+  " · 弹簧夹持": " · Spring clamp",
   "主板型号与机架不匹配": "Board does not match this frame",
   "电源型号与支架不匹配": "PSU does not match this bracket",
   "显卡型号与固定架不匹配": "GPU does not match this carrier",

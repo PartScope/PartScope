@@ -35,10 +35,15 @@ function Limit({name,id,config,edit,standard}){
  </div>
 }
 const timestamp=n=>Math.floor(n/60)+':'+String(Math.floor(n)%60).padStart(2,'0')
-function videoAt(shot){
+function sourceAt(shot){
  try{
   const link=new URL(shot.url)
-  if(!['http:','https:'].includes(link.protocol))return
+  if(!['http:','https:'].includes(link.protocol)||link.username||link.password)return
+  if(shot.kind==='manual'){
+   if(!Number.isInteger(shot.page)||shot.page<1)return
+   link.hash='page='+shot.page
+   return link.href
+  }
   if(/(^|\.)(bilibili\.com|youtube\.com|youtu\.be)$/.test(link.hostname))link.searchParams.set('t',String(Math.floor(shot.start)))
   return link.href
  }catch{return}
@@ -66,6 +71,7 @@ function InstalledSources({row}){
  </details>
 }
 function Guidance({row}){
+ const en=useLocale()==='en'
  const guide=row.advice
  if(!guide)return null
  return <details className="routeGuide" data-used={guide.used}>
@@ -75,7 +81,7 @@ function Guidance({row}){
   <ol>{guide.steps.map((text,n)=><li key={n}>{$t(text)}</li>)}</ol>
   <span>{$t("取证范围 ·")} {$t(guide.grade)}</span>
   {guide.evidence.map(shot=><div className="routeShot" key={shot.id}>
-    <a href={videoAt(shot)} target="_blank" rel="noopener noreferrer">{shot.author} · {$t(timestamp(shot.start))}–{$t(timestamp(shot.end))} ↗</a>
+    <a href={sourceAt(shot)} target="_blank" rel="noopener noreferrer">{shot.author} · {shot.kind==='manual'?(en?'Page '+shot.page:'第 '+shot.page+' 页'):timestamp(shot.start)+'–'+timestamp(shot.end)} ↗</a>
     <small>{$t(shot.scope==='exact'?'同版':'同系')} · {$t(shot.layout)} · {$t(shot.note)}</small>
   </div>)}
  </details>

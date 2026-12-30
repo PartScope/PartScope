@@ -48,6 +48,7 @@ kbd{font:500 11px Inter;color:#a4adba;background:#242931;border:1px solid #373d4
 .headInfo{padding:22px var(--gap) 16px}
 .brandRow{display:flex;align-items:center;height:32px;gap:12px;isolation:isolate;background:var(--panel)}
 .brandRow .vendor{flex:none;display:block;object-fit:contain;object-position:left center}
+.brandRow .vendor[data-vendor="ncase"]{object-fit:cover;object-position:center}
 .brandRow .vendor.mono{filter:brightness(0) invert(1);opacity:.95}
 .brandRow .vendor.duotone{filter:grayscale(1) brightness(2.25) invert(1);opacity:.95}
 .brandRow .vendor.paper{filter:grayscale(1) contrast(1.55) invert(1);mix-blend-mode:screen;opacity:.95}

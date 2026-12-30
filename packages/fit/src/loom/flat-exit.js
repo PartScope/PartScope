@@ -431,6 +431,9 @@ function deckReturn(d, i, space, h, accept) {
     [7, 0, 46, 11, 0],
   ]
   if (w.gpuCable === 'custom') probes.push([-3, -4, 46, 0, 0])
+  // Move the PSU elbow two millimetres along its axis before abandoning
+  // the centred shroud opening. The same clearance tests apply.
+  probes.push([6, -4, 59, 0, 1])
   for (const [reserve, shift, span, slide, n] of probes) {
     const line = adapted(h, w, space, 1, reserve)
     if (!line) continue

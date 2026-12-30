@@ -6,10 +6,14 @@ import { hoseReturn } from './hose-detour.js'
 export function arcWallGap(arc, radius, bounds) {
   const stop = (arc.end - arc.start) / arc.radius
   let gap = Infinity
-  for (let k = 0; k < 3; k++) {
-    const d = arc.dir.getComponent(k)
-    const t = arc.side.getComponent(k)
-    const y = arc.at.getComponent(k)
+  // Project a fourth time for an inclined rack's desktop plane.
+  const floor = bounds.floor
+  for (let k = 0; k < (floor ? 4 : 3); k++) {
+    const value = (v) =>
+      k < 3 ? v.getComponent(k) : v.x * floor.normal[0] + v.y * floor.normal[1] + v.z * floor.normal[2]
+    const d = value(arc.dir)
+    const t = value(arc.side)
+    const y = value(arc.at)
     const z = y + arc.radius * (d * Math.sin(stop) + t * (1 - Math.cos(stop)))
     let lo = Math.min(y, z),
       hi = Math.max(y, z)
@@ -21,7 +25,10 @@ export function arcWallGap(arc, radius, bounds) {
       lo = Math.min(lo, x)
       hi = Math.max(hi, x)
     }
-    gap = Math.min(gap, lo - radius - bounds.min[k], bounds.max[k] - hi - radius)
+    gap =
+      k === 3
+        ? Math.min(gap, lo - radius - floor.level)
+        : Math.min(gap, lo - radius - bounds.min[k], bounds.max[k] - hi - radius)
   }
   return gap
 }

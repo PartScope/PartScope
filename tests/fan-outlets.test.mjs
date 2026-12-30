@@ -284,3 +284,45 @@ test('Automatic fan roll leaves space for the first bend and respects a locked t
   const locked = { ...h, fanTurns: [{ ...t, manual: true }] }
   assert.equal(expandFanChains([locked], space)[0], locked)
 })
+
+test('A case fan facing away from an aligned header can roll to the rear rim', () => {
+  const t = {
+    slot: 'floor',
+    part: 'case',
+    standalone: true,
+    pivot: [0, -90, 0],
+    axis: [0, -1, 0],
+    source: [26, -80, -60],
+    dir: [0, 0, -1],
+    quarter: 0,
+    delta: 0,
+    quarters: [0, 1, 2, 3],
+    from: [26, -80, -60],
+    fromAxis: [0, 0, -1],
+  }
+  const h = {
+    kind: 'wire',
+    owner: 'fan',
+    slot: t.slot,
+    fanTurns: [t],
+    family: 'pwm',
+    radius: 1.9,
+    minBendRadius: 12,
+    fromStraight: 4,
+    looseTail: true,
+    to: [32, -72, -19],
+    toAxis: [0, 0, 1],
+  }
+  const run = (options) =>
+    expandFanChains([{ ...h, ...options }], {
+      bounds: { min: [-110, -115, -95], max: [110, 110, 95] },
+      obstacles: [],
+      tray: { plane: -41, windows: [] },
+    })[0].fanTurns[0]
+  const auto = run({})
+  assert.equal(auto.fromAxis[2], 0)
+  assert.ok(auto.from[2] < 0)
+  assert.equal(run({ to: [56, -72, -19] }).quarter, 0)
+  assert.equal(run({ requiredWindow: 'rear' }).quarter, 0)
+  assert.equal(run({ fanTurns: [{ ...t, manual: true }] }).quarter, 0)
+})

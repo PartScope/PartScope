@@ -125,3 +125,57 @@ export function pairedOpenings(h, world) {
     }
   return result
 }
+
+// A front-chamber supply and a front-facing EPS inlet on a full tray can
+// use two local apertures. Rank from both real plug axes. A short same-end
+// connection, an open edge or a documented/manual run takes another path.
+export function epsGuidePair(h, world) {
+  const tray = world.tray
+  if (
+    h.family !== 'eps' ||
+    h.requiredWindow ||
+    h.routes?.length ||
+    !h.from ||
+    !h.to ||
+    !Number.isFinite(tray?.plane) ||
+    !tray.windows?.length ||
+    !tray.channels?.length
+  )
+    return
+  const span = Math.hypot(h.to[0] - h.from[0], h.to[1] - h.from[1])
+  const depth = h.from[2] - tray.plane + h.to[2] - tray.plane
+  if (span <= depth || span <= 2 * ((h.fromStraight || 0) + (h.toStraight || 0))) return
+  const pair = pairedOpenings(h, world)[0]
+  if (!pair) return
+  const entry = tray.windows.find((w) => w.id === pair.into)
+  const exit = tray.windows.find((w) => w.id === pair.out)
+  function local(w, point) {
+    if (!w?.gate || w.axis !== 2 || w.open) return false
+    const { at, size } = w.gate
+    const gaps = [0, 1].map((k) => Math.max(0, Math.abs(at[k] - point[k]) - size[k] / 2))
+    return Math.hypot(...gaps) <= span / 3
+  }
+  if (!local(entry, h.from) || !local(exit, h.to)) return
+  return { entry, exit }
+}
+
+// During the search, push each conductor away from the usable rim. Sheet
+// obstacles alone describe only the metal cutout, often larger than its
+// trimmed aperture. Reserve 0.25 mm for the final curvature relaxation.
+export function guideRims({ gate: { at, size } }) {
+  const walls = []
+  for (const k of [0, 1])
+    for (const sign of [-1, 1]) {
+      const c = at.slice(),
+        s = size.slice()
+      const band = 3.2
+      c[k] += sign * (s[k] / 2 + band / 2 - 0.25)
+      s[k] = band
+      walls.push({
+        min: c.map((v, i) => v - s[i] / 2),
+        max: c.map((v, i) => v + s[i] / 2),
+        label: '穿线孔护边',
+      })
+    }
+  return walls
+}

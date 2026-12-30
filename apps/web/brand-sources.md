@@ -53,3 +53,5 @@
 | Antec | antec.webp | [安钛克官网标识](https://www.antec.com/) |
 | DAN Cases | dancases.svg | [LIAN LI A4-H2O 机械图的机尾联名铭牌轮廓](https://lian-li.com/product/a4h2o/) |
 | Fractal Design | fractal.svg | [官网页眉字标](https://www.fractal-design.com/) |
+| XIKII INDUSTRY | xikii.png | [官网页眉](https://xikii.com/cdn/shop/files/xikii_ind.png?v=1717251483&width=600) |
+| NCASE | ncase.png | [官网页眉](https://ncased.com/cdn/shop/files/ncase_logo_white-clear_20241030_800-800.png?v=1730446352&width=600) |

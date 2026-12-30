@@ -323,6 +323,37 @@ test('panel circuits cannot borrow reserved or hidden ports, 12 V RGB or a diffe
   assert.equal(rows.filter((l: Circuit) => l.unassessed).length, 5)
 })
 
+test('mount-only board revisions keep their measured panel housings and still respect card removal', async () => {
+  const { chassisCircuits } = await load('chassis-leads')
+  const ports = [
+    { id: 'FU3A_5G', size: [8.83, 23.41, 15.335] },
+    { id: 'FU3C_10G', size: [6.905, 14.29, 11.17] },
+    { id: 'F_AUDIO', size: [14.362, 7.383, 11.4724] },
+    { id: 'FUSB_1', size: [14.362, 7.383, 11.4724] },
+    { id: 'USBC4', size: [6.1005, 10.19, 11.71] },
+  ]
+  const components = ports.map((p, i) => ({ ...p, center: [i * 20, 35, 2] }))
+  const sockets = (hash: string, hidden: string[] = []) => {
+    const frontIO = ['usb3', 'typeE', 'audio', 'usb2'].map((type) => ({ type, at: [0, 90, 0], axis: vec }))
+    const matches = chassisCircuits(
+      state({ frontIO }),
+      { ...layout, hidden: new Set(hidden) },
+      { board: { data: { hash, components } } },
+      {},
+      [],
+      [],
+      { wire: () => ({}) },
+    )
+    return matches.map((c: Circuit) => c.header)
+  }
+  const expected = ['FU3A_5G', 'FU3C_10G', 'F_AUDIO', 'FUSB_1']
+  assert.deepEqual(sockets('v-21affb6816414d'), expected)
+  assert.deepEqual(sockets('v-145140d9375980'), expected)
+  assert.equal(sockets('v-54d775f3486b28')[0], 'USBC4')
+  assert.equal(sockets('v-54d775f3486b28', ['USBC4'])[0], undefined)
+  assert.deepEqual(sockets('v-unverified'), Array(4).fill(undefined))
+})
+
 test('a registered horizontal 19-pin socket faces the board edge, not the GPU', () => {
   const h = { frontIO: [{ type: 'usb3', at: [100, 20, 0], axis: vec }] }
   const data = {

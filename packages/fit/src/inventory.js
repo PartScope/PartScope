@@ -194,7 +194,8 @@ export function availablePlans(index) {
       return (modes.length ? modes : [null]).flatMap((mode) => {
         const h = selectCaseProfile(row.info, mode?.id)
         const example =
-          mode?.example || (!mode || mode.id === h.profiles.default ? row.product?.rig?.example : null)
+          mode?.example ||
+          (!mode || mode.id === (h.profiles?.default ?? 'standard') ? row.product?.rig?.example : null)
         if (!example) return []
         const config = mode ? { ...example, chassis: row.id, caseProfile: mode.id } : example
         const shape = (index.lookup.get(config.board)?.info.shape || h.formats[0]).replace(
@@ -204,12 +205,14 @@ export function availablePlans(index) {
         const slots = h.mounts.gpu.slots
         const label =
           mode?.label ||
-          (slots === 2 ? '双槽' : slots + ' 槽') +
-            (CardLayout.is(h.layout, CardLayout.DIRECT)
-              ? '直插'
-              : CardLayout.is(h.layout, CardLayout.BKB)
-                ? '背面直插'
-                : '转接')
+          (slots === 0
+            ? '核显机箱'
+            : (slots === 2 ? '双槽' : slots + ' 槽') +
+              (CardLayout.is(h.layout, CardLayout.DIRECT)
+                ? '直插'
+                : CardLayout.is(h.layout, CardLayout.BKB)
+                  ? '背面直插'
+                  : '转接'))
         return [{ name: row.name, label: label + ' · ' + shape, config, caseSample: true }]
       })
     })
@@ -236,7 +239,8 @@ export function exampleFor(index, id, finish, profileId, editionId) {
   const active = caseProfile(row.info, profileId)
   if (profileId && profileId !== active?.id) return
   const sample =
-    active?.example || (!active || active.id === row.info.profiles.default ? row.product?.rig?.example : null)
+    active?.example ||
+    (!active || active.id === (row.info.profiles?.default ?? 'standard') ? row.product?.rig?.example : null)
   const config = suggestedBuild(index, {
     ...sample,
     chassis: id,
@@ -612,6 +616,7 @@ function describe(row) {
     case 'psu':
       return v.factor + ' · ' + v.watts + ' W · 长 ' + v.size[0] + ' mm'
     case 'chassis':
+      if (v.mounts?.gpu?.slots === 0) return v.formats.join(' / ') + ' · 核显机箱'
       return (
         v.formats.join(' / ') +
         ' · ' +

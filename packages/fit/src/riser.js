@@ -853,7 +853,12 @@ export function checkRiser({ v, rows, fit, config, add: report, unplaced }) {
 export function riserHidden(h, c, span = 0) {
   const s = c?.riser
   const r = h?.mounts?.gpu?.riser
-  if (!s) return r?.folds?.slice(1) || r?.ribbon?.paths?.map((p) => p.owner) || []
+  if (!s) {
+    const inactive = r?.folds?.slice(1) || r?.ribbon?.paths?.map((p) => p.owner) || []
+    for (const path of r?.host?.follow?.paths || [])
+      if (Math.abs(path.offset) >= 1e-5) inactive.push(path.owner)
+    return [...new Set(inactive)]
+  }
   const hidden = new Set(s.hide)
   if (r.folds) {
     const selected = r.folds.includes(s.fold) ? s.fold : r.folds[0]

@@ -1,37 +1,6 @@
 import { straightPlugShell } from './power-elbows.js'
-import { adjust, occupied } from './loop-fit.js'
+import { adjust, occupied, nearby } from './loop-fit.js'
 
-// A coarse cell map for the iterative hints only. The exact path inspector
-// still checks the entire scene, including each outlet's own crimp.
-export function nearby(room, h) {
-  const cell = 22
-  const radius = h.radius + 1
-  const byCell = new Map(),
-    large = []
-  const key = (x, y, z) => x * 65536 + y * 256 + z
-  for (const q of room.obstacles) {
-    if (q.port && (q.port === h.toOwner || q.port === h.fromOwner)) continue
-    const min = q.min.map((u) => Math.floor((u - radius) / cell))
-    const max = q.max.map((u) => Math.floor((u + radius) / cell))
-    if (
-      min.some((v, i) => !Number.isSafeInteger(v) || !Number.isSafeInteger(max[i]) || max[i] - v > 80) ||
-      max.reduce((n, v, i) => n * (v - min[i] + 1), 1) > 4096
-    ) {
-      large.push(q)
-      continue
-    }
-    for (let x = min[0]; x <= max[0]; x++)
-      for (let y = min[1]; y <= max[1]; y++)
-        for (let z = min[2]; z <= max[2]; z++) {
-          const id = key(x, y, z)
-          if (!byCell.has(id)) byCell.set(id, [])
-          byCell.get(id).push(q)
-        }
-  }
-  if (large.length) for (const bins of byCell.values()) bins.push(...large)
-  return (x, y, z) =>
-    byCell.get(key(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell))) || large
-}
 // Express the centreline controls in the departure fitting's frame. A
 // position is a guess for a rounded vertex, not a mesh-space hose sample.
 const reach = (v, bounds) => v.toArray().reduce((s, k, i) => s + k * bounds[k < 0 ? 'min' : 'max'][i], 0)

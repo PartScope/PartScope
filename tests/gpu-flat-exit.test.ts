@@ -395,3 +395,97 @@ test('PSU-side turn around a drive cage preserves both plug frames and reports t
     assert.equal(cableFit(t, false, [], false).belowGuide, false)
   }
 })
+
+function hangingSupply() {
+  const a = Math.SQRT1_2
+  const plug = {
+    id: 'gpu',
+    pins: 16,
+    keyed: true,
+    at: [-56.15, 22.81, 55.6],
+    axis: [a, a, 0],
+    up: [-a, a, 0],
+    depth: 25,
+    size: [20.85, 11.63],
+  }
+  const outlet = (x: number, z: number) => ({
+    at: [x, 19.2, z],
+    axis: [0, -1, 0],
+    depth: 14.35,
+    size: [14.71, 7.74],
+    up: [0, 0, -1],
+    pitch: 3,
+  })
+  const gpu = [109.7, 132.4].map((x, i) => ({
+    id: 'GPU ' + i,
+    kind: 'wire',
+    family: 'gpu',
+    cores: 8,
+    radius: 3.55,
+    from: [x, 4.85, -25.4],
+    to: [-56.15 + 25 * a, 22.81 + 25 * a, i ? 51.1 : 60.1],
+    fromStraight: 10,
+    toStraight: 13.9,
+    fromAxis: [0, -1, 0],
+    toAxis: plug.axis,
+    plugs: [outlet(x, -25.4)],
+    bundle: plug.id,
+    termination: 'gpu-twin',
+    commonPlug: plug,
+    psuPort: 'gpu' + i,
+    exitGuide: guide(30),
+  }))
+  const eps = [87, 109.7].map((x, i) => {
+    const u = i ? -136.57 : -155.41
+    return {
+      id: 'EPS ' + i,
+      kind: 'wire',
+      family: 'eps',
+      cores: 8,
+      radius: 3.7,
+      strandDiameter: 1.8,
+      from: [x, 4.85, -11.4],
+      to: [u, 141.56, -48.58],
+      fromStraight: 12,
+      toStraight: 4,
+      fromAxis: [0, -1, 0],
+      toAxis: [0, 0, 1],
+      plugs: [
+        outlet(x, -11.4),
+        { at: [u, 141.56, -64.58], axis: [0, 0, 1], depth: 16, size: [17.4, 10], up: [0, 1, 0], pitch: 4.2 },
+      ],
+      termination: 'eps8',
+      psuPort: 'eps' + i,
+    }
+  })
+  const w = {
+    installed: true,
+    bounds: { min: [-215.5, -196, -108.37], max: [219.5, 196, 108.37] },
+    tray: { plane: -77.309, windows: [], passages: [] },
+    obstacles: [],
+  }
+  return { lines: [...gpu, ...eps], w }
+}
+
+test('a hanging PSU can take up both visible GPU loops without moving either EPS lead', () => {
+  const { lines, w } = hangingSupply()
+  const original = solveInstallation(lines, { ...w, freeRoute: true })
+  const solved = solveInstallation(lines, w)
+  const ends = new Set<string>()
+  for (const [i, s] of solved.entries()) {
+    assert.equal(s.report.ok, true)
+    assert.equal(s.tracks.length, 8)
+    if (i >= 2) {
+      assert.deepEqual(s.tracks, original[i].tracks)
+      continue
+    }
+    assert.ok(s.report.length < 310)
+    near(s.report.cableFit.to, 30)
+    assert.equal(s.report.cableFit.belowGuide, false)
+    for (const track of s.tracks) {
+      ends.add(track.p.at(-1).join(','))
+      for (const p of track.p) assert.ok(p[1] > -60)
+    }
+  }
+  assert.equal(ends.size, 16)
+})

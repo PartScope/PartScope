@@ -14,7 +14,7 @@ import { pairedOpenings, rearReturns, epsGuidePair, guideRims } from './choices.
 import { repack, shiftNeighbor, neighbours, reroute } from './repack.js'
 import { gapId, gapLabel } from '../paths/bracket-gap.js'
 import { compactSupply } from './compact-supply.js'
-import { dressFaces } from './frontage.js'
+import { displayFaces, dressFaces, exposure } from './frontage.js'
 import { dressCompactEps } from '../paths/compact-eps.js'
 import { repairVertical } from '../paths/vertical-eps.js'
 import { returnFold } from './return-fold.js'
@@ -453,6 +453,61 @@ function pairedFeeds(d, commit, plane, width) {
     }
   }
 }
+// A front-mounted PSU and a rotated GPU may share the same compartment.
+// The initial slack loop can then sag all the way to the floor. Refit each
+// loose branch with its sibling present, keeping the moulded exit and both
+// mating frames. A tray return or a chosen guide always takes precedence.
+function dressTwinLeads(d, commit, plane) {
+  if (d.world.freeRoute) return
+  let faces,
+    budget = 4
+  const visible = (s) => Math.max(...s.tracks.map((t) => exposure(t.p, faces)))
+  for (const [i, s] of d.sol.entries()) {
+    const { line: h, report } = s
+    if (
+      h.termination !== 'gpu-twin' ||
+      h.commonPlug?.pins !== 16 ||
+      !report.ok ||
+      !refinable(s) ||
+      s.tracks.length !== h.cores ||
+      h.from[2] <= plane ||
+      h.to[2] <= plane ||
+      h.requiredWindow ||
+      h.deviceGuide ||
+      h.fixed?.length ||
+      h.boot ||
+      h.routes?.length ||
+      report.routeLabel ||
+      report.elbow ||
+      report.sourceElbow ||
+      report.sharedExit
+    )
+      continue
+    const before = presentationCost(s, plane)
+    if (before.front < 1.75 * norm(h.from, h.to) || through(s, d.world).length) continue
+    if (!budget) break
+    budget--
+    faces ??= displayFaces(d)
+    const trial = { world: d.world, sol: d.sol.slice() }
+    const result = solveOne(trial, i, '', {
+      count: 2,
+      pitch: 3.6,
+      steps: 100000,
+      sag: 0.4,
+      limit: 68,
+    })
+    if (!result.success) continue
+    const alt = result.solution
+    if (
+      alt.tracks.length !== s.tracks.length ||
+      presentationCost(alt, plane).cost >= before.cost * 0.8 ||
+      visible(alt) > visible(s) + 1 ||
+      validate(trial).has(i)
+    )
+      continue
+    commit(i, alt)
+  }
+}
 function tidyLeads(d, commit) {
   const plane = d.world.tray?.plane
   if (!Number.isFinite(plane)) return
@@ -616,8 +671,10 @@ function adjust(d, solved, failed, progress) {
   }
   repack(d, validate, commit, refinable, changed ? validate(d) : failed, (i) => progress('repair', i))
   tidyLeads(d, commit)
-  if (Number.isFinite(d.world.tray?.plane))
+  if (Number.isFinite(d.world.tray?.plane)) {
+    dressTwinLeads(d, commit, d.world.tray.plane)
     pairedFeeds(d, commit, d.world.tray.plane, d.world.bounds.max[0] - d.world.bounds.min[0])
+  }
   for (const [i, s] of d.sol.entries()) {
     if (s.line.family !== 'eps' || !s.report.ok || !refinable(s) || s.report.elbow || s.tracks.length < 2)
       continue

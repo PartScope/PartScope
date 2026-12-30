@@ -1,4 +1,8 @@
 {
+  "EPS 绕电源端沿主板边缘回接（间隙推算）": "EPS around the PSU end and along the board edge (estimated from clearances)",
+  "沿前扇内框下行，经卡底换面（空间推算）": "Along the front fan frame and under the card to the other chamber (estimated from clearances)",
+  "沿前扇内框与扩展卡底边回接（空间推算）": "Along the front fan frame and the lower edge of the expansion card (estimated from clearances)",
+  "按实测的三条单头 PCIe 线分配。串接的第二个插头不另计线束。 卡端按 Molex 45559 六针插头本体外露 10.7 mm 估算，请核对实物护套及侧板余量。": "Based on three measured single-connector PCIe cables. Daisy-chained plugs share one cable. The estimated exposed length of the 6-pin housing is 10.7 mm based on the Molex 45559 drawing. Check the actual sleeve and side panel clearance.",
   "PCIe 插槽与挡板之间": "Gap between the PCIe slot and bracket",
   "音频线经 PCIe 插槽与挡板间隙回接（按装配间隙推算）": "Front audio through the PCIe slot-to-bracket gap (inferred from clearances)",
   "沿显卡侧边并排走线，绕过卡尾回接电源（空间推算）": "Side-by-side along the card, around its end to the PSU (inferred from clearances)",

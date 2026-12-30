@@ -1152,6 +1152,27 @@ export function powerLines(result, layout, assets, config, space) {
       })
     }
   }
+  // A board with a documented main receptacle still needs a route when its
+  // mating axis is unknown or one of the two modular tails is unavailable.
+  // Workstation boards with only a proprietary signal plug are different.
+  if (psu && plan.board?.length && !blocked?.has('board') && !lines.some((l) => l.family === 'atx')) {
+    const registered =
+      Array.isArray(info.board?.headers) &&
+      info.board.headers.some((h) => h?.pins === 24 && boardPowerType(h.type, h.pins) === PowerPlug.ATX)
+    const expected = assets.board?.data?.components?.some(
+      (p) =>
+        /^(?:atx_?pwr|atx|eatxpwr|atx_?24p?)\d*$/i.test(p.id) &&
+        /24[\s-]*(?:针|pins?|p\b)/i.test(p.label + ' ' + p.detail),
+    )
+    if (registered || expected)
+      lines.push({
+        kind: 'wire',
+        family: 'atx',
+        id: 'ATX · 24 针',
+        unassessed: true,
+        unavailable: '主板 24 针供电尚未定位完整，请核对插座朝向和电源端的两个模组口',
+      })
+  }
   if (psu && plan.board?.length && !blocked?.has('board') && info.board?.eps > 0) {
     const count = lines.filter((line) => line.family === 'eps').length
     if (count < info.board.eps)

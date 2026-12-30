@@ -72,14 +72,11 @@ export function fanOutlet(h, turn, space) {
     if (obstacle) return obstacle.label || '邻件'
   }
   let blocked
+  const jacket = [0, 1, 2].map((i) => (i === a ? 0 : h.radius))
   for (const shift of [0, limit, -limit, limit / 2, -limit / 2]) {
     const from = end.clone().addScaledVector(normal, shift)
     const stop = tip.clone().addScaledVector(normal, shift)
-    const sleeve = box(
-      from,
-      stop,
-      [0, 1, 2].map((i) => (i === a ? 0 : h.radius)),
-    )
+    const sleeve = box(from, stop, jacket)
     // The first tilted ring projects slightly behind the aperture. At the
     // other end the gathered strands finish inside the full-width jacket.
     const inset = (radius * Math.hypot(lateral / steps, lift + (3 * Math.abs(shift)) / steps)) / length
@@ -90,6 +87,9 @@ export function fanOutlet(h, turn, space) {
       blocked ??= obstruction
       continue
     }
+    // Keep a free departure anchored at the rim when both envelopes fit.
+    // Re-anchoring every unconstrained lead perturbs the whole loom search.
+    if (!shift && !hit(box(start, stop, jacket))) return
     const fixed = gatherWires(h, { start, axis, normal, across, shift })
     if (scan(chains([{ line: h, tracks: fixed.fixedCores }])).length) return
     return { ...fixed, from: from.toArray(), volume }

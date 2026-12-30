@@ -104,7 +104,7 @@ test('A solid at the outer strand or the sleeve blocks even a manually selected 
 test('The departure follows the fan axis in either mounting direction and stays centred in open space', () => {
   const h = wire()
   const [open] = expandFanChains([h], world(3))
-  assert.deepEqual(open.from, [0, 0, -profile.length])
+  assert.equal(open, h)
   const scene = world()
   scene.obstacles[0] = { min: [1.98, -50, -16], max: [4, 50, 25], label: 'back plate' }
   const [line] = expandFanChains([h], scene)

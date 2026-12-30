@@ -621,3 +621,19 @@ test('two flexible signal leads can cross but a solid ribbon remains a keepout',
   })
   assert.equal(blocked[0].report.ok, false)
 })
+
+test('Missing modular tails or a missing seating direction cannot silently erase the main ATX lead', () => {
+  const { assets, lines } = rear()
+  const atx = () => lines().filter((h: { family: string }) => h.family === 'atx')
+  assert.equal(atx().length, 0)
+  const inlet = {
+    id: 'ATX_PWR1',
+    center: [35, 50, 10],
+    size: [60, 10, 16],
+    label: '24-pin ATX',
+  }
+  assets.board.data.components.push(inlet)
+  assert.equal(atx().length, 1)
+  assert.equal(atx()[0].unassessed, true)
+  assert.match(atx()[0].unavailable, /24/)
+})

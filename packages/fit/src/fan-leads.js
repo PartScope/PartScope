@@ -509,6 +509,9 @@ function loopInputs(result, config, frame, removed, data) {
       device: lead.device || result.rows.cooler.name,
       location: lead.location,
       lead: { exitGrade: 'inferred', ...lead },
+      ...(xyz(lead.ribbon?.across) && {
+        ribbon: { ...lead.ribbon, across: direction(lead.ribbon.across, pose).toArray() },
+      }),
       slots,
       fromOwner: lead.id ? 'cooler-lead/' + lead.id : undefined,
     }
@@ -995,6 +998,7 @@ function line(row, config) {
     maxBendDegPer10: config.wireBend ?? lead.maxBendDegPer10,
     bendGrade: config.wireBend ? 'manual' : lead.bendGrade,
     exit: input.at.toArray(),
+    ...(input.ribbon && { ribbon: input.ribbon }),
     ...(input.frame && lead.outletCores ? { outletCores: lead.outletCores } : {}),
     ...(input.exitBridge && input.owner === 'cooler' ? { fixed: [input.at.toArray(), from.toArray()] } : {}),
     ...(input.module ? { module: input.module, outlets: input.outlets } : {}),

@@ -462,6 +462,7 @@ function tidyLeads(d, commit) {
         !s.report.ok ||
         !s.tracks.length ||
         !h.routes?.length ||
+        h.routes.some((r) => r.edgeReturn && r.label === s.report.routeLabel) ||
         !refinable(s) ||
         h.requiredWindow
       )

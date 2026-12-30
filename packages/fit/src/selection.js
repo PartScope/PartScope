@@ -43,6 +43,7 @@ import { roles } from './inventory.js'
 import {
   coolerParts,
   clearCoolerTurn,
+  alternatePumpTurns,
   finishCaseHardware,
   swappedRamMargin,
   boardOrigin,
@@ -571,7 +572,22 @@ export function caseCandidate(index, config, id, profileId) {
 }
 
 export function evaluate(index, config, memorySeats) {
-  return evaluateLayout(index, config, memorySeats)
+  const base = evaluateLayout(index, config, memorySeats)
+  for (const pumpTurn of alternatePumpTurns(base, config)) {
+    const alt = evaluateLayout(index, { ...config, pumpTurn }, memorySeats)
+    if (
+      alt.fit.coolerTurn !== pumpTurn ||
+      alt.unplaced.size ||
+      alt.counts.bad ||
+      !alt.fit.case?.loop ||
+      alt.fit.case.loop.id !== base.fit.case.loop.id ||
+      alt.fit.case.loop.flip !== base.fit.case.loop.flip
+    )
+      continue
+    alt.fit.pumpAutoClearance = true
+    return alt
+  }
+  return base
 }
 function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight) {
   if (config?.disks || config?.adapters) config = withStorage(config, driveList(config), rackList(config))

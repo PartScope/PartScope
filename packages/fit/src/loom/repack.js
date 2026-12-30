@@ -56,6 +56,44 @@ function occupied(d, group) {
   }
   return usage
 }
+// If moving a neighbour in place fails, solve it again with the contested
+// path occupied. Start at its own opening, then use its actual endpoints.
+// The trial retains every connector and is discarded if any wire goes missing.
+function reroute(trial, j, old) {
+  const h = withFlexibleCores(old.line)
+  const prior = old.report.through?.filter((g) => g.kind !== 'strap').at(-1)?.id
+  const openings = h.requiredWindow
+    ? [h.requiredWindow]
+    : [
+        ...new Set([
+          prior || '',
+          '',
+          ...rankOpenings(h, trial.world)
+            .slice(0, 2)
+            .map((g) => g.id),
+        ]),
+      ]
+  trial.sol[j] = { ...old, line: h, tracks: [] }
+  for (const [n, id] of openings.entries()) {
+    const result = solveOne(trial, j, id, {
+      steps: 110000,
+      limit: 65,
+      count: 2,
+      sag: 0.3,
+      turn: 1.25,
+      strap: 0.1,
+      fieldScale: 0.82,
+      behindAccess: true,
+      pitch: n === 0 ? 3.55 : 3.1,
+      front: 0.8,
+      bias: 1.7,
+      firstSide: ['eps', 'atx'].includes(h.family) ? -1 : undefined,
+    })
+    if (result.success) return true
+  }
+  return false
+}
+
 function tryGroup(d, group, blockers, validate, commit, choice) {
   const trial = { world: d.world, sol: d.sol.slice() }
   for (const j of blockers) trial.sol[j] = { ...d.sol[j], tracks: stubs(d.sol[j]) }
@@ -86,52 +124,77 @@ function tryGroup(d, group, blockers, validate, commit, choice) {
     })
     if (!result.success || !result.solution.tracks.length) return false
   }
-  for (const j of blockers) if (!shift(trial, j, d.sol[j])) return false
+  const moved = new Set()
+  for (const j of blockers) {
+    if (shift(trial, j, d.sol[j])) continue
+    if (!choice?.reflow || !reroute(trial, j, d.sol[j])) return false
+    moved.add(j)
+  }
   const failed = validate(trial)
   if ([...group, ...blockers].some((i) => failed.has(i))) return false
-  for (const j of blockers) d.sol[j].tracks = trial.sol[j].tracks
+  for (const j of blockers) {
+    if (moved.has(j)) commit(j, trial.sol[j])
+    else d.sol[j].tracks = trial.sol[j].tracks
+  }
   for (const i of group) commit(i, trial.sol[i])
   return true
 }
-export function repack(d, validate, commit, refinable) {
-  const seen = new Set()
+const families = new Set([
+  'gpu',
+  'atx',
+  'eps',
+  'sata',
+  'usb2',
+  'usb19',
+  'type-e',
+  'audio',
+  'panel',
+  'pwm',
+  'argb',
+])
+function neighbours(d, group, refinable) {
+  const blockers = new Set(group.flatMap((j) => [...conflicts(d, j)]).filter((j) => !group.includes(j)))
+  if (blockers.size > 2 || [...blockers].some((j) => !d.sol[j].report.ok || !refinable(d.sol[j]))) return
+  return blockers
+}
+
+// Resolve intact leads first. Only the remaining conflicts may displace a
+// neighbour, and only in a transaction covering all affected connections.
+export function repack(d, validate, commit, refinable, failed) {
+  const seen = new Set(),
+    pending = []
   let budget = 6
-  const pending = []
   for (const [i, s] of d.sol.entries()) {
     const h = s.line
-    if (s.report.ok || seen.has(i) || h.kind !== 'wire') continue
-    const shared = branch(h)
-    if (
-      !shared &&
-      !['gpu', 'atx', 'eps', 'sata', 'usb2', 'usb19', 'type-e', 'audio', 'panel', 'pwm'].includes(h.family)
-    )
+    if ((s.report.ok && !failed.has(i)) || seen.has(i) || h.kind !== 'wire' || !families.has(h.family))
       continue
+    const shared = branch(h)
     const group = shared ? d.sol.flatMap((v, k) => (v.line.bundle === h.bundle ? [k] : [])) : [i]
     if (shared && (group.length !== 2 || group.some((j) => !branch(d.sol[j].line)))) continue
     for (const j of group) seen.add(j)
     if (group.some((j) => !refinable(d.sol[j], shared) || d.sol[j].line.module)) continue
-    const blockers = new Set(group.flatMap((j) => [...conflicts(d, j)]).filter((j) => !group.includes(j)))
-    if (blockers.size > 2 || [...blockers].some((j) => !d.sol[j].report.ok || !refinable(d.sol[j]))) continue
-    if ((blockers.size || shared || h.family === 'eps') && budget >= group.length) {
+    const blockers = neighbours(d, group, refinable)
+    if (!blockers) continue
+    const extra = h.family === 'argb' || s.report.ok
+    if (!extra && (blockers.size || shared || h.family === 'eps') && budget >= group.length) {
       budget -= group.length
       if (tryGroup(d, group, blockers, validate, commit)) continue
     }
-    pending.push(group)
+    pending.push({ group, extra })
   }
   let retries = 10
-  for (const group of pending) {
-    if (retries < group.length) break
+  for (const item of pending) {
+    const { group, extra } = item
+    if (extra || retries < group.length) continue
     const h = d.sol[group[0]].line
-    const blockers = new Set(group.flatMap((j) => [...conflicts(d, j)]).filter((j) => !group.includes(j)))
-    if (blockers.size > 2 || [...blockers].some((j) => !d.sol[j].report.ok || !refinable(d.sol[j]))) continue
+    const blockers = neighbours(d, group, refinable)
+    if (!blockers) continue
     const ranked = rankOpenings(withFlexibleCores(h), d.world, occupied(d, group))
     const candidates = ranked.slice(0, 2)
     if (!h.requiredWindow) candidates.push({ id: '' })
     for (const candidate of candidates) {
       if (retries < group.length) break
       retries -= group.length
-      // Use a different seed on a congested opening, or try entering
-      // from the other chamber. Never change any manually pinned opening.
       const choice = {
         ...candidate,
         options: {
@@ -145,7 +208,98 @@ export function repack(d, validate, commit, refinable) {
         },
       }
       const order = group.length > 1 && candidate.id === control(h) ? group.slice().reverse() : group
-      if (tryGroup(d, order, blockers, validate, commit, choice)) break
+      if (tryGroup(d, order, blockers, validate, commit, choice)) {
+        item.done = true
+        break
+      }
+    }
+  }
+  // Keep a bounded second pass. A closed or heavily occupied aperture can
+  // be bypassed by a fresh lattice search, never by dropping a pinned hole.
+  let remaining = 9
+  for (const item of pending) {
+    const { group, done } = item
+    if (done || remaining < group.length) continue
+    const h = d.sol[group[0]].line
+    const blockers = neighbours(d, group, refinable)
+    if (!blockers) continue
+    const id = control(h)
+    const rear = h.routes?.[0]?.rear || ['atx', 'eps'].includes(h.family)
+    const trials = []
+    if (blockers.size) trials.push({ id, firstSide: rear ? -1 : undefined })
+    if (!h.requiredWindow) trials.push({ id: '' })
+    if (group.length > 1) {
+      if (!h.requiredWindow) trials.push({ id: '', reverse: true, pitch: 3 })
+      trials.push({
+        id,
+        reverse: true,
+        firstSide: rear ? -1 : undefined,
+        pitch: 3,
+        seed: 1,
+        fieldScale: 0.55,
+      })
+    }
+    if (h.requiredWindow && !trials.length) trials.push({ id })
+    for (const { id, reverse, firstSide, pitch = 3.8, seed = 0, fieldScale = 0.82 } of trials) {
+      if (remaining < group.length) break
+      remaining -= group.length
+      const choice = {
+        id,
+        reflow: true,
+        firstSide,
+        options: {
+          pitch,
+          seed,
+          fieldScale,
+          count: 2,
+          steps: 110000,
+          limit: 65,
+          sag: 0.3,
+          turn: 1.25,
+          strap: 0.1,
+          front: 0.52,
+          bias: 1.65,
+        },
+      }
+      if (tryGroup(d, reverse ? group.slice().reverse() : group, blockers, validate, commit, choice)) {
+        item.done = true
+        break
+      }
+    }
+  }
+
+  // Several adjacent cut-outs can lead into the same obstruction. Reserve
+  // a fine search for the next documented crossing and a different opening
+  // ranked from the actual endpoints. Explicit pins are always exclusive.
+  let alternatives = 3
+  for (const { group, done } of pending) {
+    if (done || group.length !== 1 || !alternatives) continue
+    const h = d.sol[group[0]].line
+    if (h.requiredWindow) continue
+    const blockers = neighbours(d, group, refinable)
+    if (!blockers || blockers.size) continue
+    const ranked = rankOpenings(h, d.world, occupied(d, group))
+      .slice(2)
+      .filter((g) => g.id !== control(h))
+    const guide = ranked.find((g) => h.routes?.some((t) => t.evidence?.length && t.via?.includes(g.id)))
+    const other = ranked.find((g) => g !== guide)
+    for (const g of [guide, other]) {
+      if (!g || !alternatives) continue
+      alternatives--
+      const options = {
+        pitch: 3,
+        seed: 0,
+        fieldScale: 0.82,
+        count: 2,
+        steps: 110000,
+        limit: 65,
+        sag: 0.3,
+        turn: 1.25,
+        strap: 0.1,
+        front: 0.52,
+        bias: 1.65,
+      }
+      if (tryGroup(d, group, blockers, validate, commit, { id: g.id, reflow: true, options })) break
     }
   }
 }

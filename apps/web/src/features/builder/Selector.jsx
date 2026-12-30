@@ -2,6 +2,7 @@ import {changeRotor} from '@partscope/fit/cooling-fans'
 import {PsuForm} from '@partscope/fit/specs-power'
 import {CardLayout,DriveForm} from '@partscope/fit/specs-storage'
 import { $t } from '@partscope/i18n'
+import {useLocale} from '@partscope/i18n/react'
 import FinishPicker from '../FinishPicker.jsx'
 import ExpansionPicker from './ExpansionPicker.jsx'
 import {GpuControls,GpuSockets} from './GpuPicker.jsx'
@@ -299,7 +300,7 @@ function TowerControls({fit,config,tower,edit}){
  </>
 }
 function Options({config,result,edit,k,choose}){
-
+ const english=useLocale()==='en'
  const {rows,v,fit}=result
  const isDisk=(k==='drive'||k==='second')&&DriveForm.is(v[k]?.form,DriveForm.M2)
  const own=isDisk&&fit.storage.units.find(t=>t.role===k)
@@ -323,13 +324,17 @@ function Options({config,result,edit,k,choose}){
    const center=v.cooler.contact||[0,0]
    const [x,y]=(loop.hoses||[]).reduce(([x,y],{from})=>from?[x+from[0]-center[0],y+from[1]-center[1]]:[x,y],[0,0])
    const home=Math.round(Math.atan2(y,x)*2/Math.PI)
+   const auto=config.pumpTurn==null&&config.coolerTurn==null
+   const direction=n=>$t(['朝内存','朝上','朝后板','朝显卡'][((n??turns[0])+home+4)%4])
    return <>
     {!!options.length&&<div className="fitOptions" role="group" aria-label={$t(v.cooler.modules.label)}><span>{$t(v.cooler.modules.label)}</span>
      {options.map(o=><button key={o.id} aria-pressed={o.id===fit.insert?.id} onClick={()=>edit({insert:o.id})}>{$t(o.label)}</button>)}
     </div>}
     <div className="fitOptions" role="group" aria-label={$t("水冷安装")}>
      {turns.length>1&&<><span>{$t("冷头出管")}</span>
-       {turns.map(n=><button key={n} aria-pressed={fit.coolerTurn===n} onClick={()=>edit({pumpTurn:n,coolerTurn:undefined})}>{$t(['朝内存','朝上','朝后板','朝显卡'][(n+home+4)%4])}</button>)}</>}
+       <button aria-pressed={auto} onClick={()=>edit({pumpTurn:undefined,coolerTurn:undefined})}>{english?'Auto':'自动'}{auto&&<> · {direction(fit.coolerTurn)}</>}</button>
+       {turns.map(n=><button key={n} aria-pressed={!auto&&fit.coolerTurn===n} onClick={()=>edit({pumpTurn:n,coolerTurn:undefined})}>{direction(n)}</button>)}
+       {auto&&fit.pumpAutoClearance&&<small>{english?'The pump was rotated to clear the motherboard components.':'已自动旋转冷头，避开主板上的器件。'}</small>}</>}
      <small>{$t("冷头高")} {+v.cooler.size[2].toFixed(2)} mm · {$t(loop.span)} {$t("mm 冷排 · 排体")} {$t(loop.size.join(' × '))} {$t("mm · 含扇")} {+loop.stackDepth.toFixed(2)} mm</small>
      <RailOptions {...{loop,fit,edit,v}}/>
     </div>

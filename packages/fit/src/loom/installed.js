@@ -389,7 +389,7 @@ function adjust(d, solved, failed) {
     if (validate(next).has(i)) continue
     commit(i, result.solution)
   }
-  repack(d, validate, commit, refinable)
+  repack(d, validate, commit, refinable, changed ? validate(d) : failed)
   tidyLeads(d, commit)
   for (const [i, s] of d.sol.entries()) {
     if (s.line.family !== 'eps' || !s.report.ok || !refinable(s) || s.report.elbow || s.tracks.length < 2)

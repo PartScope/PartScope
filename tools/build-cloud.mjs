@@ -87,7 +87,10 @@ await build({
     __CLOUD__: JSON.stringify({
       generation,
       registry,
-      entries: entries.map((p) => (p === 'index.html' ? './' : './' + p)),
+      // Sample data loads only when someone opens the separate routing page.
+      entries: entries
+        .filter((p) => p !== 'routing.html' && !p.startsWith('assets/routing-'))
+        .map((p) => (p === 'index.html' ? './' : './' + p)),
     }),
   },
   build: {

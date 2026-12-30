@@ -1,3 +1,5 @@
+import {useLocale} from '@partscope/i18n/react'
+import {Cable} from 'lucide-react'
 import { $t } from '@partscope/i18n'
 import {productFinish,finishDescription} from '@partscope/fit/finishes'
 import {exportRotors} from '@partscope/fit/cooling-fans'
@@ -86,6 +88,8 @@ function Summary({result}){
  </footer>
 }
 export default function Builder({products,route,revision,notify,trial=false}){
+ const cableLanguage=useLocale()
+ const routingLabel=cableLanguage==='en'?'Cable lab':'走线试装'
  const index=useMemo(()=>inventory(products),[revision,products])
  const demo=useMemo(()=>index.demos.find(d=>d.demo===route.tab),[index,route.tab])
  const example=useMemo(()=>route.id==='case'?exampleFor(index,route.tab,route.finish,route.caseProfile):route.id==='demo'&&demo?sanitize(demo.config):undefined,[index,route.id,route.tab,route.finish,route.caseProfile,demo])
@@ -283,6 +287,7 @@ export default function Builder({products,route,revision,notify,trial=false}){
      <option value="blank">{$t("新建空白清单")}</option>
     </select>
    </div>}
+   {!trial&&import.meta.env.MODE!=='studio'&&<a className="fitHeadBtn fitCableLab" href={'./routing.html?lang='+cableLanguage} aria-label={routingLabel} title={routingLabel} target="_blank" rel="noopener"><Cable/><span>{routingLabel}</span></a>}
    <div className="fitHistory" aria-label={$t("编辑历史")} role="group">
     <button className="fitHeadBtn" disabled={!past.length} title={$t("撤销上一步 (Ctrl Z)")} aria-label={$t("撤销")} aria-keyshortcuts="Control+z Meta+z" onClick={undo}><Undo2/></button>
     <button className="fitHeadBtn" disabled={!future.length} title={$t("重做 (Ctrl Shift Z)")} aria-label={$t("重做")} aria-keyshortcuts="Control+Shift+z Meta+Shift+z" onClick={redo}><Redo2/></button>

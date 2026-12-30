@@ -234,3 +234,7 @@
 .fitFixed .caseProfilePicker [role=group] button{padding:6px;min-height:35px;text-wrap:balance}
 .fitFixed .caseProfilePicker button:focus-visible{outline:2px solid var(--t);outline-offset:2px}
 .fitFixed .caseProfileNote{margin:0}
+
+.fitHead .fitCableLab{color:var(--accent);border-radius:6px;text-decoration:none}
+@media(max-width:475px){.fitHead .fitCableLab{padding-inline:3px}.fitHead .fitHistory{gap:0}.fitHead .fitHeadBtn{padding-inline:4px}}
+@media(max-width:355px){.fitHead h1:has(~.fitCableLab){display:none}}

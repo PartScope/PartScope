@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "exports": {
+    "./loom/*": "./src/loom/*.js",
     "./case-profiles": "./src/case-profiles.js",
     "./conductors": "./src/conductors.js",
     "./fasteners": "./src/fasteners.js",

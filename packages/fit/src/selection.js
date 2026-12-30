@@ -592,6 +592,53 @@ export function evaluate(index, config, memorySeats) {
   }
   return base
 }
+// A close dimensional fit does not establish compatibility with a keyed
+// opening, a bespoke retention plate, or a PSU with a replacement cover.
+// Check the installed variant IDs. A manufacturer's optional list of
+// examples (gpuSupport) is deliberately not a restriction.
+function checkModelLimits(h, rows, fit, unplaced, add) {
+  const limits = h.modelLimits
+  if (!limits) return
+  const excluded = new Set()
+  const ref = h.activeProfile?.url || h.manual || rows.chassis.url
+  const check = (role, label, card) => {
+    const rule = limits[role]
+    const row = card ? card.row : rows[role]
+    if (!rule || !row || rule.ids.includes(row.id)) return
+    const key = card?.assetKey || role
+    const slot = card?.socket?.id
+    const reason = (slot ? slot + ' · ' : '') + label
+    excluded.add(key)
+    unplaced.add(key)
+    if (card) {
+      card.place = false
+      card.reason = label
+    }
+    add('bad', [role, 'chassis'], reason, '此布局仅支持以下型号。' + rule.label, ref, role)
+  }
+  check('board', '主板型号与机架不匹配')
+  check('psu', '电源型号与支架不匹配')
+  check('gpu', '显卡型号与固定架不匹配', fit.expansion.gpu)
+  for (const card of fit.expansion.gpus) check('gpu', '显卡型号与固定架不匹配', card)
+  const max = limits.maxMemoryHeight
+  if (max && rows.memory) {
+    const height = fit.memoryBridge?.height ?? rows.memory.info.height
+    if (!Number.isFinite(height)) {
+      add('check', ['memory', 'chassis'], '内存高度待核对', '机箱内存限高 ' + max + ' mm。', ref)
+    } else if (height > max) {
+      unplaced.add('memory')
+      add(
+        'bad',
+        ['memory', 'chassis'],
+        '内存超过机箱限高',
+        '内存高度 ' + height + ' mm，机箱内存限高 ' + max + ' mm。',
+        ref,
+      )
+    }
+  }
+  return excluded
+}
+
 function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight) {
   if (config?.disks || config?.adapters) config = withStorage(config, driveList(config), rackList(config))
   if (config?.fans) config = withFans(config, config.fans)
@@ -1135,7 +1182,8 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
   }
   if (h) {
     const ref = rows.chassis.url
-    if (b) {
+    const excluded = checkModelLimits(h, rows, fit, unplaced, add)
+    if (b && !excluded?.has('board')) {
       const match = boardFit(h, b)
       fit.boardMatch = match
       if (match.covered?.length) {
@@ -1199,7 +1247,11 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
         )
       if (fit.airMargin < 0) unplaced.add('cooler')
     }
-    if (g?.size && !(fit.expansion.gpu?.bank === 'direct' && (h.mounts?.gpu?.riser || b?.pegMount))) {
+    if (
+      g?.size &&
+      !excluded?.has('gpu') &&
+      !(fit.expansion.gpu?.bank === 'direct' && (h.mounts?.gpu?.riser || b?.pegMount))
+    ) {
       fit.gpuMargin = cut(h.maxGpu - g.size[0])
       for (const [i, dim, limit] of [
         [0, '长度', h.maxGpu],
@@ -1262,7 +1314,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
           ref,
         )
     }
-    if (powerKnown(p)) {
+    if (powerKnown(p) && !excluded?.has('psu')) {
       if (!PsuForm.has(h.power, p.factor) || p.size[0] > h.maxPsu) {
         if (PsuForm.has(h.power, p.factor) && h.psuLengthBasis === 'reference')
           add(

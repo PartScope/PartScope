@@ -498,3 +498,74 @@ test('a hand-authored delivery normalizes omitted defaults before the reader sel
   assert.equal(h.mounts.gpu.riser.positions[0].firstSlot, 0)
   assert.deepEqual(h.groups.sideBracket, [])
 })
+
+test('hardware whitelists apply per shell, and display tilt never weakens the fitting axes', () => {
+  const rule = { ids: ['fitted-card'], label: 'Registered card' }
+  const data = mutation(cases, {
+    modelLimits: { gpu: rule },
+    'profiles.options.0.worldRotation': [0, 0, -17.5],
+    'profiles.options.1.spec.modelLimits': { maxMemoryHeight: 44, psu: rule },
+  })
+  const result = checked(data)
+  assert.deepEqual(selectCaseProfile(result, 'back').modelLimits, { gpu: rule })
+  assert.equal(selectCaseProfile(result, 'front').modelLimits.maxMemoryHeight, 44)
+  assert.deepEqual(selectCaseProfile(result, 'back').activeProfile.worldRotation, [0, 0, -17.5])
+  assert.deepEqual(checked({ ...plain, rotation: [0, 0, 90] }).rotation, [0, 0, 90])
+  for (const [key, v] of Object.entries({
+    rotation: [0, 0, 90],
+    'modelLimits.gpu.ids': [],
+    'modelLimits.gpu.label': ' ',
+    'modelLimits.gpu.ids.0': 'a/b',
+    'modelLimits.gpu.ids.1': 'fitted-card',
+    'profiles.options.1.spec.modelLimits.maxMemoryHeight': 0,
+    'profiles.options.0.rotation': [0, 0, -17.5],
+    'profiles.options.0.worldRotation': [NaN, 0, 0],
+  }))
+    assert.ok(inspectChassis(mutation(data, { [key]: v }), { components }).issues.length, key)
+})
+
+test('edition I/O uses only its own harness and validates the retained endpoint', () => {
+  const lead = {
+    type: 'typeE',
+    at: zero,
+    axis: up,
+    source: 'https://example.test/manual',
+    fixed: [up, zero],
+    hide: ['screw'],
+  }
+  const make = (id: string) => ({
+    id,
+    sku: id,
+    label: id,
+    base: 'stand',
+    front: 'flat',
+    finish: 'black',
+    url: lead.source,
+    hide: [],
+    dimensions: [210, 330, 160],
+  })
+  const options = [
+    { ...make('multi'), frontIO: [lead] },
+    { ...make('single'), frontIO: [] },
+  ]
+  const source = { ...plain, frontIO: [lead], editions: { version: 1, default: 'multi', options } }
+  const first = selectCaseProfile(checked(source))
+  assert.deepEqual(first.frontIO, [lead])
+  assert.deepEqual(selectCaseProfile(first, undefined, 'single').frontIO, [])
+  const path = 'editions.options.0.frontIO.0.'
+  for (const [key, v] of Object.entries({ pins: 2, fixed: [zero, up], hide: ['absent'] }))
+    assert.ok(inspectChassis(mutation(source, { [path + key]: v }), { components }).issues.length, key)
+})
+
+test('a frame with three poses, two control locations and three card mounts retains all eighteen combinations', () => {
+  const options = Array.from({ length: 18 }, (_, i) => ({
+    id: 'layout-' + i,
+    label: 'Placement ' + i,
+    rotation: zero,
+    worldRotation: [0, 0, [0, 12, 90][i % 3]],
+    hide: [],
+    ...(i ? { spec: plain } : {}),
+  }))
+  const result = checked({ ...plain, profiles: { version: 1, default: 'layout-0', options } })
+  assert.equal(selectCaseProfile(result, 'layout-17').activeProfile.id, 'layout-17')
+})

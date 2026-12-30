@@ -581,7 +581,22 @@ const rearDirect = z.strictObject({
   frontLowProfile: z.boolean().optional(),
   frontMaxLength: length.optional(),
 })
+const dedicatedHardware = z.strictObject({
+  ids: z
+    .array(id)
+    .min(1)
+    .max(128)
+    .refine((ids) => new Set(ids).size === ids.length, '专用型号重复'),
+  label: name,
+})
+const modelLimits = z.strictObject({
+  board: dedicatedHardware.optional(),
+  gpu: dedicatedHardware.optional(),
+  psu: dedicatedHardware.optional(),
+  maxMemoryHeight: length.optional(),
+})
 const chassis = z.object({
+  modelLimits: modelLimits.optional(),
   rigidGuards: rigidGuard.optional(),
   fanHub: fanHub.optional(),
   frontIO: z.array(frontLead).max(16).optional(),
@@ -761,7 +776,8 @@ const profile = z.strictObject({
   note: name.optional(),
   url: profileUrl.optional(),
   rotation: z.tuple([turn, turn, turn]),
-  worldRotation: z.tuple([turn, turn, turn]).optional(),
+  // A hinged stand can be tilted without rotating the component coordinate system.
+  worldRotation: point.optional(),
   hide: bracket,
   moves: z
     .array(
@@ -779,7 +795,7 @@ const profile = z.strictObject({
 const profiles = z.strictObject({
   version: z.literal(1),
   default: caseProfileId,
-  options: z.array(profile).min(1).max(16),
+  options: z.array(profile).min(1).max(24),
 })
 const edition = z.strictObject({
   id: caseProfileId,
@@ -793,13 +809,18 @@ const edition = z.strictObject({
   dimensions: z.tuple([length, length, length]),
   note: name.optional(),
   disabledFans: z.array(id).max(64).optional(),
+  frontIO: z.array(frontLead).max(16).optional(),
 })
 const editions = z.strictObject({
   version: z.literal(1),
   default: caseProfileId,
   options: z.array(edition).min(2).max(48),
 })
-const registered = chassis.extend({ profiles: profiles.optional(), editions: editions.optional() })
+const registered = chassis.extend({
+  rotation: z.tuple([turn, turn, turn]).optional(),
+  profiles: profiles.optional(),
+  editions: editions.optional(),
+})
 
 // Older single-layout work orders allowed extra authoring annotations.
 // Never silently strip a mistyped fit rule from a new layout or nested spec.
@@ -816,6 +837,7 @@ export function inspectChassis(input, p) {
   if (error) return { issues: error.issues.map((x) => '机箱 · ' + x.path.join('.') + ' · ' + x.message) }
   const ids = new Set(p.components.map((c) => c.id))
   const issues = inspectSpec(body, ids)
+  if (body.rotation && body.profiles) issues.push('rotation · 多布局机箱应在各布局上登记旋转')
   if (body.editions) {
     const seen = new Set()
     const shells = [body, ...(body.profiles?.options.map((opt) => opt.spec).filter(Boolean) || [])]
@@ -834,6 +856,7 @@ export function inspectChassis(input, p) {
     if (!seen.has(body.editions.default)) issues.push('editions.default · 缺少默认外观')
   }
   if (
+    body.rotation ||
     body.editions ||
     body.profiles ||
     CardLayout.is(body.layout, CardLayout.BKB) ||
@@ -1120,6 +1143,13 @@ function inspectSpec(body, ids) {
     if (lead.fixed && lead.fixed.at(-1).some((x, i) => Math.abs(x - lead.at[i]) >= 0.01))
       issues.push(label + ' 固定线段终点与出线口不一致')
     for (const key of lead.hide || []) if (!ids.has(key)) issues.push(label + ' 收纳线分件缺失 · ' + key)
+  }
+  for (const [i, e] of (body.editions?.options || []).entries()) {
+    for (const [j, lead] of (e.frontIO || []).entries()) {
+      const label = 'editions.options.' + i + '.frontIO.' + j
+      checkLead(lead, label)
+      if (lead.pins && lead.type !== 'panel') issues.push(label + ' · 双针开关只能登记为面板线')
+    }
   }
   for (const lead of body.frontIO || []) {
     checkLead(lead, lead.type)

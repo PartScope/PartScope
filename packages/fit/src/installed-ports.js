@@ -17,20 +17,21 @@ const legacySockets = new Map([
     },
   ],
 ])
-// Full harness lengths, including both connector shells. The 24-pin
-// and EPS measurements also agree with the sample at
-// https://www.cybenetics.com/evaluations/psus/2521/ . Retain the shorter
-// documented 12V-2x6 length. A pack with measured leads overrides these.
+// Seasonic's Cables table lists three separate 700 mm CPU (8/4-pin)
+// leads. The legacy package counted two. These are independent of the
+// six 750 mm PCIe leads and the two 700 mm 12V-2x6 leads.
 const primeNative = {
   hash: 'v-3e1b062e22b94b',
+  eps: 3,
   gpu16Ports: 1,
   gpu16Sockets: 2,
   boardLead: 610,
   cpuLead: 700,
   gpuLead: 700,
-  source: 'https://www.gdm.or.jp/review/2024/1221/568408/3',
+  source: 'https://seasonic.com/product/prime-tx-1600-noctua-edition/',
 }
 const leadLengths = new Map([
+  ['prime-tx-1600-noctua-edition@1.0.0', primeNative],
   ['prime-tx-1600-noctua-edition@1.0.1', primeNative],
   ['prime-tx-1600-noctua-edition@1.1.1', primeNative],
   [
@@ -151,6 +152,7 @@ export function installedStock(info, data) {
   return info
 }
 function applyStock(info, sizes) {
+  if (sizes.eps != null) info.eps = sizes.eps
   for (const key of ['gpu16Ports', 'gpu16Sockets']) if (sizes[key]) info[key] ??= sizes[key]
   for (const key of ['boardLead', 'cpuLead', 'gpuLead']) {
     if (!info[key] && sizes[key]) info[key] = { overallLength: sizes[key], source: sizes.source }

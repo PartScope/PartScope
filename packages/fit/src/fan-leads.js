@@ -1,3 +1,6 @@
+import { orientFanInputs } from './fan-orientation.js'
+import { fanWiringState } from './fan-wiring.js'
+import { splitterSeat } from './fan-splitter.js'
 import { FanHeaderUse, SignalPlug } from './specs-signal.js'
 import { factorySeats, leadRoot } from './case-equipment.js'
 import { replacedFans } from './liquid.js'
@@ -293,6 +296,8 @@ function groupSlides(inputs) {
       group.push(s)
       assigned.add(s)
     }
+    const turns = group.flatMap((s) => s.fanTurns || [])
+    if (turns.length) root.fanTurns = turns
     root.slots = group.map((s) => s.slot)
     if (group.length > 1) root.location = '滑轨风扇组'
     const total = (fn) =>
@@ -591,11 +596,13 @@ export function groupFactory(inputs) {
       lead.amps = sum((l) =>
         Math.max(0, ...[l.amps, l.ratedAmps, l.labelAmps, l.startingCurrent].filter(positive)),
       )
+      const turns = run.flatMap((s) => s.fanTurns || [])
       out.push({
         ...first,
         lead,
         slots: run.map((s) => s.slot),
         location: run.map((s) => s.location).join(' + '),
+        ...(turns.length ? { fanTurns: turns } : {}),
       })
     }
   }
@@ -654,6 +661,7 @@ function installed(result, layout, config) {
       })
     }
   }
+  orientFanInputs(result, layout, config, inputs)
   const priority = { cpu: 0, pump: 1, chassis: 2 }
   return groupSlides(groupFactory(inputs)).sort(
     (a, b) => priority[a.usage] - priority[b.usage] || String(a.slot).localeCompare(String(b.slot)),
@@ -698,6 +706,7 @@ function request(input, ports, number) {
     owner,
     slot,
     slots,
+    ...(input.fanTurns?.length ? { fanTurns: input.fanTurns } : {}),
     usage,
     amps,
     location,
@@ -724,6 +733,10 @@ function request(input, ports, number) {
       ? '原装风扇'
       : (dc ? 'DC ' : 'PWM ') + number + (slots?.length > 1 ? ' × ' + slots.length : '')
   const fail = (unavailable, unassessed = true) => ({
+    input,
+    title,
+    base,
+    fail,
     options: [],
     failure: {
       ...base,
@@ -814,15 +827,11 @@ function request(input, ports, number) {
             : hybrid(p)
               ? 4
               : 3,
-        short: local != null && span > local,
       }
     })
     .sort(
       (a, b) =>
-        a.short - b.short ||
-        a.priority - b.priority ||
-        order.indexOf(a.p.usage) - order.indexOf(b.p.usage) ||
-        a.span - b.span,
+        a.priority - b.priority || order.indexOf(a.p.usage) - order.indexOf(b.p.usage) || a.span - b.span,
     )
   if (!options.length) {
     if (allowed.length) return fail('风扇负载 ' + amps + ' A 超出可用插座额定电流，请核对独立供电', false)
@@ -842,7 +851,7 @@ function request(input, ports, number) {
 function match(requests) {
   const occupied = new Map()
   function connect(row, seen) {
-    const possible = row.options.filter((o) => !o.short && !seen.has(o.p.id))
+    const possible = row.options.filter((o) => !seen.has(o.p.id))
     let option = possible.find((o) => !occupied.has(o.p.id))
     if (!option)
       option = possible.find((o) => {
@@ -867,21 +876,14 @@ function match(requests) {
     for (const [j, b] of requests.entries()) {
       if (i === j || !b.match || b.match.p.hub || b.input.usage !== a.input.usage) continue
       if (radiator && !b.input.slot?.startsWith('cooler/rad-')) continue
-      const x = a.options.find((o) => o.p === b.match.p && !o.short)
-      const y = b.options.find((o) => o.p === a.match.p && !o.short)
+      const x = a.options.find((o) => o.p === b.match.p)
+      const y = b.options.find((o) => o.p === a.match.p)
       if (!x || !y || x.span + y.span >= a.match.span + b.match.span) continue
       a.match = x
       b.match = y
       break
     }
   }
-  // Preserve a known-short lead as a length failure, without reserving
-  // a socket that a different reachable lead needs.
-  for (const row of requests)
-    if (!row.match) {
-      row.match = row.options.find((o) => !occupied.has(o.p.id))
-      if (row.match) occupied.set(row.match.p.id, row)
-    }
 }
 
 function line(row, config) {
@@ -982,9 +984,115 @@ function line(row, config) {
   }
 }
 
+// Noctua NL-LC1 manual, section "Connecting the pump and fans".
+// Pump and auxiliary fan are separate. Only installed stock fan outlets
+// feed the included splitter; a removed motor or a swap has its own state.
+const sc1Source = 'https://www.noctua.at/en/products/nl-lc1-36/specifications'
+const sc1Manual =
+  'https://cdn.noctua.at/media/4caedbf0/noctua_nl_lc1_manual_en_web-1.pdf?download=true#page=2'
+const sc1Fan = 'https://www.noctua.at/en/products/nf-a12x25-g2-pwm-sx2-pp/specifications'
+function suppliedSplitter(result, inputs, space) {
+  if (!space?.bounds || result.rows.cooler?.id !== 'noctua-nl-lc1-36') return
+  const branches = inputs.filter(
+    (f) =>
+      f.owner === 'cooler' &&
+      /^cooler\/rad-[1-3]$/.test(f.slot) &&
+      f.lead.device === 'NF-A12x25 G2 PWM' &&
+      f.lead.limit === 1 &&
+      f.at &&
+      f.axis?.lengthSq(),
+  )
+  for (const f of branches) {
+    f.lead = {
+      amps: 0.15,
+      ampBasis: 'maximum',
+      ratingSource: sc1Fan,
+      ...f.lead,
+      note: '风扇最大电流参考 NF-A12x25 G2 PWM PPA / PPB 同系列规格，请以实物铭牌为准。',
+    }
+  }
+  if (branches.length < 2 || branches.length > 3) return
+  const load = round(
+    branches.reduce(
+      (n, f) =>
+        n +
+        Math.max(
+          0,
+          ...[f.lead.amps, f.lead.ratedAmps, f.lead.labelAmps, f.lead.startingCurrent].filter(positive),
+        ),
+      0,
+    ),
+  )
+  const group = {
+    id: 'NA-SC1',
+    label: 'NA-SC1',
+    outputs: 3,
+    usage: 'cpu',
+    amps: load,
+    tach: branches[0].slot,
+    source: sc1Manual,
+    ratingSource: sc1Source,
+    note: '随附 NA-SC1 三路分线器，冷排风扇共用主板调速，水泵独立接线。各接头并排收纳位置为估计。',
+  }
+  return { branches, group }
+}
+
+function splitterInput(group, at, axis) {
+  return {
+    owner: 'chassis',
+    usage: group.usage || 'chassis',
+    slot: 'adapter/' + group.id,
+    lead: {
+      radius: 1.65,
+      amps: group.amps,
+      ratingSource: group.ratingSource,
+      note: group.note || '按另配的双路无源分线器估算，两路共用主板供电，仅测速端回传转速。',
+    },
+    at,
+    axis,
+    location: group.label,
+    source: group.source,
+  }
+}
+
+function wireSplitter(group, rows, header, space, bodies, config) {
+  const sources = rows.map((r) => r.input.at.toArray())
+  const split = splitterSeat(space, group, sources, header?.seat.toArray(), bodies)
+  if (!split) return
+  const branches = rows.map((r, i) => {
+    const feedback = r.input.slot === group.tach
+    const tap = {
+      id: group.label + (feedback ? ' · 测速端' : ' · 副端' + (group.outputs === 3 ? ' ' + (i + 1) : '')),
+      axis: vec(split.axis),
+      seat: vec(split.ends[i]),
+      up: new V(0, 0, 1),
+      usage: group.usage || 'chassis',
+      pins: 4,
+      sharedControl: group.header,
+      source: group.source,
+    }
+    const branch = request(r.input, [tap], 0)
+    branch.title = r.title
+    branch.match = branch.options[0]
+    return { ...line(branch, config), branch: group.id, feedback }
+  })
+  const input = splitterInput(group, vec(split.from), vec(split.fromAxis))
+  input.fromOwner = split.volume.owner
+  const trunk = request(input, [header], 0)
+  trunk.match = trunk.options[0]
+  const output = {
+    ...line(trunk, config),
+    id: group.label + ' → ' + header.id,
+    adapter: group.id,
+    splitter: split,
+    lengthMode: 'free',
+  }
+  return { branches, output }
+}
+
 // Pass boardHeaders(layout, result.v.board, 'pwm') after placement. No
 // collision volumes are discarded and unknown lengths have a null budget.
-export function fanLeadLines(result, layout, assets = {}, config = {}, headers = []) {
+export function fanLeadLines(result, layout, assets = {}, config = {}, headers = [], space) {
   const ports = portsFor(result, layout, assets, headers)
   const inputs = installed(result, layout, config)
   for (const p of layout.plan?.aic ?? []) {
@@ -1026,136 +1134,167 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
         pwmTach: !!(port.tach && hub.requiresPwmTach),
       })
     }
-  if (!bank.length) {
-    const requests = inputs.map((input, i) => request(input, ports, i + 1))
-    match(requests)
-    return requests.map((row) => line(row, config))
+  const fixed = []
+  const leads = []
+  const bodies = []
+  const kit = suppliedSplitter(result, inputs, space)
+  const stock = []
+  for (const [index, input] of inputs.entries()) {
+    if (kit?.branches.includes(input)) stock.push(request(input, ports, index + 1))
+    else if (FanHeaderUse.is(input.usage, FanHeaderUse.CHASSIS))
+      leads.push(request(input, [...bank, ...ports], index + 1))
+    else fixed.push(request(input, ports, index + 1))
   }
-
-  // Give each recommended socket one first refusal. Accessories on different
-  // fan rails must not steal a factory cable merely because they sort earlier.
-  const prewired = (input) => input.factory && bank.find((p) => p.factory?.slot === input.slot)
-  const priority = (input) =>
-    prewired(input)
-      ? 0.5
-      : !FanHeaderUse.is(input.usage, FanHeaderUse.CHASSIS)
-        ? 0
-        : bank.some((p) => p.slots.some((id) => (input.slots || [input.slot]).includes(id)))
-          ? 1
-          : 2
-  const ordered = inputs
-    .map((input, i) => ({ input, n: i + 1 }))
-    .sort((a, b) => priority(a.input) - priority(b.input))
-  const skipHub = new Set()
-  const choose = (control) => {
-    const requests = ordered.map(({ input, n }) => {
-      const assigned = !skipHub.has(input) && prewired(input)
-      const targets = assigned
-        ? [assigned]
-        : FanHeaderUse.is(input.usage, FanHeaderUse.CHASSIS) && !skipHub.has(input)
-          ? [...bank, ...ports]
-          : ports
-      const row = request(input, targets, n)
-      if (skipHub.has(input) && !row.options.length)
-        return {
-          options: [],
-          failure: {
-            ...row.failure,
-            unavailable: hub.label + ' 合计负载超限，且无可用主板插座',
-            unassessed: false,
-          },
-        }
-      return row
-    })
-    if (control && xyz(hub.control?.at) && xyz(hub.control?.axis)) {
-      const lead = {
-        wireLength: hub.control.length,
-        cores: hub.control.cores,
-        at: hub.control.at,
-        fixed: hub.control.fixed,
-        exitGrade: 'inferred',
-        note: '该线传递 PWM 调速和转速反馈。风扇电流由集线器的 SATA 供电口承担。',
-      }
-      const signal = request(
+  if (kit) {
+    // Pick the board socket using the radiator centre. Recompute the
+    // mating geometry from the actual junction once the socket is reserved.
+    const center = kit.branches.reduce((v, f) => v.add(f.at), new V()).divideScalar(stock.length)
+    kit.feed = request(splitterInput(kit.group, center, stock[0].input.axis), ports, 0)
+    fixed.unshift(kit.feed)
+  }
+  // CPU, radiator and pump duties keep their verified priorities. Where
+  // one of those uses a chassis socket, the socket is no longer available.
+  match(fixed)
+  const lines = []
+  for (const r of fixed) {
+    if (r !== kit?.feed) {
+      lines.push(line(r, config))
+      continue
+    }
+    const header = r.match?.p
+    const set =
+      header && wireSplitter({ ...kit.group, header: header.id }, stock, header, space, bodies, config)
+    if (set) lines.push(...set.branches, set.output)
+    else {
+      const error = header ? kit.group.label + ' 缺少机箱背面插接净空' : line(r, config).unavailable
+      for (const branch of stock) lines.push(branch.fail(error).failure)
+    }
+  }
+  if (!leads.length) return lines
+  const signal = bank.length
+    ? request(
         {
-          lead,
+          lead: {
+            wireLength: hub.control?.length,
+            cores: hub.control?.cores,
+            at: hub.control?.at,
+            fixed: hub.control?.fixed,
+            exitGrade: 'inferred',
+            note: '该线传递 PWM 调速和转速反馈。风扇电流由集线器的 SATA 供电口承担。',
+          },
           control: hub.label,
           usage: 'chassis',
           slot: 'hub/' + hub.id,
           owner: 'chassis',
           location: hub.label + ' 调速回线',
           device: hub.label,
-          at: vec(hub.control.at),
-          axis: vec(hub.control.axis).normalize(),
+          at: xyz(hub.control?.at) ? vec(hub.control.at) : null,
+          axis: xyz(hub.control?.axis) ? vec(hub.control.axis).normalize() : null,
           source: hub.source,
         },
         ports,
         0,
       )
-      const i = requests.findIndex((r) => FanHeaderUse.is(r.input?.usage, FanHeaderUse.CHASSIS))
-      requests.splice(i === -1 ? requests.length : i, 0, signal)
-    }
-    match(requests)
-    return requests
+    : null
+  const census = ports.filter(
+    (p) =>
+      (FanHeaderUse.has([FanHeaderUse.CHASSIS, FanHeaderUse.FULL_SPEED], p.usage) ||
+        (FanHeaderUse.is(p.usage, FanHeaderUse.PUMP) && p.acceptsFan === true)) &&
+      (p.volts == null || p.volts === 12) &&
+      (p.pitch == null || p.pitch === 2.54),
+  )
+  const socket = (p) => ({
+    id: p.id,
+    amps: p.amps ?? null,
+    usage: p.usage,
+    pins: p.pins ?? 4,
+    ...(p.tach ? { tach: true } : {}),
+  })
+  const ledger = {
+    fans: leads.map(({ input, base, options, failure }) => ({
+      slot: input.slot,
+      slots: input.slots || [input.slot],
+      device: input.device,
+      owner: input.owner,
+      location: input.location,
+      label: input.location || input.device || input.slot,
+      factory: !!input.factory,
+      amps: base.amps,
+      pins: base.cores,
+      factoryPort: input.factory ? bank.find((p) => p.factory?.slot === input.slot)?.id : undefined,
+      board: options.filter((o) => !o.p.hub).map((o) => o.p.id),
+      bank: options.filter((o) => o.p.hub).map((o) => o.p.id),
+      problem: failure?.unavailable,
+    })),
+    ports: census.map(socket),
+    occupied: ports.filter((p) => !census.includes(p) || fixed.some((r) => r.match?.p === p)).map(socket),
+    hub: signal
+      ? {
+          id: hub.id,
+          label: hub.label,
+          ratedAmps: hub.ratedAmps ?? null,
+          maxOutputWatts: hub.maxOutputWatts ?? null,
+          requiresPwmTach: !!hub.requiresPwmTach,
+          ports: bank.map(socket),
+          control: signal.options.map((o) => o.p.id),
+        }
+      : null,
   }
-  const attached = (rows) => rows.filter((r) => r.match?.p.hub)
-  let rows = choose(false)
-  if (attached(rows).length) rows = choose(true)
-  for (let attempt = 0; attempt <= ordered.length; attempt++) {
-    const fans = attached(rows)
-    if (!fans.length) break
-    if (bank.some((p) => p.tach) && !fans.some((row) => row.match.p.tach)) {
-      const alternate = fans
-        .filter((row) => !prewired(row.input))
-        .flatMap((row) => row.options.filter((o) => o.p.tach && !o.short).map((option) => ({ row, option })))
-        .sort((a, b) => a.option.span - b.option.span)[0]
-      if (alternate) alternate.row.match = alternate.option
+  const plan = fanWiringState(ledger, config.routing)
+  const rows = new Map(leads.map((r) => [r.input.slot, r]))
+  const connected = new Map()
+  const attachments = []
+  const problems = new Map()
+  const groupBySlot = new Map()
+  for (const g of plan.groups) {
+    for (const member of g.members) groupBySlot.set(member.slot, g)
+    if (g.controlOnly) {
+      signal.match = signal.options.find((o) => o.p.id === g.header)
+      signal.hubNote = g.summary
+      lines.push(signal.failure || (g.error ? signal.fail(g.error).failure : line(signal, config)))
     }
-    const sum = round(fans.reduce((n, r) => n + (r.base.amps || 0), 0))
-    const loadWatts = round(sum * 12)
-    const watts = positive(hub.maxOutputWatts)
-    if ((!positive(hub.ratedAmps) || sum <= hub.ratedAmps) && (!watts || loadWatts <= hub.maxOutputWatts)) {
-      const note =
-        (bank.some((p) => p.tach) && !fans.some((row) => row.match.p.tach)
-          ? hub.requiresPwmTach
-            ? '四针测速口需接 PWM 风扇，当前无法回传转速，联动调速待核。'
-            : '测速口空置，无法回传转速。'
-          : '') +
-        '集线器合计' +
-        (fans.some((r) => r.base.amps == null)
-          ? '已知负载 ' + sum + ' A，部分风扇电流待核'
-          : ' ' + sum + ' A') +
-        (watts
-          ? '，按 12 V 计算输出 ' + loadWatts + ' / ' + hub.maxOutputWatts + ' W。'
-          : positive(hub.ratedAmps)
-            ? '，SATA 供电总上限 ' + hub.ratedAmps + ' A。'
-            : '，总上限待核。')
-      for (const row of rows) if (row.match?.p.hub || row.input?.control) row.hubNote = note
-      break
+    if (!g.split || g.error) continue
+    const header = ports.find((p) => p.id === g.header)
+    const amps = g.members.some((f) => f.amps == null) ? null : g.amps
+    const set = wireSplitter(
+      { ...g, amps },
+      g.members.map((f) => rows.get(f.slot)),
+      header,
+      space,
+      bodies,
+      config,
+    )
+    if (!set) {
+      problems.set(g.id, g.label + ' 在机箱背面没有足够的安装和插接净空')
+      continue
     }
-    // Reassign an unmatched accessory to a real motherboard header first.
-    // If none can carry it, a separate failure remains in the route ledger.
-    const cannotFit = (r) =>
-      Number(
-        (positive(hub.ratedAmps) && r.base.amps > hub.ratedAmps) ||
-          (watts && round(r.base.amps * 12) > hub.maxOutputWatts),
-      )
-    const remove = fans
-      .filter((r) => r.base.amps > 0)
-      .sort(
-        (a, b) =>
-          cannotFit(b) - cannotFit(a) ||
-          Number(!!prewired(a.input)) - Number(!!prewired(b.input)) ||
-          Number(b.options.some((o) => !o.p.hub && !o.short)) -
-            Number(a.options.some((o) => !o.p.hub && !o.short)) ||
-          b.match.priority - a.match.priority ||
-          b.base.amps - a.base.amps,
-      )[0]
-    skipHub.add(remove.input)
-    rows = choose(true)
+    for (const f of set.branches) connected.set(f.slot, f)
+    attachments.push(set.output)
   }
-  if (!attached(rows).length) rows = choose(false)
-  return rows.map((row) => line(row, config))
+  for (const f of plan.fans) {
+    const r = rows.get(f.slot)
+    const g = groupBySlot.get(f.slot)
+    const problem = f.error || problems.get(g?.id) || (!g?.controlOnly && g?.error)
+    if (r.failure || problem) {
+      const check = !/合计|额定电流|重复接入|只有两个/.test(problem)
+      lines.push(r.failure || r.fail(problem, check).failure)
+      continue
+    }
+    if (g.split) {
+      lines.push(connected.get(f.slot))
+      continue
+    }
+    r.match = r.options.find((o) => o.p.id === (f.hubPort || g.header))
+    r.hubNote = g.summary
+    const out = line(r, config)
+    out.feedback = g.tach === f.slot
+    lines.push(out)
+  }
+  lines.push(...attachments)
+  // Only a single, small inventory crosses the worker boundary. Leaving it
+  // on a real row also survives sorting, filtering and the solver's copies.
+  lines[0].fanWiring = ledger
+  return lines
 }
 
 // Installation and routing share the installed cooler solids. In V8

@@ -186,6 +186,7 @@ export class Field {
         const pts = [b]
         let i = end
         while (i !== start) {
+          if (pts.length > count + 2) return
           const d = neighbors[dir[i]]
           if (!d) return
           pts.push(this.point(i))

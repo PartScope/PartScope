@@ -80,7 +80,7 @@ export function bootLocale() {
   const source = document.getElementById('source')
   if (/^[a-f0-9]{40}$/.test(rev)) source.href += '/tree/' + rev
   document.documentElement.lang = en ? 'en' : 'zh-CN'
-  document.getElementById('builder').href = './?lang=' + (en ? 'en' : 'zh-CN') + '#build'
+  document.getElementById('builder').href = './?lang=' + (en ? 'en' : 'zh-CN') + '#build/routes'
   const switcher = document.getElementById('language')
   switcher.textContent = en ? '中文' : 'EN'
   switcher.href = '?lang=' + (en ? 'zh-CN' : 'en')

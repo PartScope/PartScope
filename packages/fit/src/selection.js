@@ -34,6 +34,7 @@ import {
   withStorage,
 } from './storage.js'
 import { fanInstances, fanVariant, finishFans, packFans, withFans } from './fan-bank.js'
+import { routingSettings } from './routing-settings.js'
 import { selectCoolerModule, selectMountKit } from './cooling.js'
 import { checkLoop, registerStackSteps, replacedFans } from './liquid.js'
 import { checkRigid } from './rigid-guard.js'
@@ -60,7 +61,7 @@ import { assessMemoryKit, checkMemoryCase, chooseMemoryPair } from './memory-bri
 // firmware setting, generated HTML or a compatibility verdict from the sender.
 export const localKey = 'ps:build:v1'
 const slotName = /^[A-Za-z0-9._-]{1,36}$/
-export function sanitize(value) {
+export function sanitize(value, previous) {
   const out = {}
   if (!value || typeof value !== 'object') return out
   for (const k of roles)
@@ -169,6 +170,13 @@ export function sanitize(value) {
     out.chassis && Array.isArray(value.fans) ? withFans(out, value.fans) : out,
     value.cards,
   )
+  // Only clean up stale seats on edits that carry over the old preferences.
+  // An imported or restored plan describes its own hardware and socket names.
+  if (Object.hasOwn(value, 'routing')) {
+    const prior = previous?.routing === value.routing ? previous : undefined
+    const routing = routingSettings(value.routing, data, prior)
+    if (routing) data.routing = routing
+  }
   if (Array.isArray(value.disks) || Array.isArray(value.adapters))
     return withStorage(data, driveList(value), rackList(value))
   return data
@@ -185,7 +193,7 @@ export function decode(s) {
   try {
     if (
       s?.length < 2400 ||
-      (s?.length <= 32768 && /%22(?:fans|disks|adapters|cards|gpus|rotors|towerLifts)%22/.test(s))
+      (s?.length <= 32768 && /%22(?:fans|disks|adapters|cards|gpus|rotors|towerLifts|routing)%22/.test(s))
     ) {
       const v = JSON.parse(decodeURIComponent(s))
       if (v && typeof v === 'object' && !Array.isArray(v)) return sanitize(v)
@@ -284,6 +292,7 @@ export function replace(value, k, id, index) {
           next,
           next.fans.filter((c) => c.slot !== 'cooler'),
         ),
+        value,
       )
   }
   if (k === 'memory') {
@@ -294,10 +303,10 @@ export function replace(value, k, id, index) {
   if (k === 'second' && value.disks) {
     const disks = driveList(value)
     disks.splice(0, 1, ...(id ? [{ id, key: disks[0]?.key }] : []))
-    return sanitize(withStorage(next, disks))
+    return sanitize(withStorage(next, disks), value)
   }
   if (k === 'drive' || k === 'second') delete next[k + 'Slot']
-  return sanitize(next)
+  return sanitize(next, value)
 }
 
 const cut = (v) => Math.round(v * 10) / 10

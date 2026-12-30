@@ -1,4 +1,5 @@
 import { $t } from '@partscope/i18n'
+import {useLocale} from '@partscope/i18n/react'
 import React,{useState} from 'react'
 import {Cable,CheckCircle2,AlertTriangle,RotateCcw,Waves} from 'lucide-react'
 import {routeStatus} from './route-summary.js'
@@ -220,6 +221,7 @@ function Route({row,index}){
  </article>
 }
 export default function Routing({report,config,edit,result,choose}){
+ const english=useLocale()==='en'
  const [issueFilter,filter]=useState(false)
  const {rows:lines,waiting,error,issues,pending,disconnected,connected}=routeStatus(report,config)
  const filtered=issueFilter&&issues.length>0
@@ -234,6 +236,7 @@ export default function Routing({report,config,edit,result,choose}){
     <span>{$t([disconnected&&disconnected+' 未接通',pending&&pending+' 待核实'].filter(Boolean).join(' · '))}</span>
     <button aria-pressed={filtered} onClick={()=>filter(!filtered)}>{$t(filtered?'显示全部':'仅看待处理')}</button>
   </div>}
+  <p>{english?'Cable lengths are estimates. Coolant hose limits still apply.':'电线按路径估算用量，不限制原配线长。水管保留长度限制。'}</p>
   <FanHubSummary wires={wires} hub={result.v.chassis?.fanHub}/>
   <LoomSummary wires={wires}/>
   {water.some(r=>r.gravity?.acceleration>0)&&<details className="routeGuide" data-used="true">
@@ -247,7 +250,7 @@ export default function Routing({report,config,edit,result,choose}){
    <Limit name="线缆" id="wireBend" {...{edit,config}} standard={preset(wires)}/>
    {options>0&&<div className="routePreference">
     <label className="routeVisible"><input type="checkbox" checked={!config.freeRoute} onChange={e=>edit({freeRoute:!e.target.checked})}/>{$t("优先采用机箱建议")}</label>
-    {!waiting&&<p>{$t(config.freeRoute?'自由寻路，保留长度、折弯和避让检查。':advised>0?advised+' 根经过建议区域，展开各条管线可查看依据。':'当前未采用机箱建议。仅显示求解通过的管线。')}</p>}
+    {!waiting&&<p>{$t(config.freeRoute?(english?'Free routing with bend and clearance checks.':'自由寻路，保留折弯和避让检查。'):advised>0?advised+' 根经过建议区域，展开各条管线可查看依据。':'当前未采用机箱建议。仅显示求解通过的管线。')}</p>}
    </div>}
    <label className="routeVisible"><input type="checkbox" checked={!config.hideWires} onChange={e=>edit({hideWires:!e.target.checked})}/>{$t("显示连接线")}</label>
   </div>

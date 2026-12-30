@@ -55,6 +55,9 @@ export function traySpace(routing, moves, hidden, board) {
   for (const [index, z] of [...zones, ...extra].entries()) {
     if (
       !z ||
+      // A visible segment near a plug must not become the spine of the
+      // wiring tray, a cable tie or a cut in a solid panel.
+      z.guideOnly ||
       hidden.has(z.owner) ||
       !['channel', 'window', 'anchor'].includes(z.role) ||
       !Array.isArray(z.at) ||

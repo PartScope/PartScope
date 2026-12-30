@@ -1,0 +1,1159 @@
+[
+  {
+    "id": "01",
+    "links": 19,
+    "config": {
+      "board": "rog-crosshair-x670e-gene",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "asus-dual-4060ti-ssd",
+      "cooler": "g360-atmos-ii-pro-gold",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "masterframe-400-mesh-gold",
+      "count": 1,
+      "dimmSlot": "DIMM_A",
+      "driveSlot": "gpu/gpu/1",
+      "omitCard": false,
+      "psuMount": "3a",
+      "pumpTurn": 3
+    }
+  },
+  {
+    "id": "02",
+    "links": 8,
+    "config": {
+      "board": "maxsun-b850bkb-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "asus-rtx-5060-lp",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "eixa-v99",
+      "count": 1,
+      "omitCard": true,
+      "psuMount": "sfx",
+      "caseProfile": "bkb"
+    }
+  },
+  {
+    "id": "03",
+    "links": 9,
+    "config": {
+      "board": "maxsun-b850bkb-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "igame-rtx-5070-mini",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "eixa-v99",
+      "count": 1,
+      "omitCard": true,
+      "psuMount": "sfx",
+      "caseProfile": "bkb"
+    }
+  },
+  {
+    "id": "04",
+    "links": 12,
+    "config": {
+      "board": "rog-crosshair-x670e-gene",
+      "cpu": "ryzen-9-9950x3d2-dual-edition",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "rtx-5090-fe",
+      "cooler": "v8-ace-3dhp",
+      "psu": "prime-tx-1600-noctua-edition",
+      "chassis": "antec-flux-pro-noctua-edition",
+      "count": 2,
+      "omitCard": true,
+      "psuMount": "rear-far",
+      "removedTrays": [
+        "combo-1"
+      ]
+    }
+  },
+  {
+    "id": "05",
+    "links": 10,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "sapphire-nitro-rx-9070-xt",
+      "cooler": "thermalright-pa120-mini-black",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "havn-hs-360-vgpu",
+      "count": 1,
+      "omitCard": true
+    }
+  },
+  {
+    "id": "06",
+    "links": 9,
+    "config": {
+      "board": "maxsun-b850bkb-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "zephyr-rtx-4070-itx",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "eixa-v99",
+      "count": 1,
+      "omitCard": true,
+      "psuMount": "sfx",
+      "caseProfile": "bkb",
+      "fans": [
+        {
+          "id": "nf-a14x25-g2-pwm",
+          "slot": "front-140"
+        }
+      ],
+      "fan": "nf-a14x25-g2-pwm",
+      "fanSlot": "front-140"
+    }
+  },
+  {
+    "id": "07",
+    "links": 14,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "thermalright-pa120-mini-black",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "masterframe-400-mesh-gold",
+      "count": 1,
+      "psuMount": "3a",
+      "fans": [
+        {
+          "id": "noctua-nf-a20-pwm",
+          "slot": "bottom-200-a"
+        },
+        {
+          "id": "noctua-nf-a20-pwm",
+          "slot": "bottom-200-b"
+        }
+      ],
+      "fan": "noctua-nf-a20-pwm",
+      "fanSlot": "bottom-200-a"
+    }
+  },
+  {
+    "id": "08",
+    "links": 8,
+    "config": {
+      "board": "maxsun-b850bkb-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "zephyr-rtx-4070-itx",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "eixa-v99",
+      "count": 2,
+      "omitCard": true,
+      "psuMount": "sfx",
+      "caseProfile": "bkb",
+      "coolerTurn": 0
+    }
+  },
+  {
+    "id": "09",
+    "links": 12,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "pccooler-rz620mx",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "antec-flux-pro-noctua-edition",
+      "count": 2,
+      "omitCard": true,
+      "psuMount": "rear-far",
+      "removedTrays": [
+        "combo-1"
+      ],
+      "coolerTurn": 0
+    }
+  },
+  {
+    "id": "10",
+    "links": 8,
+    "config": {
+      "board": "maxsun-b850bkb-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "zephyr-rtx-4070-itx",
+      "cooler": "thermalright-axp90-x53-black",
+      "psu": "corsair-sf1000",
+      "chassis": "eixa-v99",
+      "count": 2,
+      "omitCard": true,
+      "psuMount": "sfx",
+      "caseProfile": "bkb",
+      "coolerTurn": 0
+    }
+  },
+  {
+    "id": "11",
+    "links": 13,
+    "config": {
+      "board": "rog-crosshair-x670e-gene",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "v8-ace-3dhp",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "masterframe-400-mesh-gold",
+      "count": 2,
+      "omitCard": false,
+      "psuMount": "3a",
+      "coolerTurn": 0
+    }
+  },
+  {
+    "id": "12",
+    "links": 17,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "noctua-nh-d15-g2",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "define-7-xl-black-solid",
+      "count": 2,
+      "omitCard": false,
+      "psuMount": "twin-open",
+      "caseProfile": "wide",
+      "coolerTurn": 0
+    }
+  },
+  {
+    "id": "13",
+    "links": 6,
+    "config": {
+      "board": "mpg-z890i-edge-ti-wifi",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "nh-c14s",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "fractal-torrent-nano",
+      "count": 1,
+      "omitCard": false,
+      "psuMount": "clear",
+      "coolerTurn": 2,
+      "rotors": [
+        {
+          "owner": "cooler",
+          "host": "nh-c14s",
+          "slot": "lower",
+          "id": "nf-a12x25-g2-pwm",
+          "bare": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "14",
+    "links": 10,
+    "config": {
+      "board": "mpg-z890i-edge-ti-wifi",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "nh-c14s",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "havn-hs-360-vgpu",
+      "count": 1,
+      "dimmSlot": "DIMMB1",
+      "omitCard": false,
+      "riserMount": "outer",
+      "coolerTurn": 2,
+      "rotors": [
+        {
+          "owner": "cooler",
+          "host": "nh-c14s",
+          "slot": "lower",
+          "id": "nf-a12x25-g2-pwm",
+          "bare": true
+        }
+      ],
+      "fans": [
+        {
+          "id": "nf-a12x25-g2-pwm",
+          "slot": "top-2",
+          "quarter": 2
+        }
+      ],
+      "fan": "nf-a12x25-g2-pwm",
+      "fanSlot": "top-2"
+    }
+  },
+  {
+    "id": "15",
+    "links": 16,
+    "config": {
+      "board": "rog-crosshair-x670e-gene",
+      "cpu": "ryzen-9-9950x3d2-dual-edition",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "v8-ace-3dhp",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "silverstone-flp02",
+      "fan": "masterfan-a120-gold",
+      "count": 1,
+      "dimmSlot": "DIMMB1",
+      "omitCard": false,
+      "psuMount": "lower",
+      "bareFan": true,
+      "fanSlot": "in-a",
+      "coolerTurn": 0
+    }
+  },
+  {
+    "id": "16",
+    "links": 10,
+    "config": {
+      "board": "maxsun-b850bkb-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "zephyr-rtx-4070-itx",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "eixa-v99",
+      "count": 1,
+      "omitCard": true,
+      "psuMount": "sfx",
+      "caseProfile": "bkb-top",
+      "fans": [
+        {
+          "id": "nf-a14x25-g2-pwm",
+          "slot": "front-140"
+        },
+        {
+          "id": "nf-a14x25-g2-pwm",
+          "slot": "roof-140",
+          "bare": true,
+          "quarter": 3
+        }
+      ],
+      "fan": "nf-a14x25-g2-pwm",
+      "fanSlot": "front-140"
+    }
+  },
+  {
+    "id": "17",
+    "links": 7,
+    "config": {
+      "board": "mpg-z890i-edge-ti-wifi",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "zephyr-rtx-4070-itx",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "formd-t1-sandwich",
+      "count": 1,
+      "omitCard": true,
+      "psuMount": "flush",
+      "riserMount": "standard",
+      "caseProfile": "slot300",
+      "coolerTurn": 0
+    }
+  },
+  {
+    "id": "18",
+    "links": 8,
+    "config": {
+      "board": "asrock-b850i-lightning-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "asus-rtx-5060-lp",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "formd-t1-sandwich",
+      "count": 1,
+      "dimmSlot": "DIMMB1",
+      "omitCard": true,
+      "psuMount": "flush",
+      "riserMount": "standard",
+      "caseProfile": "slot275",
+      "fans": [
+        {
+          "id": "nf-a12x25-g2-pwm",
+          "slot": "roof-rear",
+          "bare": true,
+          "quarter": 3
+        }
+      ],
+      "fan": "nf-a12x25-g2-pwm",
+      "fanSlot": "roof-rear",
+      "bareFan": true
+    }
+  },
+  {
+    "id": "19",
+    "links": 8,
+    "config": {
+      "board": "asrock-b850i-lightning-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "asus-rtx-5060-lp",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "formd-t1-sandwich",
+      "count": 1,
+      "dimmSlot": "DIMMB1",
+      "omitCard": true,
+      "psuMount": "flush",
+      "riserMount": "standard",
+      "caseProfile": "slot250",
+      "fans": [
+        {
+          "id": "nf-a12x25-g2-pwm",
+          "slot": "roof-rear",
+          "bare": true,
+          "quarter": 3
+        }
+      ],
+      "fan": "nf-a12x25-g2-pwm",
+      "fanSlot": "roof-rear",
+      "bareFan": true
+    }
+  },
+  {
+    "id": "20",
+    "links": 8,
+    "config": {
+      "board": "asrock-b850i-lightning-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "asus-rtx-5060-lp",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "formd-t1-sandwich",
+      "count": 1,
+      "dimmSlot": "DIMMB1",
+      "omitCard": true,
+      "psuMount": "flush",
+      "riserMount": "standard",
+      "caseProfile": "slot225",
+      "fans": [
+        {
+          "id": "nf-a12x25-g2-pwm",
+          "slot": "roof-rear",
+          "bare": true,
+          "quarter": 3
+        }
+      ],
+      "fan": "nf-a12x25-g2-pwm",
+      "fanSlot": "roof-rear",
+      "bareFan": true
+    }
+  },
+  {
+    "id": "21",
+    "links": 8,
+    "config": {
+      "board": "asrock-b850i-lightning-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "asus-rtx-5060-lp",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "formd-t1-sandwich",
+      "count": 1,
+      "dimmSlot": "DIMMB1",
+      "omitCard": true,
+      "psuMount": "flush",
+      "riserMount": "standard",
+      "caseProfile": "slot200",
+      "fans": [
+        {
+          "id": "nf-a12x25-g2-pwm",
+          "slot": "roof-rear",
+          "bare": true,
+          "quarter": 3
+        }
+      ],
+      "fan": "nf-a12x25-g2-pwm",
+      "fanSlot": "roof-rear",
+      "bareFan": true
+    }
+  },
+  {
+    "id": "22",
+    "links": 12,
+    "config": {
+      "board": "mpg-z890i-edge-ti-wifi",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "ridge-pcie4-black",
+      "count": 1,
+      "dimmSlot": "DIMMA1",
+      "omitCard": false,
+      "riserMount": "fixed",
+      "caseProfile": "horizontal-a"
+    }
+  },
+  {
+    "id": "23",
+    "links": 12,
+    "config": {
+      "board": "mpg-z890i-edge-ti-wifi",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "ridge-pcie4-black",
+      "count": 1,
+      "dimmSlot": "DIMMA1",
+      "omitCard": false,
+      "riserMount": "fixed",
+      "caseProfile": "horizontal-b"
+    }
+  },
+  {
+    "id": "24",
+    "links": 12,
+    "config": {
+      "board": "rog-crosshair-x670e-gene",
+      "cpu": "ryzen-9-9950x3d2-dual-edition",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "rtx-5090-fe",
+      "cooler": "v8-ace-3dhp",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "antec-flux-pro-noctua-edition",
+      "count": 2,
+      "omitCard": true,
+      "psuMount": "rear-clear",
+      "removedTrays": [
+        "combo-1"
+      ]
+    }
+  },
+  {
+    "id": "25",
+    "links": 17,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "noctua-nh-d15-g2",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "define-7-xl-black-solid",
+      "count": 2,
+      "omitCard": false,
+      "psuMount": "clear-open",
+      "caseProfile": "wide",
+      "coolerTurn": 0
+    }
+  },
+  {
+    "id": "26",
+    "links": 17,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "noctua-nh-d15-g2",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "define-7-xl-black-solid",
+      "count": 2,
+      "omitCard": false,
+      "psuMount": "clear-open",
+      "caseProfile": "optical",
+      "coolerTurn": 0,
+      "adapters": [
+        {
+          "key": "a1",
+          "id": "icydock-mb218e5p-b",
+          "slot": "case/odd1"
+        }
+      ]
+    }
+  },
+  {
+    "id": "27",
+    "links": 7,
+    "config": {
+      "board": "mpg-z890i-edge-ti-wifi",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "zephyr-rtx-4070-itx",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "formd-t1-sandwich",
+      "count": 1,
+      "omitCard": true,
+      "psuMount": "lift5",
+      "riserMount": "standard",
+      "caseProfile": "slot300",
+      "coolerTurn": 0
+    }
+  },
+  {
+    "id": "28",
+    "links": 8,
+    "config": {
+      "board": "asrock-b850i-lightning-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "asus-rtx-5060-lp",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "formd-t1-sandwich",
+      "count": 1,
+      "dimmSlot": "DIMMB1",
+      "omitCard": true,
+      "psuMount": "lift5",
+      "riserMount": "standard",
+      "caseProfile": "slot275",
+      "fans": [
+        {
+          "id": "nf-a12x25-g2-pwm",
+          "slot": "roof-rear",
+          "bare": true,
+          "quarter": 3
+        }
+      ],
+      "fan": "nf-a12x25-g2-pwm",
+      "fanSlot": "roof-rear",
+      "bareFan": true
+    }
+  },
+  {
+    "id": "29",
+    "links": 8,
+    "config": {
+      "board": "asrock-b850i-lightning-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "asus-rtx-5060-lp",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "formd-t1-sandwich",
+      "count": 1,
+      "dimmSlot": "DIMMB1",
+      "omitCard": true,
+      "psuMount": "lift5",
+      "riserMount": "standard",
+      "caseProfile": "slot250",
+      "fans": [
+        {
+          "id": "nf-a12x25-g2-pwm",
+          "slot": "roof-rear",
+          "bare": true,
+          "quarter": 3
+        }
+      ],
+      "fan": "nf-a12x25-g2-pwm",
+      "fanSlot": "roof-rear",
+      "bareFan": true
+    }
+  },
+  {
+    "id": "30",
+    "links": 8,
+    "config": {
+      "board": "asrock-b850i-lightning-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "asus-rtx-5060-lp",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "formd-t1-sandwich",
+      "count": 1,
+      "dimmSlot": "DIMMB1",
+      "omitCard": true,
+      "psuMount": "lift5",
+      "riserMount": "standard",
+      "caseProfile": "slot225",
+      "fans": [
+        {
+          "id": "nf-a12x25-g2-pwm",
+          "slot": "roof-rear",
+          "bare": true,
+          "quarter": 3
+        }
+      ],
+      "fan": "nf-a12x25-g2-pwm",
+      "fanSlot": "roof-rear",
+      "bareFan": true
+    }
+  },
+  {
+    "id": "31",
+    "links": 8,
+    "config": {
+      "board": "asrock-b850i-lightning-wifi",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "asus-rtx-5060-lp",
+      "cooler": "axp90-x53",
+      "psu": "corsair-sf1000",
+      "chassis": "formd-t1-sandwich",
+      "count": 1,
+      "dimmSlot": "DIMMB1",
+      "omitCard": true,
+      "psuMount": "lift5",
+      "riserMount": "standard",
+      "caseProfile": "slot200",
+      "fans": [
+        {
+          "id": "nf-a12x25-g2-pwm",
+          "slot": "roof-rear",
+          "bare": true,
+          "quarter": 3
+        }
+      ],
+      "fan": "nf-a12x25-g2-pwm",
+      "fanSlot": "roof-rear",
+      "bareFan": true
+    }
+  },
+  {
+    "id": "32",
+    "links": 14,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "thermalright-pa120-mini-black",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "masterframe-400-mesh-gold",
+      "count": 1,
+      "psuMount": "3b",
+      "fans": [
+        {
+          "id": "noctua-nf-a20-pwm",
+          "slot": "bottom-200-a"
+        },
+        {
+          "id": "noctua-nf-a20-pwm",
+          "slot": "bottom-200-b"
+        }
+      ],
+      "fan": "noctua-nf-a20-pwm",
+      "fanSlot": "bottom-200-a"
+    }
+  },
+  {
+    "id": "33",
+    "links": 19,
+    "config": {
+      "board": "rog-crosshair-x670e-gene",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "asus-dual-4060ti-ssd",
+      "cooler": "g360-atmos-ii-pro-gold",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "masterframe-400-mesh-gold",
+      "count": 1,
+      "dimmSlot": "DIMM_A",
+      "driveSlot": "gpu/gpu/1",
+      "omitCard": false,
+      "psuMount": "3a-outer",
+      "pumpTurn": 3
+    }
+  },
+  {
+    "id": "34",
+    "links": 14,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "thermalright-pa120-mini-black",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "masterframe-400-mesh-gold",
+      "count": 1,
+      "psuMount": "3b-outer",
+      "fans": [
+        {
+          "id": "noctua-nf-a20-pwm",
+          "slot": "bottom-200-a"
+        },
+        {
+          "id": "noctua-nf-a20-pwm",
+          "slot": "bottom-200-b"
+        }
+      ],
+      "fan": "noctua-nf-a20-pwm",
+      "fanSlot": "bottom-200-a"
+    }
+  },
+  {
+    "id": "35",
+    "links": 19,
+    "config": {
+      "board": "rog-crosshair-x670e-gene",
+      "cpu": "cpu",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "asus-dual-4060ti-ssd",
+      "cooler": "g360-atmos-ii-pro-gold",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "masterframe-400-mesh-gold",
+      "count": 1,
+      "dimmSlot": "DIMM_A",
+      "driveSlot": "gpu/gpu/1",
+      "omitCard": false,
+      "psuMount": "3a",
+      "rail": "top-360",
+      "pumpTurn": 3
+    }
+  },
+  {
+    "id": "36",
+    "links": 16,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "arctic-liquid-freezer-iii-240",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "define-7-xl-black-solid",
+      "count": 2,
+      "omitCard": false,
+      "psuMount": "twin-open",
+      "caseProfile": "wide",
+      "rail": "front-240"
+    }
+  },
+  {
+    "id": "37",
+    "links": 16,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "arctic-liquid-freezer-iii-240",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "define-7-xl-black-solid",
+      "count": 2,
+      "omitCard": false,
+      "psuMount": "twin-open",
+      "caseProfile": "wide",
+      "rail": "front-240",
+      "flipRail": true
+    }
+  },
+  {
+    "id": "38",
+    "links": 13,
+    "config": {
+      "board": "rog-crosshair-x670e-gene",
+      "cpu": "ryzen-9-9950x3d2-dual-edition",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "arctic-liquid-freezer-iii-240",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "antec-flux-pro-noctua-edition",
+      "count": 1,
+      "dimmSlot": "DIMM_A",
+      "omitCard": true,
+      "psuMount": "rear-far",
+      "removedTrays": [
+        "combo-1"
+      ],
+      "hubOffset": [
+        -34,
+        -2,
+        0
+      ],
+      "rail": "top-240",
+      "flipRail": true
+    }
+  },
+  {
+    "id": "39",
+    "links": 15,
+    "config": {
+      "board": "rog-crosshair-x670e-gene",
+      "cpu": "ryzen-9-9950x3d2-dual-edition",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "arctic-liquid-freezer-iii-240",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "cm-haf-ii-500",
+      "count": 1,
+      "dimmSlot": "DIMM_A",
+      "omitCard": false,
+      "psuMount": "ns",
+      "rail": "front-240"
+    }
+  },
+  {
+    "id": "40",
+    "links": 15,
+    "config": {
+      "board": "rog-crosshair-x670e-gene",
+      "cpu": "ryzen-9-9950x3d2-dual-edition",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "arctic-liquid-freezer-iii-240",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "cm-haf-ii-500",
+      "count": 1,
+      "dimmSlot": "DIMM_A",
+      "omitCard": false,
+      "psuMount": "ns",
+      "rail": "front-240",
+      "flipRail": true
+    }
+  },
+  {
+    "id": "41",
+    "links": 16,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "arctic-liquid-freezer-iii-240",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "define-7-xl-black-solid",
+      "count": 2,
+      "omitCard": false,
+      "psuMount": "twin-open",
+      "caseProfile": "optical",
+      "rail": "front-240",
+      "flipRail": true,
+      "adapters": [
+        {
+          "key": "a1",
+          "id": "icydock-mb218e5p-b",
+          "slot": "case/odd1"
+        }
+      ]
+    }
+  },
+  {
+    "id": "42",
+    "links": 16,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "arctic-liquid-freezer-iii-240",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "define-7-xl-black-solid",
+      "count": 2,
+      "omitCard": false,
+      "psuMount": "twin-open",
+      "caseProfile": "storage",
+      "rail": "front-240",
+      "flipRail": true
+    }
+  },
+  {
+    "id": "43",
+    "links": 21,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "g360-atmos-ii-pro-gold",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "define-7-xl-black-solid",
+      "count": 2,
+      "omitCard": false,
+      "psuMount": "twin-open",
+      "caseProfile": "storage",
+      "rail": "front-360"
+    }
+  },
+  {
+    "id": "44",
+    "links": 16,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "arctic-liquid-freezer-iii-240",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "define-7-xl-black-solid",
+      "count": 2,
+      "omitCard": false,
+      "psuMount": "twin-open",
+      "caseProfile": "store-odd",
+      "rail": "front-240",
+      "flipRail": true,
+      "adapters": [
+        {
+          "key": "a1",
+          "id": "icydock-mb218e5p-b",
+          "slot": "case/odd1"
+        },
+        {
+          "key": "a2",
+          "id": "icydock-mb218e5p-b",
+          "slot": "case/odd2"
+        }
+      ]
+    }
+  },
+  {
+    "id": "45",
+    "links": 21,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "g360-atmos-ii-pro-gold",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "define-7-xl-black-solid",
+      "count": 2,
+      "omitCard": false,
+      "psuMount": "twin-open",
+      "caseProfile": "store-odd",
+      "rail": "front-360",
+      "adapters": [
+        {
+          "key": "a1",
+          "id": "icydock-mb218e5p-b",
+          "slot": "case/odd1"
+        },
+        {
+          "key": "a2",
+          "id": "icydock-mb218e5p-b",
+          "slot": "case/odd2"
+        }
+      ]
+    }
+  },
+  {
+    "id": "46",
+    "links": 11,
+    "config": {
+      "board": "mpg-z890i-edge-ti-wifi",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "arctic-liquid-freezer-iii-240",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "havn-hs-360-vgpu",
+      "count": 1,
+      "dimmSlot": "DIMMB1",
+      "omitCard": false,
+      "riserMount": "outer",
+      "rail": "side-240",
+      "flipRail": true
+    }
+  },
+  {
+    "id": "47",
+    "links": 15,
+    "config": {
+      "board": "mpg-z890i-edge-ti-wifi",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "geforce-rtx-5070-fe",
+      "cooler": "noctua-nl-lc1-36",
+      "psu": "fsp-hydro-ti-pro-1000w",
+      "chassis": "havn-hs-360-vgpu",
+      "count": 1,
+      "dimmSlot": "DIMMB1",
+      "omitCard": false,
+      "riserMount": "outer",
+      "rail": "side-360"
+    }
+  },
+  {
+    "id": "48",
+    "links": 12,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "waterforce",
+      "cooler": "thermalright-pa120-mini-black",
+      "psu": "prime-tx-1600-noctua-edition",
+      "chassis": "havn-hs-360-vgpu",
+      "count": 1,
+      "omitCard": true,
+      "gpuRail": "side-360"
+    }
+  },
+  {
+    "id": "49",
+    "links": 12,
+    "config": {
+      "board": "z890m-force-duo-x-wifi7",
+      "cpu": "core-ultra-5-225f",
+      "memory": "kvr56u46bs8-16",
+      "drive": "s990-2tb-bare",
+      "gpu": "waterforce",
+      "cooler": "thermalright-pa120-mini-black",
+      "psu": "prime-tx-1600-noctua-edition",
+      "chassis": "havn-hs-360-vgpu",
+      "count": 1,
+      "omitCard": true,
+      "gpuRail": "side-360",
+      "flipGpuRail": true
+    }
+  }
+]

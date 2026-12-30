@@ -37,7 +37,11 @@
     "./specs-power": "./src/specs-power.js",
     "./specs-platform": "./src/specs-platform.js",
     "./specs-storage": "./src/specs-storage.js",
-    "./specs-signal": "./src/specs-signal.js"
+    "./specs-signal": "./src/specs-signal.js",
+    "./installed-routing": "./src/installed-routing.js",
+    "./routing-settings": "./src/routing-settings.js",
+    "./fan-wiring": "./src/fan-wiring.js",
+    "./fan-orientation": "./src/fan-orientation.js"
   },
   "dependencies": {
     "three": "0.188.0"

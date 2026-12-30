@@ -1,6 +1,7 @@
 import { adjust, occupied } from './loop-fit.js'
 import { straightPlugShell } from './power-elbows.js'
 import { nearby } from './gpu-hose-fit.js'
+import { parallelSeeds } from './parallel-hoses.js'
 
 // A dual elbow pedestal is a single physical part containing two parallel
 // seats. Only the surveyed swivel pivots may engage that common solid.
@@ -124,13 +125,14 @@ function* frontSeeds(s, room, pose) {
 
 export function fitCpuHoses(ids, requests, banks, room, pose, tools) {
   const pair = ids.map((i) => requests[i])
+  const parallel = pair.every((s) => s.tb.z > 0.999)
   if (
     pair.some(
       (s) =>
         s.h.kind !== 'hose' ||
         s.allowSlack ||
         s.ta.z < 0.999 ||
-        s.tb.x > -0.999 ||
+        (!parallel && s.tb.x > -0.999) ||
         s.minR <= 0 ||
         s.distance > s.h.length + 2 * s.a.distanceTo(s.a.clone().fromArray(s.h.swivel.pivot)),
     )
@@ -143,11 +145,13 @@ export function fitCpuHoses(ids, requests, banks, room, pose, tools) {
   )
   if (plugs.length) room = { ...room, obstacles: [...room.obstacles, ...plugs] }
   const near = pair.map((s) => nearby(room, s.h))
-  const seeds = pair.map((s) => [...frontSeeds(s, room, pose)])
+  const seeds = pair.map((s, i) =>
+    parallel ? [...parallelSeeds(s, pair[1 - i], room)] : [...frontSeeds(s, room, pose)],
+  )
   for (const i of [0, 1]) {
     const j = 1 - i
     const attempts =
-      pair[i].bv.y >= pair[i].av.y
+      !parallel && pair[i].bv.y >= pair[i].av.y
         ? overTray(pair[i], room, pose, tools)
         : seeds[i]
             .map((seed) => adjust(pair[i], room, pose, tools, seed, [], false, near[i])?.result)

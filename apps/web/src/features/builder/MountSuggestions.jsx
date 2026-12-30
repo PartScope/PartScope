@@ -4,6 +4,7 @@ import {RotateCw,Check} from 'lucide-react'
 import {evaluate} from '@partscope/fit/selection'
 import {splitterTrials} from './splitter-trial.js'
 import {wiringLabel} from './wiring-text.js'
+import {canMoveRadiator,railTrials} from './rail-trial.js'
 import {blockedLoops,mountTrials} from './mount-trial.js'
 
 function pumpDirection(cooler,turn,t){
@@ -51,32 +52,45 @@ export default function MountSuggestions({config,index,report,result,wiring,disa
  const target=blockedLoops(result,report)
  if(!target)return result.unplaced?.size||result.counts?.bad?null:<SplitterSuggestion {...{config,report,wiring,disabled,t}}/>
  const {pending,search,tryMounts,acceptMount,cancel}=wiring
- const run=()=>{
+ const moving=search?.mode==='rail'
+ const movable=canMoveRadiator(result,target)
+ const run=move=>{
   const seats=report.memorySeats&&JSON.parse(report.memorySeats)
-  tryMounts(mountTrials(config,result,report,candidate=>evaluate(index,candidate,seats)))
+  const make=move?railTrials:mountTrials
+  tryMounts(make(config,result,report,candidate=>evaluate(index,candidate,seats)),move?'rail':'direction')
  }
  const found=search?.found
+ const move=found?.move
  const changes=found&&[
+  move&&[
+   move.gpu?t('显卡冷排','GPU radiator'):t('CPU 冷排','CPU radiator'),
+   move.change?t('改装到','move to')+' '+wiringLabel(t,move.label,move.id):
+     t('沿轨偏移','rail offset')+' '+move.previous+' → '+move.offset+' mm'
+  ].join(' '),
   found.turn!=null&&pumpDirection(result.v.cooler,found.turn,t),
   found.radiator&&t('CPU 冷排调转 180°','Rotate CPU radiator 180°'),
   found.gpu&&t('显卡冷排调转 180°','Rotate GPU radiator 180°'),
  ].filter(Boolean).join(' · ')
  const count=(report.hoses?.length||0)+(report.wires?.length||0)
+ const more=movable&&!moving&&!found&&!pending
  return <div className="mountSuggestions" data-found={!!found}>
   <div aria-live="polite">
    {!search?<><strong>{t('水管未接通','Hoses disconnected')}</strong>
-    <p>{t('保留硬件和安装位，试算其他出管方向。采用后才会保存。','Try another outlet direction with the same parts and mounts. Save only if you accept.')}</p></>:
-    pending?<><strong>{t('正在试装','Checking orientation')} {search.position+1} / {search.options.length}</strong>
+    <p>{movable?t('可在原位换向，或试算沿轨移动和其他兼容安装位。采用后才会保存。','Try another orientation, slide along the rail or check other mounts. Save only if you accept.'):
+    t('保留硬件和安装位，试算其他出管方向。采用后才会保存。','Try another outlet direction with the same parts and mounts. Save only if you accept.')}</p></>:
+    pending?<><strong>{moving?t('正在试装冷排位置','Checking mounts'):t('正在试装','Checking orientation')} {search.position+1} / {search.options.length}</strong>
      <p>{t('画面为临时试装，原方案已保留。','Previewing a trial. Your original build is unchanged.')}</p></>:
-    found?<><strong><Check size={14} aria-hidden="true"/>{t('新方向可接通全部 ','All ')}{count}{t(' 条管线',' connections fit')}</strong>
+    found?<><strong><Check size={14} aria-hidden="true"/>{moving?t('新位置可接通全部 ','All '):t('新方向可接通全部 ','All ')}{count}{t(' 条管线',' connections fit')}</strong>
      <p>{changes}</p></>:
+    moving?<p>{t('已试位置未能全部接通，原方案已保留。','No tested position fits all connections. Original plan kept.')}</p>:
     <p>{search.options.length?t('其他方向也有冲突，已保留原方案。','Other orientations still conflict. Original plan kept.'):
      t('当前安装位没有其他可试装的方向。','No other orientation fits this mount.')}</p>}
   </div>
   <div className="mountActions">
-   {!search?<button type="button" onClick={run} disabled={disabled}><RotateCw size={14} aria-hidden="true"/>{t('试算其他方向','Try other orientations')}</button>:
-    <>{found&&<button type="button" disabled={disabled} onClick={acceptMount}>{t('采用此方向','Use orientation')}</button>}
-     <button type="button" onClick={cancel}>{pending?t('停止试算','Stop'):found?t('保留原方案','Keep original'):t('关闭','Dismiss')}</button></>}
+   {(!search||moving&&!pending&&!found)&&<button type="button" onClick={()=>run(false)} disabled={disabled}><RotateCw size={14} aria-hidden="true"/>{t('试算其他方向','Try other orientations')}</button>}
+   {more&&<button type="button" onClick={()=>run(true)} disabled={disabled}>{t('试算冷排位置','Try radiator positions')}</button>}
+   {found&&<button type="button" disabled={disabled} onClick={acceptMount}>{moving?t('采用此位置','Use position'):t('采用此方向','Use orientation')}</button>}
+   {search&&<button type="button" onClick={cancel}>{pending?t('停止试算','Stop'):found?t('保留原方案','Keep original'):t('关闭','Dismiss')}</button>}
   </div>
  </div>
 }

@@ -1090,7 +1090,7 @@ function wireSplitter(group, rows, header, space, bodies, config) {
       id: group.label + (feedback ? ' · 测速端' : ' · 副端' + (group.outputs === 3 ? ' ' + (i + 1) : '')),
       axis: vec(split.axis),
       seat: vec(split.ends[i]),
-      up: new V(0, 0, 1),
+      up: vec(split.up),
       usage: group.usage || 'chassis',
       pins: 4,
       sharedControl: group.header,

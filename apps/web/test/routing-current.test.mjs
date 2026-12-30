@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {splitterTrials,completeSplitterTrial} from '../src/features/builder/splitter-trial.js'
+import {wiringGaps} from '../src/features/builder/route-summary.js'
 import {mountTrials,completeTrial} from '../src/features/builder/mount-trial.js'
 import assert from 'node:assert/strict'
 import {decode,encode,sanitize} from '@partscope/fit/selection'
@@ -92,4 +94,53 @@ test('a GPU hose fault can turn its own radiator without moving the CPU loop',()
  const [one,...rest]=mountTrials(config,gpuPose(config),gpuReport,gpuPose)
  assert.equal(rest.length,0)
  assert.deepEqual(one.candidate,{...config,flipGpuRail:true})
+})
+
+test('connection counts do not hide an omitted seat in a mixed fan bank or a missing model',()=>{
+ const roles=['gpu','fan','cooler']
+ const config={fan:'one',gpu:'not-loaded',cooler:'tower'}
+ const result={rows:{fan:{},cooler:{}},fit:{fanSet:[{row:{}},{blocked:true}],rotors:[{owner:'cooler',reason:'no match'}]},unplaced:new Set()}
+ assert.deepEqual(wiringGaps(result,config,roles),['gpu','fan','cooler'])
+ result.rows.gpu={}
+ result.fit.fanSet[1]={row:{}}
+ result.fit.rotors=[]
+ assert.deepEqual(wiringGaps(result,config,roles),[])
+ result.unplaced.add('gpu')
+ assert.deepEqual(wiringGaps(result,config,roles),['gpu'])
+})
+
+test('suggest only a spare splitter for two compatible, automatic groups, never an assigned lead',()=>{
+ const fanLines={...ledger,hub:null,fans:ledger.fans.slice(0,2),ports:ledger.ports.slice(0,1)}
+ const options=(routing,lines=fanLines)=>{
+  const config=sanitize({board:'swapped',chassis:'tower',routing})
+  return splitterTrials(config,{config,fanLines:lines})
+ }
+ const [trial]=options({targets:{other:'A'},turns:{f1:0},windows:{f2:'edge'}})
+ assert.equal(trial.group.id,'B')
+ assert.equal(trial.group.header,'H1')
+ assert.equal(trial.unknown,false)
+ assert.equal(trial.candidate.routing.windows.f2,'edge')
+ assert.equal(trial.candidate.routing.turns.f1,0)
+ assert.equal(options({targets:{f1:'direct'}}).length,0)
+ assert.equal(options({headers:{f2:'H1'}}).length,0)
+ assert.equal(options(null,ledger).length,0)
+ assert.equal(options(null,{...fanLines,ports:[{id:'H1',amps:0.25}]}).length,0)
+ const pair=[fanLines.fans[0],{...fanLines.fans[1],amps:null}]
+ assert.equal(options(null,{...fanLines,fans:pair})[0].unknown,true)
+ assert.equal(options(null,{...fanLines,fans:[pair[0],{...pair[1],pins:3}]}).length,0)
+})
+test('splitter trial requires the extra trunk and every original lead, slot and hose',()=>{
+ const fanLines={...ledger,hub:null,fans:ledger.fans.slice(0,2),ports:ledger.ports.slice(0,1)}
+ const config={board:'other',chassis:'other-case'}
+ const a={kind:'wire',family:'pwm',slot:'f1',slots:['f1','left'],ok:true}
+ const b={kind:'wire',family:'pwm',slot:'f2',ok:false}
+ const before={config,fanLines,wires:[a,b],hoses:[{name:'return',ok:true}]}
+ const [option]=splitterTrials(config,before)
+ const extra={slot:'adapter/A',connectionKey:'A',header:'H1',family:'pwm',ok:true}
+ const after={...before,config:option.candidate,wires:[a,{...b,ok:true,connectionKey:'f2'},extra]}
+ assert.ok(completeSplitterTrial(before,after,option))
+ for(const change of [{hoses:[]},{wires:after.wires.slice(0,2)},{wires:[{...a,slots:['f1']},...after.wires.slice(1)]},
+  {wires:[a,b,extra]},{wires:[...after.wires.slice(0,2),{...extra,header:'wrong'}]}]){
+  assert.ok(!completeSplitterTrial(before,{...after,...change},option))
+ }
 })

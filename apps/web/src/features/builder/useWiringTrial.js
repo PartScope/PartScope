@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {useEffect,useState} from 'react'
+import {completeSplitterTrial} from './splitter-trial.js'
 import {completeTrial} from './mount-trial.js'
 import {sanitize} from '@partscope/fit/selection'
 import {sameWiring,readyWiring,wiringFailures} from './wiring-draft.js'
@@ -41,8 +42,9 @@ export default function useWiringTrial(config,stage,open,commit){
   // On mobile the canvas can be off screen. We need a settled route, not a frame.
   if(!stage.error&&!readyWiring(stage,trial.candidate))return
   if(trial.options){
-   const found=completeTrial(trial.baseline,stage,trial.candidate)
-   if(found)setTrial({...trial,found:trial.options[trial.position],candidate:null})
+   const option=trial.options[trial.position]
+   const found=option?.kind==='splitter'?completeSplitterTrial(trial.baseline,stage,option):completeTrial(trial.baseline,stage,trial.candidate)
+   if(found)setTrial({...trial,found:option,candidate:null})
    else{
     const position=trial.position+1
     setTrial({...trial,position,candidate:trial.options[position]?.candidate})

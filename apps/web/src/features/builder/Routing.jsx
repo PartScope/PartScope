@@ -2,7 +2,8 @@ import { $t } from '@partscope/i18n'
 import {useLocale} from '@partscope/i18n/react'
 import React,{useState} from 'react'
 import {Cable,CheckCircle2,AlertTriangle,RotateCcw,Waves} from 'lucide-react'
-import {routeStatus} from './route-summary.js'
+import {routeStatus,wiringGaps} from './route-summary.js'
+import {roles,title} from '@partscope/fit/inventory'
 import {routeLabel} from './wiring-text.js'
 export {routesFor} from './route-summary.js'
 import './routing.css'
@@ -243,6 +244,8 @@ export default function Routing({report,config,edit,result,choose,prompt,pickOpe
  const english=useLocale()==='en'
  const [issueFilter,filter]=useState(false)
  const {rows:lines,waiting,error,issues,pending,disconnected,connected}=routeStatus(report,config)
+ const gaps=wiringGaps(result,config,roles)
+ const partial=gaps.length>0||result.unplaced?.size>0||result.counts?.bad>0
  const filtered=issueFilter&&issues.length>0
  const water=lines.filter(h=>h.kind!=='wire'),wires=lines.filter(h=>h.kind==='wire')
  const options=result.v.chassis?1:0
@@ -251,6 +254,10 @@ export default function Routing({report,config,edit,result,choose,prompt,pickOpe
   return levels.size===1?[...levels][0]:'自动'}
  return <section className="routePanel fitChecks" aria-label={$t("自动布管与布线")}>
   <header><strong>{$t("自动布管与布线")}</strong>{!!lines.length&&<span>{$t(connected)} / {lines.length} {$t("接通")}</span>}</header>
+  {!!lines.length&&partial&&<div className="routeReview" role="status">
+   <span>{english?'Only installed parts are counted. Check the build before treating it as complete.':'只统计已装入部件，整机仍有装机问题。'}</span>
+   {!!gaps.length&&<button type="button" onClick={()=>choose(gaps[0])}>{english?'Check ':'检查'}{$t(title[gaps[0]])}</button>}
+  </div>}
   {prompt}
   {!waiting&&report?.routingIssues?.map((issue,i)=><p key={i} role="alert">{issueText(issue)}</p>)}
   {!!issues.length&&<div className="routeReview">

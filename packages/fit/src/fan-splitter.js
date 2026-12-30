@@ -77,6 +77,14 @@ export function splitterSeat(space, group, sources, target, reserved) {
   const side = [axis[1], -axis[0], 0]
   const anchor = add(p, axis, 1.1)
   const ends = (triple ? [-13.4, 0, 13.4] : [-6.7, 6.7]).map((d) => add(anchor, side, d))
+  // A loose two-way splitter can roll 180 degrees around its trunk. Match
+  // the order of the physical exits to the projected order of the leads
+  // without reassigning the tach signal or moving a mounted hub.
+  const flip =
+    !triple &&
+    sources.length === 2 &&
+    side.reduce((sum, n, i) => sum + n * (sources[0][i] - sources[1][i]), 0) > 1e-6
+  if (flip) ends.reverse()
   const core = add(p, axis, -5.4)
   const volume = {
     ...box(core, axis[0] ? [6.5, width, 3.72] : [width, 6.5, 3.72]),
@@ -90,6 +98,7 @@ export function splitterSeat(space, group, sources, target, reserved) {
     header: group.header,
     tach: group.tach,
     ends,
+    up: [0, 0, flip ? -1 : 1],
     axis,
     core,
     volume,

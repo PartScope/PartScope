@@ -2,6 +2,8 @@
 import React from 'react'
 import {RotateCw,Check} from 'lucide-react'
 import {evaluate} from '@partscope/fit/selection'
+import {splitterTrials} from './splitter-trial.js'
+import {wiringLabel} from './wiring-text.js'
 import {blockedLoops,mountTrials} from './mount-trial.js'
 
 function pumpDirection(cooler,turn,t){
@@ -14,9 +16,40 @@ function pumpDirection(cooler,turn,t){
  return [t('冷头朝内存','Pump toward RAM'),t('冷头朝上','Pump up'),t('冷头朝后板','Pump toward rear I/O'),t('冷头朝显卡','Pump toward GPU')][n]
 }
 
+function SplitterSuggestion({config,report,wiring,disabled,t}){
+ const {pending,search,tryMounts,acceptMount,cancel}=wiring
+ const options=React.useMemo(()=>splitterTrials(config,report),[config,report])
+ if(!options.length)return null
+ const found=search?.found
+ const option=found||options[search?.position]||options[0]
+ const {group,unknown}=option
+ const describe=f=>wiringLabel(t,f.label||f.location,f.slot)+(f.slots?.length>1?' × '+f.slots.length:'')
+ const rpm=group.members.find(f=>f.slot===group.tach)
+ const exhausted=search&&!found&&!pending
+ return <div className="mountSuggestions splitterSuggestion" data-found={!!found&&!unknown}>
+  <div aria-live="polite">
+   <strong>{!search?t('风扇接口不足','No spare fan header'):
+     pending?t('正在试算分线器','Checking splitter')+' '+(search.position+1)+' / '+options.length:
+     exhausted?t('仍有管线未接通','Some connections still blocked'):
+     t('分线器方案几何可通','Splitter paths fit')}</strong>
+   {exhausted?<p>{t('已保留原方案。可在「风扇接法」里调整接口。','Original plan kept. Adjust headers in Fans.')}</p>:<>
+    <p>{group.members.map(describe).join(' + ')} → {t('双路分线器 ','2-way splitter ')}{group.id} → {group.header}</p>
+    <p>{t('需另配分线器。','Separate splitter required. ')}
+      {rpm&&t('测速来自','RPM from ')}{rpm&&describe(rpm)}{!unknown&&' · '+group.amps+' / '+group.capacity+' A'}</p>
+    {unknown&&<p className="cableWarning">{t('额定电流未核实，请先核对风扇总电流和接口限值。','Current rating unknown. Verify total fan current and the header limit before use.')}</p>}
+   </>}
+  </div>
+  <div className="mountActions">
+   {!search?<button type="button" onClick={()=>tryMounts(options)} disabled={disabled}>{t('试算双路分线器','Try 2-way splitter')}</button>:
+    <>{found&&<button type="button" disabled={disabled} onClick={acceptMount}>{t('采用分线器方案','Use splitter')}</button>}
+    <button type="button" onClick={cancel}>{pending?t('停止试算','Stop'):found?t('保留原方案','Keep original'):t('关闭','Dismiss')}</button></>}
+  </div>
+ </div>
+}
+
 export default function MountSuggestions({config,index,report,result,wiring,disabled,t}){
  const target=blockedLoops(result,report)
- if(!target)return null
+ if(!target)return result.unplaced?.size||result.counts?.bad?null:<SplitterSuggestion {...{config,report,wiring,disabled,t}}/>
  const {pending,search,tryMounts,acceptMount,cancel}=wiring
  const run=()=>{
   const seats=report.memorySeats&&JSON.parse(report.memorySeats)

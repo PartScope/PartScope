@@ -126,3 +126,22 @@ test('PWM-only feedback stays empty when only a DC motor is fitted', () => {
   assert.equal(lines[1].feedback, false)
   assert.match(state.alerts[0], /测速/)
 })
+
+test('a loose splitter rolls with the two leads without switching the chosen RPM signal', async () => {
+  const { splitterSeat } = await load('fan-splitter')
+  const a = [-85, 73, 12],
+    b = [95, 17, 12]
+  const seat = (list: number[][], outputs = 2) =>
+    splitterSeat(scene(), { id: 'C', tach: 'second', outputs }, list, [62, -60, -15], [])
+  const one = seat([a, b]),
+    two = seat([b, a])
+  assert.equal(one.tach, two.tach)
+  assert.deepEqual(one.volume, two.volume)
+  assert.deepEqual(one.ends, [...two.ends].reverse())
+  assert.equal(one.up[2], -two.up[2])
+  const cost = (x: number[], y: number[]) => x.reduce((n, s, i) => n + (s - y[i]!) ** 2, 0)
+  const [left, right] = one.ends
+  assert.ok(cost(a, left) + cost(b, right) < cost(a, right) + cost(b, left))
+  assert.deepEqual(seat([a, b], 3).ends, seat([b, a], 3).ends)
+  assert.deepEqual(seat([a]).up, [0, 0, 1])
+})

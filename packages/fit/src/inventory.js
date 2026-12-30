@@ -140,12 +140,18 @@ export function resolveConfig(index, config) {
     })
     if (disks.some((d, i) => config.disks[i] !== d)) result = { ...result, disks }
   }
-  if (config.fans?.length) {
-    const fans = config.fans.map((x) => {
+  for (const field of ['fans', 'rotors']) {
+    if (!config[field]?.length) continue
+    const fans = config[field].map((x) => {
       const row = index.lookup.get(x.id)
-      return row && row.id !== x.id && index.groups.fan.includes(row) ? { ...x, id: row.id } : x
+      const id = row && x.id !== 'off' && index.groups.fan.includes(row) ? row.id : x.id
+      // Keep a replacement attached to its own cooler if the host also
+      // changed package ID. Stale choices for a different host stay stale.
+      const host = field === 'rotors' && x.host === config[x.owner] ? result[x.owner] : x.host
+      if (x.id === id && x.host === host) return x
+      return { ...x, id, ...(host !== x.host ? { host } : {}) }
     })
-    if (fans.some((x, i) => config.fans[i] !== x)) result = { ...result, fans }
+    if (fans.some((x, i) => config[field][i] !== x)) result = { ...result, [field]: fans }
   }
   return result
 }
@@ -628,6 +634,25 @@ function describe(row) {
       return v.diameter + ' × ' + fanFitDepth(v) + ' mm' + (v.guard ? ' · 含护网' : '')
   }
 }
+// The same fan can have two package IDs in saved lists (tools/migrate/fan-ports.json).
+// Resolve the identity here, before fitting. A SKU shared by different revisions
+// (e.g. the two P12 Max bearings) is deliberately excluded.
+const legacyFans = [
+  ['sl-inf-r120b', 'Lian Li', 'UF-RSLIN120-1B', 120, true],
+  ['nf-a12-pwm', 'Noctua', 'NF-A12x25 PWM', 120, false],
+  ['sw4-pro-bl099', 'be quiet!', 'BL099', 140, false],
+]
+
+function registerFanIdentities(products, rows, lookup) {
+  for (const [id, brand, part, diameter, reverse] of legacyFans) {
+    if (lookup.has(id) || products.some((p) => p.id === id)) continue
+    const matches = rows.filter((r) => r.role === 'fan' && r.brand === brand && r.product?.fan?.sku === part)
+    if (matches.length !== 1) continue
+    const [row] = matches
+    if (row.info.diameter === diameter && !!row.info.reverse === reverse) lookup.set(id, row)
+  }
+}
+
 export function inventory(products) {
   const rows = products
     .filter(
@@ -648,6 +673,7 @@ export function inventory(products) {
       product: p,
     }))
   const lookup = new Map(rows.map((row) => [row.id, row]))
+  registerFanIdentities(products, rows, lookup)
   const sku = (s) => String(s).replace(/[™®]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
   for (const [role, id, brand, name, url, info] of ranges) {
     if (lookup.has(id)) continue

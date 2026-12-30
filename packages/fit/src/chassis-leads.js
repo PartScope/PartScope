@@ -1,6 +1,6 @@
 import { PowerPlug } from './specs-power.js'
 import { SignalPlug } from './specs-signal.js'
-import { frontLines } from './front-io.js'
+import { frontLines, panelDrawing } from './front-io.js'
 import { Vector3 as V } from 'three'
 
 // Some v1 products predate the explicit usb2 and sataLead interfaces.
@@ -82,7 +82,7 @@ function archivedUSB(data, layout, headers) {
   const { b, hidden, center } = layout
   if (!b?.valid || !b.point || !b.q) return []
   const targets = []
-  for (const [id, out] of oldUSB.get(data?.hash) || []) {
+  for (const [id, out] of oldUSB.get(panelDrawing(data?.hash)) || []) {
     if (headers.some((p) => p.id === id)) continue
     const part = data.components?.find((p) => p.id === id)
     if (!xyz(part?.size) || !xyz(part.center) || hidden?.has(id)) continue

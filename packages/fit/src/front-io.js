@@ -15,6 +15,14 @@ const types = {
   [SignalPlug.USB2]: ['usb2', 'USB 2.0', 13, 5.5, 7, 1.75, [9, 10]],
   [SignalPlug.ARGB]: ['argb', 'ARGB · 5 V', 10.5, 3.5, 7, 1.38, [3, 4]],
 }
+// These revisions changed the cooler mount. The registered housing centres,
+// sizes, sides and IDs on both the board and its removable I/O card are identical.
+// Keep the front panel and auxiliary USB on the same verified drawing.
+const retainedHeaders = new Map([
+  ['v-145140d9375980', 'v-21affb6816414d'],
+  ['v-54d775f3486b28', 'v-f592a2c4b76b45'],
+])
+export const panelDrawing = (hash) => retainedHeaders.get(hash) ?? hash
 const archived = {
   'v-f592a2c4b76b45': {
     typeE: ['JUSBC1'],
@@ -51,7 +59,7 @@ function housingTargets(type, data, layout) {
   const { b, hidden, center } = layout
   const result = []
   if (!b?.valid || !b.point || !b.q || !Array.isArray(data?.components)) return result
-  const bank = archived[data.hash] || (data.hash?.startsWith('v-') ? {} : legacy)
+  const bank = archived[panelDrawing(data.hash)] || (data.hash?.startsWith('v-') ? {} : legacy)
   for (const id of bank[types[type][0]] || []) {
     const part = data.components.find((c) => c.id === id)
     if (!xyz(part?.size) || !xyz(part.center) || hidden.has(id)) continue

@@ -448,7 +448,7 @@ export function settle(ctx, tracks, solor = false, limit = 62) {
 }
 export function solveOne(d, i, gid = '', options = {}) {
   const sol = d.sol[i],
-    h = sol.line,
+    h = options.searchLine || sol.line,
     world = d.world,
     plane = world.tray?.plane ?? world.bounds.min[2]
   const gate = gid ? portals(world).find((g) => g.id === gid) : null

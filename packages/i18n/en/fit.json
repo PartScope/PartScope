@@ -1,4 +1,8 @@
 {
+  "电源端朝向侧板，直出段后的整束回弯尚未通过逐芯校验。": "PSU plug faces the side panel. The full set of wires has no verified turn after the straight run.",
+  "电源端朝向机箱内壁，直出段后的整束回弯尚未通过逐芯校验。": "PSU plug faces the case wall. The full set of wires has no verified turn after the straight run.",
+  "显卡端朝向侧板，直出段后的整束回弯尚未通过逐芯校验。": "GPU plug faces the side panel. The full set of wires has no verified turn after the straight run.",
+  "显卡端朝向机箱内壁，直出段后的整束回弯尚未通过逐芯校验。": "GPU plug faces the case wall. The full set of wires has no verified turn after the straight run.",
   "核对双槽挡板与后框间隙": "Check dual-slot bracket clearance at the rear frame",
   "2.00 槽档位的部分双槽挡板与后框或横梁局部相交。请核对挡板折边，散热器高度允许时优先选 2.25 槽或更宽档位。": "In the 2.00-slot layout, some dual-slot brackets touch the rear frame or crossbar. Check the folded edge. Choose 2.25 slots or wider if CPU cooler height allows.",
   "最长芯线超出线长预算": "The longest conductor exceeds the cable length budget",

@@ -2,7 +2,7 @@ import { coolerLightLines } from './front-io.js'
 import { SignalPlug, panelSignals, isFrontSignal } from './specs-signal.js'
 import { PowerPlug, gpu16Socket, atxBranch } from './specs-power.js'
 import { fanBounds } from './fan-pose.js'
-import { nativeStraight } from './conductors.js'
+import { gpuShell, nativeStraight } from './conductors.js'
 import { installedStock } from './installed-ports.js'
 import { displayLeads } from './case-equipment.js'
 export { displayLeads }
@@ -864,7 +864,9 @@ export function powerLines(result, layout, assets, config, space) {
             {
               radius: 3.55,
               fromStraight: 10,
-              toStraight: 13,
+              toStraight: pair.exitGuide
+                ? Math.max(13, pair.exitGuide.mm + gpuShell(dest.depth) - dest.depth)
+                : 13,
               overallLength: pair.length,
               source: pair.source,
             },
@@ -872,6 +874,7 @@ export function powerLines(result, layout, assets, config, space) {
           )
           lines.push({
             ...branch,
+            ...(pair.exitGuide && { exitGuide: pair.exitGuide }),
             ...(i === 0 ? { angledReferences: pair.angledReferences } : {}),
             cores: 8,
             bundle,

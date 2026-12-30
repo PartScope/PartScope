@@ -376,10 +376,14 @@ function clearExits(h, space) {
       h.slot === t.slot
     ) {
       const target = vec(h.to)
-      const span = (c) =>
-        vec(c.from)
-          .addScaledVector(vec(c.fromAxis), Math.max(h.fromStraight || 0, 5))
-          .distanceTo(target)
+      // A chord through the hub underestimates the return from the wrong
+      // side of the fan. Charge the out-and-back distance to the mid-plane.
+      const offset = target.clone().sub(vec(t.pivot))
+      const span = (c) => {
+        const axis = vec(c.fromAxis)
+        const tip = vec(c.from).addScaledVector(axis, Math.max(h.fromStraight || 0, 5))
+        return tip.distanceTo(target) + 2 * Math.max(0, -offset.dot(axis))
+      }
       let best = open(t) ? t : null
       for (const q of t.quarters) {
         if (q === t.quarter) continue

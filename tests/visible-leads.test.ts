@@ -8,7 +8,13 @@ const { displayFaces, exposure, dressFaces } = await load('@partscope/fit/loom/f
 const { Field } = await load('@partscope/fit/loom/lattice')
 const { polylen } = await load('@partscope/fit/loom/contact')
 
-function fanAt(target: number, manual?: number, overrides: Record<string, unknown> = {}, blocked = false) {
+function fanAt(
+  target: number,
+  manual?: number,
+  overrides: Record<string, unknown> = {},
+  blocked = false,
+  height = 23,
+) {
   const at = [14, 0, 52],
     into = [0, 0, 1]
   const wires = [-1, 1].map((s) => [
@@ -53,7 +59,7 @@ function fanAt(target: number, manual?: number, overrides: Record<string, unknow
         fromStraight: 4,
         fixed: [pin],
         radius: 1.4,
-        to: [target, 23, 2],
+        to: [target, height, 2],
         toAxis: [0, 0, 1],
       },
     ],
@@ -73,6 +79,7 @@ test('opposed clip tips allow a half-turn towards the actual CPU header, retaini
   assert.ok(line.fromAxis[0] > 0.999)
   assert.deepEqual(line.fixed.at(-1), line.from)
   assert.equal(fanAt(-85).fanTurns[0].quarter, 0)
+  assert.equal(fanAt(-16, undefined, {}, false, 68).fanTurns[0].quarter, 0)
   assert.equal(fanAt(85, 0).fanTurns[0].quarter, 0)
   assert.equal(fanAt(85, undefined, {}, true).fanTurns[0].quarter, 0)
 })

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 const load = (path: string) => import(path)
-const { rankOpenings } = await load('@partscope/fit/loom/choices')
+const { rankOpenings, rearReturns } = await load('@partscope/fit/loom/choices')
 const { sampledPath, solveInstallation } = await load('@partscope/fit/loom/installed')
 const { planInstallation } = await load('@partscope/fit/installed-routing')
 const { installedExit } = await load('@partscope/fit/flex')
@@ -226,4 +226,28 @@ test('a turned collar moves with its joint without moving the bearing or waiving
   assert.deepEqual(port.min, [-2, -2, 0])
   report.ok = false
   assert.deepEqual(obstacles({ world, sol })[0].min, port.min)
+})
+
+test('long returns use real openings even with arbitrary case, port and socket IDs', () => {
+  const base = rig(),
+    source = { ...lead, family: 'type-e', cores: 0, from: [-70, 42, 25], to: [71, 0, 18] }
+  const first = rearReturns(source, base)
+  assert.deepEqual(first, ['q', 'p'])
+  assert.equal(rearReturns({ ...source, to: [-78, 5, 20] }, base)[0], 'p')
+  const other = {
+    ...base,
+    tray: {
+      ...base.tray,
+      windows: [
+        opening('field', 65),
+        { ...opening('tie', 71), tieSlot: true },
+        { ...opening('vertical', 71), axis: 0 },
+        { ...opening('not-a-hole', 71), guideOnly: true },
+      ],
+    },
+  }
+  assert.deepEqual(rearReturns(source, other), ['field'])
+  assert.deepEqual(rearReturns({ ...source, requiredWindow: 'user-selection' }, other), [])
+  assert.deepEqual(rearReturns({ ...source, to: [71, 0, -17] }, other), [])
+  assert.deepEqual(rearReturns(source, { ...base, tray: { windows: base.tray.windows } }), [])
 })

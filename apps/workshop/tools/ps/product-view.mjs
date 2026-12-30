@@ -1,3 +1,4 @@
+import {specSheet} from '@partscope/fit/catalog-fields'
 // One projection for a trial in the studio and an approved, static SPA release.
 // It only consumes the product's own build directory. The workshop database
 // and the old, mutable factory records are never queried by the static viewer.
@@ -21,6 +22,15 @@ const web=s=>{
 }
 const facets=['chip','socket','form','capacity','bus','cell','memory','pmic','cooling',
  'grade','maker','rank','generation','die','gpuModel','memoryCode','diameter','bladeDepth','bearing','bladeCount','orientation']
+export function missingCatalogFields(entry,info){
+ return specSheet(entry,info).fields.filter(f=>f.required&&f.missing).map(f=>f.label)
+}
+export function reviewCatalog(dir,p,info){
+ const catalog=read(dir,'catalog',p.catalog)
+ if(!catalog?.specs)return []
+ const entry={...catalog,type:order.indexOf(p.category)}
+ return missingCatalogFields(entry,info)
+}
 const factsFor=d=>{
  const facts=new Map(),conflicts=new Set()
  for(const q of d.facts||[]){

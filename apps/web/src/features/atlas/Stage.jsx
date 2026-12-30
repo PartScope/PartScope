@@ -1,9 +1,11 @@
+import LensControl from '../../shared/LensControl.jsx'
+import {lensDefaults} from '@partscope/renderer/lens'
 import { $t } from '@partscope/i18n'
 import { useLocale } from '@partscope/i18n/react'
 import {modelJSON} from '@partscope/renderer/remote'
 import './shell.css'
 import {PackageOpen,Package} from 'lucide-react'
-import {CaseProfileSelect} from './CaseProfile.jsx'
+import {CaseEditionSelect,CaseProfileSelect} from './CaseProfile.jsx'
 import FinishPicker from '../FinishPicker.jsx'
 import {productFinish} from '@partscope/fit/finishes'
 import {microscope,microscopePart} from '@partscope/renderer/microscopy'
@@ -79,7 +81,7 @@ export function Stage(props){
    <span className="stageError">{$t(load.error)}<button onClick={()=>{receive(null);again(n=>n+1)}}>{$t("重试")}</button></span>:<span>{$t("正在载入分件…")}</span>}</div></section>
  return <BoundStage {...props} p={p.viewerUrl?load.entry:p}/>
 }
-function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShell,pickedInsert,changeInsert,visibility,p,selected:requested,setSelected,siteIndex=0,full,setFull,initialLabels=true,onLens,pickedFinish,changeFinish,bayPicker,plate:metalwork}){
+function BoundStage({active=true,caseLayout,chooseProfile,chooseEdition,shellLayout,chooseShell,pickedInsert,changeInsert,visibility,p,selected:requested,setSelected,siteIndex=0,full,setFull,initialLabels=true,onLens,pickedFinish,changeFinish,bayPicker,plate:metalwork}){
  const layout=caseLayout||shellLayout
  const selected=shellLayout?.blocked(requested)?-1:requested
  const [explode,setExplode]=useState(false),[labels,setLabels]=useState(initialLabels),[hover,setHover]=useState(-1)
@@ -162,6 +164,9 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
  },[locale,readiness,modelLabel])
  const root=useRef(),viewer=useRef(),state=useRef({explode,selected}),pickRef=useRef()
  const model=state.current
+ const lensDefault=packed?lensDefaults.studio:lensDefaults.atlas
+ const [focal,changeFocal]=useState()
+ model.focal=focal??lensDefault
  model.hiddenParts=visibility?.hidden
  const [bayStatus,setBayStatus]=useState(null)
  const [bayAttempt,retryBay]=useState(0)
@@ -177,13 +182,14 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
  }),[bayPicker?.units,bayAttempt])
  model.plate=metalwork
  model.caseProfile=caseLayout?.active.id
+ model.caseEdition=caseLayout?.edition?.id
  model.shellHidden=shellLayout?.bare?shellLayout.hidden:undefined
  model.bayAttempt=bayAttempt
  model.cardBays=bayPicker?.card
  model.trayBank=bayPicker?.seats.map(s=>s.tray)
  model.activeTray=bayPicker?.active
  const [sampleFinish,chooseSurface]=useState()
- model.finish=productFinish(p,changeFinish?pickedFinish:sampleFinish)
+ model.finish=productFinish(p,caseLayout?.edition?.finish??(changeFinish?pickedFinish:sampleFinish))
  const cpuDies=p.type===1&&p.scene&&p.detail?.flatMap((d,index)=>d.kind==='die'?[{id:d.id,label:d.label||d.title||d.id,index}]:[])
  const hasDies=!!cpuDies?.length
  const staged=React.useMemo(()=>stagedExplosion(p.data),[p.data?.components])
@@ -342,7 +348,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
  },[bayPicker?.viewRevision,bayPicker?.focusRevision,p])
  useEffect(()=>{viewer.current?.refreshOptics?.(p.optics)},[p,p.optics,active])
  useEffect(()=>{viewer.current?.schedule()},[explode,selected,siteIndex,labels,full,fx,bare,length,partView,choices,memoryMode,channel,usbModes,loads,disabled,wireless,spinning,side,hole,inspectMux,operation,fanLimit,lamp,ident,rgbUI,pixel?.program,lightPoint,model.edgeFace,model.sample,cpuSpread,readingPower,model.insertId,pace,model.finish?.id])
- useEffect(()=>{viewer.current?.schedule()},[dieCut,model.bearingLift,model.branch,model.bayDrives,model.caseProfile,shellLayout?.bare,metalwork,model.hiddenParts])
+ useEffect(()=>{viewer.current?.schedule()},[model.focal,dieCut,model.bearingLift,model.branch,model.bayDrives,model.caseProfile,model.caseEdition,shellLayout?.bare,metalwork,model.hiddenParts])
  useEffect(()=>{chooseBus('')},[p,selected])
  useEffect(()=>{if(!section&&!cartridge)setSlice(null)},[section,cartridge])
  useEffect(()=>{
@@ -358,10 +364,10 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
  useEffect(()=>{const key=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&root.current?.getClientRects().length&&!root.current.closest('[inert]')){
   if(diagram)closeMap();else if(electrical)endPower();else if(rgbUI)closeRGB();else if(model.mux)setInspectMux('');else if(lightUI)showLight(false);else if(menu)setMenu(false);else if(selected!==-1)pick(-1);else setFull(false)
  }};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[menu,selected,lightUI,rgbUI,diagram,screen,!!electrical,model.mux?.id])
- useEffect(()=>{if(layout&&!rotating)setSpinning(false)},[model.caseProfile,shellLayout?.bare,rotating])
+ useEffect(()=>{if(layout&&!rotating)setSpinning(false)},[model.caseProfile,model.caseEdition,shellLayout?.bare,rotating])
  const focusedInsert=caseLayout&&installed?.ids.includes(p.detail?.[selected]?.id)?installed.id:null
  useEffect(()=>{if(focusedInsert)selectInsert(focusedInsert)},[p.id,focusedInsert])
- useEffect(()=>{setHover(-1);setTimer(-1)},[model.caseProfile,model.caseInsert?.chosen,model.insertId,shellLayout?.bare])
+ useEffect(()=>{setHover(-1);setTimer(-1)},[model.caseProfile,model.caseEdition,model.caseInsert?.chosen,model.insertId,shellLayout?.bare])
  const step=delta=>visibility?.step(selected,delta)??layout?.step(selected,delta)??(selected+p.parts.length+delta)%p.parts.length
  const current=electrical?-1:selected>=0?selected:labels&&!layout?.blocked(timer)&&!visibility?.isHidden(timer)?timer:-1
  const detail=def?.parts[current]||p.detail?.[current]
@@ -396,7 +402,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
  const showDies=hasDies&&!fallback&&selected<0&&['inside','explode'].includes(mode)
  const finishPicker=!fallback&&!diagram&&!rgbUI&&!lightUI&&model.finish&&<FinishPicker place="stageFinish" spec={p.rig.finishes} value={model.finish.id} change={changeFinish||chooseSurface}/>
  const showSpread=staged&&!showDies&&!fallback&&selected<0&&mode==='explode'
- return <section data-shell-off={shellLayout?.bare} data-case-profile={model.caseProfile} data-insert-id={model.insertId} data-rotors={model.rotors?.join(' ')} data-plate={p.rig?.info?.brackets?metalwork:undefined} data-bay-loaded={bayStatus?.ready.join(' ')} data-bay-drives={bayStatus?.drives?.join(' ')} data-bay-displaced={bayStatus?.displaced?.join(' ')} data-product={p.id} data-stage={fallback?'fallback':readiness} data-version={p._bundle?.version} className={'stage '+(full?'immersive ':'')+(fx.paper?'paper ':'')+(explode?'exploded ':'')+(tracking?'tracking':'')} ref={root} data-board={def?.id} data-site={site?.n} data-chip-side={site?(site.back?'back':'front'):undefined} data-component={p.type&&selected>=0?selected:undefined} data-view={diagram?'map':tracking?'tracks':item?'macro':mode} data-ready={active&&readiness==='ready'} data-selected={item?.id??(bayPicker?p.detail?.[selected]?.id:undefined)} aria-label={$t("交互式硬件模型")} onPointerDown={e=>{if(menu&&!e.target.closest('.cam'))setMenu(false);if(lightUI&&!e.target.closest('.tools'))showLight(false)}}>
+ return <section data-shell-off={shellLayout?.bare} data-case-profile={model.caseProfile} data-case-edition={model.caseEdition} data-insert-id={model.insertId} data-rotors={model.rotors?.join(' ')} data-plate={p.rig?.info?.brackets?metalwork:undefined} data-bay-loaded={bayStatus?.ready.join(' ')} data-bay-drives={bayStatus?.drives?.join(' ')} data-bay-displaced={bayStatus?.displaced?.join(' ')} data-product={p.id} data-stage={fallback?'fallback':readiness} data-version={p._bundle?.version} className={'stage '+(full?'immersive ':'')+(fx.paper?'paper ':'')+(explode?'exploded ':'')+(tracking?'tracking':'')} ref={root} data-board={def?.id} data-site={site?.n} data-chip-side={site?(site.back?'back':'front'):undefined} data-component={p.type&&selected>=0?selected:undefined} data-view={diagram?'map':tracking?'tracks':item?'macro':mode} data-ready={active&&readiness==='ready'} data-selected={item?.id??(bayPicker?p.detail?.[selected]?.id:undefined)} aria-label={$t("交互式硬件模型")} onPointerDown={e=>{if(menu&&!e.target.closest('.cam'))setMenu(false);if(lightUI&&!e.target.closest('.tools'))showLight(false)}}>
   <div className="gridpaper"></div>
   {ink&&plates.length>0&&<PackageCompare plates={plates} start={plate?.id} sampling={model.sample} close={()=>showInk(false)} showModel={(chosen,asSample)=>{
     const index=chosen.parts.includes(p.detail?.[selected]?.id)?selected:p.detail?.findIndex(q=>chosen.parts.includes(q.id))
@@ -451,7 +457,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
      <span>{shellLayout.currentLength.toFixed(2)} mm</span>
    </button></div>}
    {caseLayout&&<CaseProfileSelect profile={caseLayout} choose={chooseProfile}/>}
-   {caseLayout&&finishPicker}
+   {caseLayout?.edition?<CaseEditionSelect profile={caseLayout} choose={chooseEdition} compact/>:caseLayout&&finishPicker}
    <div className="tools">
     <HiddenParts visibility={visibility} selected={selected} onOpen={()=>{setMenu(false);showLight(false);closeRGB()}}/>
     {p.type===6&&<button className="quickLens psuDiagram" aria-label={$t("电源架构图")} title={$t("电源架构图与拓扑对照")} onClick={openPower}><PowerIcon size={16}/><span>{$t("架构图")}</span></button>}
@@ -469,7 +475,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
       <input aria-label={$t(i?'灯光方位':'曝光补偿')} type="range" min={i?-180:-2} max={i?180:2} step={i?1:.1} value={fx[k]} onChange={e=>setFx({...fx,[k]:+e.target.value})}/></label>)}
       <div className="shotButtons"><button className="resetLight" onClick={()=>setFx({...fx,yaw:0,ev:0,rgb:true,recipe:def?.lighting?.initial})}>{$t("重置灯光")}</button><button className="resetLight" onClick={()=>viewer.current?.photo()}>{$t("导出 PNG")}</button></div>
      </div>
-     <small>{$t(model.hdr?(packed?'67 mm · 静止后累积 10 帧':'68 mm · 静止后累积 16 帧'):'设备不支持 HDR，已使用基础光照')}</small></div>}
+     <small>{model.hdr?<>{model.focal} mm · {$t(packed?'静止后累积 10 帧':'静止后累积 16 帧')}</>:$t("设备不支持 HDR，已使用基础光照")}</small></div>}
     <IconBtn title={$t(full?'退出全屏':'全屏查看')} onClick={()=>setFull(!full)}>{full?<Minimize/>:<Maximize/>}</IconBtn>
    </div>
   </div>}
@@ -482,7 +488,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,shellLayout,chooseShel
    <div className="cam">
    {menu&&<div className="cameraMenu frosted">{def&&<><button onClick={()=>view('bare')}>{$t("裸板")}</button><button onClick={()=>{setMenu(false);view("io")}}>{$t("后置 I/O")}</button><button onClick={()=>{setMenu(false);view('ioBack')}}>{$t("I/O 焊面")}</button></>}
    {['正面','背面','向左旋转','向右旋转'].map((s,i)=><button key={i} onClick={()=>{if(i<2&&def)view(i?'back':'front');else if(i===1&&p.type)view('back');else{if(i<2){pick(-1);setSide('normal');setExplode(false)}doIt(['front','back','left','right'][i])}if(i<2)setMenu(false)}}>{$t(s)}</button>)}</div>}
-   <div className="frosted zoom"><IconBtn title={$t("放大")} onClick={()=>doIt('in')}><Plus/></IconBtn><IconBtn title={$t("缩小")} onClick={()=>doIt('out')}><Minus/></IconBtn></div>
+   <div className="frosted zoom"><LensControl value={model.focal} initial={lensDefault} onChange={changeFocal} onOpen={()=>setMenu(false)}/><IconBtn title={$t("放大")} onClick={()=>doIt('in')}><Plus/></IconBtn><IconBtn title={$t("缩小")} onClick={()=>doIt('out')}><Minus/></IconBtn></div>
    <div className="frosted zoom"><IconBtn title={$t("选择视角")} aria-expanded={menu} onClick={()=>setMenu(!menu)}><Scan/></IconBtn><IconBtn title={$t("重置视角")} onClick={()=>{view('normal')}}><RotateCcw/></IconBtn></div>
    </div>
    <button className="axisButton" title={$t("重置视角")} aria-label={$t("坐标轴，重置视角")} onClick={()=>{view('normal')}}>

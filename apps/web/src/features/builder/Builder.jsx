@@ -10,6 +10,8 @@ import React,{useMemo,useState,useRef,useEffect} from 'react'
 import {CircuitBoard,Server,Microchip,Cpu,MemoryStick,Fan,HardDrive,PcCase,PlugZap,PanelTop,Snowflake,Check,ChevronDown,Share2,Undo2,Redo2,Download,Plus,SlidersHorizontal,AlertCircle,ChevronRight,ListChecks} from 'lucide-react'
 import {roles,inventory,resolveConfig,availablePlans,exampleFor,title} from '@partscope/fit/inventory'
 import {buildPath} from '../atlas/case-profile.js'
+import {GpuSupportIcon} from '../../shared/GpuSupportIcon.jsx'
+import {changeCaseEdition} from '@partscope/fit/case-profiles'
 import {caseCandidate,decode,encode,localKey,replace,evaluate,sanitize} from '@partscope/fit/selection'
 import {selectedFans,exportFans,withFans} from '@partscope/fit/fan-bank'
 import {fanChoices} from '@partscope/fit/case-fit'
@@ -24,7 +26,7 @@ import {createRouteProgress} from './route-progress.js'
 import './builder.css'
 import './workspace.css'
 
-const icons={support:PanelTop,aic:CircuitBoard,bay:Server,board:Microchip,cpu:Cpu,memory:MemoryStick,drive:HardDrive,second:HardDrive,fan:Fan,gpu:PanelTop,chassis:PcCase,cooler:Snowflake,psu:PlugZap}
+const icons={support:GpuSupportIcon,aic:CircuitBoard,bay:Server,board:Microchip,cpu:Cpu,memory:MemoryStick,drive:HardDrive,second:HardDrive,fan:Fan,gpu:PanelTop,chassis:PcCase,cooler:Snowflake,psu:PlugZap}
 function saved(){try{const raw=localStorage.getItem(localKey);if(raw)return sanitize(JSON.parse(raw))}catch{}return null}
 function download(result,config,links){
  const file={application:'PartScope',version:1,link:location.origin+location.pathname+encode(config),configuration:config,
@@ -39,6 +41,7 @@ function download(result,config,links){
   gpuPsuGap: result.fit.case?.gpuPsuGap,
   riser:result.fit.case?.riser,
   rearDirect:result.fit.case?.rearDirect,
+  caseEdition:result.v.chassis?.activeEdition&&(( {id,sku,label,dimensions} )=>({id,sku,label,dimensions}))(result.v.chassis.activeEdition),
   caseProfile:result.v.chassis?.activeProfile&&{
     id:result.v.chassis.activeProfile.id,
     label:result.v.chassis.activeProfile.label,
@@ -99,7 +102,7 @@ function Workbench({products,route,revision,notify,trial=false}){
  const routingLabel=cableLanguage==='en'?'Wiring plans':'走线方案'
  const index=useMemo(()=>inventory(products),[revision,products])
  const demo=useMemo(()=>index.demos.find(d=>d.demo===route.tab),[index,route.tab])
- const example=useMemo(()=>route.id==='routes'?routeExample(index,route.tab):route.id==='case'?exampleFor(index,route.tab,route.finish,route.caseProfile):route.id==='demo'&&demo?sanitize(demo.config):undefined,[index,route.id,route.tab,route.finish,route.caseProfile,demo])
+ const example=useMemo(()=>route.id==='routes'?routeExample(index,route.tab):route.id==='case'?exampleFor(index,route.tab,route.finish,route.caseProfile,route.caseEdition):route.id==='demo'&&demo?sanitize(demo.config):undefined,[index,route.id,route.tab,route.finish,route.caseProfile,route.caseEdition,demo])
  const choices=useMemo(()=>availablePlans(index),[index])
  const [selection,set]=useState(()=>example||route.id==='list'&&decode(route.tab)||saved()||(route.id==='add'||route.id==='wiring'?{}:choices[0]?.config||{}))
  const config=useMemo(()=>resolveConfig(index,selection),[index,selection])
@@ -190,7 +193,8 @@ function Workbench({products,route,revision,notify,trial=false}){
        const slot=availableDriveSlot(result.fit.storage,row.info,'system')
        if(slot)chosen.driveSlot=slot
      }
-     if(option)change({...chosen,finishes:{...chosen.finishes,[k]:finish}})
+     if(k==='chassis'&&route.caseEdition&&row.info.editions)change(changeCaseEdition(chosen,row.info,route.caseEdition))
+     else if(option)change({...chosen,finishes:{...chosen.finishes,[k]:finish}})
      else if(chosen!==config)change(chosen)
      choose(k)
    }

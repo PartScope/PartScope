@@ -1,7 +1,13 @@
 import { CpuSocket } from './specs-platform.js'
 import { PsuForm } from './specs-power.js'
 import { DriveForm, CardLayout } from './specs-storage.js'
-import { caseProfile, caseProfiles, selectCaseProfile } from './case-profiles.js'
+import {
+  caseEdition,
+  changeCaseEdition,
+  caseProfile,
+  caseProfiles,
+  selectCaseProfile,
+} from './case-profiles.js'
 import { productFinish } from './finishes.js'
 import { cardInterface } from './pcie.js'
 import { cardSummary } from './expansion.js'
@@ -224,7 +230,7 @@ export function availablePlans(index) {
       return true
     })
 }
-export function exampleFor(index, id, finish, profileId) {
+export function exampleFor(index, id, finish, profileId, editionId) {
   const row = index.lookup.get(id)
   if (row?.role !== 'chassis' || !row.info.mounts) return
   const active = caseProfile(row.info, profileId)
@@ -236,6 +242,7 @@ export function exampleFor(index, id, finish, profileId) {
     chassis: id,
     ...(active ? { caseProfile: active.id } : {}),
   })
+  const edition = caseEdition(row.info, editionId, finish)
   const option = finish && productFinish(row.product, finish)
   if (option && option.id === finish) {
     const finishes = { ...config.finishes }
@@ -245,7 +252,7 @@ export function exampleFor(index, id, finish, profileId) {
     else delete config.finishes
   }
   return Object.fromEntries(
-    Object.entries(config).filter(
+    Object.entries(edition ? changeCaseEdition(config, row.info, edition.id) : config).filter(
       ([role, value]) => !roles.includes(role) || index.groups[role].some((part) => part.id === value),
     ),
   )

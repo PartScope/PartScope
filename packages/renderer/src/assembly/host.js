@@ -127,6 +127,7 @@ export function mountRig(canvas, callbacks, initial, local = false) {
   for (const op of [
     'view',
     'zoom',
+    'focal',
     'explode',
     'spin',
     'refs',

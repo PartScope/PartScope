@@ -343,3 +343,44 @@ test('a closed side panel caps the rated height from the installed IHS in the ac
   assert.equal(trial(135, 155).fit.airMargin, 0)
   assert.equal(trial(135, 148.906, false).fit.airMargin, 0)
 })
+
+test('switching a case edition keeps the mount profile and restores the previous fan slots', async () => {
+  const { rear } = fixture()
+  const { changeCaseEdition, caseEditions } = await fit('case-profiles')
+  const plain = {
+    id: 'silver',
+    label: 'Silver',
+    finish: 'silver',
+    dimensions: [280, 325, 191],
+    hide: ['black-cover'],
+  }
+  const wood = {
+    ...plain,
+    id: 'wood',
+    label: 'Wood',
+    finish: 'black',
+    hide: ['silver-cover'],
+    disabledFans: ['front'],
+  }
+  const shell = {
+    ...rear,
+    mounts: { ...rear.mounts, fans: [{ id: 'front' }, { id: 'rear' }] },
+    editions: { version: 1, default: 'silver', options: [plain, wood] },
+  }
+  const original = JSON.stringify(shell)
+  const draft = { chassis: 'dual-case', caseProfile: 'dual' }
+  const selected = changeCaseEdition(draft, shell, 'wood')
+  const restored = decode(encode(selected).split('/').at(-1))
+  assert.equal(restored.caseEdition, 'wood')
+  assert.equal(restored.caseProfile, 'dual')
+  assert.equal(restored.finishes.chassis, 'black')
+  const one = selectCaseProfile(shell, 'dual', restored.caseEdition)
+  assert.deepEqual(profileHidden(one), new Set(['tower-tray', 'silver-cover']))
+  assert.deepEqual(one.mounts.fans, [{ id: 'rear' }])
+  const two = selectCaseProfile(one, 'dual', 'silver')
+  assert.deepEqual(two.mounts.fans, shell.mounts.fans)
+  assert.deepEqual(profileHidden(two), new Set(['tower-tray', 'black-cover']))
+  assert.equal(changeCaseEdition(selected, shell, 'typo'), selected)
+  assert.deepEqual(caseEditions({ ...shell, editions: { ...shell.editions, options: [plain, plain] } }), [])
+  assert.equal(JSON.stringify(shell), original)
+})

@@ -18,6 +18,11 @@ export function usePager(refresh,table=false){
   function align(){
    const card=!table&&el.querySelector('.product.chosen')
    if(!card||!el.clientWidth)return
+   if(el.scrollHeight>el.clientHeight+1&&getComputedStyle(el).flexDirection==='column'){
+    if(card.offsetTop<el.scrollTop)el.scrollTop=card.offsetTop
+    else if(card.offsetTop+card.offsetHeight>el.scrollTop+el.clientHeight)el.scrollTop=card.offsetTop+card.offsetHeight-el.clientHeight
+    return
+   }
    const x=card.offsetLeft
    if(x<el.scrollLeft-1||x+card.offsetWidth>el.scrollLeft+el.clientWidth+1)
     el.scrollTo({left:x,behavior:'instant'})

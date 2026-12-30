@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 as V } from 'three'
 import { radiatorFrame } from './loop-leads.js'
-import { fanSeat } from './cooling.js'
+import { fanSeat, matchesCaseFanPattern, matchesFanPitch } from './cooling.js'
 import { verifiedRotorTrial } from './cooling-fans.js'
 import { connectBank } from './fan-chains.js'
 import { pumpMemoryGuides } from './fan-memory.js'
@@ -58,9 +58,11 @@ const fixedPart = /(?:^|-)(?:screws?|bolts?|guard|pins?|lock|fix|adapter|bracket
 
 // A scalar case pitch is a square drill pattern in the case/fan contract.
 // Keyed mounts, paired rails and custom patterns require their own witnesses.
-function caseTurns(seat) {
+function caseTurns(seat, fan) {
   if (!seat || seat.pattern || seat.rail || seat.locked) return [0]
   if (seat.holes) return mountingTurns(seat.holes, seat.at, seat.into)
+  if (fan && Array.isArray(fan.mountPatterns))
+    return all.filter((q) => matchesCaseFanPattern(seat, fan, q) && matchesFanPitch(fan, seat.pitch, q))
   return [82.5, 105, 124.5, 125].includes(seat.pitch) ? all : [0]
 }
 
@@ -206,7 +208,14 @@ function standalone(result, layout, input) {
     ? layout.swaps?.find((u) => u.assetKey === frame.assetKey && u.owner === frame.host)
     : result.fit.fanSet?.find((u) => u.choice.slot === input.slot)
   const fan = frame.info || unit?.info || result.v.fan
-  if (!fan || fan.pattern || fan.removableKeys?.length || fan.fanPairs || fan.rail) return
+  if (
+    !fan ||
+    (fan.pattern && (frame.host || !fan.mountPatterns)) ||
+    fan.removableKeys?.length ||
+    fan.fanPairs ||
+    fan.rail
+  )
+    return
   const base = unit?.choice?.quarter ?? frame.quarter ?? 0
   if (!validTurn(base)) return
   let quarters
@@ -217,7 +226,7 @@ function standalone(result, layout, input) {
     quarters = trial.turns
   } else {
     const seat = result.v.chassis?.mounts?.fans?.find((f) => f.id === input.slot)
-    quarters = caseTurns(seat)
+    quarters = caseTurns(seat, fan)
     if (!quarters.includes(base)) return
   }
   return {

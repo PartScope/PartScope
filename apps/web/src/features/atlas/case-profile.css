@@ -70,3 +70,24 @@
 @media(max-width:880px),(pointer:coarse){
   .caseProfilePicker [role=group] button{min-height:44px}
 }
+
+.stage[data-case-edition] .stageTop>.editionSelect{grid-column:2;grid-row:2;justify-self:start;max-width:100%;width:max-content}
+.stageProfile.editionSelect{position:relative;min-width:0}
+.stageProfile.editionSelect select{padding-left:30px;min-width:0;max-width:100%}
+.editionSwatch{position:absolute;left:10px;width:12px;height:12px;border-radius:50%;border:1px solid #8499a9;background:#202326;pointer-events:none}
+.editionSwatch[data-finish=silver]{background:linear-gradient(110deg,#f9fafc,#909daa)}
+.editionSwatch[data-front=wood]{background:repeating-linear-gradient(70deg,#724123,#b88655 3px)}
+.editionCard{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:14px 0;line-height:1.5}
+.editionCard .editionSelect{max-width:100%;width:100%}
+.editionCard .caseProfileHeading span,.editionFoot{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.editionFoot{display:grid;gap:5px}
+.editionFoot a{color:var(--t);display:inline-flex;align-items:center;gap:4px;width:fit-content}
+.editionFoot a:hover{text-decoration:underline}
+.editionFoot a svg{flex:none}
+@container (max-width:760px){
+  .stage[data-case-edition] .stageTop[data-case-finish]{grid-template-columns:minmax(0,1fr) auto}
+  .stage[data-case-edition] .stageTop>.stageProfile:not(.editionSelect){grid-column:1;max-width:100%}
+  .stage[data-case-edition] .stageTop>.tools{grid-column:2;grid-row:2}
+  .stage[data-case-edition] .stageTop>.editionSelect{grid-column:1/-1;grid-row:3}
+}
+@media(max-width:880px),(pointer:coarse){.editionCard select{min-height:44px}}

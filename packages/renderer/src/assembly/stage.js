@@ -1,3 +1,4 @@
+import { lensDefaults, focalLength, shiftLens } from '../lens.js'
 import { supportContact } from './support-contact.js'
 import { adapterPlateShape } from './psu-adapter.js'
 import { applyFanTurns } from './fan-orientation.js'
@@ -205,6 +206,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
   const bounce = bounceRig(scene, compact ? 2 : 6)
   const photo = new T.PerspectiveCamera(32, 1, 0.003, 5)
   const technical = new T.OrthographicCamera(-0.3, 0.3, 0.3, -0.3, 0.003, 5)
+  let focal = lensDefaults.assembly
   let cam = photo
   cam.position.set(0.5, 0.24, 1.15)
   const controls = new OrbitControls(cam, surface)
@@ -422,7 +424,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     cam = ruler || ['front', 'rear', 'back', 'mount'].includes(view) ? technical : photo
     controls.object = cam
     illumination.setCamera(cam)
-    stats.lens = cam === photo ? '65mm' : 'parallel'
+    stats.lens = cam === photo ? focal + 'mm' : 'parallel'
     controls.target.copy(middle).multiplyScalar(mm)
     cam.position.copy(controls.target).addScaledVector(dir, 1.55)
     cam.zoom = 1
@@ -716,7 +718,10 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
             (k === 'fan' && config.fans
               ? config.fans.find((v) => v.slot === place.slot)?.finish
               : config.finishes?.[k]))
-        const finish = productFinish(asset.p, finishId)
+        const finish = productFinish(
+          asset.p,
+          k === 'chassis' ? (result.v.chassis?.activeEdition?.finish ?? finishId) : finishId,
+        )
         if (finish && finish.id !== asset.p.rig.finishes.default) toFinish.push([root, finish.materials])
         if (copy) {
           // Material uniforms are shared. A cloned point source has its
@@ -1100,6 +1105,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       panels,
       hidden: [...hide],
       caseProfile: result.v.chassis?.activeProfile?.id,
+      caseEdition: result.v.chassis?.activeEdition?.id,
       fans,
       motors: countMotors,
       drives,
@@ -1224,7 +1230,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
     })
     technical.updateProjectionMatrix()
     photo.aspect = w / h
-    photo.setFocalLength(65)
+    photo.setFocalLength(focal)
     if (!sticky) fit()
     draw()
   }
@@ -1365,6 +1371,19 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       refs = enabled
       sticky = false
       rebuild()
+    },
+    focal(value) {
+      const next = focalLength(value, lensDefaults.assembly)
+      if (next === focal) return
+      if (cam === photo) {
+        shiftLens(photo, controls, focal, next)
+        photo.far = controls.maxDistance + 2
+        photo.updateProjectionMatrix()
+        stats.lens = next + 'mm'
+        controls.update()
+      } else photo.setFocalLength(next)
+      focal = next
+      draw()
     },
     zoom(ratio) {
       sticky = true

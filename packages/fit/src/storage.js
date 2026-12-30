@@ -21,7 +21,10 @@ const sku = /^[a-zA-Z0-9_-]{1,96}$/
 const location =
   /^(?:[a-zA-Z0-9_.-]{1,48}|case\/[a-zA-Z0-9_.-]{1,48}|(?:card\/c[1-9][0-9]{0,3}|gpu\/(?:gpu|g[1-9][0-9]{0,3})|rack\/a[1-9][0-9]{0,3})\/[1-9][0-9]?)$/
 const valid = (s, pattern) => typeof s === 'string' && pattern.test(s)
-export const diskSlot = (s) => valid(s, location)
+// Some board silkscreens include spaces (e.g. Hyper M.2_1). Keep accessory paths strict.
+export const diskSlot = (s) =>
+  valid(s, location) ||
+  (typeof s === 'string' && s.length <= 48 && /^[a-zA-Z0-9_.-]+(?: [a-zA-Z0-9_.-]+)+$/.test(s))
 export const diskLimit = 48,
   rackLimit = 24
 const nextKey = (list, prefix) => {

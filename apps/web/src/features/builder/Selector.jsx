@@ -27,8 +27,8 @@ import {moduleOptions,radiatorChoices} from '@partscope/fit/cooling'
 import {rearOptions,powerPositions,matchesPowerPosition} from '@partscope/fit/case-fit'
 import {sideSamples,sideStack} from '@partscope/fit/side-stack'
 import './mounts.css'
-import {CaseProfilePicker} from '../atlas/CaseProfile.jsx'
-import {caseProfiles,changeCaseProfile} from '@partscope/fit/case-profiles'
+import {CaseEditionSelect,CaseProfilePicker} from '../atlas/CaseProfile.jsx'
+import {caseEditions,caseProfiles,changeCaseEdition,changeCaseProfile} from '@partscope/fit/case-profiles'
 import {caseCandidate,encode,evaluate,replace} from '@partscope/fit/selection'
 const stamps={bad:'冲突',warn:'有影响',check:'需核实',ok:'匹配',note:'提示'}
 function Stamp({level}){
@@ -523,8 +523,8 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort,g
  shown.sort((a,b)=>(recent?b.order-a.order:a.weight-b.weight)||a.i-b.i)
  const hidden='已隐藏 '+(found.length-shown.length)+' 款冲突'
  const h=active==='chassis'?result.v.chassis:null
- const profile=h?.activeProfile?{options:caseProfiles(h),active:h.activeProfile}:null
- const sample=profile?.active.example&&exampleFor(index,config.chassis,config.finishes?.chassis,profile.active.id)
+ const profile=h?.activeProfile?{options:caseProfiles(h),active:h.activeProfile,edition:h.activeEdition,editions:caseEditions(h)}:null
+ const sample=profile?.active.example&&exampleFor(index,config.chassis,config.finishes?.chassis,profile.active.id,profile.edition?.id)
  const canApply=sample&&roles.every(k=>!sample[k]||index.groups[k]?.some(item=>item.id===sample[k]))&&encode(sample)!==encode(config)
  const row=editor?current?.row:result.rows[active],issues=result.issues.filter(i=>i.keys.includes(active))
  const sites=!secondary&&['cooler','gpu'].includes(active)?fanSites(row?.info):[]
@@ -538,7 +538,7 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort,g
  return <>
   <div className="fitFixed">
    <div className="fitPickerTitle"><b>{$t(title[active])}</b><small aria-live="polite">{(hide||filterFactor||terms.length>0)&&shown.length+' / '}{options.length} {$t("款")}</small>
-    {row?.product?.trial?<Ref url={row.url}>{$t("规格来源")}</Ref>:row?.product?<a className="fitRef" href={'#'+row.id+(profile?'/profile/'+profile.active.id:'')+(!secondary&&config.finishes?.[active]?'/finish/'+config.finishes[active]:'')}>{$t("查看图鉴")}<ChevronRight/></a>:row&&<Ref url={row.url}>{$t("规格来源")}</Ref>}
+    {row?.product?.trial?<Ref url={row.url}>{$t("规格来源")}</Ref>:row?.product?<a className="fitRef" href={'#'+row.id+(profile?'/profile/'+profile.active.id:'')+(profile?.edition?'/edition/'+profile.edition.id:'')+(!secondary&&config.finishes?.[active]?'/finish/'+config.finishes[active]:'')}>{$t("查看图鉴")}<ChevronRight/></a>:row&&<Ref url={row.url}>{$t("规格来源")}</Ref>}
     {selectedId&&<button title={$t('移除'+title[active])} onClick={remove}><Trash2/></button>}
    </div>
    {editor&&<GpuControls editor={editor} select={selectGpu} showSlots={()=>showSlots(true)}/>}
@@ -546,7 +546,7 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort,g
      {['',...factors].map(f=><button key={f} data-factor={f} aria-pressed={filterFactor===f}
       onClick={()=>setFactor(f)}>{f||$t('全部')}</button>)}
     </div>}
-   <FinishPicker place="fitFinish" spec={secondary?undefined:row?.product?.rig?.finishes} value={config.finishes?.[active]} change={id=>edit({finishes:{...config.finishes,[active]:id===row.product.rig.finishes.default?undefined:id}})}/>
+   {profile?.edition?<CaseEditionSelect profile={profile} choose={id=>change(changeCaseEdition(config,h,id))}/>: <FinishPicker place="fitFinish" spec={secondary?undefined:row?.product?.rig?.finishes} value={config.finishes?.[active]} change={id=>edit({finishes:{...config.finishes,[active]:id===row.product.rig.finishes.default?undefined:id}})}/>}
    {!!sites.length&&<button className="rotorEntry" aria-label={$t("更换风扇")} onClick={()=>openFans(row.id)}>
       <Fan/>{$t("更换风扇")}<small>{$t(sites[0].radiator?'冷排':sites.length===1?sites[0].label:'塔体')} · {sites.length} {$t("个扇位")}{$t(altered?' · 已改 '+altered:'')}</small><ChevronRight/>
    </button>}

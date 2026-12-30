@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { rearFeed, rearArrival } from './rear-feed.js'
 import { Field } from './lattice.js'
 import { chains, blocks, fixedContacts, scan, obstacles, stats, norm, polylen } from './contact.js'
 import { freeze, bending, bendFloor, curvature, push, resample } from './relax.js'
@@ -99,7 +100,7 @@ function fillet(points, width, step = 1.65) {
   }
   return out
 }
-function streamline(p, field, clear) {
+function streamline(p, field, clear, cells) {
   // Remove voxel stair steps. Test sweeps against the inflated grid.
   const out = [p[0]]
   for (let i = 0; i < p.length - 1;) {
@@ -111,7 +112,7 @@ function streamline(p, field, clear) {
         n = Math.ceil(d / (0.62 * field.step))
       let ok = true
       for (let k = 1; k < n; k++) {
-        const v = field.costAt(mix(a, b, k / n))
+        const v = field.costAt(mix(a, b, k / n), cells)
         if (v >= 255 || (k > 2 && k < n - 2 && v > clear)) {
           ok = false
           break
@@ -146,7 +147,9 @@ function propose(ctx, gate, n, opts = {}) {
     right = endpoint(h, false, d2)
   const axis = gate?.axis ?? 2
   const sign = gate ? Math.sign(x[axis] - v[axis] || v[axis] - y[axis]) || 1 : 1
-  const pass = opts.firstSide ?? (n % 3 === 2 ? -sign : sign)
+  const feed = rearFeed(h, world.tray)
+  const rear = feed?.candidates.some((w) => w.id === gate?.id)
+  const pass = rear ? -1 : (opts.firstSide ?? (n % 3 === 2 ? -sign : sign))
   const dz = [0, 0, 0]
   dz[axis] = pass
   const march = Math.max(clip(0.76 * R, 4, 10), (gate?.size?.[axis] || 0) * 0.5 + r + 0.4)
@@ -169,9 +172,10 @@ function propose(ctx, gate, n, opts = {}) {
       if (back && a[2] < plane + 1 && b[2] < plane + 1) settings.zMax = plane - 0.4
       if (!back && a[2] > plane - 1 && b[2] > plane - 1) settings.zMin = plane + 0.4
     }
+    if (back && rear) settings.cells = f.behindDeck(feed, r)
     const run = f.trace(a, b, settings)
     if (!run) return
-    return streamline(run, f, n % 3 === 0 ? 17 : n % 3 === 1 ? 24 : 12)
+    return streamline(run, f, n % 3 === 0 ? 17 : n % 3 === 1 ? 24 : 12, settings.cells)
   }
   let guide
   if (opts.points?.length) guide = [x, ...opts.points, y]
@@ -521,6 +525,10 @@ export function solveOne(d, i, gid = '', options = {}) {
         log.push(['逐芯', actual.gap, actual.ratio, actual.reason])
         continue
       }
+    }
+    if (!rearArrival(rearFeed(h, world.tray), tracks)) {
+      log.push('未从电源仓沿背面到达主板穿线孔')
+      continue
     }
     const through = hits(tracks, world.tray)
     if (gate && !through.some((t) => t.id === gid)) {

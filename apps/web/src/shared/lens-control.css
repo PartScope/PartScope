@@ -1,0 +1,29 @@
+.cam .zoom button.lensTrigger,.rigTools button.lensTrigger,.live-zoom button.lensTrigger{
+ display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;padding:0;
+ line-height:1;font:600 12px/1 system-ui,sans-serif;letter-spacing:0;font-variant-numeric:tabular-nums;color:#e0ebf2;
+}
+button.lensTrigger small{font:500 9px/1 system-ui,sans-serif;color:#aac1d2}
+button.lensTrigger .lensParallel{font-size:16px}
+button.lensTrigger[aria-expanded=true],button.lensTrigger[aria-expanded=true] small,
+button.lensTrigger:hover,button.lensTrigger:hover small{color:var(--t,#60dfcc)!important}
+.lensPopover{
+ position:fixed;z-index:3500;width:min(270px,calc(100vw - 16px));max-height:calc(100dvh - 16px);
+ overflow:auto;box-sizing:border-box;padding:12px 14px 9px;box-shadow:0 12px 36px #05091377;
+ border:1px solid #3a4857;border-radius:12px;background:#131c26;color:#e7f1f7;font-size:13px;
+ line-height:1.45;font-variant-numeric:tabular-nums;
+}
+.lensPopover button{display:inline-flex;align-items:center;justify-content:center;background:transparent;color:#bbccdb;border:0;padding:0;cursor:pointer;border-radius:6px;font:inherit;min-height:28px}
+.lensPopover button:hover{background:#233442;color:#fff}
+.lensPopover :focus-visible{outline:2px solid #6ce5d0;outline-offset:2px}
+.lensHead,.lensPresets,.lensFooter{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.lensHead strong{font-weight:600;margin-right:auto;font-size:14px}
+.lensHead button{width:28px;margin-right:-5px}
+.lensHead output{color:#60dfcc;font-size:15px;font-weight:600}
+.lensPopover input[type=range]{display:block;width:100%;height:26px;margin:9px 0 10px;accent-color:#60dfcc;cursor:pointer;touch-action:pan-y}
+.lensPresets button,.lensPopover .lensPerspective{flex:1;background:#202d3a;min-height:32px;border:1px solid #364653;color:#dce8ef}
+.lensPresets button[aria-pressed=true],.lensPopover .lensPerspective{background:#153c3a;border-color:#35857d;color:#6ce5d0}
+.lensFooter{color:#95a9bd;font-size:12px;margin-top:6px}
+.lensFooter button{gap:4px;font-size:12px;padding:0 4px}
+.lensPopover p{margin:8px 0 12px;color:#bbccdb}
+.lensPopover .lensPerspective{width:100%;margin-bottom:4px}
+@media(pointer:coarse){.lensPopover button{min-height:36px}.lensPopover input[type=range]{height:32px}}

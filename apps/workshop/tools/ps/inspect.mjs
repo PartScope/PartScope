@@ -1,3 +1,4 @@
+import {reviewCatalog} from './product-view.mjs'
 import {fixedSlots,slotDir} from '../../engine/skill-slots.mjs'
 import {visualGate} from './visual-review.mjs'
 import {inspectPCB} from './pcb-clearance.mjs'
@@ -121,6 +122,8 @@ export async function inspect(file){
  }
  const rigFile=resolve(dir,'rig.json')
  const rig=existsSync(rigFile)?readJSON(rigFile):undefined
+ const pending=reviewCatalog(dir,p,p.category==='chassis'?chassisFor(dir,p).body:rig?.info)
+ if(pending.length)warnings.push('图鉴必填规格待补全或待从模型读取 · '+pending.join('、'))
  if(p.category==='gpu'&&rig?.info){
   try{
    const count=bindGpuSeats(dir,rig.info,bytes)

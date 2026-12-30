@@ -317,10 +317,21 @@ export function fanPitchLabel(f) {
   return [...new Set(labels)].join(' / ')
 }
 
+// An OEM fan can also declare an independently verified four-hole pattern.
+// Keyed seats still require their own key. No inference from frame size,
+// an approximate label, or a bare nominal pitch alone.
+export function matchesCaseFanPattern(seat, f, quarter = seat?.quarter) {
+  if (seat?.pattern) return seat.pattern === f.pattern
+  if (!f.pattern) return true
+  return (
+    seat?.size === f.diameter && Array.isArray(f.mountPatterns) && matchesFanPitch(f, seat.pitch, quarter)
+  )
+}
+
 export function compatibleSeat(seat, f, psu) {
   return (
     (!seat?.pitch || (!f.pitch && f.mountPatterns == null) || matchesCaseFanPitch(f, seat, seat.quarter)) &&
-    ((!seat?.pattern && !f.pattern) || seat?.pattern === f.pattern) &&
+    matchesCaseFanPattern(seat, f) &&
     !(seat?.maxThickness < fanFitDepth(f)) &&
     !(seat?.requirePsu?.length && psu && !PsuForm.has(seat.requirePsu, psu.factor))
   )

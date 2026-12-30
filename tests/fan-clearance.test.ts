@@ -156,3 +156,27 @@ test('case obrounds consider shank clearance along each axis and the rounded end
   assert.ok(!compatibleSeat({ ...seat, pattern: 'other' }, { ...fan, pattern: 'other' }))
   assert.ok(!matchesFanPitch(fan, seat.pitch))
 })
+
+test('a dedicated 180 mm frame also fits independently verified 165 mm mounts', () => {
+  const f = {
+    diameter: 180,
+    thickness: 40,
+    padDepth: 0.61,
+    center: [3, -5, 7],
+    pitch: 165,
+    pattern: 'rear-180',
+    mountPatterns: [mountPattern(165, 165)],
+  }
+  const seat = { size: 180, pitch: 165, maxThickness: 40 }
+  for (let quarter = 0; quarter < 4; quarter++) assert.ok(compatibleSeat({ ...seat, quarter }, f))
+  assert.ok(compatibleSeat({ ...seat, pattern: 'rear-180' }, f))
+  assert.ok(!compatibleSeat({ ...seat, pattern: 'oem' }, f))
+  assert.ok(!compatibleSeat({ ...seat, pitch: 170 }, f))
+  assert.ok(!compatibleSeat({ ...seat, size: 200 }, f))
+  assert.ok(!compatibleSeat({ ...seat, maxThickness: 38 }, f))
+  assert.ok(!compatibleSeat(seat, { ...f, mountPatterns: undefined }))
+  assert.ok(!compatibleSeat(seat, { ...f, mountPatterns: [] }))
+  const bad = mountPattern(165, 165)
+  bad.holes[3] = bad.holes[1]!
+  assert.ok(!compatibleSeat(seat, { ...f, mountPatterns: [bad] }))
+})

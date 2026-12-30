@@ -59,21 +59,27 @@ export default function Trial({stream,seq,published}){
  },[id,seq,stream.model?.hash,reload])
  const [choice,setChoice]=useState(null)
  const sample=choice?.product===p?choice:undefined
- const caseLayout=React.useMemo(()=>atlasProfile(p,sample?.id),[p,sample?.id])
+ const caseLayout=React.useMemo(()=>atlasProfile(p,sample?.id,sample?.edition),[p,sample?.id,sample?.edition])
  // Keep cosmetic choices while the single-product stage is unmounted.
  // The mechanical build always uses its original insert.
  const pickedInsert=sample?.insert
  const changeInsert=caseLayout?.inserts?insert=>setChoice({...sample,product:p,insert}):undefined
- const pickedFinish=sample?.finish
+ const pickedFinish=caseLayout?.edition?.finish??sample?.finish
  const changeFinish=caseLayout?finish=>setChoice({...sample,product:p,finish}):undefined
  const finishSuffix=pickedFinish&&pickedFinish!==p?.rig?.finishes?.default?'/finish/'+pickedFinish:''
+ const chooseEdition=edition=>{
+  const next=atlasProfile(p,sample?.id,edition)
+  if(!next?.edition||next.edition.id!==edition)return
+  if(next.blocked(selected))select(-1)
+  setChoice({...sample,product:p,edition})
+ }
  const chooseProfile=id=>{
-  const next=atlasProfile(p,id)
+  const next=atlasProfile(p,id,sample?.edition)
   if(!next||next.active.id===caseLayout?.active.id)return
   if(next.blocked(selected))select(-1)
   setChoice({...sample,product:p,id:next.active.id})
  }
- const sandbox=React.useMemo(()=>registeredCase(p?.chassis)?{products:[...products.filter(x=>x.id!==p.id),{...p,rig:p.rig||products.find(x=>x.id===p.id)?.rig}],route:{id:'case',tab:p.id,caseProfile:caseLayout?.active.id,finish:pickedFinish}}:null,[p,caseLayout,pickedFinish])
+ const sandbox=React.useMemo(()=>registeredCase(p?.chassis)?{products:[...products.filter(x=>x.id!==p.id),{...p,rig:p.rig||products.find(x=>x.id===p.id)?.rig}],route:{id:'case',tab:p.id,caseProfile:caseLayout?.active.id,caseEdition:caseLayout?.edition?.id,finish:pickedFinish}}:null,[p,caseLayout,pickedFinish])
  const parts=p?.profile?.parts||p?.detail||[],query=normal(search)
  const inferred=parts.filter((c,i)=>!caseLayout?.blocked(i)&&(c.grade==='inferred'||c.level==='inferred')).length
  const matches=parts.map((item,i)=>({item,i})).filter(({item,i})=>!caseLayout?.blocked(i)&&(!query||normal([item.label,item.id,item.description,item.title].join(' ')).includes(query)))
@@ -93,7 +99,7 @@ export default function Trial({stream,seq,published}){
   </header>
   {error?<div role="alert" className="trial-load"><AlertCircle/><strong>{$t("交互试装暂时无法打开")}</strong><p>{$t(error)}</p>
    <button onClick={()=>refresh(v=>v+1)}><RefreshCw size={16}/>{$t("重新加载")}</button></div>:!p?<p className="trial-load" role="status">{$t("正在载入本帧分件和交互资料…")}</p>:build&&sandbox?<React.Suspense fallback={<p>{$t("正在装入当前帧…")}</p>}><TrialBuild key={seq} {...sandbox} revision={seq} trial/></React.Suspense>:<>
-   <Stage key={p.id} {...{p,selected,full,setFull,caseLayout,chooseProfile,pickedInsert,changeInsert,pickedFinish,changeFinish}} setSelected={choose} onLens={open}/>
+   <Stage key={p.id} {...{p,selected,full,setFull,caseLayout,chooseProfile,chooseEdition,pickedInsert,changeInsert,pickedFinish,changeFinish}} setSelected={choose} onLens={open}/>
    {panel&&<Tray mobile={mobile} close={()=>expand(false)}>
     <h2><Boxes/>{$t("部件目录")}<small role="status">{search?matches.length+' / ':''}{caseLayout?.count??parts.length}</small>
      {mobile&&<button aria-label={$t("关闭部件目录")} className="trial-dismiss" onClick={()=>expand(false)}><X/></button>}

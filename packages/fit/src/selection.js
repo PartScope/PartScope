@@ -109,6 +109,7 @@ export function sanitize(value, previous) {
   if (out.chassis && typeof value.riserMount === 'string' && slotName.test(value.riserMount))
     out.riserMount = value.riserMount
   if (out.chassis && validProfileId(value.caseProfile)) out.caseProfile = value.caseProfile
+  if (out.chassis && validProfileId(value.caseEdition)) out.caseEdition = value.caseEdition
   if (out.chassis) Object.assign(out, chassisSettings(value))
   if (out.chassis && Array.isArray(value.removedFans)) {
     const seats = [
@@ -212,7 +213,7 @@ export function replace(value, k, id, index) {
     const p = index.lookup.get(id)?.info
     if (item && powerKnown(p)) {
       const h = caseEquipment(
-        selectCaseProfile(item.info, value.caseProfile),
+        selectCaseProfile(item.info, value.caseProfile, value.caseEdition, value.finishes?.chassis),
         item.product?.assembly?.hash,
         p,
       )
@@ -273,6 +274,7 @@ export function replace(value, k, id, index) {
     delete next.psuMount
     delete next.riserMount
     delete next.caseProfile
+    delete next.caseEdition
     delete next.rearMount
   }
   if (k === 'chassis' || k === 'fan') {
@@ -611,7 +613,7 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
   }
   if (v.chassis) {
     v.chassis = caseEquipment(
-      selectCaseProfile(v.chassis, config.caseProfile),
+      selectCaseProfile(v.chassis, config.caseProfile, config.caseEdition, config.finishes?.chassis),
       rows.chassis?.product?.assembly?.hash,
       v.psu,
     )

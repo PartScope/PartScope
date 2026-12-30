@@ -1,4 +1,7 @@
 {
+  "复核风扇安装孔与螺钉": "Check fan holes and screws",
+  "CPU 供电未从电源仓沿背面到达主板穿线孔": "CPU power did not reach the motherboard opening from behind the tray",
+  "未从电源仓沿背面到达主板穿线孔": "The cable did not reach the opening from behind the tray",
   "ATX · 24 针": "ATX · 24-pin",
   "主板 24 针供电尚未定位完整，请核对插座朝向和电源端的两个模组口": "The 24-pin power route is incomplete. Check the orientation of the board socket and both modular PSU ports.",
   "沿内存外缘绕至主板插座（空间推算）": "Around the memory bank to the motherboard header (estimated from clearances)",

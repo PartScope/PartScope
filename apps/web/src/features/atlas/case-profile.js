@@ -1,4 +1,4 @@
-import { caseProfile, caseProfiles, selectCaseProfile, validProfileId } from '@partscope/fit/case-profiles'
+import { caseEditions, caseProfile, caseProfiles, selectCaseProfile, validProfileId } from '@partscope/fit/case-profiles'
 import { emptyCaseHidden } from '@partscope/fit/case-fit'
 import { moduleOptions } from '@partscope/fit/cooling'
 
@@ -39,12 +39,13 @@ function sharedInserts(modules, chassis, profiles, areas) {
 
 // Keep the package's stable part numbers. Reindexing the filtered list would
 // change deep links, mesh hits and the targets of the per-part camera shots.
-export function atlasProfile(p, id) {
+export function atlasProfile(p, id, editionId, finish) {
   const h = p?.chassis
   const options = caseProfiles(h)
   if (!options.length) return null
   const active = caseProfile(h, id)
-  const spec = selectCaseProfile(h, active.id)
+  const spec = selectCaseProfile(h, active.id, editionId, finish)
+  const edition = spec.activeEdition
   const hidden = emptyCaseHidden(spec)
   const areas = p.detail || p.assembly?.areas || []
   const inserts = sharedInserts(p.data?.inserts ?? p.assembly?.inserts, h, options, areas)
@@ -65,7 +66,9 @@ export function atlasProfile(p, id) {
     inserts,
     openSeat,
     spec,
-    suffix: active.id === h.profiles.default ? '' : '/profile/' + active.id,
+    edition,
+    editions: caseEditions(h),
+    suffix: (active.id === h.profiles.default ? '' : '/profile/' + active.id) + (edition ? '/edition/' + edition.id : ''),
     blocked,
     count,
     step(index, delta) {
@@ -80,7 +83,12 @@ export function atlasProfile(p, id) {
 }
 
 export function catalogProfileId(hash) {
-  const id = hash.match(/\/profile\/([^/]+)(?:\/finish\/[a-z][a-z0-9_-]*)?$/)?.[1]
+  const id = hash.match(/\/profile\/([^/]+)(?:\/edition\/[a-zA-Z0-9_-]+)?(?:\/finish\/[a-z][a-z0-9_-]*)?$/)?.[1]
+  return validProfileId(id) ? id : undefined
+}
+
+export function catalogEditionId(hash) {
+  const id = hash.match(/\/edition\/([^/]+)(?:\/finish\/[a-z][a-z0-9_-]*)?$/)?.[1]
   return validProfileId(id) ? id : undefined
 }
 
@@ -92,7 +100,7 @@ export function catalogShellOff(hash) {
 export function buildPath(action, id, finish, profile, bare = false) {
   const base = '#build/' + action + '/' + id
   if (bare && action === 'add') return base + '/' + (finish || '') + '/shell/off'
-  if (profile) return base + '/' + (finish || '') + '/' + profile.active.id
+  if (profile) return base + '/' + (finish || '') + '/' + profile.active.id + (profile.edition ? '/' + profile.edition.id : '')
   return base + (finish ? '/' + finish : '')
 }
 
@@ -101,7 +109,10 @@ export function buildRoute(id, tab, finish, caseProfile, modifier) {
   if (id === 'case' || id === 'add') {
     if (finish) route.finish = finish
     if (id === 'add' && caseProfile === 'shell' && modifier === 'off') route.bare = true
-    else if (validProfileId(caseProfile)) route.caseProfile = caseProfile
+    else if (validProfileId(caseProfile)) {
+      route.caseProfile = caseProfile
+      if(validProfileId(modifier))route.caseEdition = modifier
+    }
   }
   return route
 }

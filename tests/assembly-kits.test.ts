@@ -184,3 +184,60 @@ test('zero GPU or PSU capacity requires an explicit slotless or external mount',
   assert.throws(() => check({ gpu, psu: { external: 'false' } }))
   assert.throws(() => check({ gpu: { slots: 1 }, psu }))
 })
+
+test('front ports and hub leads retain their evidence without creating new tray openings', async () => {
+  const { wiringSpec, inspectWiring } = await load('../packages/contract/src/wiring.mjs')
+  const area = {
+    id: 'rim',
+    owner: 'frame',
+    role: 'window',
+    label: 'Top return',
+    guideOnly: true,
+    at: [0, 10, 0],
+    size: [30, 5, 10],
+  }
+  const source = {
+    id: 'lead',
+    kind: 'manual',
+    page: 7,
+    build: 'ITX',
+    author: 'Maker',
+    url: 'https://maker.example/guide',
+    scope: 'exact',
+    visible: 'partial',
+    family: 'harness',
+    note: 'A loom follows the edge',
+    layout: 'Vertical',
+  }
+  const pattern = {
+    id: 'a',
+    family: 'type-e',
+    via: ['rim'],
+    label: 'Front USB-C',
+    evidence: ['lead'],
+    steps: ['Follow the rim'],
+    when: { circuit: 'front-io' },
+  }
+  const input = { version: 1, zones: [area], sources: [source], patterns: [pattern] }
+  assert.deepEqual(wiringSpec.parse(input), input)
+  const gate = { at: area.at, size: area.size }
+  for (const fields of [{ axis: 2, gate }, { open: true }]) {
+    assert.ok(!wiringSpec.safeParse({ ...input, zones: [{ ...area, ...fields }] }).success)
+  }
+  const issuesFor = (family: string, when: object) => {
+    const issues: string[] = []
+    const routing = wiringSpec.parse({ ...input, patterns: [{ ...pattern, family, when }] })
+    const mounts = { psu: {}, fans: [{ id: 'rear' }] }
+    const storage = { bays: [{ id: 'floor' }] }
+    inspectWiring({ routing, mounts, storage }, new Set(['frame']), () => {}, issues)
+    return issues
+  }
+  assert.deepEqual(issuesFor('audio', { circuit: 'front-io' }), [])
+  assert.deepEqual(issuesFor('argb', { circuit: 'hub-input' }), [])
+  assert.deepEqual(issuesFor('pwm', { circuit: 'hub-fan', fanSlots: ['rear'], pins: 4, tach: true }), [])
+  assert.deepEqual(issuesFor('sata-data', { circuit: 'drive', bays: ['floor'] }), [])
+  assert.ok(issuesFor('sata', { bays: ['missing'] }).length)
+  assert.ok(issuesFor('pwm', { fanSlots: ['missing'] }).length)
+  assert.ok(issuesFor('argb', { circuit: 'drive' }).length)
+  assert.ok(issuesFor('panel', { pins: 3 }).length)
+})

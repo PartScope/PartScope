@@ -1,4 +1,5 @@
 // One physical installation feeds both the worker and the synchronous viewer.
+import { prepareRibbons } from './pump-ribbon.js'
 import { expandFanChains } from './fan-orientation.js'
 import { serializeFanLines } from './fan-wiring.js'
 import { bracketGap, bracketRoutes, gapId } from './paths/bracket-gap.js'
@@ -85,7 +86,7 @@ export function planInstallation(input, world, config = {}) {
   else delete world.freeRoute
   world.chassis = chassis
   return {
-    lines,
+    lines: prepareRibbons(lines, world),
     world,
     meta: { fanLines, fanTurns, windows, routingIssues: issues, xpanderAdvice: xpanderAdvice(config, lines) },
   }

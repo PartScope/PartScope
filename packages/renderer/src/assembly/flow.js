@@ -361,7 +361,16 @@ export function loom() {
       line.castShadow = line.receiveShadow = true
       const parent = wire ? wires : h.kind === 'gpu-hose' ? cardLines : tubing
       parent.add(line)
-      if (wire && h.fixed?.length > 1) {
+      if (wire && h.fixedCores?.length) {
+        const strands = h.fixedCores.map(({ p, r }) => ({ points: p.map(V), radius: r }))
+        const cores = new T.Mesh(loomMesh(strands, 16), line.material)
+        cores.name = h.id + ' / exposed cores'
+        cores.castShadow = cores.receiveShadow = true
+        const end = new T.Mesh(new T.CircleGeometry(h.radius, 24), line.material)
+        end.position.copy(V(h.from))
+        end.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), V(h.fromAxis).negate())
+        parent.add(cores, end)
+      } else if (wire && h.fixed?.length > 1) {
         const fixed = new T.CatmullRomCurve3(h.fixed.map((p) => new T.Vector3(...p)))
         const sleeve = new T.Mesh(
           new T.TubeGeometry(fixed, h.fixed.length * 6, h.radius, 10, false),

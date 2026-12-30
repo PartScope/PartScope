@@ -1,4 +1,7 @@
 {
+  "ATX · 24 针": "ATX · 24-pin",
+  "主板 24 针供电尚未定位完整，请核对插座朝向和电源端的两个模组口": "The 24-pin power route is incomplete. Check the orientation of the board socket and both modular PSU ports.",
+  "沿内存外缘绕至主板插座（空间推算）": "Around the memory bank to the motherboard header (estimated from clearances)",
   "从顶扇前端绕至显卡侧回接（空间推算）": "Around the front edge of the top fan and back to the GPU side (estimated from clearances)",
   "EPS 绕电源端沿主板边缘回接（间隙推算）": "EPS around the PSU end and along the board edge (estimated from clearances)",
   "沿前扇内框下行，经卡底换面（空间推算）": "Along the front fan frame and under the card to the other chamber (estimated from clearances)",

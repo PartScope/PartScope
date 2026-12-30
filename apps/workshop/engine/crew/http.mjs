@@ -23,7 +23,7 @@ import {recipes} from '../../rules/contract.mjs'
 import {need,safeId,normalize,now,sha,text,uid,oneOf} from '../util.mjs'
 import {requested} from '../astra.mjs'
 import {skillOnly,archiveNotice} from '../production-mode.mjs'
-import {addSlot,fixedSlots,workbenchSnapshot,deskVersion,proofFile,assigned,details,addNote,noteImage} from '../skill-slots.mjs'
+import {addSlot,fixedSlots,workbenchSnapshot,watchDeskVersion,proofFile,assigned,details,addNote,noteImage} from '../skill-slots.mjs'
 import {readFileSync} from 'node:fs'
 
 function status(doc,orders){
@@ -77,6 +77,7 @@ export function workshopCrew(lib,reply,config={}){
  const generation=lib.db.prepare('SELECT count(*) AS n,max(rowid) AS last,sum(version) AS gen FROM crew_orders')
  const listeners=new Set()
  const streams=new Set()
+ const deskVersion=watchDeskVersion()
  let marker='',timer
  function send(){
   if(!listeners.size)return

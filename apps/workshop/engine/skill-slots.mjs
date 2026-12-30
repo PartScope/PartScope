@@ -66,6 +66,21 @@ export function assigned(lib,id){
  need(row&&lib.head(row.id),'找不到固定工位',404)
  return row
 }
+// Only the live signal may reuse an earlier snapshot. Mutations and exports
+// still require a fresh, valid roster from fixedSlots().
+export function watchDeskVersion(version = deskVersion, warn = console.warn) {
+ let previous = '', waiting = false
+ return () => {
+  try {
+   previous = version()
+   waiting = false
+  } catch (error) {
+   if (!waiting) warn('工位清单暂时不可用，保留上次预览，稍后重试。', error.code || error.name)
+   waiting = true
+  }
+  return previous
+ }
+}
 export function deskVersion(){
  return fixedSlots().map(row=>['state.json','messages.json','plan.md','build.mjs','product.glb','proof/sheet.jpg','proof/compare.jpg'].map(p=>modified(join(slotDir(row),p))).join('.')).join('|')
 }

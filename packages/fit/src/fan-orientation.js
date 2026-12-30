@@ -4,6 +4,7 @@ import { fanSeat } from './cooling.js'
 import { verifiedRotorTrial } from './cooling-fans.js'
 import { connectBank } from './fan-chains.js'
 import { pumpMemoryGuides } from './fan-memory.js'
+import { fanOutlet, installFanOutlets } from './fan-outlet.js'
 
 const vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)
 const vec = (v) => new V(...v)
@@ -336,7 +337,9 @@ function clearExits(h, space) {
     if (t.manual || t.base || t.quarters.length < 2) return t
     const own = new Set(t.zones)
     const open = (candidate) => {
-      const start = vec(candidate.from),
+      const outlet = fanOutlet(h, candidate, space)
+      if (outlet?.blocked) return false
+      const start = vec(outlet?.from || candidate.from),
         axis = vec(candidate.fromAxis)
       // A lead may clear the frame and still run into the side panel
       // before its first bend. Test the straight section plus a quarter
@@ -478,7 +481,7 @@ export function expandFanChains(lines, space) {
     return h.owner === 'chassis' ? behindTray(h, space) : pumpMemoryGuides(h, space)
   })
   updateVolumes(selected, space)
-  return selected.flatMap((h) =>
+  return installFanOutlets(selected, space).flatMap((h) =>
     h.fanTurns?.length > 1 && h.fanTurns.every((t) => t.bank) && vector(h.to) && !h.problem
       ? connectBank(h, space)
       : [h],

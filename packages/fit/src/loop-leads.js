@@ -8,7 +8,9 @@ export function radiatorFrame(loop, fan = false) {
   if (!loop?.at || loop.axes?.length !== 3) return null
   return {
     center: vec((fan && loop.fanAt) || loop.at),
-    rot: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(...loop.axes.map(vec))),
+    rot: new Quaternion().setFromRotationMatrix(
+      new Matrix4().makeBasis(...((fan && loop.fanAxes) || loop.axes).map(vec)),
+    ),
   }
 }
 

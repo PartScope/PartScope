@@ -172,7 +172,10 @@ export function conductorPaths(path, h, insideShell = true) {
     const steps = Math.max(1, Math.ceil((piece.end - piece.start) / (piece.radius ? 2.0 : 4)))
     for (let i = 0; i < steps; i++) knots.add(piece.start + ((piece.end - piece.start) * i) / steps)
   }
-  const a = Math.min(0.29 * L, n === 18 ? 25 : 17, h.fromStraight + 4)
+  // A fixed SATA pigtail fans in from five pins in a single row. Allow
+  // the outer wires to converge gradually instead of kinking at the crimp.
+  const wideTail = h.tail?.tether && h.family === 'sata' && h.plugs?.[0]?.pins === 5
+  const a = wideTail ? Math.min(0.29 * L, 24) : Math.min(0.29 * L, n === 18 ? 25 : 17, h.fromStraight + 4)
   const b = Math.min(0.29 * L, n === 18 ? 23 : 16, h.toStraight + 5)
   for (let i = 1; i <= 14; i++) {
     knots.add((a * i) / 14)

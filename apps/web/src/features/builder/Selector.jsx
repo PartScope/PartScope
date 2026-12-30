@@ -16,6 +16,7 @@ import {fanSites} from '@partscope/fit/cooling-fans'
 import FanPicker from './FanPicker.jsx'
 import {browseButtons} from '../../shared/navigation.js'
 import {routesFor} from './Routing.jsx'
+import {RouteProgress} from './route-progress.js'
 import CablePanel from './CablePanel.jsx'
 import LightPanel from './LightPanel.jsx'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
@@ -577,10 +578,12 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort,g
   </div>
  </>
 }
-function Checks({result,choose,report,config,setCheck}){
+function Checks({result,choose,report,config,setCheck,routeProgress}){
  const {issues,missing,counts}=result
  const format=storageText(result.fit)
  return <section className="fitChecks">
+  {report?.config===config&&report.error&&<p role="alert">{$t(report.error)} {$t("可返回 3D 试装重试。")}</p>}
+  {report?.config===config&&report.routing&&<p role="status"><RouteProgress channel={routeProgress} config={config} fallback={$t('正在计算管线')} details/></p>}
   <p>{$t(counts.bad?'有 '+counts.bad+' 处硬冲突，点击对应项替换。':result.fit.intersections?.length?'有需要复核的模型交线，见下方标记。':'已选件之间未发现已知硬冲突。')}{$t("检查依据为厂商资料及尺寸估算，不代替实机装配、散热测试和 BIOS 验证。")}</p>
   {routesFor(report,config).filter(r=>!r.ok).map(r=><article key={r.name} className="fitIssue lvl-warn"><div><Stamp level="warn"/><strong>{$t(r.name)} {$t(r.unassessed?'待核实':'未接通')}</strong></div><p>{$t(r.reason)}</p><div><button onClick={()=>setCheck('routing')}>{$t("检查管线")}<ChevronRight/></button></div></article>)}
   {routesFor(report,config).filter(r=>r.ok&&(r.elbow||r.sourceElbow)).map(r=><article key={r.name} className="fitIssue lvl-warn"><div><Stamp level="warn"/><strong>{$t(r.name)} · {$t(r.sourceElbow?.rim&&!r.elbow?'风扇侧出线':'需配弯头')}</strong></div><p>{$t(r.straightIssue)}</p><div><button onClick={()=>setCheck('routing')}>{$t('检查管线')}<ChevronRight/></button></div></article>)}

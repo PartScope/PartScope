@@ -1,4 +1,7 @@
 {
+  "PCIe 插槽与挡板之间": "Gap between the PCIe slot and bracket",
+  "音频线经 PCIe 插槽与挡板间隙回接（按装配间隙推算）": "Front audio through the PCIe slot-to-bracket gap (inferred from clearances)",
+  "沿显卡侧边并排走线，绕过卡尾回接电源（空间推算）": "Side-by-side along the card, around its end to the PSU (inferred from clearances)",
   "电源端朝向侧板，直出段后的整束回弯尚未通过逐芯校验。": "PSU plug faces the side panel. The full set of wires has no verified turn after the straight run.",
   "电源端朝向机箱内壁，直出段后的整束回弯尚未通过逐芯校验。": "PSU plug faces the case wall. The full set of wires has no verified turn after the straight run.",
   "显卡端朝向侧板，直出段后的整束回弯尚未通过逐芯校验。": "GPU plug faces the side panel. The full set of wires has no verified turn after the straight run.",

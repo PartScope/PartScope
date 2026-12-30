@@ -3,6 +3,7 @@ import {useLocale} from '@partscope/i18n/react'
 import React,{useState} from 'react'
 import {Cable,CheckCircle2,AlertTriangle,RotateCcw,Waves} from 'lucide-react'
 import {routeStatus,wiringGaps} from './route-summary.js'
+import {RouteProgress} from './route-progress.js'
 import {roles,title} from '@partscope/fit/inventory'
 import {routeLabel} from './wiring-text.js'
 export {routesFor} from './route-summary.js'
@@ -304,7 +305,7 @@ function Route({row,index,pickOpening,pickLabel,issueText}){
   <InstalledSources row={row}/>
  </article>
 }
-export default function Routing({report,config,edit,result,choose,prompt,pickOpening,pickLabel,issueText=$t,cableLocked}){
+export default function Routing({report,config,edit,result,choose,prompt,pickOpening,pickLabel,issueText=$t,cableLocked,routeProgress}){
  const english=useLocale()==='en'
  const [issueFilter,filter]=useState(false)
  const {rows:lines,waiting,error,issues,pending,disconnected,connected}=routeStatus(report,config)
@@ -319,6 +320,8 @@ export default function Routing({report,config,edit,result,choose,prompt,pickOpe
   return levels.size===1?[...levels][0]:'自动'}
  return <section className="routePanel fitChecks" aria-label={$t("自动布管与布线")}>
   <header><strong>{$t("自动布管与布线")}</strong>{!!lines.length&&<span>{$t(connected)} / {lines.length} {$t("接通")}</span>}</header>
+  {waiting&&!error&&<p role="status" className="routeProgress"><RouteProgress channel={routeProgress} config={config} details
+   fallback={$t(report?.config===config&&report.routing?'正在核算接头、折弯和避让…':'正在读取安装位置…')}/></p>}
   {!!belowGuide&&<p className="gpuCableWarning" role="status">{english?
    'GPU plugs below the recommended straight run · '+belowGuide+'. Geometric fit only. Verify with the cable manufacturer.':
    belowGuide+' 组显卡供电的直出段短于原配线建议值。仅表示几何上接通，请向线材厂商核实。'}</p>}
@@ -354,7 +357,7 @@ export default function Routing({report,config,edit,result,choose,prompt,pickOpe
    <label className="routeVisible"><input type="checkbox" checked={!config.hideWires} onChange={e=>edit({hideWires:!e.target.checked})}/>{$t("显示连接线")}</label>
   </div>
   <div aria-live="polite">
-   {error?<p role="alert">{issueText(error)} {$t("可返回 3D 试装重试。")}</p>:waiting?<p role="status">{$t(report?.config===config&&report.routing?'正在核算接头、折弯和避让…':'正在读取安装位置…')}</p>:!lines.length?<p>{$t("当前选件没有可配对的管线端点。需要已定位的接头、接口和安装面。")}</p>:lines.map((row,i)=>(!filtered||!row.ok)&&<Route key={row.name+'-'+i} row={row} {...{pickOpening,pickLabel,issueText}} index={lines.slice(0,i).filter(r=>r.kind===row.kind).length}/>)}
+   {error?<p role="alert">{issueText(error)} {$t("可返回 3D 试装重试。")}</p>:waiting?null:!lines.length?<p>{$t("当前选件没有可配对的管线端点。需要已定位的接头、接口和安装面。")}</p>:lines.map((row,i)=>(!filtered||!row.ok)&&<Route key={row.name+'-'+i} row={row} {...{pickOpening,pickLabel,issueText}} index={lines.slice(0,i).filter(r=>r.kind===row.kind).length}/>)}
   </div>
   {lines.some(l=>l.family==='storage')&&<button className="routeJump" onClick={()=>choose('second')}>{$t("查看硬盘接口与供电")}</button>}
   {!!result.v.gpu?.radiator&&result.fit.case&&<button className="routeJump" onClick={()=>choose('gpu')}>{$t("调整显卡冷排方向")}</button>}

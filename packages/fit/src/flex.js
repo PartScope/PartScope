@@ -1,3 +1,4 @@
+import { obstacleTree } from './bounds-tree.js'
 import { routeLowerBank } from './lower-bank.js'
 import { rearLane } from './rear-lane.js'
 import { routePairedEPS } from './paired-eps.js'
@@ -533,41 +534,6 @@ function inlineFitting(path, segments, spec, scene) {
   }
   return best
 }
-// The installed obstacles stay fixed for all candidates in a solve.
-// Sort a copy into a stackless hierarchy. A skipped branch cannot affect
-// intersection or the current minimum clearance; leaves keep their exact
-// boxes, owners and mating faces. No sampling of the obstacles is involved.
-const obstacleTrees = new WeakMap()
-function obstacleTree(boxes) {
-  let tree = obstacleTrees.get(boxes)
-  if (tree && tree.count === boxes.length) return tree.nodes
-  const nodes = []
-  function fill(group) {
-    if (group.length <= 5) {
-      for (const box of group) nodes.push({ min: box.min, max: box.max, box, after: nodes.length + 1 })
-      return
-    }
-    const min = [Infinity, Infinity, Infinity],
-      max = [-Infinity, -Infinity, -Infinity]
-    for (const a of group)
-      for (let i = 0; i < 3; i++) {
-        min[i] = Math.min(min[i], a.min[i])
-        max[i] = Math.max(max[i], a.max[i])
-      }
-    const node = { min, max, box: null, after: 0 }
-    nodes.push(node)
-    let k = 0
-    for (let i = 1; i < 3; i++) if (max[i] - min[i] > max[k] - min[k]) k = i
-    group.sort((a, b) => a.max[k] + a.min[k] - (b.max[k] + b.min[k]))
-    const m = group.length >> 1
-    fill(group.slice(0, m))
-    fill(group.slice(m))
-    node.after = nodes.length
-  }
-  fill([...boxes])
-  obstacleTrees.set(boxes, { count: boxes.length, nodes })
-  return nodes
-}
 // Capsules extend backwards past the start of a bend. For a tube of radius
 // r < R the two projected surfaces x ± r sqrt(1 - tangent.x²) are monotone
 // wherever x is monotone. Use endpoint disks there, keeping the conservative
@@ -961,7 +927,7 @@ function findPaths(spec, scene, budget, channel) {
       )
     return distance(spec.a) + distance(channel?.spec.b ?? spec.b) <= spec.h.length + epsilon
   })
-  scene = { ...scene, obstacles }
+  if (obstacles.length !== scene.obstacles.length) scene = { ...scene, obstacles }
   for (const [a, b] of [
     [spec.a, av],
     [spec.b, bv],
@@ -1601,6 +1567,9 @@ function report(spec, c, reason, selected) {
     minBendRadius: round(limits.radius),
     ...(h.strandDiameter && { strandDiameter: h.strandDiameter }),
     estimated: limits.estimated,
+    ...(c && h.compactTail
+      ? { compactTail: { minBendRadius: h.minBendRadius, toStraight: h.toStraight } }
+      : {}),
   }
   if (!c) return { ok: false, ...base, reason }
   let sep = Infinity
@@ -1762,9 +1731,7 @@ function recoverPower(selected, candidates, requests, scene, blocked) {
   return fit
 }
 
-// A shared modular bank can untangle two paths. Re-solve only for a failed
-// lead, and accept a swap only when every previous connection survives.
-export function solveFlexible(lines, world = {}) {
+function initialRoutes(lines, world) {
   // Split supplies often share a tray opening with panel leads. Prefer
   // separated runs with their original plugs whenever a full set fits.
   // An explicit request for shared channels or separation takes precedence.
@@ -1797,15 +1764,34 @@ export function solveFlexible(lines, world = {}) {
         return separated
     }
   }
-  let rows = solveRoutes(lines, world),
-    attempts = 0
+  const rows = solveRoutes(lines, world)
   if (needsSideBank(lines, rows, world, parse, wallDeficit)) {
     const strict = separated ?? solveRoutes(lines, { ...world, separateWires: true })
     if (strict.every((row) => row.report.ok)) return strict
   }
-  const failed = rows.flatMap((row, i) => (!row.report.ok && lines[i]?.outletBank ? [i] : []))
+  return rows
+}
+
+// A coarse envelope can miss a valid route for the individual conductors.
+// Try the assigned sockets through the installed pass before solving a
+// whole new assembly. Keep both the original coarse and final connections
+// when accepting a socket exchange.
+export function solveFlexible(lines, world = {}, finish = (rows) => rows) {
+  const first = initialRoutes(lines, world)
+  const connected = first.map((row) => row.report.ok)
+  const rows = finish(first)
+  const failed = rows.flatMap((row, i) =>
+    !connected[i] && !row.report.ok && lines[i]?.outletBank ? [i] : [],
+  )
+  let attempts = 0
+  const retain = (next, i, j = i) => {
+    if (!next[i].report.ok || !next[j].report.ok || connected.some((ok, k) => ok && !next[k].report.ok))
+      return
+    const fit = finish(next)
+    if (fit[i].report.ok && fit[j].report.ok && rows.every((row, k) => !row.report.ok || fit[k].report.ok))
+      return fit
+  }
   for (const i of failed) {
-    if (rows[i].report.ok) continue
     for (const outlet of lines[i].spareOutlets?.slice(0, 3) || []) {
       if (
         !outlet.psuPort ||
@@ -1816,10 +1802,9 @@ export function solveFlexible(lines, world = {}) {
       const trial = lines.slice()
       trial[i] = fittedLine(lines[i], { outlet })
       const next = solveRoutes(trial, world)
-      if (next[i].report.ok && rows.every((r, k) => !r.report.ok || next[k].report.ok)) {
-        next[i].report.outlet = outlet
-        return next
-      }
+      next[i].report.outlet = outlet
+      const fit = retain(next, i)
+      if (fit) return fit
     }
     for (let j = 0; j < lines.length; j++) {
       if (i === j) continue
@@ -1827,13 +1812,12 @@ export function solveFlexible(lines, world = {}) {
       if (!pair) continue
       if (++attempts > 4) return rows
       const next = solveRoutes(pair.trial, world)
-      if (!next[i].report.ok || !next[j].report.ok || rows.some((r, k) => r.report.ok && !next[k].report.ok))
-        continue
       for (const [k, outlet] of pair.outlets) {
         next[k].report.outlet = outlet
         next[k].report.psuPort = outlet.psuPort
       }
-      return next
+      const fit = retain(next, i, j)
+      if (fit) return fit
     }
   }
   return rows
@@ -2034,6 +2018,7 @@ function solveRoutes(lines, world) {
       const coreDiameter = Math.min(1.3, h.radius * 0.75)
       const compact = parse({
         ...h,
+        compactTail: true,
         minBendRadius: 4 * coreDiameter,
         bendGrade: 'inferred',
         toStraight: Math.min(1, s.end),

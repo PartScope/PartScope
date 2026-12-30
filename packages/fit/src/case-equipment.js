@@ -5,6 +5,41 @@ import { PsuForm } from './specs-power.js'
 import { fanFitDepth } from './cooling.js'
 import { factoryDrawing } from './factory-drawings.js'
 
+// The 2024 SF1000 includes a plate. The similarly named SF1000L does not.
+// Identify the measured supply by its fastener survey, never just by wattage.
+// Torrent Nano FD-C-TOR1N-01 has a fixed ATX rear window in all three tray
+// positions. Only that window was checked. Do not register unrelated wiring
+// or assume the ATX hole pattern belongs to the bare SFX rear face.
+const sf1000Plate = {
+  sku: 'CP-9020257',
+  manual: 'https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/corsair-sf-series/',
+  source:
+    'https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/',
+}
+
+function suppliedPlate(hash, psu, p) {
+  if (
+    (hash === 'v-fb6e952e326f40' || hash === 'v-84503bbbe7b80c') &&
+    psu.owner === 'psu-window' &&
+    !psu.ac &&
+    PsuForm.is(p.factor, PsuForm.SFX) &&
+    p.screwChecks?.sha256 === '6be692362b611813136f32aae4cf87e4f0b3efc159256e73548220f04b1cfec7' &&
+    Array.isArray(p.size) &&
+    p.size.join() === '100,63.5,125' &&
+    Array.isArray(psu.fasteners?.points) &&
+    psu.fasteners.points.length === 4 &&
+    Array.isArray(p.screwChecks.holes) &&
+    p.screwChecks.holes.length === 6
+  ) {
+    // The screw survey uses AC-face coordinates. The plate drawing looks
+    // from the opposite side with vertical positive downwards. Keep the
+    // installed axes separate from the estimated aperture and plate gauge.
+    const points = [...psu.fasteners.points, ...p.screwChecks.holes.map((h) => [h?.u, h?.v])]
+    if (points.every((q) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))
+      return { ...sf1000Plate, bores: points.map(([u, v]) => [-u, -v]) }
+  }
+}
+
 // Never mutate the catalog, which is shared by the picker, previews and saved lists.
 // Native metadata wins. Legacy registrations only apply to the measured geometry.
 export function caseEquipment(h, hash, p) {
@@ -35,7 +70,8 @@ export function caseEquipment(h, hash, p) {
   if (!psu?.positions?.length || !PsuForm.has([PsuForm.SFX, PsuForm.SFX_L], factor)) return shell
   const face = psu.sfxFace ?? drawing?.sfxFace
   const native = PsuForm.has(h.power, factor)
-  if (!face && (!drawing || native)) return shell
+  const plate = suppliedPlate(hash, psu, p)
+  if (!face && ((!drawing && !plate) || native)) return shell
   // The small PSU is mounted to a separate centred conversion plate only
   // on an ordinary ATX rear opening, never on straps or a sideways extension.
   const positions = psu.positions.map((m) => {
@@ -64,7 +100,7 @@ export function caseEquipment(h, hash, p) {
     if (
       native ||
       face ||
-      !drawing ||
+      (!drawing && !plate) ||
       h.power?.length !== 1 ||
       !PsuForm.has(h.power, PsuForm.ATX) ||
       into?.[0] !== 1 ||
@@ -77,6 +113,12 @@ export function caseEquipment(h, hash, p) {
       adapter: true,
       seatDelta: into.map((a) => a * 1.5),
       note: '按居中转接框试装，需核对实际偏置、螺孔、进风面和线长。',
+      ...(plate && {
+        adapterSpec: plate,
+        estimatedFace: true,
+        url: plate.source,
+        note: 'SF1000（CP-9020257）随附 SFX 转 ATX 支架。按居中转接框试装，支架偏置、螺孔和交流插头净空待核。',
+      }),
     }
   })
   return { ...shell, mounts: { ...h.mounts, psu: { ...psu, positions } } }

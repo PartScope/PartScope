@@ -1,5 +1,7 @@
 import { $t } from '@partscope/i18n'
 import {routeStatus} from './route-summary.js'
+import {RouteProgress} from './route-progress.js'
+import {useLocale} from '@partscope/i18n/react'
 import {browseButtons} from '../../shared/navigation.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {Box,Layers,Maximize,Minimize,Plus,Minus,Scan,RotateCcw,Move3D,AlertTriangle,Ruler,Focus,LoaderCircle,Axis3d,Fan,ChevronRight} from 'lucide-react'
@@ -11,7 +13,8 @@ import {mountRig} from '@partscope/renderer/assembly/host'
 
 const empty={waiting:[],display:[],bad:[],limits:[],proxies:[]}
 const views=[['iso','斜视'],['front','正视'],['rear','后置'],['under','仰视'],['back','背面']]
-export default function Rig({wide,openRoutes,needsReport,onExpand,config,result,active,choose,change,studio,openLights,lights,reportLights}){
+export default function Rig({wide,openRoutes,needsReport,onExpand,config,result,active,choose,change,studio,openLights,lights,reportLights,routeProgress}){
+ const en=useLocale()==='en'
  const pixel=usePixelScreen(config.chassis,result.v.chassis?.pixelDisplay)
  const sceneLights=React.useMemo(()=>pixel?{...studio,screenProgram:pixel.program}:studio,[pixel,studio])
  const fallback=useRef(false)
@@ -36,11 +39,22 @@ export default function Rig({wide,openRoutes,needsReport,onExpand,config,result,
  useEffect(()=>{
   if(!needed||controller.current)return
   try{
-   const control=mountRig(surface.current,{scale,fallback:()=>{fallback.current=true;update(empty);recreate(v=>v+1)},pick:k=>latest.current(k),status:s=>{update(s);reportLights(s)},fail:error},sceneLights,fallback.current)
+   const control=mountRig(surface.current,{
+    scale,fallback:()=>{fallback.current=true;update(empty);recreate(v=>v+1)},pick:k=>latest.current(k),
+    routeProgress:routeProgress?.publish,
+    status:s=>{
+     if(!s.routing&&!s.waiting?.length)routeProgress?.publish(s.config,null)
+     update(s);reportLights(s)
+    },fail:error
+   },sceneLights,fallback.current)
    controller.current=control
   }catch{error('浏览器未能启动 3D 预览，选件和装机检查仍可使用。')}
  },[needed,retry])
- useEffect(()=>{if(needed)controller.current?.sync(result,config)},[needed,result,config,retry])
+ useEffect(()=>{
+  if(!needed)return
+  routeProgress?.publish(config,null)
+  controller.current?.sync(result,config)
+ },[needed,result,config,retry,routeProgress])
  useEffect(()=>{controller.current?.lighting(sceneLights)},[sceneLights,needed,visible,retry])
  const panelMode=mode=>{setPanels(mode);controller.current?.panels(mode)}
  const ruler=panels!=='brackets'&&!open&&measurable.includes(metric)?metric:''
@@ -118,7 +132,8 @@ export default function Rig({wide,openRoutes,needsReport,onExpand,config,result,
    </div>
    {ruler==='board'&&<span className="pegGauge"><i/>{$t("主板孔")} <i/>{$t("支柱")} {$t(Number.isFinite(result.fit.case?.error)?'· 孔心最大偏差 '+result.fit.case.error+' mm':'')}</span>}
    {!onlyFrame&&result.fit.case?.stack&&<button className="rigProbe" onClick={()=>choose('chassis')}><Ruler/>{$t("侧排试尺 ·")} {$t(result.fit.case.stack.sample.span)}{$t(result.fit.case.stack.hits.length?' · 重叠 '+result.fit.case.stack.hits.length+' 处':'')}</button>}
-   {busy?<span role="status" className="rigProgress"><LoaderCircle className="rigLoad"/>{$t(progress)}{!!total&&!!status.waiting.length&&<span className="rigProgressCount">{total-status.waiting.length-status.bad.length} / {$t(total)}</span>}</span>:<>
+   {busy?<span role="status" className="rigProgress"><LoaderCircle className="rigLoad"/>{current?<RouteProgress channel={routeProgress} config={config} fallback={$t(progress)}/>: $t(progress)}{!!total&&!!status.waiting.length&&<span className="rigProgressCount">{total-status.waiting.length-status.bad.length} / {$t(total)}</span>}</span>:<>
+    {status.error&&<span role="alert" className="rigLimit">{en?'Cable routing failed':'管线计算失败'} <button onClick={()=>controller.current?.retry()}>{$t("重试")}</button></span>}
     {!onlyFrame&&result.fit.otherSlot&&<span className="rigLimit">{$t("仅机械试装 ·")} {$t(result.fit.dimm.length===2
       ?result.fit.dimm.join(' + ')+'，主板推荐 '+result.v.board.two.join(' + ')
       :result.fit.dimm[0]+' 单条，主板手册要求先装 '+result.v.board.one[0])}</span>}

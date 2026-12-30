@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { nearby } from '../bounds-tree.js'
 import { Vector3 } from 'three'
 // All dimensions in mm. Endpoints are the cable exits, not the mating faces.
 const clip = (x) => Math.max(0, Math.min(1, x))
-export const norm = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+// Coordinates are millimetres within the bounded assembly.
+export function norm(a, b) {
+  const x = a[0] - b[0],
+    y = a[1] - b[1],
+    z = a[2] - b[2]
+  return Math.sqrt(x * x + y * y + z * z)
+}
 export function meet(a, b, c, d, lim = Infinity) {
   const ux = b[0] - a[0],
     uy = b[1] - a[1],
@@ -250,17 +257,20 @@ function wallTest(u, v, box) {
   a.n = b.center.map((_, j) => a.n.reduce((s, x, k) => s + x * b.v[k][j], 0))
   return a
 }
+export function fixedContacts(boxes, stationary) {
+  return { nearbyBoxes: nearby(boxes), nearbyWires: nearby(stationary, (block) => block.w.r) }
+}
 export function scan(W, boxes, dist = 0, opts = {}) {
-  const M = blocks(W),
-    B = opts.stationary ? M.concat(opts.stationary) : M
+  const M = blocks(W)
+  const localBoxes = opts.nearbyBoxes || (boxes?.length > 128 && M.length > 128 ? nearby(boxes) : null)
   const out = []
   for (let ii = 0; ii < M.length; ii++) {
-    const A = B[ii],
+    const A = M[ii],
       a = A.w,
       pa = a.p,
       th = a.r + dist
     if (boxes)
-      for (const box of boxes) {
+      for (const box of localBoxes ? localBoxes(A, th) : boxes) {
         if (!near(A, box, th) || (box.inline && box.own === a.line)) continue
         for (let i = A.s; i < A.e; i++) {
           if (!near(A.seg[i], box, th)) continue
@@ -273,7 +283,9 @@ export function scan(W, boxes, dist = 0, opts = {}) {
             continue
           // Flat-cut straight jacket at a mating face. Truncate only the end cap along
           // the socket axis; do NOT discard another piece further along this same line.
-          if ((lead || tail) && (a.bundle === 1 || a.h.flatFan)) {
+          // A fixed, multi-wire SATA pigtail terminates on the panel too.
+          const fixedTail = tail && a.h.family === 'sata' && a.h.tail?.tether && a.h.joint
+          if ((lead || tail) && (a.bundle === 1 || a.h.flatFan || fixedTail)) {
             const axis = lead ? a.h.fromAxis : a.h.toAxis,
               origin = lead ? a.h.from : a.h.to
             const endPlane = endPlaneDistance(box, axis, origin)
@@ -288,13 +300,15 @@ export function scan(W, boxes, dist = 0, opts = {}) {
           out.push({ a, i, box, ...c, gap: c.d - a.r })
         }
       }
-    for (let jj = ii; jj < B.length; jj++) {
-      const D = B[jj],
+    const fixed = opts.nearbyWires ? opts.nearbyWires(A, th) : opts.stationary
+    const end = M.length + (fixed?.length || 0)
+    for (let jj = ii; jj < end; jj++) {
+      const D = jj < M.length ? M[jj] : fixed[jj - M.length],
         b = D.w
       const r = a.r + b.r,
         lim = dist + r
       if (D.min[1] - A.max[1] > lim) {
-        if (jj < M.length && opts.stationary) {
+        if (jj < M.length && fixed?.length) {
           jj = M.length - 1
           continue
         }

@@ -41,7 +41,13 @@ const scene = () => ({
   tray: { plane: -36, channel: { at: [0, 0, -50] } },
   obstacles: [] as { min: number[]; max: number[] }[],
 })
-function install(routing = {}, fanHub: object | null = bank, seats = fans, ports = headers, space = scene()) {
+function install(
+  routing = {},
+  fanHub: object | null = bank,
+  seats: object[] = fans,
+  ports = headers,
+  space = scene(),
+) {
   const chassis = { mounts: { fans: seats }, fanHub }
   const result = { rows: {}, v: { board: {}, chassis }, fit: { case: {} }, unplaced: new Set() }
   const lines = fanLeadLines(result, layout, {}, { routing }, ports, space)
@@ -65,6 +71,42 @@ test('one real hub, one board return, one user-selectable RPM channel', () => {
   assert.equal(lines[2].header, 'Bank FG')
   assert.deepEqual(state.errors, [])
   assert.equal(state.groups[0].tach, 'rear')
+})
+
+test('the NA-FH1 passes RPM only through its keyed first port in legacy case data', () => {
+  const ports = bank.ports.map((p, i) => ({ ...p, tach: undefined, id: 'pwm-' + (i + 1) })).reverse()
+  const hub = { ...bank, id: 'na-fh1', ports }
+  assert.equal(install({}, hub).state.groups[0].tach, 'front')
+  assert.equal(install({ rpm: { hub: 'rear' } }, hub).state.groups[0].tach, 'rear')
+  assert.equal(install({}, { ...bank, ports }).state.groups[0].tach, undefined)
+  assert.equal(
+    install({}, { ...hub, ports: ports.map((p) => ({ ...p, tach: false })) }).state.groups[0].tach,
+    undefined,
+  )
+})
+
+test('unregistered blowers show unknown pins without reserving any socket', () => {
+  const seats = [1, 2, 3].map((n) => ({
+    id: 'top-' + n,
+    label: 'Blower ' + n,
+    installed: ['blower-' + n],
+    lead: n === 3 ? { pins: 3 } : { note: 'Only the rack is documented' },
+  }))
+  const { lines, state } = install({}, bank, seats)
+  assert.deepEqual(
+    lines.map((l: { cores: number | null }) => l.cores),
+    [null, null, 3],
+  )
+  assert.deepEqual(
+    state.fans.map((f: { pins: number | null }) => f.pins),
+    [null, null, 3],
+  )
+  for (const l of lines) {
+    assert.equal(l.unassessed, true)
+    assert.equal(l.header, undefined)
+  }
+  assert.equal(state.needsPower, false)
+  assert.equal(state.hubFans, 0)
 })
 
 test('moving all fans off the hub releases its motherboard and power connections', () => {

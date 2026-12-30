@@ -5,7 +5,7 @@ import { PowerPlug, gpu16Lead } from './specs-power.js'
 import { Box3, Matrix3, Vector3 } from 'three'
 import { OBB } from 'three/addons/math/OBB.js'
 import { sideExits, rimOptions } from './side-exits.js'
-import { localBasis } from './conductors.js'
+import { gpuShell, localBasis } from './conductors.js'
 
 const profiles = {
   [PowerPlug.PCIE6]: { cores: 6, family: 'pcie', reach: 12 },
@@ -26,6 +26,30 @@ const keyedGpuLead = (line) =>
   gpu16Lead(line.termination) || line.commonPlug?.pins === 16 || (line.family === 'gpu' && line.cores === 16)
 
 export function fittedLine(h, report) {
+  // Use the same bend and free length that the chosen loose lead passed.
+  // Explicit sleeve and bend specifications always take precedence.
+  const exit = report?.sharedExit
+  if (
+    exit &&
+    h.termination === 'gpu-twin' &&
+    h.commonPlug?.pins === 16 &&
+    exit.straight > 0 &&
+    exit.depth >= gpuShell(h.commonPlug.depth) &&
+    exit.depth <= h.commonPlug.depth
+  ) {
+    const p = h.commonPlug,
+      delta = exit.depth - p.depth
+    return {
+      ...h,
+      commonPlug: { ...p, depth: exit.depth },
+      to: h.to.map((v, k) => v + p.axis[k] * delta),
+      toStraight: exit.straight,
+    }
+  }
+  const tail = report?.compactTail
+  if (tail && h?.looseTail && !h.boot && !h.joint && !h.module && !h.minBendRadius && !h.maxBendDegPer10) {
+    h = { ...h, minBendRadius: tail.minBendRadius, toStraight: tail.toStraight, bendGrade: 'inferred' }
+  }
   if (h?.module && Number.isInteger(report?.exitIndex) && h.outlets?.[report.exitIndex]) {
     const { from, fromAxis } = h.outlets[report.exitIndex]
     return { ...h, from, fromAxis }

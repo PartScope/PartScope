@@ -32,18 +32,26 @@ export function restoreRoutes(rows) {
 // reuse the same physical solution. Undo often hits the previous entry.
 export function routePlanner(create = typeof Worker === 'function' ? openWorker : null) {
   const cache = new Map()
-  let worker, ticket
-  function cancel() {
+  let worker, ticket, failed
+  function cancel(rebuild = false) {
+    const active = ticket
+    ticket = null
+    clearTimeout(active?.startup)
     worker?.terminate()
     worker = null
-    ticket?.done(false)
-    ticket = null
+    active?.done(rebuild)
   }
-  function get(lines, space, prepare = false) {
+  function get(lines, space, prepare = false, onProgress) {
     const key = JSON.stringify([lines, space])
-    if (cache.has(key)) return cache.get(key)
-    if (ticket?.key === key) return ticket
+    if (ticket?.key === key) {
+      ticket.notify = onProgress
+      if (ticket.progress) onProgress?.(ticket.progress)
+      return ticket
+    }
     if (ticket) cancel()
+    if (failed === key) return { error: '管线计算失败，清单已保留。' }
+    failed = undefined
+    if (cache.has(key)) return cache.get(key)
     const remember = (solved) => {
       const fitted = lines.map((h, i) => fittedLine(h, solved[i].report))
       const result = { solved, fitted, retainers: pickRetainers(fitted, solved, space) }
@@ -60,28 +68,43 @@ export function routePlanner(create = typeof Worker === 'function' ? openWorker 
         const pending = new Promise((resolve) => {
           done = resolve
         })
-        const active = { key, pending, done }
+        const active = { key, pending, done, notify: onProgress }
         ticket = active
+        function fail() {
+          if (ticket !== active) return
+          failed = key
+          cancel(true)
+        }
         function fallback(event) {
           event?.preventDefault?.()
           if (ticket !== active) return
+          if (active.progress) return fail()
           create = null
-          done(true)
-          cancel()
+          cancel(true)
         }
         worker.onerror = fallback
-        worker.onmessageerror = fallback
+        worker.onmessageerror = fail
         worker.onmessage = ({ data }) => {
           if (ticket !== active) return
+          clearTimeout(active.startup)
+          if (data?.op === 'progress' && data.progress?.phase) {
+            active.progress = data.progress
+            active.notify?.(data.progress)
+            return
+          }
+          if (!Array.isArray(data) || data.length !== lines.length) return fail()
           try {
             remember(restoreRoutes(data))
             ticket = null
             worker.onmessage = worker.onerror = worker.onmessageerror = null
             done(true)
           } catch {
-            fallback()
+            fail()
           }
         }
+        // prepare arrives before the search. Only time out a silent startup,
+        // never a long, valid collision repair on a densely populated build.
+        active.startup = setTimeout(fail, 30000)
         worker.postMessage({ lines, space })
         return active
       } catch {
@@ -89,10 +112,21 @@ export function routePlanner(create = typeof Worker === 'function' ? openWorker 
         cancel()
       }
     }
-    if (!prepare) return remember(solveInstallation(lines, space))
+    if (!prepare) {
+      try {
+        return remember(solveInstallation(lines, space, onProgress))
+      } catch {
+        failed = key
+        return { error: '管线计算失败，清单已保留。' }
+      }
+    }
   }
   return {
     get,
+    cancel,
+    retry() {
+      failed = undefined
+    },
     dispose() {
       cancel()
       cache.clear()

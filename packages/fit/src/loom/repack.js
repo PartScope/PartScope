@@ -59,7 +59,7 @@ function occupied(d, group) {
 // If moving a neighbour in place fails, solve it again with the contested
 // path occupied. Start at its own opening, then use its actual endpoints.
 // The trial retains every connector and is discarded if any wire goes missing.
-function reroute(trial, j, old) {
+export function reroute(trial, j, old) {
   const h = withFlexibleCores(old.line)
   const prior = old.report.through?.filter((g) => g.kind !== 'strap').at(-1)?.id
   const openings = h.requiredWindow
@@ -152,7 +152,7 @@ const families = new Set([
   'pwm',
   'argb',
 ])
-function neighbours(d, group, refinable) {
+export function neighbours(d, group, refinable) {
   const blockers = new Set(group.flatMap((j) => [...conflicts(d, j)]).filter((j) => !group.includes(j)))
   if (blockers.size > 2 || [...blockers].some((j) => !d.sol[j].report.ok || !refinable(d.sol[j]))) return
   return blockers
@@ -160,7 +160,7 @@ function neighbours(d, group, refinable) {
 
 // Resolve intact leads first. Only the remaining conflicts may displace a
 // neighbour, and only in a transaction covering all affected connections.
-export function repack(d, validate, commit, refinable, failed) {
+export function repack(d, validate, commit, refinable, failed, onLine) {
   const seen = new Set(),
     pending = []
   let budget = 6
@@ -175,6 +175,40 @@ export function repack(d, validate, commit, refinable, failed) {
     if (group.some((j) => !refinable(d.sol[j], shared) || d.sol[j].line.module)) continue
     const blockers = neighbours(d, group, refinable)
     if (!blockers) continue
+    // A second power lead may share a narrow window with the first.
+    // Reserve space for individual strands on the search lattice. The
+    // final contact pass still tests both housings and every conductor.
+    if (
+      h.family === 'gpu' &&
+      h.cores === 16 &&
+      !h.bundle &&
+      !s.report.ok &&
+      !blockers.size &&
+      control(h) &&
+      budget > 0
+    ) {
+      budget--
+      if (
+        tryGroup(d, group, blockers, validate, commit, {
+          id: control(h),
+          firstSide: -1,
+          options: {
+            pitch: 3.4,
+            count: 3,
+            steps: 235000,
+            fieldScale: 0.45,
+            seed: 2,
+            sag: 0.1,
+            limit: 108,
+            front: 0.12,
+            bias: 1.1,
+            turn: 1.25,
+            strap: 0.55,
+          },
+        })
+      )
+        continue
+    }
     const extra = h.family === 'argb' || s.report.ok
     if (!extra && (blockers.size || shared || h.family === 'eps') && budget >= group.length) {
       budget -= group.length
@@ -187,6 +221,7 @@ export function repack(d, validate, commit, refinable, failed) {
     const { group, extra } = item
     if (extra || retries < group.length) continue
     const h = d.sol[group[0]].line
+    onLine?.(group[0])
     const blockers = neighbours(d, group, refinable)
     if (!blockers) continue
     const ranked = rankOpenings(withFlexibleCores(h), d.world, occupied(d, group))

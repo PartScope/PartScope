@@ -181,13 +181,14 @@ export function installLoop(asset, wrap, loop, pose, undo, datum) {
   const body = frame(wrap.position, wrap.quaternion).multiply(
     new T.Matrix4().makeTranslation(...datum.map((x) => -x)),
   )
-  const dest = new T.Matrix4().makeBasis(...pose.axes.map((v) => V(v))).setPosition(...pose.at)
-  const move = dest
-    .multiply(new T.Matrix4().makeTranslation(...loop.at.map((x) => -x)))
-    .multiply(body.clone().invert())
-  const fanMove = pose.fanGap
-    ? new T.Matrix4().makeTranslation(...pose.into.map((x) => pose.fanGap * x)).multiply(move)
-    : move
+  const from = new T.Matrix4().makeTranslation(...loop.at.map((x) => -x)).multiply(body.clone().invert())
+  const place = (axes, at) =>
+    new T.Matrix4()
+      .makeBasis(...axes.map((v) => V(v)))
+      .setPosition(...at)
+      .multiply(from)
+  const move = place(pose.axes, pose.at)
+  const fanMove = pose.fanGap ? place(pose.fanAxes || pose.axes, pose.fanAt) : move
   const bank = new Set()
   if (pose.fanGap)
     for (const f of loop.fans || []) {
@@ -228,7 +229,7 @@ export function installLoop(asset, wrap, loop, pose, undo, datum) {
 export function loom() {
   const planner = routePlanner()
   function assemble(
-    { result, layout, assets, config, hide, world, aux, pump, gpuPump, clones },
+    { result, layout, assets, config, hide, world, aux, pump, gpuPump, clones, onProgress },
     prepare = false,
   ) {
     const hoses = [
@@ -237,10 +238,13 @@ export function loom() {
     ]
     const space = routingSpace(result, layout, assets)
     const cables = powerLines(result, layout, assets, config, space)
-    if (!(hoses.length + cables.length)) return {}
+    if (!(hoses.length + cables.length)) {
+      planner.cancel()
+      return {}
+    }
     const { lines, meta } = planInstallation([...hoses, ...cables], space, config)
-    const data = planner.get(lines, space, prepare)
-    if (prepare || data?.pending) return data
+    const data = planner.get(lines, space, prepare, onProgress)
+    if (prepare || data?.pending || data?.error) return data
     const { solved, retainers } = data
     const tubing = new T.Group(),
       cardLines = new T.Group(),
@@ -458,6 +462,7 @@ export function loom() {
     }
   }
   assemble.prepare = (input) => assemble(input, true)
+  assemble.retry = planner.retry
   assemble.dispose = planner.dispose
   return assemble
 }

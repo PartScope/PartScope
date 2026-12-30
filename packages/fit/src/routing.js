@@ -123,6 +123,7 @@ export function routingSpace(result, layout, assets = {}, exclude) {
       .map((n) => (Math.abs(n) < 1e-10 ? 0 : n))
   if (!c || unplaced.has('chassis')) return space
   const mountedGPU = !unplaced.has('gpu') && !unplaced.has('board')
+  if (mountedGPU && c.gpus?.some((g) => g.key === 'gpu' && g.bank === 'riser')) space.gpuOnRiser = true
   if (exclude !== 'gpu' && mountedGPU) {
     const sections = gpuCableBounds(
       info.gpu,
@@ -1146,6 +1147,7 @@ export function powerLines(result, layout, assets, config, space) {
         family: 'gpu',
         id,
         unassessed: true,
+        missingPowerPort: !twin,
         unavailable: reason + detail,
       })
     }
@@ -1172,6 +1174,7 @@ export function powerLines(result, layout, assets, config, space) {
       kind: 'wire',
       family: 'storage',
       id: '硬盘 · 数据与供电',
+      missingDriveCount: drives.length,
       unassessed: true,
       unavailable:
         drives.length +

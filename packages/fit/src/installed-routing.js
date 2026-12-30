@@ -1,6 +1,7 @@
 // One physical installation feeds both the worker and the synchronous viewer.
 import { expandFanChains } from './fan-orientation.js'
 import { serializeFanLines } from './fan-wiring.js'
+import { bracketGap, bracketRoutes, gapId } from './paths/bracket-gap.js'
 import { aperture } from './threading.js'
 import { xpanderAdvice } from './paths/tower-anchors.js'
 import { suggestions as compact } from './paths/sandwich.js'
@@ -43,58 +44,15 @@ export function assignKeys(lines) {
     return { ...h, connectionKey: n === 1 ? id : id + ' #' + n }
   })
 }
-// The gap exists only beside a populated coplanar slot. A riser or a
-// header on the other side of the card cannot inherit this opening.
-function bracketOpening(world, input) {
-  const tray = world.tray
-  const audio = input.find((h) => h.family === 'audio' && xyz(h.to) && xyz(h.from) && h.toAxis?.[2] > 0.5)
-  if (!tray || !audio || tray.passages?.some((g) => g.id === 'pcie-bracket-gap')) return
-  const boxes = world.obstacles || []
-  const board = boxes.find((q) => q.label === '主板')
-  const card = boxes.filter(
-    (q) =>
-      q.host === 'gpu' &&
-      q.max[1] < audio.to[1] &&
-      q.max[2] > 0 &&
-      q.max[2] - q.min[2] > 80 &&
-      q.max[0] - q.min[0] > audio.radius * 4,
-  )
-  if (!board || !card.length) return
-  const cap = Math.max(...card.map((q) => q.max[1])),
-    low = Math.min(...card.map((q) => q.min[1]))
-  const slot = boxes
-    .filter(
-      (q) =>
-        /PCIe/i.test(q.label) &&
-        q.max[0] - q.min[0] > 75 &&
-        q.min[1] < cap &&
-        q.max[1] > low &&
-        q.max[2] > board.max[2],
-    )
-    .sort((a, b) => b.max[2] - a.max[2])[0]
-  if (!slot || audio.to[0] > slot.min[0] + audio.radius || audio.from[1] >= cap) return
-  const wall = Math.min(...card.map((q) => q.min[0])),
-    edge = Math.min(...card.map((q) => q.min[2])),
-    pcb = board.max[2]
-  if (slot.min[0] - wall < 2 * audio.radius || edge - pcb < 2 * audio.radius || cap - low < 9) return
-  const at = [(slot.min[0] + wall) / 2, cap - 6.5, (edge + pcb) / 2],
-    size = [slot.min[0] - wall, 4, edge - pcb]
-  const g = {
-    id: 'pcie-bracket-gap',
-    axis: 1,
-    label: 'PCIe 插槽与挡板之间',
-    owner: 'gpu',
-    open: true,
-    at,
-    size,
-    gate: { at, size },
-  }
-  world.tray = { ...tray, passages: [...(tray.passages || []), g] }
-}
 export function planInstallation(input, world, config = {}) {
   const chassis = config.chassis
   const issues = []
-  bracketOpening(world, input)
+  if (world.tray) {
+    const gap = bracketGap(world, input)
+    const passages = (world.tray.passages || []).filter((g) => g.id !== gapId)
+    if (gap) passages.push(gap)
+    if (gap || passages.length !== world.tray.passages?.length) world.tray = { ...world.tray, passages }
+  }
   const windows = openings(world.tray)
   const choices = config.routing || {}
   const lines = assignKeys(expandFanChains(input, world))
@@ -116,7 +74,8 @@ export function planInstallation(input, world, config = {}) {
       continue
     }
     const options = providers.flatMap((get) => get(state) || [])
-    if (options.length) line.routes = options.slice(0, 8)
+    const viaSlot = bracketRoutes(line, world, options)
+    if (options.length || viaSlot.length) line.routes = [...viaSlot, ...options].slice(0, 8)
   }
   world.installed = true
   // Include the cable choice in the serialised scene used by both workers.

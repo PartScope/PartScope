@@ -97,6 +97,24 @@ export function radiatorPose(r, seat, flip = false, railOffset) {
   const gap = seat.sandwich?.sheet || 0
   const datum = gap ? shift(seat.at, seat.into, -r.size[2] - gap) : seat.at
   const point = (p) => add3(datum, rotate(sub(p, r.at)))
+  // FLUX Pro Noctua manual, PDF p.39(A); Summit Builder's Guide, PDF p.49.
+  // The front fans stay outside the carrier. The tank attaches on the other
+  // side, with its outlets facing the chamber. Turn the complete core around
+  // the longitudinal axis through its mid-plane, never just its hose ends.
+  // Only a symmetric hole pattern can use the same screws after this turn.
+  const reverseCore =
+    gap > 0 &&
+    fixture.ok &&
+    seat.into[0] > 0.999 &&
+    seat.at[0] > 0 &&
+    r.hoses?.length === 2 &&
+    r.hoses.every((h) => dot(h.toAxis, r.into) > 0.999) &&
+    r.mount.holes.every(([u, v]) => r.mount.holes.some(([x, y]) => Math.hypot(x - u, y + v) < 0.01))
+  const coreAt = reverseCore ? shift(datum, seat.into, r.size[2]) : datum
+  const coreRotate = reverseCore
+    ? (v) => sub(shift([0, 0, 0], dst[0], 2 * dot(v, r.along)), rotate(v))
+    : rotate
+  const corePoint = (p) => add3(coreAt, coreRotate(sub(p, r.at)))
   // The old fan screws disappear with the original fan. Fit the new
   // screws through the replacement frame into the inner face of the core.
   // Hole coordinates may be measured at any depth along their axes.
@@ -166,19 +184,20 @@ export function radiatorPose(r, seat, flip = false, railOffset) {
     inspect: seat.carrier?.inspect,
     steps: seat.carrier?.steps,
     label: seat.label,
-    at: datum,
+    at: coreAt,
+    ...(reverseCore ? { fanAxes: basis.map(rotate) } : {}),
     ...(gap ? { fanAt: shift(datum, seat.into, gap), fanGap: gap } : {}),
     into: seat.into,
     along: dst[0],
     owner: seat.owner,
-    axes: basis.map(rotate),
+    axes: basis.map(coreRotate),
     center,
     size,
     box: bounds(center, size),
     // The end tank projects past the rotor bank. Keep these as separate
     // solids so a hose can depart its collar alongside the last fan.
     solids: [
-      { label: '冷排水室', ...bounds(point(r.center), extent(r.size, dst)) },
+      { label: '冷排水室', ...bounds(corePoint(r.center), extent(r.size, dst)) },
       ...(r.fans?.length ? r.fans : [{ center: r.at }])
         .map((f, index) => {
           const width = r.span / (r.fans?.length || 1)
@@ -211,8 +230,8 @@ export function radiatorPose(r, seat, flip = false, railOffset) {
     fanIds: seat.fanIds,
     flip,
     ports: (r.hoses || []).map((h) => {
-      const to = point(h.to),
-        toAxis = rotate(h.toAxis)
+      const to = corePoint(h.to),
+        toAxis = coreRotate(h.toAxis)
       const collar = portBounds(to, toAxis, h.collar, h.toOwner, '冷排接管压环')
       return { to, toAxis, collar }
     }),
@@ -525,6 +544,55 @@ export function clearPortSlide(r, target, flip, offset, obstacles, pcb) {
   return initial
 }
 
+// A front bank may fit as a box while blocking the *top* radiator's
+// outlets. Test the other carrier's actual collars and its straight hose
+// runs against the front assembly. Keep every manually selected offset.
+function frontBankPose(initial, r, target, flip, offset, h, other, config) {
+  if (!initial.fanAxes) return initial
+  let pose = initial
+  if (offset == null && validLoop(other) && initial.fixture.ranges.length > 1) {
+    const rail = pickRail(radiatorChoices(h, other), config.gpuRail, target)
+    const remote =
+      rail &&
+      !overlapRail(rail, target) &&
+      clearPortSlide(other, rail, !!config.flipGpuRail, config.gpuRailOffset, h.keepouts)
+    if (remote?.fixture?.ok) {
+      const parts = [...remote.solids, ...remote.ports.flatMap((p) => p.collar || [])]
+      const conflict = (candidate) =>
+        blockedStub(remote, other.hoses, candidate.solids) ||
+        blockedStub(candidate, r.hoses, remote.solids) ||
+        candidate.solids.some((s) => parts.some((p) => collides(s, p)))
+      if (conflict(initial)) {
+        const shifts = initial.fixture.ranges
+          .map(([lo, hi]) => (lo + hi) / 2)
+          .sort((a, b) => Math.abs(a - initial.fixture.slide) - Math.abs(b - initial.fixture.slide))
+        for (const x of shifts) {
+          const candidate = radiatorPose(r, target, flip, x)
+          if (candidate.fixture.ok && !conflict(candidate)) {
+            pose = candidate
+            break
+          }
+        }
+      }
+    }
+  }
+  // Summit Builder's Guide, PDF p.49, "360 without Air Guide". Only the
+  // detachable duct named by this carrier is removed, never drive cages.
+  const guide =
+    pose.inspect?.includes('scoop') &&
+    !pose.retain?.includes('scoop') &&
+    h.keepouts?.filter((b) => b.owner === 'scoop')
+  if (
+    guide?.length &&
+    (blockedStub(pose, r.hoses, guide) ||
+      guide.some((b) => pose.ports.some((p) => p.collar?.some((part) => collides(part, b)))))
+  ) {
+    pose.hide = [...new Set([...(pose.hide || []), 'scoop'])]
+    pose.steps = ['先取下前导风罩，为下端水管接头让位。', ...(pose.steps || [])]
+  }
+  return pose
+}
+
 export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }, role = 'cooler') {
   const h = v.chassis,
     r = v[role]?.radiator,
@@ -607,7 +675,9 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
           max: add3(c.origin, [board.width, 0, 0]),
         }
       : null
-  const pose = clearPortSlide(r, target, !!flip, offset, h.keepouts, pcb)
+  const initial = clearPortSlide(r, target, !!flip, offset, h.keepouts, pcb)
+  const other = !graphics && !unplaced.has('gpu') && v.gpu?.radiator
+  const pose = frontBankPose(initial, r, target, !!flip, offset, h, other, config)
   const fixtureKey = graphics ? 'gpuLoopFit' : 'loopFit'
   const mount = pose.fixture
   function checkLimits() {
@@ -717,6 +787,8 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
       '支架夹装 · 间隔 ' + mm(target.sandwich.sheet),
       '排体和风扇分别贴合支架两面。保留原扇时请确认长螺钉穿过夹层后的有效旋入长度。',
     )
+  if (pose.hide?.includes('scoop') && !target.hide?.includes('scoop'))
+    show('check', '拆下前导风罩', '下端接头占用导风罩位置，装回前架前须先卸下导风罩。')
   // Catalog measurements for the complete three-part assembly expire on
   // any change to the chassis or PSU edition or either mounting position.
   const survey = rows[role].product?.coolerSurvey

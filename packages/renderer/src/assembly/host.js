@@ -111,6 +111,7 @@ export function mountRig(canvas, callbacks, initial, local = false) {
     else if (data.version === version) {
       if (op === 'pick') callbacks.pick(value)
       if (op === 'status') callbacks.status({ ...value, config })
+      if (op === 'routeProgress') callbacks.routeProgress?.(config, value)
       if (op === 'gauge') applyGauge(callbacks.scale.current, value)
     }
   }

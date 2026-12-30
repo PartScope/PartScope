@@ -42,6 +42,7 @@ renderServer((post) => {
             pick: (k) => send('pick', k),
             fail: (msg) => send('fail', msg),
             status: ({ config: _config, ...status }) => send('status', status),
+            routeProgress: (_config, progress) => send('routeProgress', progress),
             scale: { current: (frame) => send('gauge', frame) },
           },
           initial,

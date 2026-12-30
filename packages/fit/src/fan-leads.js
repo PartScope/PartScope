@@ -1,6 +1,6 @@
 import { orientFanInputs } from './fan-orientation.js'
 import { fanWiringState } from './fan-wiring.js'
-import { splitterSeat } from './fan-splitter.js'
+import { splitterReservations, splitterSeat } from './fan-splitter.js'
 import { FanHeaderUse, SignalPlug } from './specs-signal.js'
 import { factorySeats, leadRoot } from './case-equipment.js'
 import { replacedFans } from './liquid.js'
@@ -720,10 +720,15 @@ function request(input, ports, number) {
       ? lead.extensionLength - (positive(tolerance) ? tolerance : 0)
       : 0
   const budget = native ? native + extension : ([lead.length, lead.lead].find(positive) ?? null)
+  // A photo of a factory motor or a tied loom does not establish its
+  // pinout. Keep unregistered leads visible without inventing 4-pin plugs.
+  let cores = dc ? 3 : 4
+  if (input.control && [2, 3].includes(lead.cores)) cores = lead.cores
+  if (input.factory && input.problem) cores = [2, 3, 4].includes(lead.pins) ? lead.pins : null
   const base = {
     kind: 'wire',
     family: SignalPlug.PWM,
-    cores: input.control && [2, 3].includes(lead.cores) ? lead.cores : dc ? 3 : 4,
+    cores,
     fixed: leadRoot(lead),
     owner,
     slot,
@@ -1160,14 +1165,19 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
   }
   const hub = !result.unplaced?.has('chassis') && result.v.chassis?.fanHub
   const bank = []
+  // Older NA-FH1 data identifies port 1 by key, without a tach flag.
+  // https://www.noctua.at/en/products/na-fh1/features (RPM and status monitoring)
+  const legacyFh1 = hub?.id === 'na-fh1' && !hub.ports?.some((p) => p.tach != null)
   if (hub)
     for (const port of hub.ports || []) {
       if (![port.at, port.axis, port.up].every(xyz)) continue
       const axis = vec(port.axis).normalize(),
         up = vec(port.up).normalize()
       if (!axis.lengthSq() || !up.lengthSq() || Math.abs(up.dot(axis)) > 0.001) continue
+      const tach = port.tach ?? (legacyFh1 && port.id === 'pwm-1')
       bank.push({
         ...port,
+        tach,
         slots: port.slots || [],
         axis,
         up,
@@ -1177,13 +1187,16 @@ export function fanLeadLines(result, layout, assets = {}, config = {}, headers =
         usage: 'chassis',
         sharedControl: hub.label,
         hub: hub.label,
-        pwmTach: !!(port.tach && hub.requiresPwmTach),
+        pwmTach: !!(tach && hub.requiresPwmTach),
       })
     }
   const fixed = []
   const leads = []
-  const bodies = []
   const kit = suppliedSplitter(result, inputs, space)
+  const bodies =
+    (kit || config.routing?.targets) && !result.unplaced?.has('chassis')
+      ? splitterReservations(result.v.chassis?.frontIO)
+      : []
   const stock = []
   for (const [index, input] of inputs.entries()) {
     if (kit?.branches.includes(input)) stock.push(request(input, ports, index + 1))

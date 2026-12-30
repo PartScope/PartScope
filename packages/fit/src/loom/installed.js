@@ -469,6 +469,7 @@ export function solveInstallation(lines, world) {
     const { line: h, report } = entry
     if (h.kind !== 'wire') continue
     Object.assign(report, {
+      ...(h.exitGuide && { exitGuide: h.exitGuide }),
       lengthLimit: null,
       slack: null,
       available: null,

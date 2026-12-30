@@ -175,12 +175,14 @@ function LoomSummary({wires}){
 }
 const exits={'+x':'向右出线','-x':'向左出线','+y':'向上出线','-y':'向下出线'}
 function Route({row,index,pickOpening,pickLabel,issueText}){
+ const en=useLocale()==='en'
  const wire=row.kind==='wire'
  const bend=row.elbow||row.sourceElbow
  const clip=row.sourceElbow?.rim&&!row.elbow
  const label=wire?row.name:(row.kind==='gpu-hose'?'显卡':'冷头')+'水管 '+(index+1)
  return <article className="routeItem" data-ok={row.ok} data-pending={!!row.unassessed}>
   <header>{wire?<Cable/>:<Waves/>}<b>{routeLabel(label,row.connectionKey||row.family)}</b><span>{row.ok?<><CheckCircle2/>{$t(clip?'风扇侧出线':bend?'需配弯头':'有解')}</>:<><AlertTriangle/>{$t(row.unassessed?'待核实':'未接通')}</>}</span></header>
+  {row.exitGuide?.mm>0&&!bend&&typeof row.exitGuide.source==='string'&&row.exitGuide.source.startsWith('https://')&&<small>{en?'Straight run from the plug housing':'从插头外壳末端直出'} {mm(row.exitGuide.mm)} · <a href={row.exitGuide.source} target="_blank" rel="noopener noreferrer">{en?'Cable guide ↗':'线材手册 ↗'}</a></small>}
   {row.socketTilt>0&&<small>{$t('显卡插座倾角')} {row.socketTilt}°{row.ok&&<> · {$t(row.elbow?'沿插座轴线插入，尾端转向':'沿插座轴线插入')}</>}</small>}
   {row.axisToWall!=null&&<dl>
    <dt>{$t('沿插座轴线到机箱内壁')}</dt><dd>{mm(row.axisToWall)}</dd>

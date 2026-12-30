@@ -28,6 +28,10 @@ const primeNative = {
   boardLead: 610,
   cpuLead: 700,
   gpuLead: 700,
+  gpuExitGuide: {
+    mm: 35,
+    source: 'https://seasonic.com/wp-content/uploads/2024/04/Manual-cable-Native-180-12V-2x6-1.pdf#page=2',
+  },
   source: 'https://seasonic.com/product/prime-tx-1600-noctua-edition/',
 }
 const leadLengths = new Map([
@@ -155,7 +159,11 @@ function applyStock(info, sizes) {
   if (sizes.eps != null) info.eps = sizes.eps
   for (const key of ['gpu16Ports', 'gpu16Sockets']) if (sizes[key]) info[key] ??= sizes[key]
   for (const key of ['boardLead', 'cpuLead', 'gpuLead']) {
-    if (!info[key] && sizes[key]) info[key] = { overallLength: sizes[key], source: sizes.source }
+    if (!info[key] && sizes[key]) {
+      info[key] = { overallLength: sizes[key], source: sizes.source }
+      if (key === 'gpuLead' && info.gpu16Ports === 1 && sizes.gpuExitGuide)
+        info[key].exitGuide = { ...sizes.gpuExitGuide }
+    }
     if (
       key !== 'gpuLead' &&
       sizes.strandDiameter &&

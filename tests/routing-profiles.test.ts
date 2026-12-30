@@ -637,3 +637,60 @@ test('Missing modular tails or a missing seating direction cannot silently erase
   assert.equal(atx()[0].unassessed, true)
   assert.match(atx()[0].unavailable, /24/)
 })
+
+test('a populated M.2 seat occupies space from its actual plug, including flipped and carrier seats', async () => {
+  const { Quaternion } = await load('three')
+  const at = new Vector3(10, 20, 30)
+  const base = {
+    face: 'plug',
+    slot: 'system',
+    center: at,
+    rot: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -Math.PI / 2),
+  }
+  const layout = {
+    plan: {
+      drive: [base],
+      second: [{ ...base, slot: 'extra', assetKey: 'disk@extra', rot: new Quaternion(1, 0, 0, 0) }],
+    },
+  }
+  const row = { info: { single: true }, product: { assembly: { width: 80, height: 22, depth: 2.2 } } }
+  const units = [
+    { role: 'drive', key: 'system', m2: {}, row },
+    { role: 'second', key: 'extra', m2: {}, row },
+    { role: 'second', key: 'absent', m2: {}, row },
+  ]
+  const result = {
+    v: { chassis: { size: [300, 300, 300] } },
+    fit: { case: { fans: [] }, storage: { units, adapters: [] } },
+    unplaced: new Set<string>(),
+  }
+  const plug = new Vector3(30, 1, 0)
+  const assets = {
+    'disk@extra': { size: new Vector3(60, 22, 4), anchors: { center: new Vector3(0, 2, 1), plug } },
+  }
+  const read = () =>
+    routingSpace(result, layout, assets).obstacles.filter((o: { label: string }) =>
+      o.label?.startsWith('M.2'),
+    )
+  const [one, two] = read()
+  assert.equal(read().length, 2)
+  close(one.min, [-1, 20, 29.6])
+  close(one.max, [21, 100, 31.8])
+  close(two.min, [-50, 8, 27])
+  close(two.max, [10, 30, 31])
+  close(plug.toArray(), [30, 1, 0])
+  result.unplaced.add('disk@extra')
+  assert.equal(read().length, 1)
+  result.unplaced.add('board')
+  assert.equal(read().length, 0)
+})
+
+test('an open rack leaves the component side free without erasing real side panels or rails', () => {
+  const chassis = { size: [470, 513, 285], maxAir: 300, mounts: { board: { at: [-186.5, 205.5, 27.6] } } }
+  const bounds = (mode: object) =>
+    routingSpace({ v: { chassis: { ...chassis, ...mode } }, fit: {}, unplaced: new Set() }, {}).bounds
+  assert.equal(bounds({}).max[2], 142.5)
+  assert.equal(bounds({ openFrame: true }).max[2], 327.6)
+  assert.equal(bounds({ openFrame: true }).min[2], -142.5)
+  assert.equal(bounds({ openFrame: true, sideInnerZ: { positive: 139 } }).max[2], 139)
+})

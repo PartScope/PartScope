@@ -12,6 +12,7 @@ export const removedFanKeys = (choice, info) =>
   choice?.detachKeys && Array.isArray(info?.removableKeys) ? [...info.removableKeys] : []
 
 export function fanBounds(seat, info, width, thickness) {
+  if (!info?.diameter && seat.pattern && seat.installedSpan) return [...seat.installedSpan]
   const axes = new Matrix4().makeRotationFromQuaternion(caseFanQuaternion(seat, info)).elements
   return [0, 1, 2].map((i) =>
     Number(

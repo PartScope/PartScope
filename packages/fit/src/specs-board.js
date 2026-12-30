@@ -22,6 +22,7 @@ export const BoardForm = defineSpec({
   SSI_EEB: ['SSI-EEB', 'SSI EEB', 'EEB'],
   SSI_MEB: ['SSI-MEB', 'SSI MEB', 'MEB'],
   SSI_TEB: ['SSI-TEB', 'SSI TEB'],
+  YTX: 'YTX',
   HPTX: 'HPTX',
   WTX: 'WTX',
   AT: 'AT',

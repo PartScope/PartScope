@@ -68,7 +68,7 @@ export function atlasProfile(p, id, editionId, finish) {
     spec,
     edition,
     editions: caseEditions(h),
-    suffix: (active.id === h.profiles.default ? '' : '/profile/' + active.id) + (edition ? '/edition/' + edition.id : ''),
+    suffix: (active.id === (h.profiles?.default ?? 'standard') ? '' : '/profile/' + active.id) + (edition ? '/edition/' + edition.id : ''),
     blocked,
     count,
     step(index, delta) {

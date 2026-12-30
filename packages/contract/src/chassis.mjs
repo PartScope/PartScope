@@ -176,6 +176,8 @@ const fanMount = seat.extend({
   // Outer seat to case wall along the fan's mounting normal, in mm.
   bracketReach: length.optional(),
   installedThickness: length.optional(),
+  // Mounted envelope in chassis axes, for dedicated non-square fan assemblies.
+  installedSpan: z.tuple([length, length, length]).optional(),
   installedPadDepth: mm.nonnegative().optional(),
   installed: bracket.optional(),
   lead: fanLead.optional(),
@@ -189,6 +191,7 @@ const radiatorMount = seat.extend({
   railFace: id.optional(),
   ...changeParts,
   carrier: carrier.optional(),
+  clamp: z.strictObject({ min: length, max: length }).optional(),
   stackSteps: z
     .array(
       z.object({
@@ -230,6 +233,7 @@ const rearOption = z.object({
 // Optional mounting choices travel with the case. Components are always
 // transformed from their home placement, not from a previous selection.
 const acLink = z.object({
+  via: z.array(point).min(1).max(16).optional(),
   mounts: bracket.min(1).optional(),
   at: point,
   axis,
@@ -593,6 +597,7 @@ const modelLimits = z.strictObject({
   board: dedicatedHardware.optional(),
   gpu: dedicatedHardware.optional(),
   psu: dedicatedHardware.optional(),
+  cooler: dedicatedHardware.optional(),
   maxMemoryHeight: length.optional(),
 })
 const chassis = z.object({
@@ -658,6 +663,8 @@ const chassis = z.object({
   version: z.literal(1),
   layout: z.enum(CardLayout.values),
   revision: name,
+  openFrame: z.boolean().optional(),
+  rearHoseSpace: z.strictObject({ floorPoint: point }).optional(),
   sideInnerZ: z
     .object({ positive: mm, negative: mm })
     .refine((s) => s.negative < s.positive, '侧网内平面次序错误')
@@ -669,15 +676,15 @@ const chassis = z.object({
   trialEnvelope: z.object({ width: length, height: length }).strict().optional(),
   maxH: length.optional(),
   maxAir: length,
-  maxGpu: length,
-  gpuH: length,
-  gpuD: length,
+  maxGpu: mm.nonnegative(),
+  gpuH: mm.nonnegative(),
+  gpuD: mm.nonnegative(),
   // Direct PCIe windows in ATX position order. Zero means no opening.
   gpuDepthBySlot: z.array(mm.nonnegative()).min(1).max(16).optional(),
   maxAirWithSideBracket: length.optional(),
   gpuSupport: z.array(name).max(128).default([]),
   psuLengthBasis: z.enum(['reference', 'published', 'measured']).default('reference'),
-  maxPsu: length,
+  maxPsu: mm.nonnegative(),
   power: z.array(name).min(1),
   topRad: mm.nonnegative(),
   rearRad: mm.nonnegative().optional(),
@@ -722,26 +729,35 @@ const chassis = z.object({
       trayZ: mm.optional(),
       trayWindows: z.array(trayWindow).max(128).optional(),
     }),
-    gpu: z.object({
-      at: point,
-      lowProfile: z.boolean().optional(),
-      slots: z.number().int().positive(),
-      firstPosition: z.number().int().min(1).max(16).optional(),
-      owner: id.optional(),
-      covers: z.array(bracket).max(24).optional(),
-      riser: riser.optional(),
-      rearDirect: rearDirect.optional(),
-      receiver: receiver.optional(),
-      obstructions: z.array(obstruction).max(32).optional(),
-      heightWithCable: z
-        .object({
-          maximum: length,
-          source: webLink,
-          steps: z.array(z.object({ fanSlots: bracket.min(1), limit: length })).max(32),
-        })
-        .optional(),
-    }),
+    gpu: z.union([
+      z.object({ slots: z.literal(0) }).strict(),
+      z.object({
+        at: point,
+        lowProfile: z.boolean().optional(),
+        slots: z.number().int().positive(),
+        firstPosition: z.number().int().min(1).max(16).optional(),
+        owner: id.optional(),
+        covers: z.array(bracket).max(24).optional(),
+        riser: riser.optional(),
+        rearDirect: rearDirect.optional(),
+        receiver: receiver.optional(),
+        obstructions: z.array(obstruction).max(32).optional(),
+        heightWithCable: z
+          .object({
+            maximum: length,
+            source: webLink,
+            steps: z.array(z.object({ fanSlots: bracket.min(1), limit: length })).max(32),
+          })
+          .optional(),
+      }),
+    ]),
     psu: seat.extend({
+      removeParts: z
+        .array(z.strictObject({ model: id, ids: bracket.min(1) }))
+        .min(1)
+        .max(32)
+        .optional(),
+      external: z.boolean().optional(),
       positionLabel: name.optional(),
       across: axis,
       fasteners: screws.optional(),
@@ -949,7 +965,34 @@ function inspectSpec(body, ids) {
     for (const solid of rule.solids || [])
       if (!rule.owners.includes(solid.owner)) issues.push('刚体检查区域归属不匹配 · ' + solid.owner)
   }
-  for (const key of ['board', 'gpu', 'psu']) verify(key, m[key], 'mounts.' + key)
+  for (const key of ['board', 'gpu', 'psu']) {
+    if (key === 'gpu' && m.gpu.slots === 0) continue
+    verify(key, m[key], 'mounts.' + key)
+  }
+  const dimensions = [body.maxGpu, body.gpuH, body.gpuD]
+  if (m.gpu.slots === 0) {
+    if (
+      body.layout !== 'direct' ||
+      dimensions.some(Boolean) ||
+      body.gpuSupport.length ||
+      body.modelLimits?.gpu
+    )
+      issues.push('无扩展槽的机箱不能登记独显尺寸、转接座或推荐显卡')
+  } else if (dimensions.some((x) => !x)) issues.push('显卡安装尺寸必须大于零')
+  if (m.psu.external) {
+    if (
+      body.maxPsu ||
+      body.power.length !== 1 ||
+      body.power[0] !== 'DC' ||
+      !m.psu.owner ||
+      m.psu.positions ||
+      m.psu.fasteners ||
+      m.psu.removeParts ||
+      m.psu.ac ||
+      body.modelLimits?.psu
+    )
+      issues.push('外置直流电源须登记机身输入座，不可同时提供机内电源位')
+  } else if (!body.maxPsu || body.power.includes('DC')) issues.push('机内电源位需要有效限长和电源规格')
   if (CardLayout.is(body.layout, CardLayout.BKB)) {
     const issue = rearDirectIssue(m.gpu)
     if (issue) issues.push('mounts.gpu.rearDirect · ' + issue)
@@ -1101,7 +1144,18 @@ function inspectSpec(body, ids) {
   }
   if (Math.abs(m.psu.into.reduce((n, v, i) => n + v * m.psu.across[i], 0)) > 1e-4)
     issues.push('电源安装方向与宽度轴不正交')
+  if (body.rearHoseSpace && (!body.openFrame || body.sideInnerZ?.negative != null))
+    issues.push('水管后方空间仅适用于无后侧板的开放式机架')
   const checkSeat = (s, path) => {
+    if (
+      s.installedSpan &&
+      (!s.pattern ||
+        !s.installed?.length ||
+        !s.installedThickness ||
+        Math.abs(s.installedSpan.reduce((v, n, i) => v + n * Math.abs(s.into[i]), 0) - s.installedThickness) >
+          0.01)
+    )
+      issues.push(path + ' · 专用扇包络必须与原装件及轴向厚度一致')
     if (s.installedPadDepth != null && !(s.installedPadDepth < s.installedThickness))
       issues.push(path + ' · 减振垫突出量须小于原装扇厚度')
     if (s.bracketReach !== undefined) {
@@ -1234,6 +1288,17 @@ function inspectSpec(body, ids) {
           moved.add(k)
         }
     }
+    if (
+      rail.clamp &&
+      (rail.clamp.min > rail.clamp.max ||
+        rail.carrier ||
+        rail.sandwich ||
+        !rail.maxLength ||
+        !rail.maxWidth ||
+        !rail.limit ||
+        rail.limit < rail.clamp.min)
+    )
+      issues.push(rail.label + ' 弹簧夹具需独立登记总厚范围、长宽及安装限深')
     if (rail.carrier) {
       const { slots, stops, inspect } = rail.carrier
       if (rail.carrier.throughFans && (rail.sandwich || rail.stackSteps || rail.stepClearance))

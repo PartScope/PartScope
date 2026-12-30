@@ -10,7 +10,7 @@ import {
 } from './flat-exit.js'
 import { withFlexibleCores } from '../conductors.js'
 import { rearFeed, rearArrival } from './rear-feed.js'
-import { pairedOpenings, rearReturns } from './choices.js'
+import { pairedOpenings, rearReturns, epsGuidePair, guideRims } from './choices.js'
 import { repack, shiftNeighbor, neighbours, reroute } from './repack.js'
 import { gapId, gapLabel } from '../paths/bracket-gap.js'
 import { compactSupply } from './compact-supply.js'
@@ -741,6 +741,39 @@ export function solveInstallation(lines, world, onProgress) {
   return result
 }
 
+// Reserve the long run behind the tray before assigning the remaining
+// free paths. Work on a copy so a crowded hole never destroys a valid lead.
+function tryRearEps(d, i, h, steps) {
+  const pair = epsGuidePair(h, d.world)
+  if (!pair) return
+  const { entry, exit } = pair
+  const via = [entry.id, exit.id]
+  if (ordered(steps, { via })) return
+  const world = { ...d.world, obstacles: [...d.world.obstacles, ...guideRims(entry), ...guideRims(exit)] }
+  const trial = { world, sol: d.sol.slice() }
+  const line = withFlexibleCores(h)
+  for (const seed of [0, 5]) {
+    const reply = solveOne(trial, i, exit.id, {
+      searchLine: line,
+      firstSide: -1,
+      guides: [entry.id],
+      count: 1,
+      seed,
+      pitch: 3.1,
+      fieldScale: 0.66,
+      steps: 250000,
+      front: 0.4,
+      behindAccess: true,
+      limit: 110,
+    })
+    if (!reply.success || !ordered(through(reply.solution, d.world), { via })) continue
+    const next = reply.solution
+    next.constrained = true
+    d.sol[i] = next
+    return reply
+  }
+}
+
 function install(lines, world, inputs, solved, progress) {
   const d = physical(world, inputs, solved)
   const canTrace = world.bounds?.min && world.bounds?.max && world.obstacles
@@ -784,16 +817,36 @@ function install(lines, world, inputs, solved, progress) {
         continue
       }
     }
+    const rear =
+      canTrace &&
+      movable &&
+      !report.factoryRoute &&
+      !h.fixed?.length &&
+      !h.joint &&
+      !h.terminal &&
+      !h.commonPlug &&
+      !report.elbow &&
+      !report.sourceElbow &&
+      tryRearEps(d, i, h, steps)
     const prefer = preferredGate(h)
     const lift = prefer && !steps.some((s) => s.id === prefer) && ['eps', 'pwm', 'audio'].includes(h.family)
-    if ((wrong || !report.ok || lift) && canTrace && movable && !h.terminal && !h.lightChain && !h.joint) {
+    if (
+      (rear || wrong || !report.ok || lift) &&
+      canTrace &&
+      movable &&
+      !h.terminal &&
+      !h.lightChain &&
+      !h.joint
+    ) {
       const gate = h.requiredWindow || prefer
-      const reply = solveOne(d, i, gate, {
-        count: wrong ? 6 : 2,
-        steps: wrong ? 115000 : 50000,
-        pitch: wrong ? 3.2 : 4.1,
-        firstSide: h.routes?.[0]?.rear && h.family === 'eps' ? -1 : undefined,
-      })
+      const reply =
+        rear ||
+        solveOne(d, i, gate, {
+          count: wrong ? 6 : 2,
+          steps: wrong ? 115000 : 50000,
+          pitch: wrong ? 3.2 : 4.1,
+          firstSide: h.routes?.[0]?.rear && h.family === 'eps' ? -1 : undefined,
+        })
       if (reply.success) {
         const alt = reply.solution
         const path = sampledPath(alt.center)

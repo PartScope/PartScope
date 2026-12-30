@@ -1788,7 +1788,12 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
       const cooler = c.cooler,
         base = seat ? seat[2] : cooler.min[2]
       for (const seat of c.fans)
-        if (seat.owner !== 'cooler' && seat.into[2] < -0.99 && xy(cooler, seat.box)) {
+        if (
+          seat.owner !== 'cooler' &&
+          seat.into[2] < -0.99 &&
+          seat.box.max[2] > base &&
+          xy(cooler, seat.box)
+        ) {
           limit = Math.min(limit, mm(seat.box.min[2] - base))
         }
     }
@@ -1907,7 +1912,7 @@ export function checkStockGpu({ v, fit, unplaced, add }, replacedFans) {
     const t = seat.installedThickness
     if (!seat.installed?.length || seat.installed.some((id) => removed.has(id)) || !(t > 0)) continue
     const center = along(seat.at, seat.into, t / 2)
-    const size = seat.into.map((x) => (Math.abs(x) > 0.99 ? t : seat.size))
+    const size = fanBounds(seat, {}, seat.size, t)
     fans.push({ ...seat, thickness: t, box: box(center, size) })
   }
   if (!unplaced.has('fan'))
@@ -2143,7 +2148,9 @@ function checkUnit({ v, rows, fit, config, add, unplaced, c, details, quarter })
         'bad',
         ['fan', 'chassis'],
         '风扇位不匹配',
-        '请选择已登记的 ' + h.fanSizes.join(' / ') + ' mm 风扇位。',
+        h.fanSizes?.length
+          ? '请选择已登记的 ' + h.fanSizes.join(' / ') + ' mm 风扇位。'
+          : '此机箱没有独立风扇安装位。',
         h.manual,
       )
       unplaced.add('fan')

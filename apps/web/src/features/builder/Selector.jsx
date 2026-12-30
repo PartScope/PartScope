@@ -225,6 +225,10 @@ function RailFit({mount,pose,edit}){
  if(!mount||(mount.ok&&!pose))return null
  if(!mount.ok)return <div className="railSeat invalid"><span>{$t(mount.reason)}</span>
    {mount.ranges.length>0&&<button onClick={()=>edit({railOffset:undefined})}>{$t("重新对孔")}</button>}</div>
+ if(mount.clamp)return <div className="railSeat"><div>
+   <strong>{$t("弹簧夹持")} · {millimetres(mount.clamp.total)}</strong>
+   <span>{$t("夹持范围")} {mount.clamp.min}–{millimetres(mount.clamp.max)}</span>
+  </div></div>
  const spans=mount.ranges.map(([a,b])=>[Math.ceil(a*100)/100,Math.floor(b*100)/100]).filter(([a,b])=>a<=b)
  const idx=spans.findIndex(([a,b])=>mount.slide>=a-.0001&&mount.slide<=b+.0001)
  const [min,max]=spans[idx]||[mount.slide,mount.slide]

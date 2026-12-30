@@ -622,6 +622,7 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
       ...(result.fit.case?.loop ? cold.radiator.hoses.map((h) => h.id) : []),
       ...(swapped ? [...cold.fanParts, ...cold.clipParts] : []),
     ])
+    if (assets.psu) toggleParts(assets.psu, layout.psuHidden || [])
     if (assets.support) toggleParts(assets.support, result.v.support?.fitHidden || [])
     const cardLoop = result.fit.case?.gpuLoop
     if (assets.gpu) {
@@ -954,6 +955,8 @@ export function stage(canvas, callbacks, initial = studioPreset(), host) {
           clones,
           onProgress: routeProgress(config),
         })
+    // Fan headers are chosen while preparing the harness, after placement.
+    if (board && result.v.board?.headers?.some((h) => h.hide?.length)) toggleParts(board, layout.hidden)
     if (routed.pending) {
       const token = installation
       routed.pending

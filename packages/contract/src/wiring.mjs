@@ -25,21 +25,34 @@ const sight = z.enum(['direct', 'partial', 'hidden', 'conflict', 'context'])
 const shot = z
   .object({ id: token, layout: caption, family, visible: sight, note: caption, ...range })
   .refine((s) => s.end > s.start, '镜头时间范围无效')
-const publicShot = z
+const citation = {
+  id: token,
+  url,
+  build: caption,
+  author: caption,
+  scope: z.enum(['exact', 'series']),
+  family,
+  visible: z.enum(['direct', 'partial']),
+  note: caption,
+  layout: caption,
+}
+// Preserve the original video shape so a pre-existing ledger round-trips.
+// Manual pages are counted from 1 in the PDF, never converted into seconds.
+const manual = z
   .object({
-    id: token,
-    url,
-    build: caption,
-    author: caption,
-    scope: z.enum(['exact', 'series']),
-    family,
-    visible: z.enum(['direct', 'partial']),
-    note: caption,
-    layout: caption,
-    ...range,
+    ...citation,
+    scope: z.literal('exact'),
+    kind: z.literal('manual'),
+    page: z.number().int().min(1).max(10000),
   })
   .strict()
-  .refine((s) => s.end > s.start, '来源时间范围无效')
+const publicShot = z.union([
+  z
+    .object({ ...citation, ...range })
+    .strict()
+    .refine((s) => s.end > s.start, '来源时间范围无效'),
+  manual,
+])
 const film = z.object({
   id: token,
   url,

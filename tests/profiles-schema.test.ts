@@ -569,3 +569,36 @@ test('a frame with three poses, two control locations and three card mounts reta
   const result = checked({ ...plain, profiles: { version: 1, default: 'layout-0', options } })
   assert.equal(selectCaseProfile(result, 'layout-17').activeProfile.id, 'layout-17')
 })
+
+test('display-only racks and DC-powered cases describe their real interfaces', () => {
+  const doc = {
+    ...plain,
+    openFrame: true,
+    formats: ['YTX'],
+    maxGpu: 0,
+    gpuD: 0,
+    gpuH: 0,
+    maxPsu: 0,
+    power: ['DC'],
+    mounts: { ...plain.mounts, gpu: { slots: 0 }, psu: { ...plain.mounts.psu, external: true } },
+  }
+  const parsed = checked(doc)
+  assert.deepEqual(parsed.mounts, doc.mounts)
+  assert.ok(checked(doc).openFrame)
+  for (const edit of [
+    { maxGpu: 25 },
+    { power: ['SFX'] },
+    { maxPsu: 30 },
+    { 'mounts.psu.external': false },
+    { 'mounts.gpu.at': [0, 0, 0] },
+    { 'mounts.gpu.slots': 1 },
+    { 'mounts.psu.owner': 'unknown' },
+  ]) {
+    assert.ok(inspectChassis(mutation(doc, edit), { components }).issues.length > 0, JSON.stringify(edit))
+  }
+  const mounted = checked({
+    ...plain,
+    modelLimits: { cooler: { ids: ['coupled-block'], label: 'Factory block' } },
+  })
+  assert.deepEqual(mounted.modelLimits, { cooler: { ids: ['coupled-block'], label: 'Factory block' } })
+})

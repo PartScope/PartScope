@@ -14,6 +14,7 @@ import {
   loadPlateSeat,
   retentionParts,
 } from './cpu-seat.js'
+import { PowerPlug } from './specs-power.js'
 import { CpuSocket, MemoryType } from './specs-platform.js'
 import { DriveSize, isM2Size } from './specs-storage.js'
 import { topOffset } from './case-fit.js'
@@ -479,6 +480,16 @@ function attachCoolingFans(result, plan, assets) {
   }
   return swaps
 }
+// A chassis kit may replace the stock grille of a particular power supply.
+// A shared owner name on an unrelated PSU is never enough to remove it.
+export function removableSupplyParts(h, id, components) {
+  const option = h?.mounts?.psu?.removeParts?.find((p) => p.model === id)
+  if (!option || !Array.isArray(components)) return []
+  const parts = components.filter((p) => option.ids.includes(p.id))
+  if (!parts.some((p) => p.kind === 'guard' || p.kind === 'cover')) return []
+  return parts.filter((p) => ['guard', 'cover', 'mount'].includes(p.kind)).map((p) => p.id)
+}
+
 export function plan(result, assets, config) {
   const { v, rows, fit, unplaced } = result
   const b = assets.board && v.board && !unplaced.has('board') ? boardFrame(assets.board, v.board) : null
@@ -515,6 +526,19 @@ export function plan(result, assets, config) {
       if (ex.omitted) for (const id of ex.members) hidden.add(id)
     if (fit.extension?.omitted ?? config.omitCard)
       for (const id of v.board.extension?.members || []) hidden.add(id)
+    // A declared magnetic wiring cover is removed for the powered assembly.
+    // Keep it on bare boards. Never clear a fixed obstacle or an unrelated part.
+    if (allowed('psu')) {
+      for (const port of v.board.headers || []) {
+        if (!port.powerCover || hidden.has(port.id) || port.dualPsuOnly) continue
+        if (
+          ![PowerPlug.EPS, PowerPlug.EPS8, PowerPlug.ATX, PowerPlug.ATX24].includes(PowerPlug.of(port.type))
+        )
+          continue
+        const guard = assets.board.data?.components?.find((p) => p.id === port.powerCover)
+        if (guard && (guard.kind === 'guard' || guard.kind === 'cover')) hidden.add(guard.id)
+      }
+    }
   }
   if (b?.socketCenter && allowed('cpu')) {
     const q = b.q.clone().multiply(axis(0, 0, packageTurn(v.board))),
@@ -870,6 +894,7 @@ export function plan(result, assets, config) {
     swaps,
     hidden,
     boardMoves,
+    psuHidden: plan.psu?.length ? removableSupplyParts(h, rows.psu?.id, assets.psu?.data?.components) : [],
     riserParts,
     expansionParts: expansionHidden(h, registered, plan, assets, v.gpu, dims),
     dims,

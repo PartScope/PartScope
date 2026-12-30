@@ -87,6 +87,35 @@ export function gpuCableBounds(info, pose, hasCollars = false) {
   if (out.length) return out
 }
 
+// Placement uses the edge of the gold fingers, not the centre of the
+// storage device. Use that very same transform for the keep-out volume,
+// including a flipped drive behind a board or on an expansion carrier.
+function m2Barriers(result, layout, assets) {
+  const out = []
+  if (result.unplaced.has('board')) return out
+  for (const unit of result.fit.storage?.units || []) {
+    if (!unit.m2 || result.unplaced.has(unit.role)) continue
+    const pose = layout.plan?.[unit.role]?.find((p) => p.slot === unit.key && p.face === 'plug')
+    if (!pose?.rot || !pose.center?.isVector3) continue
+    const key = pose.assetKey || unit.role
+    if (result.unplaced.has(key)) continue
+    const asset = assets[key]
+    const spec = asset?.p?.assembly || unit.row?.product?.assembly
+    const size = asset?.size?.isVector3 ? asset.size.toArray() : [spec?.width, spec?.height, spec?.depth]
+    if (!xyz(size) || !size.every((n) => n > 0)) continue
+    const { center, plug } = asset?.anchors || {}
+    // A geometry-free preview only supplies the published envelope.
+    // Single-sided stock is measured from the PCB (0.8 mm) centre plane.
+    const offset =
+      center?.isVector3 && plug?.isVector3
+        ? center.clone().sub(plug)
+        : new V(-size[0] / 2, 0, unit.row?.info?.single ? Math.max(0, (size[2] - 0.8) / 2) : 0)
+    const at = offset.applyQuaternion(pose.rot).add(pose.center)
+    out.push(box(at.toArray(), extent(size, pose.rot), 'M.2 · ' + (unit.label || pose.location || unit.key)))
+  }
+  return out
+}
+
 export function routingSpace(result, layout, assets = {}, exclude) {
   const { v: info, fit, unplaced } = result,
     c = fit.case,
@@ -111,6 +140,14 @@ export function routingSpace(result, layout, assets = {}, exclude) {
     if (Number.isFinite(h.sideInnerZ.positive)) bounds.max[2] = h.sideInnerZ.positive
     if (Number.isFinite(h.sideInnerZ.negative)) bounds.min[2] = h.sideInnerZ.negative
   }
+  // The outer dimension of an open rack ends at the feet or rails. Its
+  // component side has no panel. Bound the search by the assembly envelope
+  // measured from the board while retaining physical rail obstacles.
+  if (bounds && h?.openFrame === true && !Number.isFinite(h.sideInnerZ?.positive)) {
+    const plane = h.mounts?.board?.at?.[2]
+    if (Number.isFinite(plane) && Number.isFinite(h.maxAir) && h.maxAir > 0)
+      bounds.max[2] = Math.max(bounds.max[2], plane + h.maxAir)
+  }
   const space = { obstacles, bounds }
   if (h?.routing?.separateWires === true) space.separateWires = true
   // The profile already describes geometry in solver coordinates. Gravity
@@ -121,6 +158,20 @@ export function routingSpace(result, layout, assets = {}, exclude) {
       .multiplyScalar(normalGravity)
       .toArray()
       .map((n) => (Math.abs(n) < 1e-10 ? 0 : n))
+  if (
+    bounds &&
+    h?.openFrame &&
+    xyz(h.rearHoseSpace?.floorPoint) &&
+    !Number.isFinite(h.sideInnerZ?.negative)
+  ) {
+    // The back of an open radiator bracket is not a side panel. Preserve
+    // the wire dressing envelope, and clip hoses against the actual desk.
+    const up = new V(...(space.gravity || [0, -1, 0])).normalize().negate()
+    const level = up.dot(new V(...h.rearHoseSpace.floorPoint))
+    const min = [...bounds.min]
+    min[2] = up.z > 0.999999 ? level : min[2] - size[2]
+    space.hoseBounds = { min, max: [...bounds.max], floor: { normal: up.toArray(), level } }
+  }
   if (!c || unplaced.has('chassis')) return space
   const mountedGPU = !unplaced.has('gpu') && !unplaced.has('board')
   if (mountedGPU && c.gpus?.some((g) => g.key === 'gpu' && g.bank === 'riser')) space.gpuOnRiser = true
@@ -194,6 +245,8 @@ export function routingSpace(result, layout, assets = {}, exclude) {
       }
     } else add(c.cooler, '散热器')
   }
+  const drives = m2Barriers(result, layout, assets)
+  for (const drive of drives) add(drive)
   for (const disk of fit.storage?.units || []) {
     const seat = disk.place
     if (!seat?.normal || !seat?.along || !seat?.at || !disk.dimensions || unplaced.has('chassis')) continue
@@ -377,7 +430,7 @@ export function routingSpace(result, layout, assets = {}, exclude) {
     if (!unplaced.has('memory')) for (const m of layout.plan?.memory || []) if (m.memoryBridge) add(m.box)
     // The catalog bounds describe a single module only on a single-stick
     // model. A paired kit includes its bridge and has its own bar dimensions.
-    if (space.tower) space.tower.barriers = obstacles.slice(firstBoardPart)
+    if (space.tower) space.tower.barriers = [...drives, ...obstacles.slice(firstBoardPart)]
     const single = !info.memory?.modules && !info.memory?.bridge
     const moduleSize = single && (result.rows?.memory?.product?.assembly || assets.memory?.data?.dimensions)
     const edge =
@@ -534,6 +587,10 @@ function acFeed(psu, asset, frame, angle) {
     },
     angle,
   )
+  // A chassis-specific guide describes fixed passages and retainers.
+  // The appliance coupler still follows the actual inlet, and the solver
+  // checks the complete candidate against hardware and bending limits.
+  if (ac.via?.length && ac.via.every(xyz)) line.hints = [{ label: '机箱交流线导向', points: ac.via }]
   return { ...line, terminal: { id: ac.plug, matrix: move.toArray() } }
 }
 
@@ -651,6 +708,31 @@ export function boardHeaders(layout, board, type) {
     })
   }
   return headers
+}
+
+// A header assignment is specific to the current build. Spare caps and
+// fixed heatsinks are retained, including when a fan moves to a hub.
+export function headerCovers(board, components, lines) {
+  const candidates = board?.headers?.filter((p) => Array.isArray(p.hide) && p.hide.length)
+  if (!candidates?.length || !Array.isArray(components)) return []
+  const used = new Set(
+    lines.filter((l) => l.header && !l.unavailable && (!l.hub || l.control)).map((l) => l.header),
+  )
+  const owners = new Set(candidates.filter((p) => used.has(p.id)).flatMap((p) => p.hide))
+  return components
+    .filter((p) => (p.kind === 'guard' || p.kind === 'cover') && owners.has(p.id))
+    .map((p) => p.id)
+}
+
+// A repeated preview can reuse the same layout after a hub reassignment.
+// Only undo caps this helper added so unrelated user selections survive.
+export function syncHeaderCovers(layout, ids) {
+  if (!layout.hidden) return
+  for (const id of layout.routedCaps || []) layout.hidden.delete(id)
+  const added = ids.filter((id) => !layout.hidden.has(id))
+  for (const id of added) layout.hidden.add(id)
+  if (added.length) layout.routedCaps = added
+  else if (layout.routedCaps) delete layout.routedCaps
 }
 
 export function powerLines(result, layout, assets, config, space) {
@@ -1201,5 +1283,7 @@ export function powerLines(result, layout, assets, config, space) {
         drives.length +
         ' 块独立硬盘已分配位置，接口需求见盘位清单。缺少完整插头和转接线几何，未计算线长与路径',
     })
+  const caps = headerCovers(info.board, assets.board?.data?.components, lines)
+  syncHeaderCovers(layout, caps)
   return lines
 }

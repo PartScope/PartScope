@@ -587,8 +587,8 @@ function inspect(c, spec, scene, blocked) {
   const segments = capsules(c, spec.h.radius)
   let clearance = Infinity,
     wall = Infinity
-  const bounds = scene.bounds
   const hose = spec.h.kind === 'hose' || spec.h.kind === 'gpu-hose'
+  const bounds = (hose && scene.hoseBounds) || scene.bounds
   let measuredArc
   for (const part of segments) {
     if (bounds && (!part.arc || part.arc !== measuredArc)) {
@@ -605,6 +605,14 @@ function inspect(c, spec, scene, blocked) {
           bounds.max[1] - Math.max(a.y, b.y) - r,
           Math.min(a.z, b.z) - r - bounds.min[2],
           bounds.max[2] - Math.max(a.z, b.z) - r,
+        )
+      }
+      if (bounds.floor && !(part.arc && hose)) {
+        const { normal, level } = bounds.floor
+        wall = Math.min(
+          wall,
+          a.dot({ x: normal[0], y: normal[1], z: normal[2] }) - r - level,
+          b.dot({ x: normal[0], y: normal[1], z: normal[2] }) - r - level,
         )
       }
       if (wall < -epsilon) return blocked('机箱内壁')
@@ -898,6 +906,8 @@ function channelPaths(spec, scene, budget) {
   return picks
 }
 function findPaths(spec, scene, budget, channel) {
+  if (scene.hoseBounds && (spec.h.kind === 'hose' || spec.h.kind === 'gpu-hose'))
+    scene = { ...scene, bounds: scene.hoseBounds }
   const { av, bv, ta, tb, minR, allowSlack } = spec
   // The search samples cover the volume of the build. The geometric length
   // test still uses spec.free, independently of the random sample envelope.
@@ -1955,6 +1965,7 @@ function solveRoutes(lines, world) {
     gravity: world.gravity,
     separateWires: world.separateWires === true,
     bounds: valid(bounds?.min) && valid(bounds?.max) ? bounds : null,
+    hoseBounds: world.hoseBounds,
     obstacles: (world.obstacles || []).filter((box) => valid(box?.min) && valid(box.max)),
   }
   const blocked = fitModules(lines, scene)
@@ -2028,7 +2039,7 @@ function solveRoutes(lines, world) {
     }
     return bank
   })
-  swivelPair(requests, candidates, scene, {
+  swivelPair(requests, candidates, scene.hoseBounds ? { ...scene, bounds: scene.hoseBounds } : scene, {
     parse,
     point,
     skeleton,

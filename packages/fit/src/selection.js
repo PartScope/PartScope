@@ -597,14 +597,19 @@ export function evaluate(index, config, memorySeats) {
 // Check the installed variant IDs. A manufacturer's optional list of
 // examples (gpuSupport) is deliberately not a restriction.
 function checkModelLimits(h, rows, fit, unplaced, add) {
-  const limits = h.modelLimits
-  if (!limits) return
+  const limits = h.modelLimits || {}
+  const noSlots = h.mounts?.gpu?.slots === 0
+  const external = h.mounts?.psu?.external === true
+  if (!h.modelLimits && !noSlots && !external) return
   const excluded = new Set()
   const ref = h.activeProfile?.url || h.manual || rows.chassis.url
   const check = (role, label, card) => {
     const rule = limits[role]
     const row = card ? card.row : rows[role]
-    if (!rule || !row || rule.ids.includes(row.id)) return
+    if (!row) return
+    const absent = (role === 'gpu' && noSlots) || (role === 'psu' && external)
+    if (!absent && (!rule || rule.ids.includes(row.id))) return
+    if (absent) label = role === 'gpu' ? '机箱没有独立显卡槽位' : '机箱使用外置直流电源'
     const key = card?.assetKey || role
     const slot = card?.socket?.id
     const reason = (slot ? slot + ' · ' : '') + label
@@ -614,10 +619,22 @@ function checkModelLimits(h, rows, fit, unplaced, add) {
       card.place = false
       card.reason = label
     }
-    add('bad', [role, 'chassis'], reason, '此布局仅支持以下型号。' + rule.label, ref, role)
+    add(
+      'bad',
+      [role, 'chassis'],
+      reason,
+      absent
+        ? role === 'gpu'
+          ? '请选择带核显的处理器，并移除独立显卡。'
+          : '请移除机内电源，核对外置电源与直流输入座。'
+        : '此布局仅支持以下型号。' + rule.label,
+      ref,
+      role,
+    )
   }
   check('board', '主板型号与机架不匹配')
   check('psu', '电源型号与支架不匹配')
+  check('cooler', '此机箱需要配套散热器')
   check('gpu', '显卡型号与固定架不匹配', fit.expansion.gpu)
   for (const card of fit.expansion.gpus) check('gpu', '显卡型号与固定架不匹配', card)
   const max = limits.maxMemoryHeight
@@ -833,7 +850,9 @@ function evaluateLayout(index, config, memorySeats, rejectedSteps, bridgeHeight)
   }
   const count = config.count || r?.kit || 2,
     sp3 = CpuSocket.is(b?.socket, CpuSocket.SP3)
-  const missing = ['board', 'cpu', 'memory', 'drive', 'cooler', 'psu', 'chassis'].filter((k) => !v[k])
+  const missing = ['board', 'cpu', 'memory', 'drive', 'cooler', 'psu', 'chassis'].filter(
+    (k) => !v[k] && !(k === 'psu' && h?.mounts?.psu?.external),
+  )
   if (!g && c && !c.graphics && b && !sp3 && !b.buffered) missing.push('gpu')
   fit.count = count
   const absentSocket =

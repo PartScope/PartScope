@@ -34,6 +34,8 @@
   "arctic": {"file":"arctic.svg","cn":"北极","w":30},
   "noctua": {"file":"noctua.svg","cn":"猫头鹰","w":96,"tone":"inverted"},
   "phanteks": {"file":"phanteks.svg","cn":"追风者","w":99},
+  "xikiiindustry": {"file":"xikii.png","cn":"","w":128},
+  "ncase": {"file":"ncase.png","cn":"","w":82},
   "formd": {"file":"formd.png","cn":"","w":76},
   "seasonic": {"file":"seasonic.png","cn":"海韵","w":80},
   "coolermaster": {"file":"coolermaster.webp","cn":"酷冷至尊","w":33},

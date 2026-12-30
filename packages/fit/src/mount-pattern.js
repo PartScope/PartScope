@@ -221,6 +221,30 @@ function fanSupport(loop, carrier, flip, holes, headRadius) {
 }
 
 export function mountPattern(loop, seat, flip = false, request) {
+  if (seat?.clamp) {
+    // A fixed spring jaw retains the entire stack. There is no threaded
+    // interface to register or slide along, even if the core has holes.
+    const { min, max } = seat.clamp
+    const total = loop?.stackDepth
+    if (
+      seat.carrier ||
+      seat.sandwich ||
+      ![min, max, total].every((n) => Number.isFinite(n) && n > 0) ||
+      min > max ||
+      total < min - eps ||
+      total > max + eps
+    )
+      return issue('冷排与风扇总厚不在夹具行程内。')
+    return {
+      ok: true,
+      at: [...seat.at],
+      into: seat.into,
+      slide: 0,
+      ranges: [[0, 0]],
+      screws: [],
+      clamp: { min, max, total },
+    }
+  }
   const c = seat?.carrier,
     m = loop?.mount
   if (!validCarrier(c) || !validatePlate(m)) return issue('缺少可配准的机箱槽孔或冷排背面安装孔。')

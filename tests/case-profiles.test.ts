@@ -321,8 +321,28 @@ test('a closed side panel caps the rated height from the installed IHS in the ac
     mount: { outliers: [], cpu: { id: 'AM5', min: [52, -105, 0.04], max: [103, -52.5, 4.81] } },
     rules: { frame: { contactOffset: -1.35 } },
   }
-  const trial = (height: number, wall: number, known = true) => {
-    const chassis = { ...direct, sideInnerZ: { negative: -75, positive: wall } }
+  const trial = (height: number, wall: number, known = true, fanZ?: number | null) => {
+    const fans =
+      typeof fanZ === 'number'
+        ? [
+            {
+              id: 'side',
+              label: 'Side',
+              owner: 'side',
+              at: [86, 28, fanZ],
+              into: [0, 0, -1],
+              size: 120,
+              maxThickness: 28,
+              installed: [],
+            },
+          ]
+        : []
+    const chassis = {
+      ...direct,
+      sideInnerZ: { negative: -75, positive: wall },
+      mounts: { ...direct.mounts, fans },
+      fanSizes: fans.map((f) => f.size),
+    }
     const cpu = { socket: 'AM5', ...(known && { contactZ: -2.888, ihsZ: 2.876 }) }
     const cooler = { sockets: ['AM5'], height, size: [100, 100, height] }
     const rows = inventory([
@@ -330,8 +350,18 @@ test('a closed side panel caps the rated height from the installed IHS in the ac
       { id: 'normal', name: 'Normal', type: 0, rig: { info: board } },
       { id: 'cpu', name: 'CPU', type: 1, rig: { info: cpu } },
       { id: 'tower', name: 'Tower', type: 8, rig: { info: cooler } },
+      { id: 'fan', name: 'Fan', type: 5, rig: { info: { diameter: 120, pitch: 105, thickness: 25 } } },
     ])
-    return evaluate(rows, sanitize({ chassis: 'box', board: 'normal', cpu: 'cpu', cooler: 'tower' }))
+    return evaluate(
+      rows,
+      sanitize({
+        chassis: 'box',
+        board: 'normal',
+        cpu: 'cpu',
+        cooler: 'tower',
+        ...(fanZ === undefined ? {} : { fan: 'fan', fanSlot: 'side' }),
+      }),
+    )
   }
   const nominal = trial(135, 148.906)
   assert.equal(nominal.fit.airMargin, -1.32)
@@ -342,6 +372,12 @@ test('a closed side panel caps the rated height from the installed IHS in the ac
   assert.ok(!short.unplaced.has('cooler'))
   assert.equal(trial(135, 155).fit.airMargin, 0)
   assert.equal(trial(135, 148.906, false).fit.airMargin, 0)
+  // A rear fan can project onto the IHS without limiting the CPU side.
+  const rear = trial(110, 148.906, true, -35)
+  assert.equal(rear.fit.case.fans.length, 1)
+  assert.equal(rear.fit.case.airLimit, short.fit.case.airLimit)
+  assert.equal(trial(110, 148.906, true, 136).fit.case.airLimit, 95.78)
+  assert.match(JSON.stringify(trial(110, 148.906, true, null).issues), /此机箱没有独立风扇安装位/)
 })
 
 test('switching a case edition keeps the mount profile and restores the previous fan slots', async () => {
@@ -432,6 +468,13 @@ test('a standalone rotated shell and a real hinged stand keep independent axes',
   const rotated = { ...direct, revision: 'Upright', rotation: [0, 0, -90] }
   const view = selectCaseProfile(rotated)
   assert.deepEqual(view.activeProfile.rotation, rotated.rotation)
+  const example = { board: 'normal', chassis: 'solo' }
+  const solo = inventory([
+    { id: 'solo', name: 'Upright', type: 7, chassis: rotated, rig: { example } },
+    { id: 'normal', name: 'Front board', type: 0, rig: { info: { shape: 'Mini-ITX' } } },
+  ])
+  assert.equal(exampleFor(solo, 'solo').caseProfile, 'standard')
+  assert.equal(availablePlans(solo).filter((p: { caseSample: boolean }) => p.caseSample).length, 1)
   const origin = fitToWorld(view).clone().multiply(profileBasis(view))
   assert.ok(Math.abs(origin.elements[0] - 1) < 1e-8)
   const { index } = fixture()
@@ -440,4 +483,28 @@ test('a standalone rotated shell and a real hinged stand keep independent axes',
   const c = selectCaseProfile(h, 'tower')
   assert.ok(Math.abs(fitToWorld(c).elements[0] - Math.cos((17.5 * Math.PI) / 180)) < 1e-8)
   assert.equal(profileBasis(c).elements[0], 1)
+})
+
+test('a DC-powered integrated chassis has no GPU window or internal PSU bay', () => {
+  const { index } = fixture()
+  const front = caseProfile(index.lookup.get('two').info, 'tower').spec
+  Object.assign(front, { maxGpu: 0, gpuD: 0, gpuH: 0, maxPsu: 0, power: ['DC'] })
+  front.mounts = structuredClone(front.mounts)
+  front.mounts.gpu = { slots: 0 }
+  front.mounts.psu.external = true
+  const core = { board: 'normal', chassis: 'two', caseProfile: 'tower' }
+  const empty = evaluate(index, core)
+  assert.ok(!empty.missing.includes('psu'))
+  const wrong = evaluate(index, {
+    ...core,
+    psu: 'sf750',
+    gpu: 'zephyr-rtx-4070-itx',
+    gpus: [['g1', '5070fe', 'PEG']],
+  })
+  for (const k of ['psu', 'gpu', 'gpu@g1']) assert.ok(wrong.unplaced.has(k), k)
+  assert.equal(wrong.fit.case.gpus.length, 0)
+  assert.ok(!wrong.fit.case.psu)
+  assert.ok(wrong.issues.some((i: { label: string }) => i.label === '机箱使用外置直流电源'))
+  assert.ok(wrong.issues.some((i: { label: string }) => i.label.includes('机箱没有独立显卡槽位')))
+  assert.ok(evaluate(index, { ...core, caseProfile: 'dual' }).missing.includes('psu'))
 })

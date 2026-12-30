@@ -1,5 +1,6 @@
 import { railConflict } from './attachment-limits.js'
 import { bearingDepth } from './board-posts.js'
+import { fanBounds } from './fan-pose.js'
 import { mountPattern } from './mount-pattern.js'
 import { occupiedRail } from './bay-clearance.js'
 import { blockFan, finishFans } from './fan-bank.js'
@@ -736,8 +737,12 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
   c[fixtureKey] = mount
   if (!mount.ok) {
     show(
-      r.mount && target.carrier ? 'bad' : 'check',
-      mount.blockedBy === 'board' ? '冷排风扇与主板冲突' : '冷排安装孔未配准',
+      (r.mount && target.carrier) || target.clamp ? 'bad' : 'check',
+      mount.blockedBy === 'board'
+        ? '冷排风扇与主板冲突'
+        : target.clamp
+          ? '冷排夹具不匹配'
+          : '冷排安装孔未配准',
       mount.reason + ' 暂不装入水冷总成。',
     )
     unplaced.add(role)
@@ -760,15 +765,22 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
     unplaced.add(role)
     return
   }
-  show(
-    'note',
-    target.label + ' · ' + mount.screws.length + ' 孔已对齐',
-    '沿轨偏移 ' +
-      mm(mount.slide) +
-      '，螺杆与长槽最小侧隙 ' +
-      mm(mount.clearance) +
-      '。紧固件为试配模型，螺纹和可用长度待实物核对。',
-  )
+  if (mount.clamp)
+    show(
+      'note',
+      target.label + ' · 弹簧夹持',
+      '含扇厚度 ' + mm(mount.clamp.total) + '，夹持范围 ' + mm(mount.clamp.min) + ' – ' + mm(mount.clamp.max),
+    )
+  else
+    show(
+      'note',
+      target.label + ' · ' + mount.screws.length + ' 孔已对齐',
+      '沿轨偏移 ' +
+        mm(mount.slide) +
+        '，螺杆与长槽最小侧隙 ' +
+        mm(mount.clearance) +
+        '。紧固件为试配模型，螺纹和可用长度待实物核对。',
+    )
   if (target.activeStep)
     show(
       'note',
@@ -884,7 +896,7 @@ export function checkLoop({ rows, v, fit, config, unplaced, add, rejectedSteps }
   const removed = new Set(replacedFans(h, fit, unplaced))
   for (const f of h.mounts.fans) {
     if (!f.installedThickness || !f.installed?.length || f.installed.some((key) => removed.has(key))) continue
-    const size = f.into.map((x) => (Math.abs(x) > 0.99 ? f.installedThickness : f.size))
+    const size = fanBounds(f, {}, f.size, f.installedThickness)
     const fan = bounds(shift(f.at, f.into, f.installedThickness / 2), size)
     const gap = fixed(
       Math.min(

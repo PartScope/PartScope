@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { gpuShell, localBasis, modelCoreDiameter } from '../conductors.js'
+import { gpuShell, gpuWireRadius, localBasis, modelCoreDiameter } from '../conductors.js'
 import { V, wires } from './native.js'
 import { curve, movingScan, settle } from './corridor.js'
 import { norm, chains } from './contact.js'
 import { resample } from './relax.js'
-import { plainGpuLead } from './flat-exit.js'
+import { gpuClearances, plainGpuLead } from './flat-exit.js'
 import { reroute, shiftNeighbor } from './repack.js'
 
 const along = (p, a, t) => p.map((n, i) => n + t * a[i])
@@ -116,7 +116,7 @@ function corridor(world, h) {
 // both rows around the broad pin axis; concentric cores keep their pitch.
 // Restore the entire straight run, each arc and the rendered housing tail
 // before testing the result against the original sockets and neighbours.
-function turn(h, line, j, degrees, R) {
+function turn(h, line, j, degrees, R, rim = false) {
   const key = j ? 'to' : 'from',
     angle = (degrees * Math.PI) / 180,
     p = h.plugs[j],
@@ -124,26 +124,30 @@ function turn(h, line, j, degrees, R) {
     s = h[key + 'Straight']
   const { x, y, z } = localBasis(p)
   const point = (a, b) => base.clone().addScaledVector(z, a).addScaledVector(y, b)
-  // On a side-facing 2x3 plug the two rows can narrow from 4.2 to
-  // 2.52 mm centres during the turn. Both still exceed the wire OD.
-  // Ease the rows back to full pitch while moving away from the lid.
+  // At a side-facing 2x3 plug the rows narrow during the bend. For
+  // a gap beside a fan, gather the columns too, keeping 2.1 mm centres
+  // through the gap. Otherwise ease the rows back to full pitch.
   // No crimp, first tangent or specified straight length is moved.
-  const pack = j && h.cores === 6 ? 0.6 : 1
+  const pack = rim ? 0.5 : j && h.cores === 6 ? 0.6 : 1
   const at = (t, b = 0) =>
     point(s + (R - b * pack) * Math.sin(t), R + b * (1 - pack) - (R - b * pack) * Math.cos(t))
   const up = y.clone().multiplyScalar(Math.cos(angle)).addScaledVector(z, -Math.sin(angle)),
     axis = z.clone().multiplyScalar(Math.cos(angle)).addScaledVector(y, Math.sin(angle))
-  const tuck = 1,
-    bridge = 12.5
+  const tuck = rim ? 0 : 1,
+    bridge = rim ? 12 : 12.5
   const end = pack === 1 ? at(angle) : point(s + R - tuck, R + bridge)
   line[key] = end.toArray()
   line[key + 'Straight'] = 5
   line[key + 'Axis'] = axis.toArray()
   line.plugs[j] = { ...p, axis: axis.toArray(), up: up.toArray() }
+  // Only the virtual section uses this pitch. Recover each pin offset
+  // before restoring the straight run and the arc at the real housing.
+  const scale = rim ? pack : 1
+  if (rim) line.plugs[j].pitch = p.pitch * scale
   return (t) => {
     const delta = new V(...(j ? t.p.at(-1) : t.p[0])).sub(end),
-      a = delta.dot(x),
-      b = delta.dot(up)
+      a = delta.dot(x) / scale,
+      b = delta.dot(up) / scale
     const q = [],
       n = Math.ceil(s / 1.5),
       m = Math.ceil((R * angle) / 1.1)
@@ -165,8 +169,11 @@ function turn(h, line, j, degrees, R) {
         const u = l / 12,
           ease = u * u * (3 - 2 * u)
         q.push(
-          point(s + R - b * pack - (remaining + tuck) * ease, R + remaining + (bridge - remaining) * u)
-            .addScaledVector(x, a)
+          point(
+            s + R - b * pack - (rim ? 0 : remaining + tuck) * ease,
+            R + remaining + (bridge - remaining) * u,
+          )
+            .addScaledVector(x, a * (1 - (1 - scale) * ease))
             .toArray(),
         )
       }
@@ -198,11 +205,88 @@ function span(stops) {
   return curve(p)
 }
 
-function seed(h, fan, floor) {
+// A fan in the transverse plane must actually cover the connector's
+// return. This admits small blowers as well as a single large axial fan.
+function transverseFan(world, h) {
+  return world.obstacles.find(({ min, max }) => {
+    const size = max[0] - min[0]
+    return (
+      min[1] < world.bounds.min[1] + 10 &&
+      max[1] < h.to[1] &&
+      min[0] < h.to[0] + h.radius &&
+      max[0] > h.to[0] - h.radius &&
+      min[2] < h.to[2] &&
+      max[2] > h.to[2] &&
+      Math.abs(size - (max[2] - min[2])) < 1 &&
+      size >= 40 &&
+      size <= 200 &&
+      max[1] - min[1] >= 10 &&
+      max[1] - min[1] <= 40
+    )
+  })
+}
+
+// When there is no room for a concentric return, stagger the two 3 mm
+// power rows by half a pitch relative to one another. This lets the
+// jackets nest without changing a crimp, the straight exit or any OD.
+// The sense wires are thinner and take the innermost arc.
+const reverseOuter = 11.2
+const reverseCenter = 10.5
+function reverseTurn(h, g) {
+  const start = h.to[1] - h.toStraight
+  g.to = [h.to[0], start - reverseCenter, h.to[2] - 13]
+  g.toAxis = [0, 0, -1]
+  g.toStraight = 5
+  g.plugs[1] = { ...h.plugs[1], axis: g.toAxis, up: down }
+  const arcs = new Map()
+  return {
+    prepare(t) {
+      const end = t.p.at(-1),
+        x = end[0],
+        row = g.to[1] - end[1],
+        z = h.to[2] + row
+      const radius = row > 0 ? reverseOuter : row < -2 ? 7.2 : 9.85
+      const shift = row < -2 ? 0 : Math.sign(row) * 0.75
+      const q = [],
+        n = Math.ceil(h.toStraight / 1.5)
+      for (let j = 0; j <= n; j++) q.push([x, h.to[1] - (h.toStraight * j) / n, z])
+      for (let j = 1; j <= 18; j++) {
+        const a = (j * Math.PI) / 36
+        q.push([x + shift * Math.sin(a) ** 2, start - radius * Math.sin(a), z - radius * (1 - Math.cos(a))])
+      }
+      // Keep the same sample count for every row so the mean path ends
+      // at the connector plane even though the arcs have different radii.
+      const bridge = q.at(-1)[2] - g.to[2]
+      for (let j = 1; j < 3; j++) q.push([x + shift, start - radius, z - radius - (bridge * j) / 3])
+      arcs.set(t, q)
+      // Give the free span its actual end section before relaxing it.
+      for (let j = 0; j < Math.min(10, t.p.length); j++) {
+        const v = t.p.at(-1 - j),
+          u = 1 - j / 10,
+          ease = u * u * (3 - 2 * u)
+        v[0] += shift * ease
+        v[1] += (reverseCenter + row - radius) * ease
+      }
+    },
+    restore(t) {
+      const q = arcs.get(t)
+      const depth = h.plugs[1].depth
+      t.tail = along(q[0], h.toAxis, gpuShell(depth) - depth - 0.16)
+      t.p = t.p.concat(q.reverse())
+    },
+  }
+}
+
+function seed(h, fan, world, reverse, roof) {
   const gpu = h.cores === 16
+  // A transverse fan can occupy the span across the card. Keep the
+  // crossing on its inner face and make the return beside its outer rim.
+  const rim = !gpu && roof
+  const floor = rim ? rim.max[1] + Math.min(8, (h.to[1] - rim.max[1]) / 2) : world.bounds.min[1] + 6
   const g = { ...h, plugs: h.plugs.slice() }
   const head = turn(h, g, 0, gpu ? 150 : 146, gpu ? 14 : 11)
-  const tail = turn(h, g, 1, 90, gpu ? 16 : 10.3)
+  const stagger = reverse && reverseTurn(h, g)
+  const tail = stagger ? stagger.restore : turn(h, g, 1, 90, gpu ? 16 : rim ? 10.5 : 10.3, !!rim)
   const x = fan.min[0] - h.radius - 2
   const bottom = fan.min[1],
     top = fan.max[1],
@@ -211,34 +295,77 @@ function seed(h, fan, floor) {
     ? [
         [[x, top - 16, side - 12], down, 17, 47],
         [[x, bottom + 8, side - 8], down, 39, 26],
-        [[x - 7, g.to[1] + 4, side - 31], [-0.35, 0, -0.94], 23, 20],
       ]
     : [
         [[x, top - 18, h.from[2] + 2.5], down, 17, 47],
         [[x, bottom + 4, h.from[2] + 8.5], down, 39, 20],
         [[x - 28, h.to[1] - 8.5, h.from[2] - 16.5], [-0.9, -0.44, 0], 18, 14],
-        [[x - 44, floor, h.from[2] - 13], [-1, 0, 0], 14, 28],
-        [[h.to[0] + 28, floor, h.to[2] - 28], [-0.98, 0, 0.2], 26, 20],
+        [[x - 44, floor, h.from[2] - 13], [-1, 0, 0], 14, rim ? 25 : 28],
       ]
-  const path = span([[g.from, g.fromAxis, 10], ...approach, [g.to, g.toAxis.map((a) => -a), gpu ? 18 : 13]])
-  return { g, head, tail, tracks: wires(path, g) }
+  if (reverse) {
+    // Pass ahead of the fan, then return on the card side of the tray.
+    const ahead = Math.max(x + 17, reverse.max[0] + h.radius + 2)
+    approach.push(
+      [[ahead, bottom - 31, side - 36], [0.1, 0, -1], 26, 28],
+      [[ahead, bottom - 28, world.tray.plane - 8], [0, 0.1, -1], 20, 17],
+      [[ahead - 4, g.to[1] + 8, g.to[2]], [-0.45, 0, -0.9], 7, 12],
+      [[(g.to[0] + ahead - 4) / 2, g.to[1] + 5, g.to[2] - 14], [-1, 0, 0], 9, 10],
+    )
+  } else if (gpu) {
+    approach.push([[x - 7, g.to[1] + 4, side - 31], [-0.35, 0, -0.94], 23, 20])
+  } else if (rim) {
+    approach.push(
+      [[h.to[0] + 57, floor, h.to[2] - 10], [-0.6, 0, 0.8], 22, 14],
+      [[h.to[0] + 37, floor - 2, g.to[2]], [-0.8, -0.6, 0], 13, 12],
+      [[h.to[0] + 15, g.to[1] - 14, g.to[2]], [-1, 0, 0], 11, 8.5],
+    )
+  } else {
+    approach.push([[h.to[0] + 28, floor, h.to[2] - 28], [-0.98, 0, 0.2], 26, 20])
+  }
+  const handle = reverse ? 10 : gpu ? 18 : rim ? 8.5 : 13
+  const path = span([[g.from, g.fromAxis, 10], ...approach, [g.to, g.toAxis.map((a) => -a), handle]])
+  const tracks = wires(path, g)
+  if (stagger) for (const t of tracks) stagger.prepare(t)
+  return { g, head, tail, tracks }
 }
 
 function mean(tracks) {
   return tracks[0].p.map((p, j) => p.map((_, k) => tracks.reduce((a, t) => a + t.p[j][k], 0) / tracks.length))
 }
-function place(d, i, fan, validate, commit) {
-  const old = d.sol[i],
-    h = old.line
-  const { g, head, tail, tracks } = seed(h, fan, d.world.bounds.min[1] + 6)
-  if (tracks.length !== h.cores) return
-  const trial = { ...d, sol: d.sol.slice() }
-  const result = settle({ h: g, i, ...movingScan(trial, i) }, tracks, false, 120)
+function fitSpan(trial, i, fan, reverse) {
+  const old = trial.sol[i],
+    world = trial.world,
+    roof = reverse || transverseFan(world, old.line)
+  const { g, head, tail, tracks } = seed(old.line, fan, world, reverse, roof)
+  if (tracks.length !== old.line.cores) return
+  // Allow another tenth of a millimetre at the fan face while shaping
+  // the free span. The final checks use the unmodified assembly.
+  let search = trial
+  if (roof) {
+    const obstacles = world.obstacles.map((o) => (o === roof ? { ...o, max: along(o.max, down, -0.1) } : o))
+    search = { ...trial, world: { ...world, obstacles } }
+  }
+  const result = settle({ h: g, i, ...movingScan(search, i) }, tracks, false, 120)
   for (const t of tracks) {
     head(t)
     tail(t)
   }
   trial.sol[i] = { ...old, tracks, center: mean(tracks) }
+  return result
+}
+function place(d, i, fan, validate, commit, reverse) {
+  const h = d.sol[i].line
+  const trial = { ...d, sol: d.sol.slice() }
+  if (reverse && h.to[1] - h.toStraight - reverse.max[1] < reverseOuter + gpuWireRadius(0)) {
+    // A custom lead can start its bend closer to the shell. Keep the
+    // plug and both exit datums. cableFit reports the actual axial run.
+    if (d.world.gpuCable !== 'custom' || h.exitGuide) return
+    const toStraight = h.to[1] - reverse.max[1] - reverseCenter - h.radius
+    if (!(toStraight > 0)) return
+    trial.sol[i] = { ...d.sol[i], line: { ...h, toStraight } }
+  }
+  const result = fitSpan(trial, i, fan, reverse)
+  if (!result) return
   const moved = new Set()
   validate(trial, i, moved)
   if ((!result.good && !moved.size) || moved.size > 2) return
@@ -262,6 +389,7 @@ function place(d, i, fan, validate, commit) {
   // No obstruction was removed from the search. A failed initial pass
   // can only be rescued by moving the exact obstructing lead and
   // rechecking the full, restored wire against the updated scene.
+  if (!result.good && !fitSpan(trial, i, fan, reverse)?.good) return
   const issues = validate(trial)
   if (issues.has(i) || [...moved].some((k) => issues.has(k))) return
   const ws = chains([trial.sol[i]])
@@ -281,8 +409,35 @@ function place(d, i, fan, validate, commit) {
   delete report.blockedConnector
   delete report.exitWall
   if (h.housingSource) report.housingSource = h.housingSource
-  report.routeLabel =
-    h.cores === 16 ? '沿前扇内框下行，经卡底换面（空间推算）' : '沿前扇内框与扩展卡底边回接（空间推算）'
+  report.routeLabel = reverse
+    ? '从顶扇前端绕至显卡侧回接（空间推算）'
+    : h.cores === 16
+      ? '沿前扇内框下行，经卡底换面（空间推算）'
+      : '沿前扇内框与扩展卡底边回接（空间推算）'
+  return true
+}
+
+// A local fan face is a hard limit only when a central power wire cannot
+// reach any edge before turning parallel. Use the same shell, straight
+// run and core limit as the wall check, solely to explain a failed fit.
+function describeBlock(world, { line: h, report }, roof) {
+  if (!roof.label) return
+  const min = world.bounds.min.slice()
+  min[1] = roof.max[1]
+  const space = gpuClearances(h, { ...world.bounds, min }, []).find(
+    (s) => s.end === 'to' && s.axis === 1 && s.short > 0,
+  )
+  if (!space) return
+  // Central power pins sit 1.5 mm either side of each axis.
+  const reach = space.need + 1.5
+  if ([0, 2].some((k) => h.to[k] - roof.min[k] < reach || roof.max[k] - h.to[k] < reach)) return
+  report.exitSpace = { ...space, obstacle: roof.label }
+  report.reason =
+    '显卡端朝向' +
+    roof.label +
+    '，保留直出段后，单芯弯折净空估算还差约 ' +
+    Math.max(0.1, Math.round(space.short * 10) / 10) +
+    ' mm'
 }
 
 export function compactSupply(d, validate, commit) {
@@ -295,6 +450,10 @@ export function compactSupply(d, validate, commit) {
     )
       continue
     const fan = corridor(d.world, entry.line)
-    if (fan) place(d, i, fan, validate, commit)
+    if (!fan || place(d, i, fan, validate, commit)) continue
+    if (entry.line.cores === 16) {
+      const roof = transverseFan(d.world, entry.line)
+      if (roof && !place(d, i, fan, validate, commit, roof)) describeBlock(d.world, entry, roof)
+    }
   }
 }

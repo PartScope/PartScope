@@ -217,7 +217,7 @@ function ExitClearance({row,en}){
  const s=row.exitSpace
  if(!s||row.axisToWall!=null)return null
  const end=s.end==='from'?(en?'PSU end':'电源端'):s.shared?(en?'Shared GPU plug':'显卡共用插头'):(en?'GPU end':'显卡端')
- const face=s.axis===2?(en?'side panel':'侧板'):(en?'inner wall':'机箱内壁')
+ const face=s.obstacle?$t(s.obstacle):s.axis===2?(en?'side panel':'侧板'):(en?'inner wall':'机箱内壁')
  return <div className="routeGuide" data-exit-space={s.end}>
   <small>{end} · {row.ok&&(row.flatReturn||row.sharedReturn)?(en?'Individual conductors routed':'逐芯回弯已接通'):(en?'Estimated bend clearance':'弯折净空估算')}</small>
   <dl>

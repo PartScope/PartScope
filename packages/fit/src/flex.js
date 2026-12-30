@@ -2008,7 +2008,9 @@ function solveRoutes(lines, world) {
       })
       if (found.length) {
         bank.choices = found.sort((a, b) => a.path.length - b.path.length).slice(0, 12)
-        bank.terminal = true
+        // Keep the edge corridor for coarse packing. A valid departure
+        // can still be seated strand by strand if another lead wins it.
+        bank.edgeOnly = true
       }
     }
     edge(s)
@@ -2072,6 +2074,7 @@ function solveRoutes(lines, world) {
         !s ||
         candidates[i].reason === '长度不足' ||
         candidates[i].terminal ||
+        candidates[i].edgeOnly ||
         (candidates[i].prewired &&
           selected.has(i) &&
           !candidates.some(

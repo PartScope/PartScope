@@ -404,6 +404,26 @@ function clearExits(h, space) {
       }
       return best || t
     }
+    // Opposite sides of the tray with aligned connectors can require
+    // a hairpin too tight for the axial outlet. Try an open tangent at
+    // the rear rim before keeping the original orientation as fallback.
+    if (
+      t.standalone &&
+      t.part === 'case' &&
+      vector(h.to) &&
+      !h.requiredWindow &&
+      t.fromAxis[2] < -0.99 &&
+      h.toAxis?.[2] > 0.99 &&
+      t.from[2] < space.tray?.plane &&
+      h.to[2] > space.tray?.plane &&
+      Math.hypot(h.to[0] - t.from[0], h.to[1] - t.from[1]) < 2 * h.minBendRadius
+    ) {
+      const side = t.quarters
+        .map((q) => applied(t, q))
+        .filter((c) => Math.abs(c.fromAxis[2]) < 0.01 && open(c))
+        .sort((a, b) => a.from[2] - b.from[2] || a.delta - b.delta)[0]
+      if (side) return side
+    }
     if (open(t)) return t
     const choices = t.quarters.filter((q) => q !== t.quarter && open(applied(t, q)))
     if (!choices.length) return t

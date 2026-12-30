@@ -540,7 +540,16 @@ function adjust(d, solved, failed, progress) {
     const feed = rearFeed(e.line, d.world.tray)
     if (!feed || !refinable(e) || (e.report.ok && !failed.has(i))) continue
     const h = e.line
-    const order = feed.candidates.slice().sort((a, b) => norm(h.to, a.gate.at) - norm(h.to, b.gate.at))
+    // Prefer the documented rear run before ranking other openings by
+    // distance. A closer aperture can cut across a fan splitter's outlets.
+    const preferred = preferredGate(h)
+    const order = feed.candidates
+      .slice()
+      .sort(
+        (a, b) =>
+          Number(b.id === preferred) - Number(a.id === preferred) ||
+          norm(h.to, a.gate.at) - norm(h.to, b.gate.at),
+      )
     for (const w of order.slice(0, 2)) {
       const trial = { world: d.world, sol: d.sol.slice() }
       const next = solveOne(trial, i, w.id, {

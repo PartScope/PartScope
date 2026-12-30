@@ -163,3 +163,24 @@ test('page references round-trip as numbered pages, without invented video times
   assert.ok(!parse({ ...page, start: 1, end: 2 }))
   assert.ok(!parse({ start: 1, end: 1 }))
 })
+
+test('zero GPU or PSU capacity requires an explicit slotless or external mount', async () => {
+  const { validateFit } = await load('../packages/store/src/view.ts')
+  const info = {
+    size: [257, 186, 71],
+    formats: ['YTX'],
+    power: ['DC'],
+    fanSizes: [],
+    maxGpu: 0,
+    maxPsu: 0,
+    maxAir: 36,
+  }
+  const gpu = { slots: 0 },
+    psu = { external: true }
+  const check = (mounts: unknown) =>
+    validateFit({ ...info, mounts }, 'chassis', { chassis: { ...info, mounts } })
+  assert.doesNotThrow(() => check({ gpu, psu }))
+  assert.throws(() => check({ psu }))
+  assert.throws(() => check({ gpu, psu: { external: 'false' } }))
+  assert.throws(() => check({ gpu: { slots: 1 }, psu }))
+})

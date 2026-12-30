@@ -111,8 +111,10 @@ const physical: Record<Category, (v: Product) => boolean> = {
     strings(v.power) &&
     Array.isArray(v.fanSizes) &&
     v.fanSizes.every(positive) &&
-    positive(v.maxGpu) &&
-    positive(v.maxPsu) &&
+    (positive(v.maxGpu) ||
+      (v.maxGpu === 0 && obj(v.mounts) && obj(v.mounts.gpu) && v.mounts.gpu.slots === 0)) &&
+    (positive(v.maxPsu) ||
+      (v.maxPsu === 0 && obj(v.mounts) && obj(v.mounts.psu) && v.mounts.psu.external === true)) &&
     positive(v.maxAir),
 }
 // Explicitly unmeasured parts stay visible in the atlas. The builder
@@ -170,7 +172,12 @@ export function validateFit(info: Product, category: Category, card: Product) {
     const v = card.chassis
     requireValid(obj(v) && physical.chassis(v), '机箱安装基准无效')
     if (v.mounts)
-      requireValid(obj(v.mounts) && obj(v.mounts.gpu) && positive(v.mounts.gpu.slots), '显卡安装基准无效')
+      requireValid(
+        obj(v.mounts) &&
+          obj(v.mounts.gpu) &&
+          (v.maxGpu === 0 ? v.mounts.gpu.slots === 0 : positive(v.mounts.gpu.slots)),
+        '显卡安装基准无效',
+      )
   }
 }
 // Shell data is opt-in. Its two disjoint lists must account for all physical

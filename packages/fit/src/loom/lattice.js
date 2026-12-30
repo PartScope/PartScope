@@ -31,6 +31,8 @@ export class Field {
           else for (; k <= last; k++) if (solid[k] < cost) solid[k] = cost
         }
     }
+    // Visibility is a soft cost. Preserve solids and never seal a passage.
+    this.discourage = (region, penalty) => box(region, 0, Math.min(254, penalty))
     for (const b of boxes) {
       if (b.min.some((x, k) => x > bounds.max[k] + 4) || b.max.some((x, k) => x < bounds.min[k] - 4)) continue
       box(b, r1, 14)

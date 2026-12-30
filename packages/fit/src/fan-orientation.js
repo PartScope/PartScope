@@ -95,6 +95,33 @@ function factory(result, input) {
   }
 }
 
+// Some wire-clip kits record the contacts as the tips of the two spring
+// wires. Only infer a half turn when both clips are opposed, the mount is
+// coaxial and all four tips describe the same square as the installed fan.
+// Never fill in an explicitly asymmetric drilling pattern.
+function clipTurns(site, center) {
+  if (site.holes != null || !(site.pitch > 0)) return [0]
+  const axis = vec(site.into).normalize()
+  for (const kit of site.mounts || []) {
+    if (
+      kit.size !== site.size ||
+      kit.pitch !== site.pitch ||
+      !vector(kit.at) ||
+      vec(kit.at).distanceTo(vec(center)) > 0.05 ||
+      !vector(kit.into) ||
+      vec(kit.into).normalize().dot(axis) < 0.9999 ||
+      kit.wires?.length !== 2 ||
+      !kit.wires.every((w) => Array.isArray(w) && vector(w[0]) && vector(w.at(-1)))
+    )
+      continue
+    const tips = kit.wires.flatMap((w) => [w[0], w.at(-1)])
+    const span = (i, j) => vec(tips[i]).sub(vec(tips[j])).projectOnPlane(axis).length()
+    if ([span(0, 1), span(2, 3)].some((n) => Math.abs(n - site.pitch) > 0.05)) continue
+    if (mountingTurns(tips, center, site.into).length === 4) return [0, 2]
+  }
+  return [0]
+}
+
 function tower(result, layout, input) {
   const frame = layout.plan.cooler?.[0]
   const site = result.v.cooler?.fanSites?.find((f) => 'cooler/' + f.id === input.slot)
@@ -104,7 +131,8 @@ function tower(result, layout, input) {
   // The clips stay attached to the fins. Equal pitch alone is insufficient
   // for a slide, a keyed bracket or the rectangular rim of a round tower fan.
   const paired = site.mount === 'wire' && site.clipParts?.length === 2
-  const allowed = mountingTurns(site.holes, center, site.into)
+  const allowed =
+    paired && site.holes == null ? clipTurns(site, center) : mountingTurns(site.holes, center, site.into)
   const quarters = paired
     ? allowed.filter(
         (q) =>
@@ -334,6 +362,35 @@ function clearExits(h, space) {
         }
       }
       return true
+    }
+    // The actual header is known only after fan grouping and assignment.
+    // A top fan may have several equally deep exits. Pick the one pointing
+    // towards its own header so the wire need not span the intake.
+    if (
+      t.part === 'tower' &&
+      Math.abs(t.axis[2]) > 0.99 &&
+      vector(h.to) &&
+      !h.requiredWindow &&
+      !h.joint &&
+      !h.problem &&
+      h.slot === t.slot
+    ) {
+      const target = vec(h.to)
+      // A chord through the hub underestimates the return from the wrong
+      // side of the fan. Charge the out-and-back distance to the mid-plane.
+      const offset = target.clone().sub(vec(t.pivot))
+      const span = (c) => {
+        const axis = vec(c.fromAxis)
+        const tip = vec(c.from).addScaledVector(axis, Math.max(h.fromStraight || 0, 5))
+        return tip.distanceTo(target) + 2 * Math.max(0, -offset.dot(axis))
+      }
+      let best = open(t) ? t : null
+      for (const q of t.quarters) {
+        if (q === t.quarter) continue
+        const c = applied(t, q)
+        if ((!best || span(c) + 2 < span(best)) && open(c)) best = c
+      }
+      return best || t
     }
     if (open(t)) return t
     const choices = t.quarters.filter((q) => q !== t.quarter && open(applied(t, q)))

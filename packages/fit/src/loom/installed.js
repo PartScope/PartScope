@@ -12,6 +12,9 @@ import { withFlexibleCores } from '../conductors.js'
 import { pairedOpenings, rearReturns } from './choices.js'
 import { repack, shiftNeighbor, neighbours, reroute } from './repack.js'
 import { gapId, gapLabel } from '../paths/bracket-gap.js'
+import { compactSupply } from './compact-supply.js'
+import { dressFaces } from './frontage.js'
+import { dressCompactEps } from '../paths/compact-eps.js'
 import { repairVertical } from '../paths/vertical-eps.js'
 import { returnFold } from './return-fold.js'
 import { gpuDuctRoute, retryStraight } from './gpu-straight.js'
@@ -683,6 +686,9 @@ function adjust(d, solved, failed, progress) {
   if (d.sol.some(({ line, report }) => line.family === 'eps' && !report.ok)) {
     repairVertical(d, validate, commit, changed ? validate(d) : failed)
   }
+  dressCompactEps(d, validate, commit)
+  compactSupply(d, validate, commit)
+  dressFaces(d, commit, refinable, presentationCost, validate)
   return changed ? validate(d) : failed
 }
 export function solveInstallation(lines, world, onProgress) {

@@ -163,7 +163,7 @@ test('GENE + FSP uses the actual CN1 seat, cable budget, modular latch and six s
   assert.match(line.psuPort, /^pcie-[1-4]$/)
   assert.deepEqual(
     [line.port, line.cores, line.overall, line.budget, line.maxBendDegPer10],
-    ['ext-pwr', 6, 650, 615, 28],
+    ['ext-pwr', 6, 650, 650 - 19 - 10.7, 28],
   )
   assert.deepEqual(
     line.plugs.map((p) => [p.pins, p.pitch]),
@@ -173,6 +173,10 @@ test('GENE + FSP uses the actual CN1 seat, cable budget, modular latch and six s
     ],
   )
   near(line.plugs[1].at, [-169.30816, -53.64917, -18.77762])
+  assert.equal(line.plugs[1].depth, 10.7)
+  assert.deepEqual(line.plugs[1].size, [13.8, 11.6])
+  assert.match(line.housingSource, /455590002_sd\.pdf$/)
+  assert.match(line.leadNote, /10\.7 mm/)
   near(line.plugs[1].axis, [0, 0, 1])
   near(line.plugs[1].up, [0, -1, 0])
   near(line.plugs[0].up, [0, 0, 1])
@@ -251,9 +255,9 @@ test('Type 5 and shared Seasonic sockets use model-specific pitch, lead length a
     const s = scene(config),
       [{ line, report }] = s.solve()
     assert.ok(report.ok, report.reason)
-    // In a FormD T1 the nearest outlet (6) aims into the AIC blower.
-    // The entry on the other row (3) leaves room for the first bend.
-    if (config === compact) assert.equal(line.psuPort, 'cpu-pcie-3')
+    // Both rows clear the revised straight section and 15.68 mm return.
+    // The closer free outlet is 6. The reserved-port test exercises 3.
+    if (config === compact) assert.equal(line.psuPort, 'cpu-pcie-6')
     assert.equal(line.overall, length)
     assert.equal(line.plugs[0].pitch, pitch)
     assert.equal(line.plugs[1].pitch, 4.2)
@@ -306,18 +310,24 @@ test('unknown cable set, unloaded PSU or stale data produce a pending line witho
 
 test('the routing panel explains optional USB power on solved, pending and failed rows and never retains prior card details', async () => {
   const filename = new URL('../apps/web/src/features/builder/Routing.jsx', import.meta.url)
-  const { code } = await transformWithOxc(
-    fs.readFileSync(filename, 'utf8').replace("import './routing.css'", ''),
-    'Routing.jsx',
-    { jsx: { runtime: 'automatic' } },
-  )
-  const source = code.replace(
-    /from "([^"]+)"/g,
-    (_, m) =>
-      'from ' + JSON.stringify(m.startsWith('.') ? new URL(m, filename).href : import.meta.resolve(m)),
-  )
+  async function jsx(url, aliases = {}) {
+    const { code } = await transformWithOxc(
+      fs.readFileSync(url, 'utf8').replace("import './routing.css'", ''),
+      url.pathname,
+      { jsx: { runtime: 'automatic' } },
+    )
+    const source = code.replace(
+      /from "([^"]+)"/g,
+      (_, m) =>
+        'from ' +
+        JSON.stringify(aliases[m] || (m.startsWith('.') ? new URL(m, url).href : import.meta.resolve(m))),
+    )
+    return 'data:text/javascript;base64,' + Buffer.from(source).toString('base64')
+  }
   const { default: Routing } = await import(
-    'data:text/javascript;base64,' + Buffer.from(source).toString('base64')
+    await jsx(filename, {
+      '@partscope/i18n/react': await jsx(new URL(import.meta.resolve('@partscope/i18n/react'))),
+    })
   )
   const s = scene(gene)
   const render = (wires, config = gene, waiting = []) =>

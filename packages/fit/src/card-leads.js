@@ -13,6 +13,16 @@ const leads = {
     // Five device heads in FSP's table, four receptacles on the unit.
     // Count only the three documented independent, single-ended runs.
     dedicated: true,
+    // SD-45559-001, PCI Express 2x3 plug. 19.60 overall, 10.70 from
+    // the shoulder to the wire exit. The 8.90 nose seats in the header.
+    // Use a nominal shoulder datum only on an identified individual lead.
+    // This describes the device end, never the modular end or its pinout.
+    sixPin: {
+      depth: 10.7,
+      plug: [13.8, 11.6],
+      drawing:
+        'https://www.molex.com/content/dam/molex/molex-dot-com/products/automated/en-us/salesdrawingpdf/455/45559/455590002_sd.pdf',
+    },
     singles: 3,
     overallLength: 650,
     source: 'https://hwbusters.com/psus/fsp-hydro-ti-pro-1000w-psu-review/2/',
@@ -78,7 +88,7 @@ const point = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFini
 
 // The published seat is expressed in the card's own GLB, not in motherboard
 // coordinates. The selected socket may use a different x4/x8/x16 edge datum.
-function receptacle(p, lead) {
+function receptacle(p, lead, profile) {
   if (
     !point(lead.at) ||
     !point(lead.out) ||
@@ -97,8 +107,8 @@ function receptacle(p, lead) {
     Math.abs(axis.dot(up)) > 0.0005
   )
     return
-  // Approximate the exposed boot like the builder's EPS inlet. The card
-  // housing is 13.81 mm wide, with a three-by-two grid at 4.2 mm pitch.
+  if (profile) return { at, axis, up, depth: profile.depth, plug: [...profile.plug] }
+  // Keep the legacy allowance for packages without a housing reference.
   return { at, axis, up, depth: 16, plug: [13.2, 9.6] }
 }
 
@@ -319,7 +329,11 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
         dc.find((p) => p.id === choice.id),
         psu.info,
       ),
-      leadNote: spec.note,
+      leadNote:
+        pins === 6 && spec.sixPin
+          ? spec.note + ' 卡端按 Molex 45559 六针插头本体外露 10.7 mm 估算，请核对实物护套及侧板余量。'
+          : spec.note,
+      ...(pins === 6 && spec.sixPin && { housingSource: spec.sixPin.drawing }),
       sampleSource: spec.sample,
     })
   }
@@ -358,7 +372,7 @@ export function expansionLeads(result, layout, assets, config, utils = {}) {
       lead.requiredFor?.includes('usb') &&
       lead.source &&
       data.components?.some((c) => c.id === lead.id) &&
-      receptacle(p, lead)
+      receptacle(p, lead, known ? spec.sixPin : undefined)
     if (dest) connect(row, dest, 6)
     else output.push({ ...row, unavailable: '卡端 USB 辅助供电座的类型、位置或方向待核实', unassessed: true })
   }

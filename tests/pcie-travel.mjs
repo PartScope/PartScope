@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-import { sweepKernel, travel, clearWindows } from '../tools/migrate/pcie-travel.mjs'
+import { sweepKernel, travel, clearWindows } from '../tools/geometry/pcie-travel.mjs'
 import { cardConflict, cardTrial, slotWarning } from '../packages/fit/src/expansion.js'
 import { pairedSeats } from '../apps/workshop/tools/ps/gpu-seats.mjs'
 import {

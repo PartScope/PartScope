@@ -16,7 +16,7 @@
 | `packages/fit` | 选件、接口、限高、槽位冲突、装配坐标 | 由模型包提供硬件参数。尺寸参考可以参加计算，模型缺席时使用轮廓 |
 | `packages/i18n` | 语言偏好、界面文案、无障碍名称和可选的英文说明 | 仅翻译显示文字，保留求解器输入和产品编号 |
 | `tools/cli` | 安装、回读、导出、回退和审计 | 复用后端的存储与检查逻辑 |
-| `tools/migrate` | 原目录的一次性导入器和本次选择凭据 | 生产站、包管理器和新工位不依赖首发型号列表 |
+| `tests/fixtures/editions` | 历史发行版清单 | 仅用于版本回归测试 |
 
 工程按 [npm workspaces](https://docs.npmjs.com/cli/v11/using-npm/workspaces) 组织，单一锁文件。用 [Vite](https://vite.dev/guide/) 构建本机、公开两种目标。路径保留 [React Router 哈希路由](https://reactrouter.com/api/declarative-routers/HashRouter)，兼容历史产品深链接与静态子目录。查询与目录刷新使用 TanStack Query。本机服务按 [Fastify 插件](https://fastify.dev/docs/latest/Reference/Plugins/) 分离管理、资源读取和工坊兼容接口。
 

@@ -18,7 +18,7 @@ Use the root npm workspace and its single lockfile. Vite builds the local studio
 | `packages/fit` | Hardware selection, occupied slots, mounting frames, clearance and routing. Missing geometry may use a dimension envelope. |
 | `packages/i18n` | Browser language choice, UI strings, accessible labels and optional descriptions. Keep solver inputs and product IDs stable. |
 | `tools/cli` | Installation, verification, export, rollback and audit using the same store as the API. |
-| `tools/migrate` | One-time import from the historical library. New installations have no dependency on launch inventory. |
+| `tests/fixtures/editions` | Historical release manifests for edition regression tests. |
 
 ## Development
 

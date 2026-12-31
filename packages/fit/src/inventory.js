@@ -646,7 +646,7 @@ function describe(row) {
       return v.diameter + ' × ' + fanFitDepth(v) + ' mm' + (v.guard ? ' · 含护网' : '')
   }
 }
-// The same fan can have two package IDs in saved lists (tools/migrate/fan-ports.json).
+// The same fan can have two package IDs in saved lists.
 // Resolve the identity here, before fitting. A SKU shared by different revisions
 // (e.g. the two P12 Max bearings) is deliberately excluded.
 const legacyFans = [

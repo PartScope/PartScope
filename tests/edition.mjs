@@ -6,22 +6,22 @@ import { join } from 'node:path'
 import { ModelStore, projectRoot } from '@partscope/store'
 import { inventory, availablePlans } from '@partscope/fit/inventory'
 import { evaluate } from '@partscope/fit/selection'
-const initial = JSON.parse(await readFile(join(projectRoot, 'tools/migrate/selection.json'), 'utf8')).models
+const initial = JSON.parse(await readFile(join(projectRoot, 'tests/fixtures/editions/selection.json'), 'utf8')).models
 const baseline = process.argv.includes('--initial')
 const delta = baseline
   ? []
-  : JSON.parse(await readFile(join(projectRoot, 'tools/migrate/cpu-edition.json'), 'utf8')).models
+  : JSON.parse(await readFile(join(projectRoot, 'tests/fixtures/editions/cpu-edition.json'), 'utf8')).models
 const studio = !baseline && !process.argv.includes('--cpu')
 const update = studio
-  ? JSON.parse(await readFile(join(projectRoot, 'tools/migrate/studio-edition.json'), 'utf8'))
+  ? JSON.parse(await readFile(join(projectRoot, 'tests/fixtures/editions/studio-edition.json'), 'utf8'))
   : { models: [], history: [] }
 const cooling = studio && !process.argv.includes('--studio')
 const additions = cooling
-  ? JSON.parse(await readFile(join(projectRoot, 'tools/migrate/cooling-edition.json'), 'utf8'))
+  ? JSON.parse(await readFile(join(projectRoot, 'tests/fixtures/editions/cooling-edition.json'), 'utf8'))
   : { models: [], history: [] }
 const enhanced = cooling && !process.argv.includes('--cooling')
 const gold = enhanced
-  ? JSON.parse(await readFile(join(projectRoot, 'tools/migrate/gold-edition.json'), 'utf8'))
+  ? JSON.parse(await readFile(join(projectRoot, 'tests/fixtures/editions/gold-edition.json'), 'utf8'))
   : { models: [], history: [] }
 const selection = [
   ...new Map(

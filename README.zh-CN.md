@@ -8,7 +8,7 @@
 
 在浏览器里拆开一件硬件，看看它的结构，再把它装进整机。图鉴按需加载选中的模型，打开链接就能用，无需注册。
 
-[![持续集成](https://github.com/PartScope/PartScope/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PartScope/PartScope/actions/workflows/ci.yml)　[简体中文](https://partscope.madtom.us/?lang=zh-CN) · [English](https://partscope.madtom.us/?lang=en)　·　[程序许可](LICENSE)　·　[讨论区](https://github.com/PartScope/PartScope/discussions)
+[![持续集成](https://github.com/PartScope/PartScope/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/PartScope/PartScope/actions/workflows/ci.yml)　[简体中文](https://partscope.madtom.us/?lang=zh-CN) · [English](https://partscope.madtom.us/?lang=en)　·　[程序许可](LICENSE)　·　[讨论区](https://github.com/PartScope/PartScope/discussions)
 
 ## 从拆开一套水冷，到装进机箱
 

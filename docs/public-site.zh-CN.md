@@ -4,7 +4,7 @@
 
 ## 使用发布包
 
-从[程序发布页](https://github.com/PartScope/PartScope/releases/latest)下载 `PartScope-Web.zip` 并完整解压。安装 Node.js 24 后，在含 `serve.mjs` 的文件夹中运行 `node serve.mjs`。Windows 也可以双击同目录的 `start.cmd`。打开 [http://127.0.0.1:5231/](http://127.0.0.1:5231/)，首次访问需要联网。此版本不要求安装 npm 依赖。自选端口可运行 `node serve.mjs 5232`。结束预览按 Ctrl+C。
+从[程序发布页](https://github.com/PartScope/PartScope/releases/latest)下载 `PartScope-Web.zip` 并完整解压。安装 Node.js 26.15.1 后，在含 `serve.mjs` 的文件夹中运行 `node serve.mjs`。Windows 也可以双击同目录的 `start.cmd`。打开 [http://127.0.0.1:5231/](http://127.0.0.1:5231/)，首次访问需要联网。此版本不要求安装 npm 依赖。自选端口可运行 `node serve.mjs 5232`。结束预览按 Ctrl+C。
 
 部署到静态托管时，仅上传 `site/` 内的文件及目录。不要直接用文件管理器打开 HTML。要导入独立模型包、使用建模工坊或自行修改代码，请下载同一版本的 `PartScope-Source.zip`，按内附 README 操作。
 

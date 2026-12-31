@@ -28,7 +28,7 @@ For a tighter fit, [rotate an NH-C14S above the memory](https://partscope.madtom
 | --- | --- |
 | Browse online | [Open the atlas](https://partscope.madtom.us/?lang=en). Use the language button to switch between English and Simplified Chinese without losing your selection. |
 | Keep a browser copy | Visit the parts you need or use **Tools → Download entire atlas**. Test an offline reload before disconnecting. Browser storage can be reclaimed. |
-| Host the web app | Extract [PartScope-Web.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Web.zip). With Node.js 24, run `node serve.mjs` or double-click `start.cmd` on Windows. For static hosting publish the contents of `site/`. |
+| Host the web app | Extract [PartScope-Web.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Web.zip). With Node.js 26.15.1, run `node serve.mjs` or double-click `start.cmd` on Windows. For static hosting publish the contents of `site/`. |
 | Create and install models | Use [PartScope-Source.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Source.zip) or clone this repository. Follow the workshop steps below. |
 
 ### From source

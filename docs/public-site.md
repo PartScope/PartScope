@@ -4,7 +4,7 @@
 
 ## Start with the web release
 
-Download [PartScope-Web.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Web.zip) and extract it. With Node.js 24 installed, run `node serve.mjs` in the extracted folder or double-click `start.cmd` on Windows. Open [localhost on port 5231](http://127.0.0.1:5231/). The first visit needs a network connection. The server has no npm dependencies. Run `node serve.mjs 5232` to use a different port. Stop it with Ctrl+C.
+Download [PartScope-Web.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Web.zip) and extract it. With Node.js 26.15.1 installed, run `node serve.mjs` in the extracted folder or double-click `start.cmd` on Windows. Open [localhost on port 5231](http://127.0.0.1:5231/). The first visit needs a network connection. The server has no npm dependencies. Run `node serve.mjs 5232` to use a different port. Stop it with Ctrl+C.
 
 For static hosting, publish only the contents of `site/`. A `file:` URL cannot provide the required origin. For package imports, modeling or changes to the code, download `PartScope-Source.zip` from the same release and follow its README.
 

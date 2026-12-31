@@ -1,8 +1,8 @@
 name: CI
 on:
-  push:
-    branches: [main]
+  # Protected main requires an up-to-date, passing PR. Pages deploys the merge independently.
   pull_request:
+  merge_group:
   workflow_dispatch:
 permissions:
   contents: read

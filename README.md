@@ -8,7 +8,7 @@
 
 Open a PC component in your browser, take it apart and see how it fits in a complete build. PartScope loads the models you choose. You can try it without an account or a local installation.
 
-[![CI](https://github.com/PartScope/PartScope/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PartScope/PartScope/actions/workflows/ci.yml)　[English](https://partscope.madtom.us/?lang=en) · [简体中文](https://partscope.madtom.us/?lang=zh-CN)　·　[Source license](LICENSE)　·　[Discussions](https://github.com/PartScope/PartScope/discussions)
+[![CI](https://github.com/PartScope/PartScope/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/PartScope/PartScope/actions/workflows/ci.yml)　[English](https://partscope.madtom.us/?lang=en) · [简体中文](https://partscope.madtom.us/?lang=zh-CN)　·　[Source license](LICENSE)　·　[Discussions](https://github.com/PartScope/PartScope/discussions)
 
 ## Follow a cooler from the bench to the case
 

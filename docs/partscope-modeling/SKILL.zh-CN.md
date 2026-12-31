@@ -7,6 +7,8 @@ description: Create, update and validate an interactive PartScope hardware model
 
 建模前和发布前必读[分品类视觉验收表](references/visual-review.zh-CN.md)。执行通用、品类、随附模块和用户反馈的回归检查。全景拼图只供初筛。新模型和老模型返修均须按最终导出填写 proof/visual.json，逐项提供同角度参考、局部图和独立复核结论。
 
+发现异常间隙、孔位错位、悬空、穿模或实装与求解结论不一致时，主会话和子代理先按[装配偏差复核](references/mounting.zh-CN.md#装配偏差复核)查找**同款机箱、同款附件、同种安装方式**的实装视频。对照定位、锁紧和合盖过程，再判断建模误差、装配姿态错误或实际干涉。
+
 [English](SKILL.md) · **简体中文**
 
 ## 开工前先查成品库，再查标准件库

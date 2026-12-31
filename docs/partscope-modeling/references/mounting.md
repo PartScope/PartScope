@@ -12,6 +12,21 @@ Test competing explanations. Could a pair of short bars be one continuous rail h
 
 For each removable assembly record its parent, insertion side, locating feature, clamp, release sequence and swept space. Rehearse insertion, tool access and closure.
 
+## Review fit discrepancies
+
+1. **Reproduce the reported build.** Save the original selection, part IDs, revisions, mounting face, hole set, orientation and spacers. Measure hole offsets, gaps or penetration from a shared datum. Record the axis, distance in mm and uncertainty. Rule out artifacts from an exploded view, display transforms, simplified collision geometry or the solver.
+2. **Find matching build footage first.** Check the case, accessory and mounting method, including revisions, reversed parts, alternate holes, standoffs and modifications. Watch insertion, front and rear fastening, final seating and panel closure. Record the URL, time range, visible features and occlusions. A finished build, related model or modified assembly can only establish what is visible. For hidden fasteners, seek another angle, a matching manual, dimensioned drawings or direct measurements. Avoid reading precise hole spacing from perspective footage alone.
+3. **Isolate the cause.** Compare matched views and sections of the export. Change one condition at a time.
+
+| Evidence | Action |
+| --- | --- |
+| The datums agree but hole spacing, thickness or profile differs from the measured revision. | Correct the model geometry and retest layouts that reuse the part. |
+| Dimensions agree but the build uses another mounting face, hole set, orientation, spacer or installation sequence. | Correct the mounting data or assembly steps. Preserve verified geometry. |
+| The intended installation still encounters a physical obstruction confirmed by a matching build or dimensions beyond measurement uncertainty. | Record the two parts, blocked step, affected configuration and viable alternatives. Limit incompatibility claims to the confirmed combination. |
+| Only the model collides, the key feature is hidden, the deviation lies within uncertainty or sources disagree. | Record what remains open, sources checked and missing views or dimensions. Do not move holes, shrink parts, relax tolerances or declare incompatibility on a guess. |
+
+4. **Retest the original configuration.** Check neighbors, fasteners, insertion and closure in both the final export and the lightweight builder model. Keep matched reference and before/after views, measured changes and an adjacent setting or a blocked case. Success with a substitute only establishes that alternative. Keep layouts with unresolved critical fits in preview and list verified configurations separately.
+
 ## Encode physical relationships
 
 | Assembly | Model data and behavior |

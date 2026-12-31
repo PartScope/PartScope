@@ -7,6 +7,8 @@ description: Create, update and validate an interactive PartScope hardware model
 
 Before modeling and release, read the [visual review checklist](references/visual-review.md). Apply common, category, included module and defect checks. Overview sheets are an initial screen only. For new and revised models provide matched references, details and independent review in the local proof/visual.json for the final export.
 
+For unexpected gaps, misaligned holes, unsupported parts, overlaps or disagreements between a real build and the solver, follow the [fit discrepancy review](references/mounting.md#review-fit-discrepancies). Look first for footage of the **same case, same accessory and same mounting method**. Check how the parts locate, fasten and clear the closed panels before assigning a cause.
+
 **English** · [简体中文](SKILL.zh-CN.md)
 
 ## Search completed products before making parts

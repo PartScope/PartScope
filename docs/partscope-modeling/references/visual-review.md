@@ -23,6 +23,7 @@ Keep a distinct detail image for every applicable product region. Overviews may 
 - `marks` Inspect both sides of every mark for orientation, contour, relief and recess. Reconstruct graphic logos as shapes. Reject font substitutes.
 - `atlas` In the atlas check the exported default, rear, inside, exploded start/middle/end, picks, variants and moving states.
 - `assembly` Compare builder and full model at the same angle. Record a fit and a boundary or rejection, removal, connections and share restoration.
+  For a [fit discrepancy](mounting.md#review-fit-discrepancies), use `assembly` or a separate check. In `source`, record the footage URL, timestamps and revision match, or the search scope and alternative evidence if the view is missing. In `observation`, separate visible facts, model measurements and inferences. Include the cause, before/after values and remaining gaps. Attach matched views and retest images in `images`. The reviewer checks the cited footage or same-revision measurements. Mark unresolved critical fits `fail` with the missing evidence noted. Never skip them with `na`.
 
 ## Case · chassis
 

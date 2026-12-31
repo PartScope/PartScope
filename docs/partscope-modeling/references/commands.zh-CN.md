@@ -4,7 +4,7 @@
 
 有可移动机架、换扇或冷排的工位按 [可调机架与装配推理](mounting.zh-CN.md) 取证、试装并留存反例。
 
-在 PartScope 工程的 `apps/workshop` 执行 Node 24 命令。工程根以 package.json 中的 partscope-project 为准。确认 `tools/ps-stock.mjs` 存在。用 `node tools/ps-slots.mjs list` 查看工位，新工作区可用 `node tools/ps-slots.mjs add job.json` 新建。由工程根 `.env.local` 或进程环境的 `PARTSCOPE_LIBRARY` 定位工坊，`PS_MODELS` 定位已安装的版本库。请勿把测试写入生产库。
+在 PartScope 工程的 `apps/workshop` 执行 Node 26.15.1 命令。工程根以 package.json 中的 partscope-project 为准。确认 `tools/ps-stock.mjs` 存在。用 `node tools/ps-slots.mjs list` 查看工位，新工作区可用 `node tools/ps-slots.mjs add job.json` 新建。由工程根 `.env.local` 或进程环境的 `PARTSCOPE_LIBRARY` 定位工坊，`PS_MODELS` 定位已安装的版本库。请勿把测试写入生产库。
 
 ## 工位与版本
 

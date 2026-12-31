@@ -60,13 +60,13 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "PartScope $GITHUB_REF_NAME" --notes-file - *.zip SHA256SUMS <<'NOTES'
           ## Web atlas and PC builder
 
-          Open [PartScope](https://partscope.madtom.us/?lang=en) or extract **PartScope-Web.zip**. Run `node serve.mjs` with Node.js 24 or double-click `start.cmd` on Windows. Publish the contents of `site/` for static hosting. The first visit needs internet access.
+          Open [PartScope](https://partscope.madtom.us/?lang=en) or extract **PartScope-Web.zip**. Run `node serve.mjs` with Node.js 26.15.1 or double-click `start.cmd` on Windows. Publish the contents of `site/` for static hosting. The first visit needs internet access.
 
           **PartScope-Source.zip** contains the local workshop and corresponding source. For local imports, choose [individual model packages](https://github.com/PartScope/PartScope-Models/releases/latest). Verify downloads with `SHA256SUMS`. Software uses AGPL-3.0-only. See `NOTICE.md` for third-party terms.
 
           ## 硬件图鉴与装机台
 
-          [在线打开](https://partscope.madtom.us/?lang=zh-CN)或解压 **PartScope-Web.zip**。安装 Node.js 24 后运行 `node serve.mjs`，Windows 也可以双击 `start.cmd`。静态部署只需上传 `site/` 的内容。首次访问需联网。
+          [在线打开](https://partscope.madtom.us/?lang=zh-CN)或解压 **PartScope-Web.zip**。安装 Node.js 26.15.1 后运行 `node serve.mjs`，Windows 也可以双击 `start.cmd`。静态部署只需上传 `site/` 的内容。首次访问需联网。
 
           **PartScope-Source.zip** 包含本机建模工坊和对应源码。需要导入模型时，请下载[单件模型包](https://github.com/PartScope/PartScope-Models/releases/latest)。下载后请核对 `SHA256SUMS`。程序采用 AGPL-3.0-only，第三方许可见 `NOTICE.md`。
           NOTES

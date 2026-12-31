@@ -28,7 +28,7 @@
 | --- | --- |
 | 在线体验 | [打开硬件图鉴](https://partscope.madtom.us/?lang=zh-CN)。顶部可切换中文和英文，当前型号和装机清单会保留。 |
 | 离线看模型 | 联网打开要看的型号，或在「微应用」里选择「下载完整图鉴」。断网前先试一次离线刷新，浏览器可能回收缓存。 |
-| 运行网页版 | 解压 [PartScope-Web.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Web.zip)，安装 Node.js 24 后运行 `node serve.mjs`，Windows 也可以双击 `start.cmd`。静态部署只需上传 `site/` 里的内容。 |
+| 运行网页版 | 解压 [PartScope-Web.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Web.zip)，安装 Node.js 26.15.1 后运行 `node serve.mjs`，Windows 也可以双击 `start.cmd`。静态部署只需上传 `site/` 里的内容。 |
 | 自己建模 | 下载 [PartScope-Source.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Source.zip) 或克隆本仓库，按下方步骤启动本机工坊。 |
 
 ### 从源码启动

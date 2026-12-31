@@ -2,7 +2,7 @@
 
 **English** · [简体中文](commands.zh-CN.md)
 
-Use Node.js 24 from `apps/workshop` unless a step specifies the repository root. The root package is `partscope-project`. Set `PARTSCOPE_LIBRARY` for the workshop and `PS_MODELS` for installed versions in the environment or root `.env.local`. Use an isolated test library. The examples below use local work orders. Substitute your own slot IDs and paths. Public model packages can be inspected without the original authoring folder.
+Use Node.js 26.15.1 from `apps/workshop` unless a step specifies the repository root. The root package is `partscope-project`. Set `PARTSCOPE_LIBRARY` for the workshop and `PS_MODELS` for installed versions in the environment or root `.env.local`. Use an isolated test library. The examples below use local work orders. Substitute your own slot IDs and paths. Public model packages can be inspected without the original authoring folder.
 
 ## Start a revision
 

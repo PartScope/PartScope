@@ -235,7 +235,9 @@ export function obstacles(rec, inline = true) {
         own: i,
         bundle: h.bundle,
         shared: p === h.commonPlug,
-        exit: p === h.plugs?.[0] && norm(h.from, p.at) < norm(h.to, p.at),
+        // A blocked outlet can leave just the motherboard end registered.
+        // Its plug is still an obstacle even when no wire can be solved.
+        exit: p === h.plugs?.[0] && !!h.from && (!h.to || norm(h.from, p.at) < norm(h.to, p.at)),
       }
       if (tilted)
         oBox.obb = {

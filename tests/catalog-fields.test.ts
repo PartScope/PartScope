@@ -2,6 +2,22 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 const { categoryFields, specSheet, compareSheet } = await import('@partscope/fit/' + 'catalog-fields')
+test('chassis retention kits have no post or floor base and cannot enter the floor solver', async () => {
+  const { inventory } = await import('@partscope/fit/' + 'inventory')
+  const kit = {
+    type: 11,
+    id: 'fixed-kit',
+    rig: { info: { mountType: 'chassis', size: [148, 147, 14], unavailable: true } },
+  }
+  assert.deepEqual(specSheet(kit).missing, [])
+  assert.equal(inventory([kit]).lookup.has(kit.id), false)
+  const post = { type: 11, rig: { info: { size: [40, 130, 40] } } }
+  assert.deepEqual(specSheet(post).missing, ['min', 'max', 'footprint'])
+  assert.deepEqual(compareSheet([kit, post]).find((r: { key: string }) => r.key === 'min').values, [
+    'N/A',
+    '—',
+  ])
+})
 test('all twelve hardware categories have a stable comparison contract', () => {
   assert.equal(categoryFields.length, 12)
   for (const [type, fields] of categoryFields.entries()) {

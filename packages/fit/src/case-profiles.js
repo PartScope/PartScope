@@ -1,4 +1,5 @@
 import { hardwareTransform } from './mount-moves.js'
+import { Vector3 } from 'three'
 
 // The catalogue stores a complete, ordinary chassis at the root. Alternate
 // layouts are independent specifications, never patches over the previous
@@ -52,6 +53,7 @@ export function caseEditions(h) {
       !Array.isArray(o.dimensions) ||
       o.dimensions.length !== 3 ||
       !o.dimensions.every((n) => Number.isFinite(n) && n > 0) ||
+      (o.maxGpu != null && (!Number.isFinite(o.maxGpu) || o.maxGpu <= 0)) ||
       (o.disabledFans != null && !Array.isArray(o.disabledFans))
     )
       return []
@@ -76,18 +78,45 @@ export function changeCaseEdition(config, h, id) {
   return { ...config, caseEdition: id, finishes: { ...config.finishes, chassis: option.finish } }
 }
 
+// Edition-level leads can be anchored to physical front panels or to an
+// independently moving rear switch. Apply the same owner pose as the mesh,
+// then the profile basis. Legacy leads already use board-up fit coordinates.
+function panelLeads(leads, h, id) {
+  if (!leads.some((lead) => lead.owner)) return leads
+  const basis = profileBasis(h, id)
+  const poses = profileMatrices(h, id)
+  return leads.map((lead) => {
+    if (!lead.owner) return lead
+    const pose = poses.get(lead.owner)
+    const matrix = pose ? basis.clone().multiply(pose) : basis
+    const position = (p) => new Vector3(...p).applyMatrix4(matrix).toArray()
+    return {
+      ...lead,
+      at: position(lead.at),
+      axis: new Vector3(...lead.axis).transformDirection(matrix).toArray(),
+      ...(lead.fixed ? { fixed: lead.fixed.map(position) } : {}),
+    }
+  })
+}
+
 export function selectCaseProfile(h, id, editionId, finish) {
   const base = h?.[baseSpec] || h
   const option = caseProfile(base, id ?? h?.activeProfile?.id)
   if (!option || (!base?.profiles && !base?.rotation && !base?.editions)) return h
   const { spec, ...activeProfile } = option
   const source = !base.profiles || option.id === base.profiles.default ? base : spec
-  const edition = caseEdition(base, editionId ?? h?.activeEdition?.id, finish)
+  // A layout can depend on one fascia (e.g. a perforated front fan mount).
+  // Use its example when opening directly, preserving explicit panel choices.
+  const preferred = editionId ?? h?.activeEdition?.id ?? (finish ? undefined : option.example?.caseEdition)
+  const edition = caseEdition(base, preferred, finish)
   const result = { ...source, profiles: base.profiles, activeProfile, [baseSpec]: base }
   if (edition) {
     result.editions = base.editions
     result.activeEdition = edition
-    if (edition.frontIO) result.frontIO = edition.frontIO
+    if (edition.frontIO) result.frontIO = panelLeads(edition.frontIO, base, option.id)
+    // A thicker fascia may shorten the bay but cannot extend this layout's rails.
+    if (edition.maxGpu && Number.isFinite(source.maxGpu))
+      result.maxGpu = Math.min(source.maxGpu, edition.maxGpu)
     activeProfile.hide = [...new Set([...(option.hide || []), ...edition.hide])]
     if (edition.disabledFans?.length && source.mounts?.fans)
       result.mounts = {

@@ -96,6 +96,16 @@ export function validateFanSites(spec, parts, info) {
       corners.add(Math.sign(a) + ',' + Math.sign(b))
     }
     error(corners.size === 4, s.id + ' 孔位重复')
+    if (s.rollTurns != null)
+      error(
+        s.mount === 'screw' &&
+          Array.isArray(s.rollTurns) &&
+          s.rollTurns.includes(0) &&
+          s.rollTurns.length <= 4 &&
+          new Set(s.rollTurns).size === s.rollTurns.length &&
+          s.rollTurns.every((turn) => Number.isInteger(turn) && turn >= 0 && turn < 4),
+        s.id + ' 原装螺钉扇可转角度',
+      )
     if (s.mounts != null)
       error(
         s.mount === 'wire' &&
@@ -163,6 +173,7 @@ export function validateFanSites(spec, parts, info) {
       stockThickness: s.stockThickness,
       maxThickness: s.maxThickness ?? undefined,
       mount: s.mount,
+      ...(s.rollTurns ? { rollTurns: s.rollTurns } : {}),
       ...(s.heightAdjust ? { heightAdjust: s.heightAdjust } : {}),
       ...(s.center ? { center: s.center } : {}),
       ...(s.mounts ? { mounts: s.mounts } : {}),

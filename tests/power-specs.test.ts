@@ -137,6 +137,49 @@ function route(type: string, pins: number, role: string, hash = 'published') {
   return powerLines(result, layout, assets, {}).find((l: { family: string }) => l.family === 'gpu')
 }
 
+test('A compact 20+4 cable needs an explicit matching outlet even if it has no 18+10 pair', () => {
+  const port = 'socket-b'
+  const psu = {
+    outlets: {
+      [port]: { role: 'atx', at: [2, 1, 0], axis: [0, 0, 1], up: [1, 0, 0], plug: [31, 10], depth: 16 },
+    },
+    atxLead: { part: port, overallLength: 300 },
+  }
+  const board = {
+    headers: [{ id: 'P1', type: 'atx', pins: 24, at: [90, 0, 0], up: [0, 1, 0], out: [0, 0, 1] }],
+  }
+  const result = { rows: {}, v: { board, chassis: {}, psu }, fit: { case: {} }, unplaced: new Set() }
+  const pose = { rot: new Quaternion(), center: new Vector3(), datum: new Vector3() }
+  const layout = {
+    plan: { psu: [pose], board: [{}] },
+    hidden: new Set(),
+    center: new Vector3(),
+    b: { valid: true, q: new Quaternion(), fixtureAt: (a: number[]) => new Vector3(...a) },
+  }
+  const data = {
+    dimensions: { width: 165, height: 81 },
+    components: [{ id: port, center: [2, 1, 0], size: [31, 10, 16] }],
+  }
+  const assets = { psu: { data, anchors: { center: new Vector3() } } }
+  const atx = () =>
+    powerLines(result, layout, assets, {}).filter((l: { family: string }) => l.family === 'atx')
+  assert.equal(atx().length, 1)
+  assert.equal(atx()[0].psuPort, port)
+  assert.equal(atx()[0].termination, PowerPlug.ATX24)
+  assert.equal(atx()[0].plugs.length, 2)
+  assert.equal(atx()[0].bendGrade, 'inferred')
+  assert.equal(atx()[0].cores, undefined)
+  Object.assign(psu.atxLead, { minBendRadius: 25, fromStraight: 20 })
+  assert.equal(atx()[0].minBendRadius, 25)
+  assert.equal(atx()[0].fromStraight, 20)
+  assert.equal(atx()[0].strandDiameter, undefined)
+  psu.atxLead.part = 'missing'
+  assert.equal(atx()[0].from, undefined)
+  psu.atxLead.part = port
+  psu.outlets[port].role = 'cpu-pcie'
+  assert.equal(atx()[0].from, undefined)
+})
+
 test('outlet roles override misleading names and cable references without bypassing revision checks', () => {
   assert.equal(route('12v‑2×6', 16, 'GPU16').termination, 'gpu16')
   assert.equal(route('PCI-E 8-pin', 8, 'CPU / PCIe').termination, 'pcie8')

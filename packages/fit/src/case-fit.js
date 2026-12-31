@@ -32,6 +32,7 @@ import { sandwichBracketReview } from './sandwich-seat.js'
 import { reference, plateRegistration, plateRegistrationAt, alternatePlate } from './pcie.js'
 import { bearingDepth, registerStandoffs, postInstructions } from './board-posts.js'
 import { checkRearConnectors } from './rear-connectors.js'
+import { measurePowerBay, powerBayReport } from './power-bay.js'
 export { bearingDepth }
 const mm = (x) => Math.round(x * 100) / 100
 const plus = (a, b) => a.map((v, i) => v + b[i])
@@ -405,10 +406,13 @@ function matingSample(
   return run
 }
 
-// Top-mounted wire fans can sit above a stepped fin stack. A single RAM
+// Top-mounted fans can sit above a stepped fin stack. A single RAM
 // height cannot describe both mounting directions on the same motherboard.
 function topFan(t) {
-  return Array.isArray(t?.fanSites) && t.fanSites.some((s) => s?.mount === 'wire' && s.into?.[2] > 0.99)
+  return (
+    Array.isArray(t?.fanSites) &&
+    t.fanSites.some((s) => (s?.mount === 'wire' || s?.mount === 'screw') && s.into?.[2] > 0.99)
+  )
 }
 
 function dimmWitnesses(run, rows, fit) {
@@ -1619,9 +1623,30 @@ export function checkCase({ v, rows, fit, config, add, unplaced }) {
   // not turn the motherboard's other PCIe slots into riser positions.
   for (const card of c.gpus) {
     const { gpu, assetKey, bank } = card
-    if (!gpu || !c.psu || unplaced.has(assetKey) || unplaced.has('psu')) continue
+    if (!gpu || !c.psu || unplaced.has('psu')) continue
     const main = assetKey === 'gpu'
     const label = main ? '' : (card.location || card.key) + ' · '
+    // A rejected card still has a candidate pose. Measure it without
+    // treating the comparison as an installation or routing cables to it.
+    if (m.psu.gpuBay) {
+      const item = gpuList.find((q) => q.assetKey === assetKey)
+      const seat =
+        bank === 'riser'
+          ? c.riser
+          : bank === 'rear'
+            ? c.rearDirect
+            : gpuFrame(gpuSeat(b, item), origin, c.rearLocks?.[card.key]?.lift ?? item.insertion?.lift ?? 0)
+      if (seat) {
+        const frame = { axes: seat.axes, at: c.rearLocks?.[card.key]?.at ?? seat.at }
+        const bay = measurePowerBay(h, c.psu, p, item.info, frame, gpuTip(item))
+        if (bay) {
+          card.powerBay = bay
+          const report = powerBayReport(bay, unplaced.has(assetKey))
+          add(report.level, ['gpu', 'chassis', 'psu'], label + report.label, report.text, h.manual, 'chassis')
+        }
+      }
+    }
+    if (unplaced.has(assetKey)) continue
     if (bank !== 'direct') {
       if (gpuOverlap(c, card, { ...c.psu, size: p.size }, 0.2)) {
         unplaced.add(assetKey)

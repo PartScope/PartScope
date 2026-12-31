@@ -183,9 +183,12 @@ export const categoryFields = [
   ],
   [
     required('size', '支架尺寸', ({ info: i }) => size(i.size), '支架本体'),
-    required('min', '最低支撑高度', ({ info: i }) => mm(i.minHeight)),
-    required('max', '最高支撑高度', ({ info: i }) => mm(i.maxHeight)),
-    required('footprint', '底座尺寸', ({ info: i }) => size(i.footprint)),
+    // Chassis-mounted retention kits have no telescoping post or floor footprint.
+    required('min', '最低支撑高度', ({ info: i }) => (i.mountType === 'chassis' ? 'N/A' : mm(i.minHeight))),
+    required('max', '最高支撑高度', ({ info: i }) => (i.mountType === 'chassis' ? 'N/A' : mm(i.maxHeight))),
+    required('footprint', '底座尺寸', ({ info: i }) =>
+      i.mountType === 'chassis' ? 'N/A' : size(i.footprint),
+    ),
     extra('load', '额定承重'),
     extra('mount', '放置条件'),
     extra('display', 'LCD'),

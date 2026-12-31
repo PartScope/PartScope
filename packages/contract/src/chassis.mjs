@@ -752,6 +752,15 @@ const chassis = z.object({
       }),
     ]),
     psu: seat.extend({
+      // Signed card travel axis and the inner wall coordinate in the fit frame.
+      gpuBay: z
+        .strictObject({
+          axis: axis.refine((a) => a.filter((v) => v !== 0).length === 1),
+          wall: mm,
+          divider: id.optional(),
+          tolerance: mm.nonnegative(),
+        })
+        .optional(),
       removeParts: z
         .array(z.strictObject({ model: id, ids: bracket.min(1) }))
         .min(1)
@@ -825,7 +834,11 @@ const edition = z.strictObject({
   dimensions: z.tuple([length, length, length]),
   note: name.optional(),
   disabledFans: z.array(id).max(64).optional(),
-  frontIO: z.array(frontLead).max(16).optional(),
+  maxGpu: length.optional(),
+  frontIO: z
+    .array(frontLead.extend({ owner: id.optional() }))
+    .max(16)
+    .optional(),
 })
 const editions = z.strictObject({
   version: z.literal(1),
@@ -979,6 +992,14 @@ function inspectSpec(body, ids) {
     )
       issues.push('无扩展槽的机箱不能登记独显尺寸、转接座或推荐显卡')
   } else if (dimensions.some((x) => !x)) issues.push('显卡安装尺寸必须大于零')
+  const gpuBay = m.psu.gpuBay
+  if (gpuBay) {
+    const k = gpuBay.axis.findIndex((n) => n !== 0)
+    if (m.psu.external || !m.gpu.slots || Math.abs(gpuBay.wall - body.center[k]) > body.size[k] / 2)
+      issues.push('显卡与电源仓测量需要机内电源位、显卡槽和有效内壁坐标')
+    if (gpuBay.divider && !body.keepouts?.some((q) => q.owner === gpuBay.divider))
+      issues.push('电源仓隔板需要对应的实体边界')
+  }
   if (m.psu.external) {
     if (
       body.maxPsu ||
@@ -1202,6 +1223,8 @@ function inspectSpec(body, ids) {
     for (const [j, lead] of (e.frontIO || []).entries()) {
       const label = 'editions.options.' + i + '.frontIO.' + j
       checkLead(lead, label)
+      if (lead.owner && (!ids.has(lead.owner) || e.hide.includes(lead.owner)))
+        issues.push(label + ' · 固定线根分件缺失或在此套件中被隐藏')
       if (lead.pins && lead.type !== 'panel') issues.push(label + ' · 双针开关只能登记为面板线')
     }
   }

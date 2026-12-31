@@ -1,4 +1,4 @@
-import { lightProfile } from './rgb-atlas.js'
+import { lightProfile } from './rgb-atlas.ts'
 
 export const effects = {
   native: '原色',

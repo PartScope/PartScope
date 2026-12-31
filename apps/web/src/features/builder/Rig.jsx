@@ -1,8 +1,8 @@
 import LensControl from '../../shared/LensControl.jsx'
 import {lensDefaults} from '@partscope/renderer/lens'
 import { $t, msgText } from '@partscope/i18n'
-import {routeStatus} from './route-summary.js'
-import {RouteProgress} from './route-progress.js'
+import {routeStatus} from './route-summary.ts'
+import {RouteProgress} from './route-progress.ts'
 import {useLocale} from '@partscope/i18n/react'
 import {browseButtons} from '../../shared/navigation.js'
 import React,{useEffect,useRef,useState} from 'react'
@@ -138,7 +138,7 @@ export default function Rig({wide,openRoutes,needsReport,onExpand,config,result,
    {ruler==='board'&&<span className="pegGauge"><i/>{msgText('builder.boardHoles')} <i/>{msgText('builder.standoffs')} {(Number.isFinite(result.fit.case?.error)?msgText('phrases.maxHoleOffsetMm', result.fit.case.error):$t(''))}</span>}
    {!onlyFrame&&result.fit.case?.stack&&<button className="rigProbe" onClick={()=>choose('chassis')}><Ruler/>{msgText('builder.sideRadiatorFit')} {$t(result.fit.case.stack.sample.span)}{(result.fit.case.stack.hits.length?' '+msgText('phrases.overlaps', result.fit.case.stack.hits.length):$t(''))}</button>}
    {busy?<span role="status" className="rigProgress"><LoaderCircle className="rigLoad"/>{current?<RouteProgress channel={routeProgress} config={config} fallback={$t(progress)}/>: $t(progress)}{!!total&&!!status.waiting.length&&<span className="rigProgressCount">{total-status.waiting.length-status.bad.length} / {$t(total)}</span>}</span>:<>
-    {status.error&&<span role="alert" className="rigLimit">{en?'Cable routing failed':'管线计算失败'} <button onClick={()=>controller.current?.retry()}>{msgText('shell.retry')}</button></span>}
+    {status.error&&<span role="alert" className="rigLimit">{msgText('builder.cableRoutingFailed')} <button onClick={()=>controller.current?.retry()}>{msgText('shell.retry')}</button></span>}
     {!onlyFrame&&result.fit.otherSlot&&<span className="rigLimit">{msgText('builder.fitOnly2')} {(result.fit.dimm.length===2?msgText('phrases.boardRecommends', result.fit.dimm.join(' + '), result.v.board.two.join(' + ')):msgText('phrases.oneModuleAtTheBoardManualSpecifies', result.fit.dimm[0], result.v.board.one[0]))}</span>}
     {!onlyFrame&&!!routes.issues.length&&<button className="rigRouteJump" onClick={openRoutes} title={msgText('builder.viewRoutingDetails')}>
       <AlertTriangle/><span>{msgText('builder.routing2')} {$t(routes.summary)}</span><ChevronRight/>

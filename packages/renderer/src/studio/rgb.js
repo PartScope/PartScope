@@ -1,6 +1,6 @@
 import { Color } from 'three'
 import { cycles } from './rgb-preset.js'
-import { lightProfile } from './rgb-atlas.js'
+import { lightProfile } from './rgb-atlas.ts'
 const palettes = [
   [
     '#ff4260',

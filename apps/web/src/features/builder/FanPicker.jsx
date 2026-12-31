@@ -5,7 +5,7 @@ import {Check,RotateCw,ChevronRight,ChevronDown,ArrowDownToLine,ArrowUpFromLine,
 import {fanGroup,fanExhaust,fanAccessory,fanPitchLabel} from '@partscope/fit/cooling'
 import {evaluate} from '@partscope/fit/selection'
 import {fanVariant,applyFanKit,pairedSpeed,selectedFans,withFans} from '@partscope/fit/fan-bank'
-import {fanFaceName,stockFanAt,toggleStockFan} from './fan-face.js'
+import {fanFaceName,stockFanAt,toggleStockFan} from './fan-face.ts'
 import './fan-picker.css'
 
 const nmm=n=>Math.round(n*100)/100

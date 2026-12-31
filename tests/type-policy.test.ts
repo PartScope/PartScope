@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import { test } from 'node:test'
 import ts from 'typescript'
@@ -24,12 +23,31 @@ test('all project TypeScript is strict and forbids explicit any and suppressed d
   const violations: string[] = []
   const sources = config.fileNames.map((f) => relative(process.cwd(), f).replaceAll('\\', '/'))
   assert.ok(sources.includes('packages/i18n/src/react.tsx') && sources.includes('apps/web/vite.config.ts'))
+  const program = ts.createProgram(config.fileNames, config.options)
+  const checker = program.getTypeChecker()
   for (const name of sources) {
-    const source = readFileSync(name, 'utf8')
-    const parsed = ts.createSourceFile(name, source, ts.ScriptTarget.Latest)
-    function visit(n: ts.Node) {
+    const parsed = program.getSourceFile(resolve(name))
+    if (!parsed) throw Error(name)
+    const source = parsed.text
+    const visit = (n: ts.Node): void => {
       if (n.kind === ts.SyntaxKind.AnyKeyword)
         violations.push(name + ':' + (parsed.getLineAndCharacterOfPosition(n.getStart(parsed)).line + 1))
+      // Catch values inherited from JSON, message events and untyped APIs in the application.
+      // Legacy test harnesses still load unconverted JS via dynamic imports.
+      if (
+        !name.startsWith('tests/') &&
+        ts.isIdentifier(n) &&
+        (ts.isVariableDeclaration(n.parent) || ts.isBindingElement(n.parent) || ts.isParameter(n.parent)) &&
+        n.parent.name === n
+      ) {
+        const type = checker.getTypeAtLocation(n)
+        if (
+          type.flags & ts.TypeFlags.Any ||
+          (checker.isArrayType(type) &&
+            (checker.getIndexTypeOfType(type, ts.IndexKind.Number)?.flags ?? 0) & ts.TypeFlags.Any)
+        )
+          violations.push(name + ': ' + n.text + ' inferred as ' + checker.typeToString(type))
+      }
       ts.forEachChild(n, visit)
     }
     visit(parsed)

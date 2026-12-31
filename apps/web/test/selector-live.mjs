@@ -2,7 +2,7 @@
 // service is started. Reuses the installed board and processor catalog.
 import { pickerBrowser } from './picker-browser.mjs'
 import { inventory } from '@partscope/fit/inventory'
-import products from '../src/platform/catalog-node.js'
+import products from '../src/platform/catalog-node.ts'
 import assert from 'node:assert/strict'
 
 const client = `

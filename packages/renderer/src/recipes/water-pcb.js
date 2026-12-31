@@ -3,7 +3,7 @@ import { waterSupply, registerWaterArtwork, waterRear, waterPoleCaps } from './w
 import { twoSlotBracket } from './pcie-bracket.js'
 import { drawings } from '@partscope/fit/pcie'
 import * as T from 'three'
-import { waterLayout } from './water-metric.js'
+import { waterLayout } from './water-metric.ts'
 import { boardStack, cardShoulders, installCardEdge, mountStock } from './stock-part.js'
 import { yz, powerSocket, headerCut, connectorDrills, viaSleeve } from './gpu-ports.js'
 import { logicPackage, gddr7, smdBank, supplyKit } from './gpu-silicon.js'

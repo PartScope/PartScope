@@ -3,7 +3,7 @@ import {useEffect,useState} from 'react'
 import {completeSplitterTrial} from './splitter-trial.js'
 import {completeTrial} from './mount-trial.js'
 import {sanitize} from '@partscope/fit/selection'
-import {sameWiring,readyWiring,wiringFailures} from './wiring-draft.js'
+import {sameWiring,readyWiring,wiringFailures} from './wiring-draft.ts'
 
 // The rig is the only consumer of an uncommitted routing configuration. Keep
 // the last report available to the editor, export, share and undo handlers.

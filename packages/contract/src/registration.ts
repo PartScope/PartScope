@@ -1,4 +1,4 @@
-import { pcieSurveyIssues } from './pcie.mjs'
+import { pcieSurveyIssues } from './pcie.ts'
 import { z } from 'zod'
 
 // The selection travels in share links and assembly examples. Never use an
@@ -76,7 +76,12 @@ export const assemblyInfoSchema = z.record(z.string(), z.unknown()).superRefine(
   if (
     Array.isArray(info.expansionSlots) &&
     info.expansionSlots.some(
-      (s) => s?.maxEdge != null || s?.removableParts != null || s?.fixedBlockers != null,
+      (s: unknown) =>
+        typeof s === 'object' &&
+        s !== null &&
+        (('maxEdge' in s && s.maxEdge != null) ||
+          ('removableParts' in s && s.removableParts != null) ||
+          ('fixedBlockers' in s && s.fixedBlockers != null)),
     )
   ) {
     for (const message of pcieSurveyIssues(info.expansionSlots, undefined))

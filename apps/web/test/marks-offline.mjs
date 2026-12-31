@@ -4,9 +4,9 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
-import products from '../src/platform/data.js'
+import products from '../src/platform/data.ts'
 import {brandKey} from '../src/branding/brand-key.js'
-import {asset} from '../src/platform/preview.js'
+import {asset} from '../src/platform/preview.ts'
 import marks from '../src/branding/brands.json' with {type:'json'}
 
 const host=spawn(process.execPath,['serve.mjs'],{windowsHide:true,env:{...process.env,PORT:'0'},stdio:['ignore','pipe','inherit']})

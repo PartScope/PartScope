@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readInstalled} from '@partscope/store'
 import {MeshStandardMaterial,Texture} from 'three'
-import products from '../src/platform/data.js'
+import products from '../src/platform/data.ts'
 import {guideLayout,bindGuide} from '@partscope/renderer/studio/volumeLight'
 
 const kit=products.find(p=>p.id.startsWith('rog-ddr5-rgb-6000-'))

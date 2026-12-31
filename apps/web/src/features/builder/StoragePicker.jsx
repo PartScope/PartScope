@@ -1,6 +1,6 @@
 import {DriveSize} from '@partscope/fit/specs-storage'
 import { $t, msgText } from '@partscope/i18n'
-import {storageText} from './storage-text.js'
+import {storageText} from './storage-text.ts'
 import {selectedFans,withFans} from '@partscope/fit/fan-bank'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRightLeft,Check,ChevronRight,Copy,HardDrive,Layers,Plus,Search,Trash2,TriangleAlert,ArrowUpRight,Server} from 'lucide-react'

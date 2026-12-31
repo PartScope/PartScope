@@ -12,7 +12,7 @@ import {build} from 'vite'
 import {projectRoot,readInstalled} from '@partscope/store'
 import {decode,encode} from '@partscope/fit/selection'
 import {projectProduct} from '../../workshop/tools/ps/product-view.mjs'
-import products from '../src/platform/data.js'
+import products from '../src/platform/data.ts'
 
 const jig=process.argv.includes('--jig')
 const out=resolve(process.env.PS_BAY_QA||join(projectRoot,'../qa/bay-fit'))

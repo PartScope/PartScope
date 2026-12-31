@@ -1,6 +1,6 @@
 import {modelJSON} from '@partscope/renderer/remote'
 import {microscope} from '@partscope/renderer/microscopy'
-import {replaceCatalog} from '../../platform/data.js'
+import {replaceCatalog} from '../../platform/data.ts'
 export async function refreshAssemblies(signal){
  const {loadCatalog}=await import('../../platform/http.ts')
  replaceCatalog((await loadCatalog(signal)).products)

@@ -113,15 +113,15 @@ export function wiringReason(
   for (const [cn, english] of reasons) text = text.replaceAll(cn, english)
   return wiringLabel(locale, text, fallback)
 }
-type WiringFailure = {
+export type WiringFailure = {
   code: 'invalid' | 'missing' | 'opening' | 'angle' | 'unchecked' | 'failed' | 'issue' | 'error'
   id?: string
   detail?: string
-  row?: { name: string; connectionKey: string }
+  row?: { name?: string; connectionKey?: string }
 }
 export function failureText(locale: Locale, failure: WiringFailure) {
   const { code, row, id, detail } = failure
-  const label = row ? wiringLabel(locale, row.name, row.connectionKey) : wiringLabel(locale, id, '')
+  const label = row ? wiringLabel(locale, row.name, row.connectionKey ?? '') : wiringLabel(locale, id, '')
   const messages = {
     invalid: msgText('builder.someSettingsAreNoLongerValidResetAnd'),
     missing: msgText('builder.thisLeadIsNoLongerPresentClearIts'),

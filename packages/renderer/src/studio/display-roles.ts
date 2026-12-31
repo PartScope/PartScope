@@ -183,4 +183,4 @@ export const legacyRoles = {
   ],
 }
 const known = new Set(Object.values(legacyRoles).flat())
-export const displayRole = (k) => (known.has(k) ? k : undefined)
+export const displayRole = (k: string) => (known.has(k) ? k : undefined)

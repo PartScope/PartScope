@@ -1,7 +1,7 @@
 import { waterPoleCaps } from './water-power.js'
 import * as T from 'three'
 import { fixings, socket, topZ as z } from './water-pcb.js'
-import { waterLayout } from './water-metric.js'
+import { waterLayout } from './water-metric.ts'
 
 // One continuous meniscus per observed contact face. The perimeter is
 // bounded by the package. The height difference sets shoulder expansion.

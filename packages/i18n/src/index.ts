@@ -1,4 +1,4 @@
-import { getLocale, changed } from './locale.ts'
+import { getLocale, changed, type Locale } from './locale.ts'
 import shell from '../en/shell.json' with { type: 'json' }
 import catalog from '../en/catalog.json' with { type: 'json' }
 import atlas from '../en/atlas.json' with { type: 'json' }
@@ -176,8 +176,9 @@ const punctuation: Record<string, string> = {
 }
 
 /** Pass display text only. React elements, numbers, booleans and other values pass through unchanged. */
-export function $t<T>(value: T): T {
-  return getLocale() === 'en' && typeof value === 'string' ? (translate(value) as T) : value
+export function $t<T>(value: T): T extends string ? string : T
+export function $t(value: unknown): unknown {
+  return getLocale() === 'en' && typeof value === 'string' ? translate(value) : value
 }
 /** Search both languages regardless of the selected UI language. */
 export function english(value: string) {
@@ -187,7 +188,10 @@ export function english(value: string) {
 /** UI messages use English defaults and indexed parameters. Replace in one pass so
  * braces and dollar signs in model names never become part of the format. */
 export function msgText(id: MessageId, ...args: readonly (string | number)[]): string {
-  const en = getLocale() === 'en'
+  return formatMessage(getLocale(), id, ...args)
+}
+export function formatMessage(locale: Locale, id: MessageId, ...args: readonly (string | number)[]): string {
+  const en = locale === 'en'
   if (en && String(args[0]) === '1') {
     if (id === 'phrases.fillEmptyBays') id = 'phrases.fill1EmptyBay'
     if (id === 'phrases.hideIntersectionsParts') id = 'phrases.hideIntersections1Part'

@@ -1,4 +1,4 @@
-import { filmOutput, subpixelSamples } from './antialias.js'
+import { filmOutput, subpixelSamples } from './antialias.ts'
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { loadProbe, warmScene } from './probe.js'

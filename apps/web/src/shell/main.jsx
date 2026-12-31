@@ -17,7 +17,7 @@ import {Stage,IconBtn} from '../features/atlas/Stage.jsx'
 import {ViewBoundary} from '../shared/ViewBoundary.jsx'
 import {profileFor} from '@partscope/renderer/boards'
 import Dialogs from './Dialogs.jsx'
-import products,{byId,cats,match} from '../platform/data.js'
+import products,{byId,cats,match} from '../platform/data.ts'
 import {usePartVisibility} from '../features/atlas/PartVisibility.jsx'
 import {ProductInfo} from '../features/atlas/ProductInfo.jsx'
 
@@ -48,8 +48,8 @@ function currentArea(){
 if(studio&&/^#[a-z0-9_-]+\/(identity|sources|board|facts|align|bom|model|review|release|stock)(\/|$)/.test(location.hash))
  history.replaceState(null,'','#workshop/'+location.hash.slice(1))
 
-import {GpuSupportIcon} from '../shared/GpuSupportIcon.jsx'
-import {asset} from '../platform/preview.js'
+import {GpuSupportIcon} from '../shared/GpuSupportIcon.tsx'
+import {asset} from '../platform/preview.ts'
 export {asset}
 const art=[
  <><rect x="3" y="2" width="18" height="20" rx="2"/><rect x="6" y="5" width="7" height="7" rx="1"/><path d="M16 5v7m2-7v7M6 15h12M6 18h8"/></>,

@@ -1,6 +1,6 @@
 import {Library} from '../engine/library.mjs'
 import {renewals} from '../engine/crew/renewals.mjs'
-import catalog from '../../web/src/platform/data.js'
+import catalog from '../../web/src/platform/data.ts'
 const lib=new Library(process.env.PARTSCOPE_LIBRARY||'../../storage/workshop')
 try{
  const items=renewals(lib,catalog)

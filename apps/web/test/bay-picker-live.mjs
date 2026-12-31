@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { pickerBrowser } from './picker-browser.mjs'
 import { category } from '@partscope/fit/inventory'
 import { localKey } from '@partscope/fit/selection'
-import products from '../src/platform/catalog-node.js'
+import products from '../src/platform/catalog-node.ts'
 import { isBay, bayStorageKey, bayCatalog } from '../src/features/atlas/bay-picker.js'
 
 const client = `

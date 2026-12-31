@@ -13,7 +13,7 @@ import {storageHidden} from '@partscope/fit/storage'
 import {plan} from '@partscope/fit/placement'
 import {inspectChassis} from '../../workshop/tools/ps/chassis.mjs'
 import {fixture,scanBoxes,scanMeshes,nearestSurface} from '../../workshop/tools/ps/fixture.mjs'
-import products from '../src/platform/data.js'
+import products from '../src/platform/data.ts'
 
 const out=resolve(process.env.PS_BAY_QA||join(projectRoot,'../qa/bay-fit'))
 const hashes={}

@@ -6,7 +6,7 @@ import {readFileSync,existsSync} from 'node:fs'
 import {chromium} from 'playwright-core'
 import sharp from 'sharp'
 import {build} from 'vite'
-import products from '../src/platform/data.js'
+import products from '../src/platform/data.ts'
 import views from './portrait-views.json' with {type:'json'}
 const project=fileURLToPath(new URL('../',import.meta.url))
 const sortedTypes=['board','cpu','gpu','ram','ssd','fan','psu','chassis']

@@ -2,7 +2,7 @@
 import { color } from './view.js'
 import { keyOf, topology, connection, config, onHub } from './wiring.js'
 import { portals } from '@partscope/fit/loom/corridor'
-import { legend } from './profile.js'
+import { legend } from './profile.ts'
 export const $ = (s) => document.querySelector(s)
 export const all = (s) => [...document.querySelectorAll(s)]
 export const esc = (s) =>

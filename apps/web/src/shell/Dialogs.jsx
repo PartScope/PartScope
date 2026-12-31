@@ -8,7 +8,7 @@ import {browseButtons} from '../shared/navigation.js'
 import {usePager} from '../shared/usePager.js'
 import {PairLens} from '../features/atlas/PairLens.jsx'
 import SiliconAtlas from '../features/atlas/SiliconAtlas.jsx'
-import products,{byId,match,cats} from '../platform/data.js'
+import products,{byId,match,cats} from '../platform/data.ts'
 import OfflineModels from '../platform/OfflineModels.tsx'
 import {IconBtn} from '../features/atlas/Stage.jsx'
 

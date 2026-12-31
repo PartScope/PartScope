@@ -7,7 +7,7 @@ import { projectRoot } from '@partscope/store'
 import { atlasBrowser } from './atlas-browser.mjs'
 import { localKey } from '@partscope/fit/selection'
 import { bayStorageKey, bayCatalog } from '../src/features/atlas/bay-picker.js'
-import products from '../src/platform/catalog-node.js'
+import products from '../src/platform/catalog-node.ts'
 
 const id = 'adt-r27c-bk3'
 const d7 = 'solidigm-d7-ps1010-e1s'

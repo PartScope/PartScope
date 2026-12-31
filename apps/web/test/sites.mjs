@@ -2,7 +2,7 @@ import {chromium} from 'playwright-core'
 import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
-import products,{byId} from '../src/platform/data.js'
+import products,{byId} from '../src/platform/data.ts'
 const url=process.env.HOME_URL||'http://127.0.0.1:5213/'
 const phone=process.argv.includes('phone')
 const path=resolve(process.env.PS_SHOTS||'../qa',phone?'parts-m':'parts')

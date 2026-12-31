@@ -3,7 +3,7 @@ import { registerSandwichSeat } from './sandwich-seat.js'
 import { isFrontSignal } from './specs-signal.js'
 import { PsuForm } from './specs-power.js'
 import { fanFitDepth } from './cooling.js'
-import { factoryDrawing } from './factory-drawings.js'
+import { factoryDrawing } from './factory-drawings.ts'
 
 // The 2024 SF1000 includes a plate. The similarly named SF1000L does not.
 // Identify the measured supply by its fastener survey, never just by wattage.

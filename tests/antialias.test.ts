@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-const { subpixelSamples } = await import('../packages/renderer/src/studio/' + 'antialias.js')
+import { subpixelSamples } from '@partscope/renderer/studio/antialias'
 
 test('still samples span both pixel axes and every resolved pair stays centered', () => {
   for (const count of [4, 8, 10, 12, 16]) {

@@ -1,12 +1,12 @@
 import test from 'node:test'
 import {splitterTrials,completeSplitterTrial} from '../src/features/builder/splitter-trial.js'
-import {wiringGaps} from '../src/features/builder/route-summary.js'
+import {wiringGaps} from '../src/features/builder/route-summary.ts'
 import {mountTrials,completeTrial} from '../src/features/builder/mount-trial.js'
 import assert from 'node:assert/strict'
 import {decode,encode,sanitize} from '@partscope/fit/selection'
 import {fanWiringState} from '@partscope/fit/fan-wiring'
 import {buildRoute} from '../src/features/atlas/case-profile.js'
-import {setChoice,sameWiring,readyWiring,wiringFailures,reconcileGroups} from '../src/features/builder/wiring-draft.js'
+import {setChoice,sameWiring,readyWiring,wiringFailures,reconcileGroups} from '../src/features/builder/wiring-draft.ts'
 
 const hub={id:'hub',label:'PWM Hub',control:['H1','H2'],ports:[{id:'out1',tach:true},{id:'out2'}]}
 const ledger={

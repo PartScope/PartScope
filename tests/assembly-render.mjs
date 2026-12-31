@@ -1,4 +1,5 @@
-import { atlas } from '../packages/renderer/src/studio/rgb-atlas.js'
+import { chooseLanguage, getLocale } from '@partscope/i18n'
+import { atlas } from '../packages/renderer/src/studio/rgb-atlas.ts'
 import { lampProfile, nativeLights } from '../packages/renderer/src/studio/skillLight.js'
 import { lightRig, stripPreview } from '../packages/renderer/src/studio/rgb.js'
 import { lightRuns } from '../packages/renderer/src/studio/stripLight.js'
@@ -14,7 +15,7 @@ import { resourceQueue } from '../packages/renderer/src/assembly/resource-queue.
 import { InstalledWorld } from '../packages/renderer/src/assembly/installed-world.js'
 import { drawBatches, warmBatches } from '../packages/renderer/src/assembly/batches.js'
 import { reservePartLights } from '../packages/renderer/src/studio/part-lights.js'
-import { routeStatus, routesFor } from '../apps/web/src/features/builder/route-summary.js'
+import { routeStatus, routesFor } from '../apps/web/src/features/builder/route-summary.ts'
 import { slotCovers } from '../packages/fit/src/expansion.js'
 
 test('assembly batches keep local orientation, material normals, motor pivots, source IDs and undo', () => {
@@ -205,7 +206,10 @@ test('a removable shield shared by two PCIe slots remains installed until a card
   assert.deepEqual(slotCovers(slots, { aic: [{ location: 'E2' }, { location: 'E3' }] }), ['shield', 'clip'])
   assert.deepEqual(slotCovers(slots, {}), [])
 })
-test('route dashboard counts each hose and distinguishes missing evidence from failed runs', () => {
+test('route dashboard counts each hose and distinguishes missing evidence from failed runs', (t) => {
+  const previous = getLocale()
+  t.after(() => chooseLanguage(previous))
+  chooseLanguage('zh-CN')
   const config = {},
     report = {
       config,
@@ -227,6 +231,8 @@ test('route dashboard counts each hose and distinguishes missing evidence from f
   assert.equal(s.summary, '1 条未接通 · 1 条待核实')
   assert.equal(routeStatus({ ...report, hoses: [] }, config).summary, '1 条待核实')
   assert.equal(routeStatus({ ...report, wires: [], hoses: [] }, config).summary, '')
+  chooseLanguage('en')
+  assert.equal(routeStatus(report, config).summary, '1 disconnected · 1 to verify')
   assert.equal(routeStatus(undefined, config).waiting, true)
   assert.deepEqual(routesFor(report, {}), [])
   assert.deepEqual(routesFor({ ...report, waiting: ['fan'] }, config), [])

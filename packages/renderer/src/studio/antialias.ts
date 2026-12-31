@@ -1,20 +1,20 @@
 // Columns and rows each occur once. Opposite pairs keep the image
 // centered even if the next interaction interrupts accumulation.
-const patterns = {
+const patterns: Readonly<Partial<Record<number, readonly number[]>>> = {
   4: [1, 3, 0, 2],
   8: [1, 4, 7, 2, 5, 0, 3, 6],
   10: [1, 4, 7, 0, 3, 6, 9, 2, 5, 8],
   12: [2, 5, 11, 8, 4, 1, 10, 7, 3, 0, 6, 9],
   16: [6, 2, 14, 8, 5, 11, 15, 3, 12, 0, 4, 10, 7, 1, 13, 9],
 }
-export function subpixelSamples(count) {
+export function subpixelSamples(count: number): [number, number][] {
   const rows = patterns[count]
   if (!rows) return [[0, 0]]
-  const points = []
+  const points: [number, number][] = []
   for (let i = 0; i < count / 2; i++) {
     const column = i % 2 === 0 ? i / 2 : (count - 1 - i) / 2
     const x = (2 * column + 1 - count) / count
-    const y = (2 * rows[column] + 1 - count) / count
+    const y = (2 * rows[column]! + 1 - count) / count
     points.push([x, y], [-x, -y])
   }
   return points

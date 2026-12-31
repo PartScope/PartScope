@@ -29,7 +29,8 @@ import {
 } from 'lucide-react'
 import { categories, labels, packageBase } from '@partscope/contract/client'
 import type { Package, Action, Manifest } from '@partscope/contract'
-import { catalogKey, inventoryKey, inventory, act, metadata, install } from '../../platform/http.ts'
+import { catalogKey, inventoryKey } from '../../platform/http.ts'
+import { inventory, act, metadata, install } from '../../platform/packages.ts'
 import './packages.css'
 
 function reason(message: string) {

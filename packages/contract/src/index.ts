@@ -66,6 +66,38 @@ export const manifestSchema = z.strictObject({
     .max(MAX_FILES),
 })
 export type Manifest = z.infer<typeof manifestSchema>
+const modelState = z.enum(['enabled', 'disabled', 'removed'])
+export const inventorySchema = z.object({
+  revision: z.int().nonnegative(),
+  items: z.array(
+    z.object({
+      id: idSchema,
+      name: short,
+      brand: short,
+      category: z.enum(categories),
+      cover: z.string(),
+      scope: z.enum(['public', 'local']),
+      version: versionSchema,
+      state: modelState,
+      releases: z.array(
+        z.object({
+          version: versionSchema,
+          adapter: z.enum(variants),
+          size: z.int().nonnegative(),
+          installed: z.string(),
+          files: z.int().nonnegative(),
+        }),
+      ),
+    }),
+  ),
+})
+export const mutationSchema = z.object({
+  id: idSchema,
+  version: versionSchema,
+  installed: versionSchema.optional(),
+  revision: z.int().nonnegative(),
+  state: modelState,
+})
 export const catalogSchema = z.looseObject({
   id: idSchema,
   type: z
@@ -211,11 +243,14 @@ const shellOffSchema = z
   })
 export type ShellOff = z.infer<typeof shellOffSchema>
 
+const isRow = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+const isList = (v: unknown): v is unknown[] => Array.isArray(v)
 export const assemblySchema = z.strictObject({
   finishes: finishSchema.optional(),
   name: short.optional(),
   info: assemblyInfoSchema.superRefine((info, ctx) => {
-    if (info.brackets && typeof info.brackets === 'object') {
+    if (isRow(info.brackets)) {
       for (const [profile, plate] of Object.entries(info.brackets)) {
         if (!plate || typeof plate !== 'object' || !('mountChecks' in plate)) continue
         const checks = replacementPlate.safeParse(plate)
@@ -240,9 +275,9 @@ export const assemblySchema = z.strictObject({
         for (const issue of low.error.issues)
           ctx.addIssue({ code: 'custom', path: ['lowProfileChecks', ...issue.path], message: issue.message })
     }
-    if (Array.isArray(info.drives))
+    if (isList(info.drives))
       for (const [i, drive] of info.drives.entries()) {
-        if (drive?.shellOffTailSupport === undefined) continue
+        if (!isRow(drive) || drive.shellOffTailSupport === undefined) continue
         if (typeof drive.shellOffTailSupport !== 'boolean' || info.shellOff === undefined)
           ctx.addIssue({
             code: 'custom',
@@ -263,7 +298,11 @@ export const assemblySchema = z.strictObject({
     ) {
       ctx.addIssue({ code: 'custom', path: ['shellOff', 'length'], message: '拆壳长度须在原装长度范围内' })
     } else if (checked.data.disabledDrives) {
-      const drives = new Set(Array.isArray(info.drives) ? info.drives.map((d) => d?.id) : [])
+      const drives = new Set(
+        isList(info.drives)
+          ? info.drives.flatMap((d) => (isRow(d) && typeof d.id === 'string' ? [d.id] : []))
+          : [],
+      )
       for (const [i, id] of checked.data.disabledDrives.entries())
         if (!drives.delete(id))
           ctx.addIssue({

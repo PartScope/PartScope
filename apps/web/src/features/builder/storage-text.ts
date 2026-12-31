@@ -4,9 +4,16 @@ const han = /[\u3400-\u9fff]/
 // Slot names and product names can themselves contain the separator used
 // in a fit label. Resolve those fields intact before translating the rest.
 // Keep the original solver and export values independent of the language.
-export function storageText(fit) {
+type StorageFit = {
+  expansion?: { cards: readonly { row?: { name?: string; info?: { hostNote?: string } } }[] }
+  storage: {
+    positions: readonly { card?: unknown; label?: string }[]
+    units: readonly { m2?: { slot: { card?: unknown } }; row?: { name?: string } }[]
+  }
+}
+export function storageText(fit: StorageFit): (value: string) => string {
   if (getLocale() !== 'en' || !fit.expansion?.cards.length) return $t
-  const fields = new Set()
+  const fields = new Set<string | undefined>()
   for (const card of fit.expansion.cards) {
     fields.add(card.row?.name)
     fields.add(card.row?.info?.hostNote)
@@ -14,11 +21,11 @@ export function storageText(fit) {
   for (const bay of fit.storage.positions) if (bay.card) fields.add(bay.label)
   for (const unit of fit.storage.units) if (unit.m2?.slot.card) fields.add(unit.row?.name)
   const translations = [...fields]
-    .filter((v) => typeof v === 'string' && han.test(v))
+    .filter((v): v is string => typeof v === 'string' && han.test(v))
     .sort((a, b) => b.length - a.length)
-    .map((v) => [v, $t(v)])
+    .map((v) => [v, $t(v)] as const)
     .filter(([v, name]) => name !== v)
-  return (value) => {
+  return (value: string) => {
     const direct = $t(value)
     if (typeof value !== 'string' || !han.test(direct)) return direct
     let text = value

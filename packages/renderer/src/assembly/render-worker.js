@@ -1,6 +1,6 @@
 import { renderServer } from '../studio/render-server.js'
 import { stage } from './stage.js'
-import { atlas } from '../studio/rgb-atlas.js'
+import { atlas } from '../studio/rgb-atlas.ts'
 
 import { Input } from '../studio/input-worker.js'
 renderServer((post) => {

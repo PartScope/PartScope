@@ -3,7 +3,7 @@ import * as T from 'three'
 import { loomMesh, signalHousing, powerHousing, inlineHousing } from '@partscope/renderer/assembly/harness'
 import { trim } from './trim.js'
 import { keyOf } from './wiring.js'
-import { legend } from './profile.js'
+import { legend } from './profile.ts'
 const $ = (s) => document.querySelector(s)
 const cat = {
   eps: 0,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {fanWiringState} from '@partscope/fit/fan-wiring'
 import {sanitize} from '@partscope/fit/selection'
-import {sameWiring,setChoice,readyWiring,wiringFailures} from './wiring-draft.js'
+import {sameWiring,setChoice,readyWiring,wiringFailures} from './wiring-draft.ts'
 
 // Only propose an extra part when it resolves an actual header shortage.
 // Treat a rail of daisy-chained fans as one lead. Never steal hub members,

@@ -1,3 +1,5 @@
+import {stripTypeScriptTypes} from 'node:module'
+import {readFile} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {resolve,sep} from 'node:path'
@@ -12,7 +14,7 @@ const html='<!doctype html><meta charset="utf-8"><script type="importmap">'+JSON
 const hdr=['portal/assets/studio.hdr','dist/world/studio.hdr','../web/public/assets/studio.hdr'].map(p=>resolve(root,p))
 const modules=fileURLToPath(new URL('../',import.meta.resolve('three'))).replace(/[\\/]$/,'')
 const shared=fileURLToPath(new URL('./',import.meta.resolve('@partscope/renderer/studio/studio')))
-const js=new Set(['/studio-proof.js','/studio.js','/antialias.js','/probe.js','/surface.js','/resin.js','/finishes.js'])
+const js=new Set(['/studio-proof.js','/studio.js','/probe.js','/surface.js','/resin.js','/finishes.js'])
 async function openBrowser(){
  const args=['--enable-gpu',...(process.platform==='win32'?['--use-angle=d3d11']:[])]
  let error
@@ -48,6 +50,7 @@ export async function studioRender(bytes,{width=1440,height=1000,only=[],focus=[
     return r.fulfill({contentType:'model/gltf-binary',headers:{'X-Asset-Bytes':String(bytes.length)},body:bytes.subarray(start,start+16777216)})
    }
    if(p==='/world/studio.hdr'||p==='/assets/studio.hdr')return r.fulfill({contentType:'application/octet-stream',path})
+   if(p==='/antialias.ts')return r.fulfill({contentType:'text/javascript',body:stripTypeScriptTypes(await readFile(resolve(shared,'antialias.ts'),'utf8'))})
    if(js.has(p))return r.fulfill({contentType:'text/javascript',path:p==='/studio-proof.js'?resolve(root,'lib'+p):resolve(shared,p.slice(1))})
    if(/^\/(build|examples\/jsm)\/[a-zA-Z0-9._/-]+\.js$/.test(p)){
     const module=resolve(modules,p.slice(1))

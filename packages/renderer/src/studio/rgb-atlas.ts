@@ -1,5 +1,5 @@
 // Model-specific RGB layouts are installed together with the model.
-export const atlas = Object.create(null)
+export const atlas: Record<string, Record<string, unknown>> = Object.create(null)
 export const basisWords = {
   window: '外观定位',
   controller: '灯控资料',
@@ -7,4 +7,4 @@ export const basisWords = {
   related: '同系列参考',
   inferred: '布局推定',
 }
-export const lightProfile = (id) => (Object.hasOwn(atlas, id) ? atlas[id] : null)
+export const lightProfile = (id: string) => (Object.hasOwn(atlas, id) ? atlas[id] : null)

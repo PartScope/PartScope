@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "exports": {
+    "./factory-drawings": "./src/factory-drawings.ts",
     "./loom/*": "./src/loom/*.js",
     "./catalog-fields": "./src/catalog-fields.js",
     "./case-profiles": "./src/case-profiles.js",

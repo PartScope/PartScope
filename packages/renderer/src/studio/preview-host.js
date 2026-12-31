@@ -1,6 +1,6 @@
 import { classicLabels, navigationKey } from './labels.js'
 import { Matrix4, Vector3 } from 'three'
-import { atlas } from './rgb-atlas.js'
+import { atlas } from './rgb-atlas.ts'
 import { inputEvents, viewport } from './input-host.js'
 import { renderPool } from './render-pool.js'
 const lease = renderPool(

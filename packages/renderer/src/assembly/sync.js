@@ -1,5 +1,5 @@
 import { lightRig } from '../studio/rgb.js'
-import { lightProfile } from '../studio/rgb-atlas.js'
+import { lightProfile } from '../studio/rgb-atlas.ts'
 import { changeGroups, effects, level, motion, preset, recall } from '../studio/rgb-preset.js'
 
 // Standalone presets belong to the catalog. The assembly has its own master

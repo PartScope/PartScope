@@ -1,6 +1,46 @@
 // Measured legacy releases. Chassis fit millimetres. Fixed sections end at the
 // harness breakout. No routes to the motherboard are stored here.
-const drawings = new Map()
+type Point = readonly [number, number, number]
+type Port = { at: Point; axis: Point; up?: Point }
+type Lead = Port & {
+  type: string
+  hide?: string[]
+  source?: string
+  radius?: number
+  owner?: string
+  fixed?: Point[]
+  cores?: number
+  exitGrade?: string
+  note?: string
+  slot?: string
+  device?: string
+  location?: string
+  pins?: number
+  pitch?: number
+  volts?: number
+  amps?: number
+  wireLength?: number
+  ratedAmps?: number
+  ampBasis?: string
+}
+type Hub = {
+  id: string
+  label: string
+  owner: string
+  source: string
+  ports: (Port & { id: string; label: string; tach?: boolean; slots: string[] })[]
+  control: Port & { cores: number; hide: string[]; fixed?: Point[]; radius?: number }
+  power: Port
+}
+type Drawing = {
+  frontIO?: Lead[]
+  fanLeads?: Record<string, Partial<Lead> & { device: string }>
+  sfxFace?: { delta: Record<string, Point>; hide: string[]; source: string }
+  fanHub?: Hub
+  layouts?: Record<string, Lead[]>
+  trialEnvelope?: { width: number; height: number }
+}
+const drawings = new Map<string, Drawing>()
 for (const hash of ['v-626d2ea68dd841', 'v-13bf6afcc2c247'])
   drawings.set(hash, {
     frontIO: [
@@ -685,5 +725,5 @@ for (const hash of ['v-b94043508c4846'])
   })
 // Legacy drawing: verified clear PCB rectangle in the fixed tray frame (mm).
 // Independent of the manufacturer form list, not a cable clearance.
-drawings.get('v-626d2ea68dd841').trialEnvelope = { width: 208, height: 170 }
-export const factoryDrawing = (hash) => drawings.get(hash)
+drawings.get('v-626d2ea68dd841')!.trialEnvelope = { width: 208, height: 170 }
+export const factoryDrawing = (hash: string) => drawings.get(hash)

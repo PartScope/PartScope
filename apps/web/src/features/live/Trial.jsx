@@ -1,7 +1,7 @@
 import { $t, msgText } from '@partscope/i18n'
 import React,{useEffect,useState} from 'react'
 import {ArrowLeft,ChevronRight,Search,MessageSquareText,Boxes,PanelRight,Check,X,RefreshCw,AlertCircle} from 'lucide-react'
-import products from '../../platform/data.js'
+import products from '../../platform/data.ts'
 import {registeredCase} from '@partscope/fit/riser'
 const TrialBuild=React.lazy(()=>import('../builder/Builder.jsx'))
 import {atlasProfile} from '../atlas/case-profile.js'

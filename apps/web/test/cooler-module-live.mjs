@@ -11,7 +11,7 @@ import {powerLines,routingSpace,waterLines} from '@partscope/fit/routing'
 import {solveFlexible} from '@partscope/fit/flex'
 import {coolerModuleKey} from '../src/features/atlas/cooler-module.js'
 import {atlasBrowser} from './atlas-browser.mjs'
-import products from '../src/platform/catalog-node.js'
+import products from '../src/platform/catalog-node.ts'
 
 const id=process.argv[2]||'noctua-nl-lc1-36'
 const qa=process.env.PS_COOLER_QA

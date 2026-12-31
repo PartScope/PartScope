@@ -8,7 +8,7 @@ import ExpansionPicker from './ExpansionPicker.jsx'
 import {GpuControls,GpuSockets} from './GpuPicker.jsx'
 import {gpuEditor,changeGpuModel,extraGpuIssue} from './gpu-choice.js'
 import StoragePicker from './StoragePicker.jsx'
-import {storageText} from './storage-text.js'
+import {storageText} from './storage-text.ts'
 import MemoryPicker from './MemoryPicker.jsx'
 import {availableDriveSlot,mismatch} from '@partscope/fit/storage'
 import CoolingFans from './CoolingFans.jsx'
@@ -16,12 +16,12 @@ import {fanSites} from '@partscope/fit/cooling-fans'
 import FanPicker from './FanPicker.jsx'
 import {browseButtons} from '../../shared/navigation.js'
 import {routesFor} from './Routing.jsx'
-import {RouteProgress} from './route-progress.js'
+import {RouteProgress} from './route-progress.ts'
 import CablePanel from './CablePanel.jsx'
 import LightPanel from './LightPanel.jsx'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Fan,AlertCircle,Check,ChevronRight,CircleCheck,ExternalLink,Info,Search,Trash2,TriangleAlert,X} from 'lucide-react'
-import {asset} from '../../platform/preview.js'
+import {asset} from '../../platform/preview.ts'
 import {exampleFor,roles,title} from '@partscope/fit/inventory'
 import {moduleOptions,radiatorChoices} from '@partscope/fit/cooling'
 import {rearOptions,powerPositions,matchesPowerPosition} from '@partscope/fit/case-fit'
@@ -337,9 +337,9 @@ function Options({config,result,edit,k,choose}){
     </div>}
     <div className="fitOptions" role="group" aria-label={msgText('builder.liquidCooling')}>
      {turns.length>1&&<><span>{msgText('builder.hoseOutlets')}</span>
-       <button aria-pressed={auto} onClick={()=>edit({pumpTurn:undefined,coolerTurn:undefined})}>{english?'Auto':'自动'}{auto&&<> · {direction(fit.coolerTurn)}</>}</button>
+       <button aria-pressed={auto} onClick={()=>edit({pumpTurn:undefined,coolerTurn:undefined})}>{msgText('builder.auto')}{auto&&<> · {direction(fit.coolerTurn)}</>}</button>
        {turns.map(n=><button key={n} aria-pressed={!auto&&fit.coolerTurn===n} onClick={()=>edit({pumpTurn:n,coolerTurn:undefined})}>{direction(n)}</button>)}
-       {auto&&fit.pumpAutoClearance&&<small>{english?'The pump was rotated to clear the motherboard components.':'已自动旋转冷头，避开主板上的器件。'}</small>}</>}
+       {auto&&fit.pumpAutoClearance&&<small>{msgText('builder.thePumpWasRotatedToClearTheMotherboard')}</small>}</>}
      <small>{msgText('builder.blockHeight')} {+v.cooler.size[2].toFixed(2)} mm · {$t(loop.span)} {msgText('builder.mmRadiatorCore')} {$t(loop.size.join(' × '))} {msgText('builder.mmWithFans')} {+loop.stackDepth.toFixed(2)} mm</small>
      <RailOptions {...{loop,fit,edit,v}}/>
     </div>

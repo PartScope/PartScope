@@ -2,7 +2,7 @@
 import { fitToWorld } from '@partscope/fit/case-profiles'
 import { radiatorChoices } from '@partscope/fit/cooling'
 import { sanitize } from '@partscope/fit/selection'
-import { readyWiring, sameWiring } from './wiring-draft.js'
+import { readyWiring, sameWiring } from './wiring-draft.ts'
 import { blockedLoops, sameSeat } from './mount-trial.js'
 
 // Probe only measured mounting slots, leaving a margin from the screw-stop

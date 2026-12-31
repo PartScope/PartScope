@@ -11,7 +11,7 @@ import numpy as np
 
 here = Path(__file__).resolve().parent
 source = here / '../../references/wbody-0.jpg'
-public = here / '../../../packages/renderer/src/recipes/water-metric.js'
+public = here / '../../../packages/renderer/src/recipes/water-metric.ts'
 # Control points: screw rings measured independently in a near-normal and
 # an oblique view. The modified power connector from the normal view is
 # deliberately excluded. The orthographic horizontal scale uses CN1.

@@ -11,7 +11,7 @@ const names={model_search:'检索',model_match:'候选匹配',model_preview:'预
 const modeName={finished:'已完成',running:'正在执行',failed:'失败',archived:'历史操作'}
 const asset=r=>'/api/models/asset?key='+encodeURIComponent(r.key)
 const time=t=>new Date(t).toLocaleTimeString(getLocale(),{hour12:false})
-const nothing=<div className="stkBlank"><Boxes size={36}/><b>{msgText('workshop.noComponentSelected')}</b></div>
+const nothing=()=><div className="stkBlank"><Boxes size={36}/><b>{msgText('workshop.noComponentSelected')}</b></div>
 function Package({row}){
  const visible=useVisible()
  const el=useRef(),stage=useRef()
@@ -39,7 +39,7 @@ function Package({row}){
 }
 function Explainer({row,request,refs}){
  const {go}=useDesk()
- if(!row)return nothing
+ if(!row)return nothing()
  return <aside className="stkInfo">
   {row.key?<Package key={row.key} row={row}/>:<div className="stkPending"><Download size={29}/><strong>{msgText('workshop.kicadUpstreamCandidate')}</strong><p>{msgText('workshop.afterTheAgentDownloadsTheStepFile')}</p></div>}
   <div className="stkMeta">

@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {routePlanner} from '../../../packages/renderer/src/assembly/route-planner.js'
-import {createRouteProgress,progressText} from '../src/features/builder/route-progress.js'
+import {createRouteProgress,progressText} from '../src/features/builder/route-progress.ts'
 
 const lines=[
  ...[1,2].map(id=>({kind:'wire',family:'gpu',id:'gpu'+id,unavailable:'Missing port',missingPowerPort:true})),

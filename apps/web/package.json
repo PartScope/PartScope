@@ -6,7 +6,7 @@
   "imports": {
     "#model-catalog": {
       "browser": "./src/platform/catalog-browser.ts",
-      "default": "./src/platform/catalog-node.js"
+      "default": "./src/platform/catalog-node.ts"
     }
   },
   "dependencies": {

@@ -4,7 +4,7 @@ import {Grid2x2,Check,ArrowUpRight,ExternalLink,Link,ArrowLeftRight,ChevronRight
 import {pairs,samples} from './silicon-index.js'
 import {pairPath,findRelation,pmicOf,sampleName,pairSummary} from '@partscope/renderer/recipes/relations'
 import {ChipDrawing} from './SiliconAtlas.jsx'
-import {match} from '../../platform/data.js'
+import {match} from '../../platform/data.ts'
 
 function properties(p){
  const d=p.drive,m=p.module

@@ -1,18 +1,20 @@
 import { english, modelTextVersion } from '@partscope/i18n'
-import products from '#model-catalog'
+import initial from '#model-catalog'
+import { indexable, type IndexedProduct } from './products.ts'
 import { labels } from '@partscope/contract/client'
 import { atlas } from '@partscope/renderer/studio/rgb-atlas'
+const products = indexable(initial)
 export const cats = labels
 export default products
-export const drafts = []
-export const byId = (id) => products.find((p) => p.id === id)
-const norm = (s) =>
+export const drafts: { id: string }[] = []
+export const byId = (id: string) => products.find((p) => p.id === id)
+const norm = (s: unknown) =>
   String(s ?? '')
     .normalize('NFKC')
     .toLowerCase()
     .replace(/×/g, 'x')
     .replace(/[\s._/-]+/g, '')
-const words = (p) =>
+const words = (p: IndexedProduct) =>
   [
     p.name,
     p.cn,
@@ -31,8 +33,8 @@ const words = (p) =>
     })
     .join(' ')
 
-const entries = new WeakMap()
-const clients = new Set()
+const entries = new WeakMap<IndexedProduct, { version: number; text: string }>()
+const clients = new Set<() => void>()
 const index = () => {
   for (const p of products) {
     entries.delete(p)
@@ -40,11 +42,14 @@ const index = () => {
   }
 }
 index()
-export const whenCatalogChanges = (fn) => {
+export const whenCatalogChanges = (fn: () => void) => {
   clients.add(fn)
-  return () => clients.delete(fn)
+  return () => {
+    clients.delete(fn)
+  }
 }
-export function replaceCatalog(next) {
+export function replaceCatalog(rows: unknown) {
+  const next = indexable(rows)
   const cache = new Map(products.map((p) => [p.id, p]))
   for (const p of products) if (p.lightDefinition) delete atlas[p.id]
   products.splice(
@@ -66,7 +71,7 @@ export function replaceCatalog(next) {
   for (const update of clients) update()
 }
 // Build the bilingual index lazily. Updating translations must not reset a scene.
-export function match(p, q) {
+export function match(p: IndexedProduct, q: string) {
   const query = q.trim()
   if (!query) return true
   const version = modelTextVersion()

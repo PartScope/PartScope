@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { lightProfile } from './rgb-atlas.js'
+import { lightProfile } from './rgb-atlas.ts'
 
 // A signed projection identifies material primitives, never arbitrary shader code.
 // Coordinates are local millimetres. Effects stay on their owner during explosion.

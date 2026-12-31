@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { inventory, resolveConfig, names, exampleFor } from '@partscope/fit/inventory'
 import { evaluate } from '@partscope/fit/selection'
-import products from '../src/platform/data.js'
+import products from '../src/platform/data.ts'
 const base=products.filter(p=>p.type!==6)
 const shared={size:[100,63.5,125],factor:'SFX',watts:1000,eps:2,gpu16:1,gpu16Type:'12V-2x6',gpu16Ports:2,shared8:6}
 const psu=(info,id='sample-psu')=>({id,name:id,type:6,brand:'Test',rig:{info}})

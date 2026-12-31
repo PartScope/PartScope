@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {sanitize} from '@partscope/fit/selection'
-import {readyWiring,sameWiring,wiringFailures} from './wiring-draft.js'
+import {readyWiring,sameWiring,wiringFailures} from './wiring-draft.ts'
 
 // Work in the installed frame. Only vary a liquid loop with unresolved hoses.
 // The existing model, rail, offset, user-specified holes and fan map stay fixed.

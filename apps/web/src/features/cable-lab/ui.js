@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { catalog, legend } from './profile.js'
+import { catalog, legend } from './profile.ts'
 import { startView, color } from './view.js'
 import { config, keyOf, topology } from './wiring.js'
 import {

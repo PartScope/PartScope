@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import products from '../src/platform/data.js'
+import products from '../src/platform/data.ts'
 import {inventory} from '@partscope/fit/inventory'
 import {decode,encode,evaluate,replace,sanitize} from '@partscope/fit/selection'
 import {addDrives,reassignDrives,carriers,diskLimit,driveList,exportDrives,mismatch,pinStorage,rackReason,reviseDisk,reviseRack,storageHidden} from '@partscope/fit/storage'

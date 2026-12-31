@@ -6,7 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {transformWithOxc} from 'vite'
 import {chooseLanguage} from '@partscope/i18n'
 import {sanitize,encode,decode} from '@partscope/fit/selection'
-import {routeStatus} from '../src/features/builder/route-summary.js'
+import {routeStatus} from '../src/features/builder/route-summary.ts'
 
 // Render the live locale hook along with the builder panel, without a browser.
 async function jsx(url,overrides={}){

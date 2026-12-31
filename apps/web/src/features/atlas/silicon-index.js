@@ -1,5 +1,5 @@
 import {relations,connections} from '@partscope/renderer/recipes/relations'
-import products,{match,whenCatalogChanges} from '../../platform/data.js'
+import products,{match,whenCatalogChanges} from '../../platform/data.ts'
 
 let all,families
 const normalize=x=>x==='Kioxia'?'KIOXIA':x

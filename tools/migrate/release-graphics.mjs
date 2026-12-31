@@ -3,7 +3,7 @@
 import { ModelStore } from '@partscope/store'
 import { revise } from '@partscope/publisher'
 import { cardInterface } from '@partscope/fit/pcie'
-import { waterLayout } from '../../packages/renderer/src/recipes/water-metric.js'
+import { waterLayout } from '../../packages/renderer/src/recipes/water-metric.ts'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'

@@ -1,5 +1,5 @@
 import { applyGauge } from './gauge.js'
-import { atlas } from '../studio/rgb-atlas.js'
+import { atlas } from '../studio/rgb-atlas.ts'
 import { readPreference } from '../studio/rgb-preset.js'
 import { stage } from './stage.js'
 

@@ -3,7 +3,7 @@ import { castingFor } from '../resources.js'
 import { recipeImages } from './recipe-images.js'
 import { Matrix4 } from 'three'
 import { Input } from './input-worker.js'
-import { atlas } from './rgb-atlas.js'
+import { atlas } from './rgb-atlas.ts'
 import { mountStage } from './stage.js'
 
 renderServer((send) => {

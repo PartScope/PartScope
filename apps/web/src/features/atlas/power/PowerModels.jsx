@@ -1,7 +1,7 @@
 import { $t, msgText } from '@partscope/i18n'
 import {modelJSON} from '@partscope/renderer/remote'
 import React, {useEffect, useMemo, useState, useSyncExternalStore} from 'react'
-import products,{whenCatalogChanges} from '../../../platform/data.js'
+import products,{whenCatalogChanges} from '../../../platform/data.ts'
 import {ChevronRight} from 'lucide-react'
 
 // Only read the wiring description on explicit comparison. Do not mount

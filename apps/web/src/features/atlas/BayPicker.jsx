@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { category } from '@partscope/fit/inventory'
 import { bayLabel } from '@partscope/fit/storage'
-import { asset } from '../../platform/preview.js'
+import { asset } from '../../platform/preview.ts'
 import {
   bayBanks,
   bayCatalog,

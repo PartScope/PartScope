@@ -7,8 +7,8 @@ import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useEffect, useState, useLayoutEffect } from 'react'
 import { HashRouter, Route, Routes } from 'react-router'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { replaceCatalog } from './data.js'
-import { catalogKey, loadCatalog, request, inventoryKey } from './http.ts'
+import { replaceCatalog } from './data.ts'
+import { catalogKey, loadCatalog, loadRevision, inventoryKey } from './http.ts'
 import '../styles.css'
 import './platform.css'
 const studio = import.meta.env.MODE === 'studio'
@@ -47,7 +47,7 @@ function PortalRoot() {
   const [ready, setReady] = useState<{ revision: number; empty: boolean }>()
   const status = useQuery({
     queryKey: ['revision'],
-    queryFn: ({ signal }) => request<{ revision: number }>('./api/v1/revision', { signal }),
+    queryFn: ({ signal }) => loadRevision(signal),
     enabled: studio,
     refetchInterval: 2600,
     staleTime: 0,

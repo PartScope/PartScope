@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chooseLanguage, getLocale, setModelText } from '@partscope/i18n'
-import { storageText } from '../src/features/builder/storage-text.js'
+import { storageText } from '../src/features/builder/storage-text.ts'
 
 test('model and socket names remain intact inside combined storage labels', (t) => {
   const before = getLocale()

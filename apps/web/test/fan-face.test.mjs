@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fanFaceName, stockFanAt, toggleStockFan } from '../src/features/builder/fan-face.js'
+import { fanFaceName, stockFanAt, toggleStockFan } from '../src/features/builder/fan-face.ts'
 
 test('FLP02 前、后扇同向安装时仍按机箱分组区分两个安装面', () => {
   const front = { id: 'in-a', owner: 'intake-frame', group: 'front', into: [1, 0, 0] }

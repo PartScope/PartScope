@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { attachInk } from './transfer.js'
-import { waterLayout } from './water-metric.js'
+import { waterLayout } from './water-metric.ts'
 
 // Both the legacy rolled-can endcaps and the recess lathe meet at r = 0.
 // Preserve the source vertices, normals and UVs. Each sector has just one

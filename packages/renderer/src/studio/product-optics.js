@@ -1,4 +1,4 @@
-import { legacyRoles } from './display-roles.js'
+import { legacyRoles } from './display-roles.ts'
 import { assemblyLight } from './assemblyLight.js'
 import { nativeLights } from './skillLight.js'
 import { caseGlass, caseWindow, glbFinish, packageFinish } from './surface.js'

@@ -1,6 +1,6 @@
 import { drawings } from '@partscope/fit/pcie'
 import * as T from 'three'
-import { layout } from './astral-metric.js'
+import { layout } from './astral-metric.ts'
 import { boardStack, cardShoulders, installCardEdge } from './stock-part.js'
 import { astralBracket, powerSocket, headerCut, connectorDrills } from './gpu-ports.js'
 import { logicPackage, gddr7, smdBank, supplyKit } from './gpu-silicon.js'

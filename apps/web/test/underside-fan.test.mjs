@@ -82,7 +82,7 @@ test('140 and 120 mm trials preserve distinct seats, fasteners and removal', () 
 })
 
 test('released NH-C14S keeps the swap entry and round-trips its seat in the installed catalog', async (t) => {
-  const { default: products } = await import('../src/platform/catalog-node.js')
+  const { default: products } = await import('../src/platform/catalog-node.ts')
   const index = inventory(products)
   const host = index.lookup.get(product.id)
   if (!host?.product) return t.skip('NH-C14S is not installed')

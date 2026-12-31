@@ -18,7 +18,7 @@ import {lampProfile} from '@partscope/renderer/studio/skillLight'
 import {atlas} from '@partscope/renderer/studio/rgb-atlas'
 import {recall,remember} from '@partscope/renderer/studio/rgb-preset'
 import {RGBPanel} from '../atlas/RGBPanel.jsx'
-import {drafts} from '../../platform/data.js'
+import {drafts} from '../../platform/data.ts'
 const phasesBySeat={queued:'等待制作',assigned:'核对资料',building:'制作中',proof:'影棚复核',staged:'待你复核',review:'复核中',changes:'待修改',released:'已上图鉴',paused:'已暂停'}
 const get=async(path,signal)=>{
  const r=await fetch('/api/'+path,{signal,cache:'no-store'})

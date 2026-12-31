@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { diagrams, reading } from '../src/features/atlas/power/library.js'
 import { unitDiagram, phoneLayout, routePath, highlightRoute, examplesFor } from '../src/features/atlas/power/routes.js'
 import { readInstalled } from '@partscope/store'
-import products from '../src/platform/data.js'
+import products from '../src/platform/data.ts'
 
 function collisions(g){
  const issues=[]

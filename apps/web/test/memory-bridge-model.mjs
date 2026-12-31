@@ -12,7 +12,7 @@ import { memorySection } from '@partscope/renderer/assembly/memory'
 import { motorSet, visibleBounds } from '@partscope/renderer/assembly/flow'
 import { readInstalled } from '@partscope/store'
 import { buildFitAsset } from '../../workshop/engine/stock/fit-asset.mjs'
-import products from '../src/platform/data.js'
+import products from '../src/platform/data.ts'
 
 const path = process.argv[2]
 if (!path) throw Error('请提供双条内存工位的 product.json 路径')

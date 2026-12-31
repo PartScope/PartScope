@@ -9,6 +9,21 @@ type Snapshot = {
   paused?: boolean
   error?: string
 }
+function snapshot(v: unknown): v is Snapshot {
+  if (typeof v !== 'object' || v === null) return false
+  return (
+    'total' in v &&
+    typeof v.total === 'number' &&
+    'remaining' in v &&
+    typeof v.remaining === 'number' &&
+    'bytes' in v &&
+    typeof v.bytes === 'number' &&
+    'running' in v &&
+    typeof v.running === 'boolean' &&
+    (!('paused' in v) || typeof v.paused === 'boolean') &&
+    (!('error' in v) || typeof v.error === 'string')
+  )
+}
 function send(worker: ServiceWorker, op: string): Promise<Snapshot> {
   return new Promise((ok) => {
     const channel = new MessageChannel()
@@ -18,9 +33,15 @@ function send(worker: ServiceWorker, op: string): Promise<Snapshot> {
       ok(value)
     }
     const timeout = () =>
-      finish({ total: 0, remaining: 0, bytes: 0, running: false, error: '缓存服务暂时没有响应，正在重试。' })
+      finish({
+        total: 0,
+        remaining: 0,
+        bytes: 0,
+        running: false,
+        error: msgText('shell.theCacheServiceIsNotRespondingRetrying'),
+      })
     const timer = setTimeout(timeout, 10000)
-    channel.port1.onmessage = (e) => finish(e.data)
+    channel.port1.onmessage = (e: MessageEvent<unknown>) => (snapshot(e.data) ? finish(e.data) : timeout())
     try {
       worker.postMessage(op, [channel.port2])
     } catch {
@@ -48,7 +69,7 @@ export default function OfflineModels() {
             remaining: 0,
             bytes: 0,
             running: false,
-            error: '请检查网络与浏览器存储权限，再刷新页面。',
+            error: msgText('shell.checkYourConnectionAndBrowserStoragePermissions'),
           })
         return
       }

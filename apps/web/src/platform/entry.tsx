@@ -1,4 +1,4 @@
-import { $t, setModelText } from '@partscope/i18n'
+import { $t, msgText, setModelText } from '@partscope/i18n'
 import { loadEnglishText } from '@partscope/renderer/remote'
 import { useLocale, LanguageSwitch } from '@partscope/i18n/react'
 import '@partscope/i18n/style.css'
@@ -69,10 +69,10 @@ function PortalRoot() {
     error && !data ? (
       <div role="alert" className="ps-loading">
         <img src="./mark.svg" alt="" />
-        <strong>{$t('图鉴暂时无法读取')}</strong>
+        <strong>{msgText('shell.couldnTLoadTheAtlas')}</strong>
         <LanguageSwitch />
         {$t(error.message)}
-        <button onClick={() => void refetch()}>{$t('重试')}</button>
+        <button onClick={() => void refetch()}>{msgText('shell.retry')}</button>
       </div>
     ) : ready === undefined ? (
       <Loading label="正在读取图鉴目录…" />
@@ -82,7 +82,7 @@ function PortalRoot() {
   const view = ready?.empty
     ? manager || (
         <div className="ps-loading">
-          {$t('尚未安装公开模型')}
+          {msgText('shell.noPublicModelsInstalled')}
           <LanguageSwitch />
         </div>
       )
@@ -112,8 +112,8 @@ createRoot(document.getElementById('root')!).render(
   </QueryClientProvider>,
 )
 if (location.protocol !== 'file:' && 'serviceWorker' in navigator && import.meta.env.PROD) {
-  const registry = import.meta.env.VITE_PARTSCOPE_CATALOG
-  if (!studio && registry && !navigator.serviceWorker.controller) {
+  const registry: unknown = import.meta.env.VITE_PARTSCOPE_CATALOG
+  if (!studio && typeof registry === 'string' && registry && !navigator.serviceWorker.controller) {
     // The first page may have displayed images before the worker took control.
     const prefix = new URL('./objects/', registry).href
     navigator.serviceWorker.addEventListener(

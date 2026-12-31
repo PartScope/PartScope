@@ -1,7 +1,7 @@
 import {changeRotor} from '@partscope/fit/cooling-fans'
 import {PsuForm} from '@partscope/fit/specs-power'
 import {CardLayout,DriveForm} from '@partscope/fit/specs-storage'
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import {useLocale} from '@partscope/i18n/react'
 import FinishPicker from '../FinishPicker.jsx'
 import ExpansionPicker from './ExpansionPicker.jsx'
@@ -36,7 +36,7 @@ function Stamp({level}){
  return <span className={'fitStamp lvl-'+level}><Icon/>{$t(stamps[level])}</span>
 }
 export function Photo({row,Icon}){
- return row?.product&&(!row.product.trial||row.product.cover)?<img className="fitThumb" decoding="async" src={asset(row.product)} alt=""/>:<span className="refPiece"><Icon/>{row&&<small>{$t("规格")}</small>}</span>
+ return row?.product&&(!row.product.trial||row.product.cover)?<img className="fitThumb" decoding="async" src={asset(row.product)} alt=""/>:<span className="refPiece"><Icon/>{row&&<small>{msgText('shell.specifications')}</small>}</span>
 }
 function Ref({url,children}){return url&&/^https?:/.test(url)?<a className="fitRef" href={url} target="_blank" rel="noreferrer">{children}<ExternalLink/></a>:null}
 function StackStudy({result,edit}){
@@ -44,17 +44,17 @@ function StackStudy({result,edit}){
  const h=result.v.chassis,samples=sideSamples.filter(row=>sideStack(h,row))
  if(!samples.length)return null
  return <section className="stackStudy">
-  <div className="fitOptions" role="group" aria-label={$t("侧冷排试尺")}>
-   <span>{$t("侧冷排试尺")}</span>
-   <button aria-pressed={!s} onClick={()=>edit({sideTest:null})}>{$t("关")}</button>
+  <div className="fitOptions" role="group" aria-label={msgText('builder.sideRadiatorGauge')}>
+   <span>{msgText('builder.sideRadiatorGauge')}</span>
+   <button aria-pressed={!s} onClick={()=>edit({sideTest:null})}>{msgText('builder.off2')}</button>
    {samples.map(row=><button key={row.id} aria-pressed={s?.sample.id===row.id} onClick={()=>edit({sideTest:row.id})}>{$t(row.span)}</button>)}
   </div>
   {s&&<div className="stackChecks" data-hits={s.hits.length}>
-   <header><strong>{$t(s.sample.name)}</strong><Ref url={s.sample.url}>{$t("规格")}</Ref></header>
-   <p>{$t(s.sample.size.join(' × '))} {$t("mm · 含扇厚")} {$t(s.depth)} mm</p>
-   <p>{$t(s.spacer?'按 '+s.fan+' mm 扇框试算':s.single?'沿用所选单扇':'沿用所选双扇')}{$t(Number.isFinite(s.limit)?' · CPU 侧约余 '+s.limit+' mm':'')}</p>
+   <header><strong>{$t(s.sample.name)}</strong><Ref url={s.sample.url}>{msgText('shell.specifications')}</Ref></header>
+   <p>{$t(s.sample.size.join(' × '))} {msgText('builder.mmDepthWithFans')} {$t(s.depth)} mm</p>
+   <p>{(s.spacer?msgText('phrases.estimatedForAMmFanFrame', s.fan):(s.single?msgText('builder.useSelectedFan'):msgText('builder.useSelectedPair')))}{(Number.isFinite(s.limit)?' '+msgText('phrases.aboutMmLeftOnCpuSide', s.limit):$t(''))}</p>
    <p className={s.hits.length||s.mismatch?'stackAlert':''}>{$t(s.summary)}</p>
-   <p>{$t("仅测外廓，未计水嘴、泵和管线。试尺不加入清单。")}</p>
+   <p>{msgText('builder.envelopeOnlyFittingsPumpAndTubingAre')}</p>
   </div>}
  </section>
 }
@@ -62,18 +62,18 @@ function Clearances({result,choose}){
  const data=result.fit.case
  if(!data)return null
  const {chassis:h}=result.v
- return <section className="caseFit" aria-label={$t("机箱净空")}>
-  <header><strong>{$t(h.revision)} · {$t(CardLayout.is(h.layout,CardLayout.DIRECT)?'显卡直插':'转接布局')}</strong><Ref url={h.manual}>{$t("装配手册")}</Ref></header>
-  {data.metrics.length>0&&<><p><span>{$t("安装尺寸 / 限值")}</span><span>{$t("余量 · mm")}</span></p>
+ return <section className="caseFit" aria-label={msgText('builder.caseClearance')}>
+  <header><strong>{$t(h.revision)} · {(CardLayout.is(h.layout,CardLayout.DIRECT)?msgText('builder.directGpuMount'):msgText('builder.riserLayout'))}</strong><Ref url={h.manual}>{msgText('builder.buildManual')}</Ref></header>
+  {data.metrics.length>0&&<><p><span>{msgText('builder.sizeLimit')}</span><span>{msgText('builder.freeMm')}</span></p>
    {data.metrics.map(({label,key,free,used,limit,comment})=>
     <button key={label} onClick={()=>choose(key)} title={$t(comment||'更换'+title[key])} data-limit={label} className={free<0?'over':free<1?'flush':''}>
      <span>{$t(label)}</span><i><b style={{width:Math.min(100,used/limit*100)+'%'}}/></i>
      <span>{$t(used)} / {$t(limit)}</span><strong>{free>0?'+':''}{$t(free)}</strong>
     </button>)}
-   {data.radiatorGap&&<p className="mountGap" data-power-gap={data.radiatorGap.gap}><span>{$t("冷排总成至")}{$t(data.radiatorGap.bracket)}</span><strong>{$t(data.radiatorGap.gap===0?'模型接触':(Math.round(data.radiatorGap.gap*100)/100)+' mm')}</strong></p>}
+   {data.radiatorGap&&<p className="mountGap" data-power-gap={data.radiatorGap.gap}><span>{msgText('builder.radiatorAssemblyTo')}{$t(data.radiatorGap.bracket)}</span><strong>{(data.radiatorGap.gap===0?msgText('builder.meshContact'):$t((Math.round(data.radiatorGap.gap*100)/100)+' mm'))}</strong></p>}
    {data.stockFanGaps?.map(({role,seat,label,gap})=><p className="mountGap" key={role+'/'+seat} data-stock-gap={gap}>
-     <span>{$t(role==='gpu'?'显卡':'')}{$t("冷排至")}{$t(label)} {$t("· 实模")}</span>
-     <strong style={gap<1?{color:gap===0?'#ff9e85':'#f5ba77'}:undefined}>{$t(gap===0?'模型接触':(Math.round(gap*100)/100)+' mm')}</strong>
+     <span>{(role==='gpu'?msgText('catalog.graphicsCards'):$t(''))}{msgText('builder.radiatorTo')}{$t(label)} {msgText('builder.mesh')}</span>
+     <strong style={gap<1?{color:gap===0?'#ff9e85':'#f5ba77'}:undefined}>{(gap===0?msgText('builder.meshContact'):$t((Math.round(gap*100)/100)+' mm'))}</strong>
    </p>)}
    {data.metrics.some(a=>a.comment)&&<small>{$t(data.metrics.filter(a=>a.comment).map(a=>a.label+a.comment).join(' · '))}</small>}
   </>}
@@ -84,7 +84,7 @@ function Daughtercard({card,selection,edit}){
  return <div className="fitOptions" role="group" aria-label={$t(card.name)}>
    <span>{$t(card.name)}</span>
    {[[false,'装入'],[true,'取下']].map(([omit,label])=><button key={label} aria-pressed={selection.omitted===omit} onClick={()=>edit({omitCard:omit})}>{$t(label)}</button>)}
-   {selection.reason?<small>{selection.reason}</small>:selection.omitted?<small>{$t("竖卡已取下。")}{$t(card.removal)}</small>:selection.uses.length>0&&<small>{$t("已选硬盘使用该竖卡。")}</small>}
+   {selection.reason?<small>{selection.reason}</small>:selection.omitted?<small>{msgText('builder.daughterboardRemoved')}{$t(card.removal)}</small>:selection.uses.length>0&&<small>{msgText('builder.aSelectedDriveUsesThisDaughterboard')}</small>}
   </div>
 }
 function AdjustableHub({hub,edit}){
@@ -99,13 +99,13 @@ function AdjustableHub({hub,edit}){
    if(value.current.some((n,j)=>offset[j]!==n))edit({hubOffset:value.current.some(Boolean)?value.current:undefined})
  }
  return <div className="hubPose">
-   <div><strong>{$t(hub.label)}</strong><button disabled={!offset.some(Boolean)} onClick={()=>edit({hubOffset:undefined})}>{$t("复位")}</button></div>
+   <div><strong>{$t(hub.label)}</strong><button disabled={!offset.some(Boolean)} onClick={()=>edit({hubOffset:undefined})}>{msgText('builder.reset')}</button></div>
    {['左右','上下','前后'].map((text,i)=>range.max[i]>range.min[i]&&
-     <label key={text}><span>{$t(text)}</span><input aria-label={$t('集线器'+text+'位移')} type="range" min={range.min[i]} max={range.max[i]} step="1"
+     <label key={text}><span>{$t(text)}</span><input aria-label={msgText('phrases.hubOffset', text)} type="range" min={range.min[i]} max={range.max[i]} step="1"
        value={draft[i]} onChange={e=>preview(i,+e.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={commit}
        onPointerCancel={()=>{value.current=offset;setDraft(offset)}}/>
-      <output>{$t(draft[i]===0?'原位':[['左','右'],['下','上'],['后','前']][i][draft[i]>0?1:0]+'移 '+Math.abs(draft[i])+' mm')}</output></label>)}
-   <small>{$t(range.note)} <Ref url={range.source}>{$t("磁吸说明")}</Ref></small>
+      <output>{(draft[i]===0?msgText('builder.home'):msgText('phrases.shiftMm', [['左','右'],['下','上'],['后','前']][i][draft[i]>0?1:0], Math.abs(draft[i])))}</output></label>)}
+   <small>{$t(range.note)} <Ref url={range.source}>{msgText('builder.magneticMountGuide')}</Ref></small>
  </div>
 }
 function SlideControl({slide:s,slides,edit}){
@@ -120,16 +120,16 @@ function SlideControl({slide:s,slides,edit}){
    if(value.current!==s.offset)setOffset(value.current)
  }
  return <div className="hubPose">
-   <div><strong>{$t(s.label)}</strong><button disabled={!s.manual} onClick={()=>setOffset()}>{$t("恢复自动")}</button></div>
-   <label><span>{$t(s.manual?'手动':'自动')}</span>
-     <input type="range" aria-label={$t(s.label)+$t('位移')} min={s.minimum} max={s.travel} step="0.1"
+   <div><strong>{$t(s.label)}</strong><button disabled={!s.manual} onClick={()=>setOffset()}>{msgText('fit.resetToAuto')}</button></div>
+   <label><span>{(s.manual?msgText('fit.manual'):msgText('shell.auto'))}</span>
+     <input type="range" aria-label={$t(s.label)+msgText('builder.offset')} min={s.minimum} max={s.travel} step="0.1"
        disabled={s.minimum>=s.travel} value={draft}
        onChange={e=>{value.current=+e.target.value;setDraft(value.current)}}
        onPointerUp={commit} onKeyUp={commit} onBlur={commit}
        onPointerCancel={()=>{value.current=s.offset;setDraft(s.offset)}}/>
      <output>{+draft.toFixed(2)} / {s.travel} mm</output>
    </label>
-   <small>{$t("主板宽")} {+s.width.toFixed(2)} mm · {$t(s.limited?'滑轨已到限位':s.allowance>s.minimum?'供电过线建议 '+s.automatic+' mm':'最小位移 '+(+s.minimum.toFixed(2))+' mm')} <Ref url={s.source}>{$t("拆装说明")}</Ref></small>
+   <small>{msgText('fit.boardWidth2')} {+s.width.toFixed(2)} mm · {(s.limited?msgText('fit.slideAtTravelLimit'):(s.allowance>s.minimum?msgText('fit.allowMmForPowerCables', s.automatic):msgText('fit.minimumTravelMm', (+s.minimum.toFixed(2)))))} <Ref url={s.source}>{msgText('builder.installationGuide')}</Ref></small>
  </div>
 }
 function CaseAccessories({result,edit}){
@@ -139,20 +139,20 @@ function CaseAccessories({result,edit}){
  const items=h.caseParts?.removed||[],selected=items.map(p=>p.id)
  const used=new Set((result.fit.storage?.units||[]).map(u=>u.position||u.choice?.slot))
  for(const r of result.fit.storage?.adapters||[])for(const s of r.stack||[])used.add(s.id)
- return <details className="caseFittings"><summary><b>{$t("机箱附件")}</b><span>{$t(selected.length?'已取下 '+selected.length+' 个盘托':slides.length?'按主板宽度调整':hub?.adjustment?'集线器与盘托':'拆装盘托')}</span></summary>
+ return <details className="caseFittings"><summary><b>{msgText('builder.caseAccessories')}</b><span>{(selected.length?msgText('phrases.traysRemoved', selected.length):(slides.length?msgText('fit.adjustedToBoardWidth'):(hub?.adjustment?msgText('builder.hubAndTrays'):msgText('builder.fitOrRemoveTray'))))}</span></summary>
    {slides.map(s=><SlideControl key={[s.id,s.offset,s.manual].join('/')} slide={s} slides={slides} edit={edit}/>)}
    {hub?.adjustment&&<AdjustableHub key={hub.id+'/'+hub.offset.join('/')} hub={hub} edit={edit}/>}
    {panels.length>0&&<div className="trayControls">
-      {items.some(p=>p.forCable)&&<small>{$t("已为电源线的弯折空间自动取下空盘托。")}</small>}
+      {items.some(p=>p.forCable)&&<small>{msgText('builder.anEmptyTrayWasRemovedAutomaticallyFor')}</small>}
       {panels.map(p=>{
         const occupied=p.bays.some(k=>used.has('case/'+k))
         const off=selected.includes(p.id)
         const patch=off?selected.filter(k=>k!==p.id):[...selected,p.id]
-        return <div key={p.id}><span>{$t(p.label)}</span><button title={$t(occupied?'先移走托盘上的设备':p.note)}
+        return <div key={p.id}><span>{$t(p.label)}</span><button title={(occupied?msgText('builder.moveInstalledDevicesFirst'):$t(p.note))}
           aria-label={$t((off?'装回':'取下')+p.label)} disabled={occupied&&!off} onClick={()=>edit({removedTrays:patch.length||panels.some(t=>t.cableClearance)?patch:undefined})}>
-          {$t(off?'装回':occupied?'已装盘':'取下')}</button></div>
+          {(off?msgText('builder.reinstall'):(occupied?msgText('builder.driveInstalled'):msgText('builder.remove3')))}</button></div>
       })}
-      <small>{$t("取下空盘托后会同时释放背线空间并停用对应盘位。")}<Ref url={panels[0].source}>{$t("拆装说明")}</Ref></small>
+      <small>{msgText('builder.removingAnEmptyTrayFreesRearCable')}<Ref url={panels[0].source}>{msgText('builder.installationGuide')}</Ref></small>
    </div>}
  </details>
 }
@@ -160,12 +160,12 @@ function RiserBracket({result,edit}){
  const seat=result.fit.case?.riser
  if(!seat)return null
  const h=result.v.chassis
- return <div className="fitOptions" role="group" aria-label={$t("显卡转接座")}>
-  <span>{$t("显卡转接座")}</span>
+ return <div className="fitOptions" role="group" aria-label={msgText('builder.gpuRiserSocket')}>
+  <span>{msgText('builder.gpuRiserSocket')}</span>
   {h.mounts.gpu.riser.positions.map(o=><button key={o.id} data-riser={o.id} aria-pressed={o.id===seat.id}
     onClick={()=>edit({riserMount:o.id})} title={$t(o.note)}>{$t(o.label)}</button>)}
-  <Ref url={seat.url||h.manual}>{$t("装配依据")}</Ref>
-  <small>PCIe {$t(seat.gen)}.0 ×{$t(seat.lanes)} {$t("· 从第")} {$t(seat.firstSlot+1)} {$t("个挡片位起，可用")} {$t(seat.capacity)} {$t("槽。")}{$t(seat.note)}</small>
+  <Ref url={seat.url||h.manual}>{msgText('builder.mountingSource')}</Ref>
+  <small>PCIe {$t(seat.gen)}.0 ×{$t(seat.lanes)} {msgText('builder.startingAtBracket')} {$t(seat.firstSlot+1)} {msgText('builder.available')} {$t(seat.capacity)} {msgText('builder.slots')}{$t(seat.note)}</small>
  </div>
 }
 function PowerBracket({result,edit,config,showGuide}){
@@ -180,25 +180,25 @@ function PowerBracket({result,edit,config,showGuide}){
  const adapter=psu&&PsuForm.has(frame?.power,PsuForm.ATX)&&!PsuForm.has(frame.power,psu.factor)&&PsuForm.has([PsuForm.SFX,PsuForm.SFX_L],psu.factor)
  const mode=invalid||result.unplaced.has('psu')||result.issues.some(i=>i.keys.includes('psu')&&i.keys.includes('chassis')&&i.level==='bad')?'挂位不匹配':position?.adapter?'转接框试装':adapter?'需 ATX 转接框':position?.estimatedFace?'孔位待核':frame?.mounts?'原生安装':'规格参考'
  if(!frame?.power?.length&&!guide.length)return null
- return <section className="powerBracket" aria-label={$t('电源支架')}>
+ return <section className="powerBracket" aria-label={msgText('builder.psuBracket2')}>
   {!!frame.power?.length&&<div className="powerSpec">
-   <span>{$t('机箱支持')} <strong>{frame.power.join(' / ')}</strong></span>
+   <span>{msgText('builder.caseSupport')} <strong>{frame.power.join(' / ')}</strong></span>
    {psu?.factor&&<span data-ready={mode==='原生安装'}>{psu.factor} · {psu.size?.[0]} mm · {$t(mode)}</span>}
   </div>}
   {position&&<>
    <div className="powerPositions" role="group" aria-label={$t(frame?.mounts?.psu?.positionLabel||'电源挂位')}>
-    <header><strong>{$t(frame?.mounts?.psu?.positionLabel||'电源挂位')}</strong><Ref url={position.url||frame.manual}>{$t('安装依据')}</Ref></header>
+    <header><strong>{$t(frame?.mounts?.psu?.positionLabel||'电源挂位')}</strong><Ref url={position.url||frame.manual}>{msgText('builder.mountingSource2')}</Ref></header>
     {list.length>0&&choices.length>1&&<button data-position="auto" aria-pressed={!pinned&&!invalid}
-      onClick={()=>edit({psuMount:undefined})}>{$t('自动匹配')}</button>}
+      onClick={()=>edit({psuMount:undefined})}>{msgText('builder.autoSelect')}</button>}
     {list.map(o=><button key={o.id} data-position={o.id} aria-pressed={o.id===position.id&&!invalid&&(!psu||!!pinned||choices.length===1)}
       onClick={()=>edit({psuMount:o.id})} title={$t(o.note)}>{$t(o.label)}</button>)}
    </div>
-   {invalid?<p role="status">{$t(list.length?'已保存的挂位不适用，请重新选择。':'没有符合此规格和深度的挂位。')}</p>:
+   {invalid?<p role="status">{(list.length?msgText('builder.theSavedMountDoesNotFitChoose'):msgText('builder.noMountMatchesThisFormFactorAnd'))}</p>:
     <p>{!pinned&&choices.length>1&&<b>{$t(position.label)} · </b>}{$t(position.note)}</p>}
   </>}
-  {!!guide.length&&<details className="frameGuide"><summary>{$t("装配步骤与实拍")}</summary>
+  {!!guide.length&&<details className="frameGuide"><summary>{msgText('builder.stepsAndPhotos')}</summary>
    {guide.map((row,i)=><section key={i}>
-    <header><strong>{$t(row.label)}</strong><Ref url={row.url}>{$t(typeof row.ref==='string'?row.ref:'看实拍')}</Ref></header>
+    <header><strong>{$t(row.label)}</strong><Ref url={row.url}>{(typeof row.ref==='string'?$t(row.ref):msgText('builder.photos'))}</Ref></header>
     <ol>{row.steps.map((item,n)=><li key={n}>{$t(item)}</li>)}</ol>
    </section>)}
   </details>}
@@ -208,15 +208,15 @@ function FactoryFans({result,edit}){
  const seats=result.v.chassis?.mounts?.fans?.filter(f=>f.installed?.length)||[]
  const absent=result.fit.case?.removedFans || []
  if(!seats.length)return null
- return <div className="fitOptions" role="group" aria-label={$t("原装风扇")}>
-   <span>{$t("原装风扇")}</span>
+ return <div className="fitOptions" role="group" aria-label={msgText('builder.stockFans')}>
+   <span>{msgText('builder.stockFans')}</span>
    {seats.map(f=>{
      const off=absent.includes(f.id)
      return <button key={f.id} data-stock-fan={f.id} aria-pressed={off}
       onClick={()=>edit({removedFans:off?absent.filter(id=>id!==f.id):[...absent,f.id]})}>
-      {$t(off?'装回':'拆下')} {$t(f.label)}</button>
+      {(off?msgText('builder.reinstall'):msgText('builder.remove'))} {$t(f.label)}</button>
    })}
-   <small>{$t("另选的风扇或冷排占用同一孔位时，会自动替换原装扇。")}</small>
+   <small>{msgText('builder.anAddedFanOrRadiatorReplacesStock')}</small>
  </div>
 }
 const millimetres=x=>Number(x.toFixed(2))+' mm'
@@ -224,10 +224,10 @@ function RailFit({mount,pose,edit}){
  const [drag,set]=useState(null)
  if(!mount||(mount.ok&&!pose))return null
  if(!mount.ok)return <div className="railSeat invalid"><span>{$t(mount.reason)}</span>
-   {mount.ranges.length>0&&<button onClick={()=>edit({railOffset:undefined})}>{$t("重新对孔")}</button>}</div>
+   {mount.ranges.length>0&&<button onClick={()=>edit({railOffset:undefined})}>{msgText('builder.realign')}</button>}</div>
  if(mount.clamp)return <div className="railSeat"><div>
-   <strong>{$t("弹簧夹持")} · {millimetres(mount.clamp.total)}</strong>
-   <span>{$t("夹持范围")} {mount.clamp.min}–{millimetres(mount.clamp.max)}</span>
+   <strong>{msgText('fit.springClamp')} · {millimetres(mount.clamp.total)}</strong>
+   <span>{msgText('fit.clampingRange')} {mount.clamp.min}–{millimetres(mount.clamp.max)}</span>
   </div></div>
  const spans=mount.ranges.map(([a,b])=>[Math.ceil(a*100)/100,Math.floor(b*100)/100]).filter(([a,b])=>a<=b)
  const idx=spans.findIndex(([a,b])=>mount.slide>=a-.0001&&mount.slide<=b+.0001)
@@ -235,18 +235,18 @@ function RailFit({mount,pose,edit}){
  const change=v=>{set(null);if(Math.abs(v-mount.slide)>.00001)edit({railOffset:v||undefined})}
  const release=e=>change(+e.currentTarget.value)
  return <div className="railSeat">
-  <div><strong>{mount.screws.length} {$t("孔对齐")}</strong><span>{$t("最小侧隙")} {$t(millimetres(mount.clearance))}</span></div>
-  {spans.length>1&&<label>{$t("可选行程")}<select aria-label={$t("冷排滑动区间")} value={idx} onChange={e=>{const [a,b]=spans[+e.target.value];change(Math.round((a+b)*50)/100)}}>
-    {spans.map(([a,b],i)=><option key={i} value={i}>{$t(a)} {$t("至")} {$t(millimetres(b))}</option>)}</select></label>}
-  <label><span>{$t("沿轨偏移")}</span>
-   <input type="range" aria-label={$t("冷排沿轨偏移")} min={min} max={max} step=".01" disabled={min===max} value={drag??mount.slide}
+  <div><strong>{mount.screws.length} {msgText('builder.holesAligned')}</strong><span>{msgText('builder.minGap')} {$t(millimetres(mount.clearance))}</span></div>
+  {spans.length>1&&<label>{msgText('builder.travel')}<select aria-label={msgText('builder.radiatorTravel')} value={idx} onChange={e=>{const [a,b]=spans[+e.target.value];change(Math.round((a+b)*50)/100)}}>
+    {spans.map(([a,b],i)=><option key={i} value={i}>{$t(a)} {msgText('builder.to')} {$t(millimetres(b))}</option>)}</select></label>}
+  <label><span>{msgText('builder.railOffset')}</span>
+   <input type="range" aria-label={msgText('builder.radiatorRailOffset')} min={min} max={max} step=".01" disabled={min===max} value={drag??mount.slide}
      onChange={e=>set(Number(e.target.value))} onKeyUp={release} onPointerUp={release} onBlur={e=>{if(drag!=null)release(e)}} onPointerCancel={()=>set(null)}/>
    <output>{$t(millimetres(drag??mount.slide))}</output>
-   <button disabled={mount.slide===0&&drag==null} onClick={()=>{set(null);edit({railOffset:undefined})}}>{$t("复位")}</button>
+   <button disabled={mount.slide===0&&drag==null} onClick={()=>{set(null);edit({railOffset:undefined})}}>{msgText('builder.reset')}</button>
   </label>
-  <details><summary>{$t(min)} {$t("至")} {$t(max)} {$t("mm · 安装步骤与紧固件")}</summary>
+  <details><summary>{$t(min)} {msgText('builder.to')} {$t(max)} {msgText('builder.mmInstallationAndFasteners')}</summary>
    <ol>{pose.steps?.map(text=><li key={text}>{$t(text)}</li>)}</ol>
-   <p>{$t("夹持面")} {$t(millimetres(mount.sheet))}{$t(mount.washer?'，垫片 '+millimetres(mount.washer.height):'')}{$t("，试配螺钉伸入")} {$t(millimetres(mount.depth))}{$t("，距排芯")} {$t(millimetres(mount.tipGap))}{$t("。螺纹与长度请以厂家扣具为准。")}</p>
+   <p>{msgText('builder.clampingSurface')} {$t(millimetres(mount.sheet))}{(mount.washer?msgText('phrases.spacer', millimetres(mount.washer.height)):$t(''))}{msgText('builder.screwEngagement')} {$t(millimetres(mount.depth))}{msgText('builder.gapToCore')} {$t(millimetres(mount.tipGap))}{msgText('builder.checkThreadingAndLengthAgainstTheSupplied')}</p>
   </details>
  </div>
 }
@@ -255,18 +255,18 @@ function RailOptions({loop,fit,edit,v,gpu=false}){
    const chosen=gpu?fit.case?.gpuLoop:fit.case?.loop
    const fixture=gpu?fit.case?.gpuLoopFit:fit.case?.loopFit
    return <>
-     {!!rails.length&&<label>{$t("安装位")}<select aria-label={$t(gpu?'显卡冷排位置':'冷排位置')} value={chosen?.id||''} onChange={e=>edit({rail:e.target.value,railOffset:undefined})}>
-       {!chosen&&<option value="">{$t("选择冷排位")}</option>}{rails.map(o=><option key={o.id} value={o.id}>{$t(o.label)}</option>)}
+     {!!rails.length&&<label>{msgText('builder.mount')}<select aria-label={(gpu?msgText('builder.gpuRadiatorMount'):msgText('builder.radiatorMount'))} value={chosen?.id||''} onChange={e=>edit({rail:e.target.value,railOffset:undefined})}>
+       {!chosen&&<option value="">{msgText('builder.chooseRadiatorMount')}</option>}{rails.map(o=><option key={o.id} value={o.id}>{$t(o.label)}</option>)}
      </select></label>}
-     {chosen&&<><span>{$t("水室")}</span>{[false,true].map(f=><button key={String(f)} aria-pressed={chosen.flip===f} onClick={()=>edit({flipRail:f,railOffset:undefined})}>{$t(f?'调转 180°':'标准方向')}</button>)}
-     <small>{$t("管长")} {$t(loop.hoses[0]?.nominal??loop.hoses[0]?.length)} mm{$t(loop.hoses[0]?.nominal&&' · 有效段约 '+Math.round(loop.hoses[0].length)+' mm')} {$t("· 转弯限制和路径见「管线」")}</small></>}
+     {chosen&&<><span>{msgText('builder.endTank')}</span>{[false,true].map(f=><button key={String(f)} aria-pressed={chosen.flip===f} onClick={()=>edit({flipRail:f,railOffset:undefined})}>{(f?msgText('builder.flip180'):msgText('builder.standard2'))}</button>)}
+     <small>{msgText('builder.hoseLength')} {$t(loop.hoses[0]?.nominal??loop.hoses[0]?.length)} mm{$t(loop.hoses[0]?.nominal&&' · 有效段约 '+Math.round(loop.hoses[0].length)+' mm')} {msgText('builder.seeRoutingForBendLimitsAndPaths')}</small></>}
      <RailFit key={chosen?.id+':'+chosen?.flip} mount={fixture} pose={chosen} edit={edit}/>
    </>
 }
 function FanHeight({slide:s,config,edit}){
  const limit=Math.min(200,Math.ceil((s.max-s.auto)/s.step))
  const stops=Array.from({length:limit+1},(_,i)=>Math.min(s.max,+(s.auto+i*s.step).toFixed(6))).filter(Boolean)
- const lift=n=>n?'+'+n+' mm':$t('原位')
+ const lift=n=>n?'+'+n+' mm':msgText('builder.home')
  const update=value=>{
   const towerLifts={...config.towerLifts}
   if(value)towerLifts[s.id]=Number(value)
@@ -274,8 +274,8 @@ function FanHeight({slide:s,config,edit}){
   edit({towerLifts:Object.keys(towerLifts).length?towerLifts:undefined})
  }
  return <label className="towerLift"><span>{$t(s.label)}</span>
-  <select aria-label={$t(s.label)+$t('抬高量')} value={s.manual?s.raise:''} onChange={e=>update(e.target.value)}>
-   <option value="">{$t("自动")} · {lift(s.auto)}</option>
+  <select aria-label={$t(s.label)+msgText('fit.lift')} value={s.manual?s.raise:''} onChange={e=>update(e.target.value)}>
+   <option value="">{msgText('shell.auto')} · {lift(s.auto)}</option>
    {stops.map(n=><option key={n} value={n}>{lift(n)}</option>)}
   </select>
  </label>
@@ -288,19 +288,19 @@ function TowerControls({fit,config,tower,edit}){
   edit({singleFan,rotors})
  }
  return <>
-  {tower.dual&&<div className="fitOptions"><span>{$t("风扇布局")}</span>
-   <button aria-pressed={single} onClick={()=>choose(true)}>{$t("中央单风扇")}</button>
-   <button aria-pressed={!single} onClick={()=>choose(false)}>{$t("双风扇")}</button>
-   <small>{fit.raise>0&&<>{$t("前风扇上移")} {fit.raise} mm · </>}{$t("总高")} {fit.air} mm</small>
+  {tower.dual&&<div className="fitOptions"><span>{msgText('builder.fanLayout')}</span>
+   <button aria-pressed={single} onClick={()=>choose(true)}>{msgText('builder.singleCenterFan')}</button>
+   <button aria-pressed={!single} onClick={()=>choose(false)}>{msgText('builder.dualFans')}</button>
+   <small>{fit.raise>0&&<>{msgText('fit.raiseFrontFan')} {fit.raise} mm · </>}{msgText('builder.totalHeight')} {fit.air} mm</small>
   </div>}
-  {pose?.slides?.length>0&&<div className="fitOptions"><span>{$t("风扇高度")}</span>
-   <small>{$t("总高")} {fit.air} mm</small>
+  {pose?.slides?.length>0&&<div className="fitOptions"><span>{msgText('fit.fanHeight')}</span>
+   <small>{msgText('builder.totalHeight')} {fit.air} mm</small>
    {pose.slides.map(s=><FanHeight key={s.id} slide={s} config={config} edit={edit}/>)}
-   <small>{$t("自动避让内存。可再抬高风扇，为出线留出空间。")}</small>
+   <small>{msgText('fit.theFanClearsTheMemoryAutomaticallyRaise')}</small>
   </div>}
-  {pose?.positions.length>1&&<div className="fitOptions"><span>{$t("扣具安装位置")}</span>
-   {pose.positions.map(p=><button key={p.id} aria-pressed={pose.position===p.id} onClick={()=>edit({coolerPosition:p.id})}>{!p.offset.some(Boolean)?$t("居中安装"):p.offset[0]===0&&p.offset[2]===0&&p.offset[1]<0?<>{$t("向下偏移")} {-p.offset[1]} mm</>:p.offset[0]>0&&!p.offset[1]&&!p.offset[2]?<>{$t("向右偏移")} {p.offset[0]} mm</>:p.offset.join(' / ')+' mm'}</button>)}
-   <Ref url={tower.manual}>{$t("依据")}</Ref>
+  {pose?.positions.length>1&&<div className="fitOptions"><span>{msgText('builder.mountingPosition2')}</span>
+   {pose.positions.map(p=><button key={p.id} aria-pressed={pose.position===p.id} onClick={()=>edit({coolerPosition:p.id})}>{!p.offset.some(Boolean)?msgText('builder.centered'):p.offset[0]===0&&p.offset[2]===0&&p.offset[1]<0?<>{msgText('builder.offsetDown')} {-p.offset[1]} mm</>:p.offset[0]>0&&!p.offset[1]&&!p.offset[2]?<>{msgText('fit.offsetToTheRight')} {p.offset[0]} mm</>:p.offset.join(' / ')+' mm'}</button>)}
+   <Ref url={tower.manual}>{msgText('builder.source2')}</Ref>
   </div>}
  </>
 }
@@ -313,11 +313,11 @@ function Options({config,result,edit,k,choose}){
  const format=isDisk&&storageText(fit)
  const rear=rearOptions(v.chassis)
  const reverseFan=!!rear[0]?.fans?.length&&!rear[0].moves?.some(m=>m.ids?.includes('ac-inlet'))
- const inlet=rear.length>0&&fit.case&&<div className="fitOptions" role="group" aria-label={$t(reverseFan?'后扇框':'后板交流入口')}>
-   <span>{$t(reverseFan?'后扇框':'交流入口')}</span>
-   <button aria-pressed={!fit.case.rear} onClick={()=>edit({rearMount:undefined})}>{$t(reverseFan?'外置':'下置')}</button>
+ const inlet=rear.length>0&&fit.case&&<div className="fitOptions" role="group" aria-label={(reverseFan?msgText('builder.rearFanBracket'):msgText('builder.rearAcInlet'))}>
+   <span>{(reverseFan?msgText('builder.rearFanBracket'):msgText('builder.acInlet'))}</span>
+   <button aria-pressed={!fit.case.rear} onClick={()=>edit({rearMount:undefined})}>{(reverseFan?msgText('builder.outside'):msgText('builder.bottom'))}</button>
    {rear.map(r=><button key={r.id} aria-pressed={fit.case.rear?.id===r.id} onClick={()=>edit({rearMount:r.id})}>{$t(r.label)}</button>)}
-   <Ref url={fit.case.rear?.url||rear[0]?.url||v.chassis.manual}>{$t("后架图")}</Ref>
+   <Ref url={fit.case.rear?.url||rear[0]?.url||v.chassis.manual}>{msgText('builder.rearBracket')}</Ref>
  </div>
  if(k==='chassis'&&fit.case)return <>{$t(inlet)}<RiserBracket {...{result,edit}}/><PowerBracket {...{result,edit,config}} showGuide/><CaseAccessories key={config.chassis+config.caseProfile} {...{result,edit}}/><FactoryFans {...{result,edit}}/><Clearances {...{result,choose}}/><StackStudy {...{result,edit}}/></>
  const extension=<><Daughtercard card={v.board?.extension} selection={fit.extension} edit={edit}/>
@@ -335,12 +335,12 @@ function Options({config,result,edit,k,choose}){
     {!!options.length&&<div className="fitOptions" role="group" aria-label={$t(v.cooler.modules.label)}><span>{$t(v.cooler.modules.label)}</span>
      {options.map(o=><button key={o.id} aria-pressed={o.id===fit.insert?.id} onClick={()=>edit({insert:o.id})}>{$t(o.label)}</button>)}
     </div>}
-    <div className="fitOptions" role="group" aria-label={$t("水冷安装")}>
-     {turns.length>1&&<><span>{$t("冷头出管")}</span>
+    <div className="fitOptions" role="group" aria-label={msgText('builder.liquidCooling')}>
+     {turns.length>1&&<><span>{msgText('builder.hoseOutlets')}</span>
        <button aria-pressed={auto} onClick={()=>edit({pumpTurn:undefined,coolerTurn:undefined})}>{english?'Auto':'自动'}{auto&&<> · {direction(fit.coolerTurn)}</>}</button>
        {turns.map(n=><button key={n} aria-pressed={!auto&&fit.coolerTurn===n} onClick={()=>edit({pumpTurn:n,coolerTurn:undefined})}>{direction(n)}</button>)}
        {auto&&fit.pumpAutoClearance&&<small>{english?'The pump was rotated to clear the motherboard components.':'已自动旋转冷头，避开主板上的器件。'}</small>}</>}
-     <small>{$t("冷头高")} {+v.cooler.size[2].toFixed(2)} mm · {$t(loop.span)} {$t("mm 冷排 · 排体")} {$t(loop.size.join(' × '))} {$t("mm · 含扇")} {+loop.stackDepth.toFixed(2)} mm</small>
+     <small>{msgText('builder.blockHeight')} {+v.cooler.size[2].toFixed(2)} mm · {$t(loop.span)} {msgText('builder.mmRadiatorCore')} {$t(loop.size.join(' × '))} {msgText('builder.mmWithFans')} {+loop.stackDepth.toFixed(2)} mm</small>
      <RailOptions {...{loop,fit,edit,v}}/>
     </div>
     <FactoryFans {...{result,edit}}/>
@@ -349,15 +349,15 @@ function Options({config,result,edit,k,choose}){
  }
  if(k==='cooler'&&fit.coolerTurn!=null)return <>
     {(v.cooler?.dual||v.cooler?.airFit)&&<TowerControls {...{fit,config,edit}} tower={v.cooler}/>}
-    {v.cooler?.mountTurns?.includes(2)&&<div className="fitOptions" role="group" aria-label={$t("散热器朝向")}>
-      <span>{$t("散热器朝向")}</span>
+    {v.cooler?.mountTurns?.includes(2)&&<div className="fitOptions" role="group" aria-label={msgText('builder.coolerOrientation')}>
+      <span>{msgText('builder.coolerOrientation')}</span>
       {[[0,'正装'],[2,'反装 180°']].map(([n,label])=><button key={n} aria-pressed={fit.coolerTurn===n} onClick={()=>edit({coolerTurn:n})}>{$t(label)}</button>)}
-      <Ref url={v.cooler.orientationUrl}>{$t("依据")}</Ref>
-      <small>{$t(fit.coolerAuto?'自动避让竖卡 · ':fit.coolerAutoClearance?'自动避让主板 · ':'')}{$t(v.cooler.swapMount?(fit.coolerTurn?'弯管朝内存':'弯管朝后置 I/O')+' · '+(fit.case?.swapFan||v.cooler.changedFans?'自定义下置扇':'原配风扇下置'):fit.coolerTurn?'反装 180°':'标准朝向')}{$t(fit.extension?.coolerGap>0?' · 竖卡净距约 '+fit.extension.coolerGap+' mm':fit.extension?.omitted?' · 竖卡已取下':fit.extension?.coolerCheck==='bounds'?fit.extension.coolerClear?' · 竖卡外廓分离（估算）':' · 按外廓估算':'')}</small>
+      <Ref url={v.cooler.orientationUrl}>{msgText('builder.source2')}</Ref>
+      <small>{(fit.coolerAuto?msgText('builder.autoClearDaughterboard')+' ':(fit.coolerAutoClearance?msgText('builder.autoRotatedForMotherboardClearance'):$t('')))}{(v.cooler.swapMount?$t((fit.coolerTurn?'弯管朝内存':'弯管朝后置 I/O')+' · '+(fit.case?.swapFan||v.cooler.changedFans?'自定义下置扇':'原配风扇下置')):(fit.coolerTurn?msgText('builder.reversed180'):msgText('builder.defaultOrientation')))}{(fit.extension?.coolerGap>0?' '+msgText('phrases.riserGapMm2', fit.extension.coolerGap):(fit.extension?.omitted?' '+msgText('builder.daughterboardRemoved2'):(fit.extension?.coolerCheck==='bounds'?(fit.extension.coolerClear?' '+msgText('builder.clearOfDaughterboardEst'):' '+msgText('builder.envelopeEstimate')):$t(''))))}</small>
     </div>}
     {$t(extension)}
     {$t(inlet)}
-    {fit.coolerMemory?.length>0&&<small className="fitRamGap">{$t("散热器净距 ·")} {$t(fit.coolerMemory.map(m=>m.id+' '+m.gap+' mm').join(' / '))}</small>}
+    {fit.coolerMemory?.length>0&&<small className="fitRamGap">{msgText('builder.coolerClearance2')} {$t(fit.coolerMemory.map(m=>m.id+' '+m.gap+' mm').join(' / '))}</small>}
    </>
  if(k==='board'||k==='cooler'&&fit.extension?.coolerHits.length>0)return extension
  if(k==='gpu'&&v.gpu?.radiator&&fit.case){
@@ -365,61 +365,61 @@ function Options({config,result,edit,k,choose}){
    const change=values=>edit(Object.fromEntries(Object.entries(values).map(([k,v])=>[field[k],v])))
    return <>
     <RiserBracket {...{result,edit}}/>
-    <div className="fitOptions" role="group" aria-label={$t("显卡水冷安装")}>
-      <small>{$t("显卡冷排")} {$t(v.gpu.radiator.span)} {$t("mm · 含扇")} {$t(millimetres(v.gpu.radiator.stackDepth))}</small>
+    <div className="fitOptions" role="group" aria-label={msgText('builder.gpuLiquidCooling')}>
+      <small>{msgText('builder.gpuRadiator')} {$t(v.gpu.radiator.span)} {msgText('builder.mmWithFans')} {$t(millimetres(v.gpu.radiator.stackDepth))}</small>
       <RailOptions loop={v.gpu.radiator} fit={fit} edit={change} v={v} gpu/>
-      {fit.case.gpuFeed&&<small>{$t("显卡供电口轴线至侧板")} {$t(fit.case.gpuFeed.distance)} mm</small>}
+      {fit.case.gpuFeed&&<small>{msgText('builder.gpuPowerAxisToPanel')} {$t(fit.case.gpuFeed.distance)} mm</small>}
     </div>
     <FactoryFans {...{result,edit}}/>
    </>
  }
  if(k==='gpu'&&fit.case?.riser)return <RiserBracket {...{result,edit}}/>
  if(k==='gpu'&&fit.case?.gpuFeed)return <div className="fitOptions">
-   <span>{$t("插座轴线至侧板")} {$t(fit.case.gpuFeed.distance)} mm</span>
-   <Ref url={v.gpu.installationUrl||rows.gpu.url}>{$t("安装图")}</Ref>
-   <small>{$t("从供电口中心沿插接方向测至侧板内侧。请另核对接头长度、卡扣和线束弯曲空间。")}</small>
+   <span>{msgText('builder.socketAxisToPanel')} {$t(fit.case.gpuFeed.distance)} mm</span>
+   <Ref url={v.gpu.installationUrl||rows.gpu.url}>{msgText('builder.mountingDiagram')}</Ref>
+   <small>{msgText('builder.measuredFromTheSocketCenterAlongThe')}</small>
   </div>
  if(k==='memory'&&v.memory)return <MemoryPicker {...{result,config,edit}}/>
  if(k==='drive'&&v.drive&&!isDisk){
   const own=fit.storage.units.find(t=>t.role==='drive')
   const bays=fit.storage.positions.filter(p=>!p.m2)
-  return <div className="fitOptions"><label>{$t("安装位置")}
-    <select aria-label={$t("系统盘安装位置")} value={config.driveSlot||''} onChange={e=>edit({driveSlot:e.target.value})}>
-     <option value="">{$t("自动选择")}{$t(own?.label?' · '+own.label:'')}</option>
-     {config.driveSlot==='pending'&&<option value="pending">{$t("待分配")}</option>}
+  return <div className="fitOptions"><label>{msgText('builder.mountingPosition')}
+    <select aria-label={msgText('builder.bootDriveSlot')} value={config.driveSlot||''} onChange={e=>edit({driveSlot:e.target.value})}>
+     <option value="">{msgText('builder.autoSelect2')}{$t(own?.label?' · '+own.label:'')}</option>
+     {config.driveSlot==='pending'&&<option value="pending">{msgText('builder.unassigned')}</option>}
      {bays.map(p=>{
        const reason=p.taken&&p.taken!=='system'?'已占用':mismatch(p,v.drive)
        return <option key={p.id} value={p.id} disabled={!!reason}>{$t([p.location,p.label,reason].filter(Boolean).join(' · '))}</option>})}
     </select></label>
-    <button onClick={()=>choose('second')}>{$t("管理盘位和转接架")}</button>
+    <button onClick={()=>choose('second')}>{msgText('builder.manageBaysAndAdapters')}</button>
     {own?.reason&&<small>{$t(own.reason)}</small>}
   </div>
  }
- if(isDisk&&choices?.length)return <div className="fitOptions"><label>{$t("安装位置")}
-  <select aria-label={$t(title[k]+'安装位置')} value={config[k+'Slot']||''} onChange={e=>edit({[k+'Slot']:e.target.value})}>
-   <option value="">{$t("自动选择")}{format(disk?' · '+own.label:'')}</option>
+ if(isDisk&&choices?.length)return <div className="fitOptions"><label>{msgText('builder.mountingPosition')}
+  <select aria-label={msgText('phrases.mount', title[k])} value={config[k+'Slot']||''} onChange={e=>edit({[k+'Slot']:e.target.value})}>
+   <option value="">{msgText('builder.autoSelect2')}{format(disk?' · '+own.label:'')}</option>
    {choices.map(bay=>{
      const d=bay.m2
      const reason=bay?.taken&&bay.taken!=='system'?'已占用':mismatch(bay,v[k])
      if(bay.card)return <option key={bay.id} value={bay.id} disabled={!!reason}>{format([bay.label,bay.location,reason].filter(Boolean).join(' · '))}</option>
-     return <option key={d.name} value={d.name} disabled={!!reason}>{$t(d.name)} · Gen{$t(d.gen)} ×{$t(d.width)}{d.sata?' / SATA':''}{$t(bay?.group==='rack'?' · 扩展卡':'')}{$t(reason?' · '+reason:'')}</option>
+     return <option key={d.name} value={d.name} disabled={!!reason}>{$t(d.name)} · Gen{$t(d.gen)} ×{$t(d.width)}{d.sata?' / SATA':''}{(bay?.group==='rack'?' '+msgText('builder.expansionCard'):$t(''))}{$t(reason?' · '+reason:'')}</option>
    })}
   </select></label>
   {disk&&<small>{$t([disk.slot.origin,disk.link].filter(Boolean).join(' · '))}</small>}
   {own?.install&&<small>{$t(own.install)}</small>}
-  {disk?.split&&<label>{$t("通道分配")}<select value={config.fullM2?'full':'split'} onChange={e=>edit({fullM2:e.target.value==='full'})}>
-   <option value="split">{$t("自动 · 盘 ×2 + USB4 ×2")}</option><option value="full">{$t("盘 ×4 · 关闭 USB4 高速")}</option>
+  {disk?.split&&<label>{msgText('builder.laneAllocation')}<select value={config.fullM2?'full':'split'} onChange={e=>edit({fullM2:e.target.value==='full'})}>
+   <option value="split">{msgText('builder.autoDrive2Usb42')}</option><option value="full">{msgText('builder.drive4DisableHighSpeedUsb4')}</option>
   </select></label>}</div>
  if(k==='psu'&&(!fit.case?.psu||result.unplaced.has('psu')))return <><PowerBracket {...{result,edit,config}}/>{$t(fit.extension?.hits.length>0&&extension)}</>
  if(k==='psu'&&fit.case?.psu && v.psu && !result.unplaced.has('psu')){
    const c=fit.case
    return <>
    <PowerBracket {...{result,edit,config}}/>
-   <div className="fitOptions" role="group" aria-label={$t("电源安装间距")}>
-     <span>{$t("电源安装间距")}</span><Stamp level={c.powerMount?.adapter||c.powerMount?.estimatedFace?'check':result.issues.some(i=>i.keys.includes('psu')&&i.level==='bad')?'bad':'ok'}/>
-     <Ref url={v.chassis.manual}>{$t("支架图")}</Ref>
-     {Number.isFinite(c.boardPsuGap)&&<small>{$t("主板边缘至电源")} {$t(c.boardPsuGap)} mm{$t(c.nearestPart&&c.nearestPart!=='PCB'?'，'+(v.board?.extension?.members.includes(c.nearestPart)?'竖卡':'附件')+'最近处约 '+c.psuGap+' mm':'')}。</small>}
-     <small>{$t(Number.isFinite(c.cableGap)?'模组出线空间约 '+c.cableGap+' mm。':Number.isFinite(c.gpuPsuGap)?'电源与显卡垂直间距 '+c.gpuPsuGap+' mm。':'')}{$t("此处仅量外壳。走线见「管线」。")}</small>
+   <div className="fitOptions" role="group" aria-label={msgText('builder.psuClearance')}>
+     <span>{msgText('builder.psuClearance')}</span><Stamp level={c.powerMount?.adapter||c.powerMount?.estimatedFace?'check':result.issues.some(i=>i.keys.includes('psu')&&i.level==='bad')?'bad':'ok'}/>
+     <Ref url={v.chassis.manual}>{msgText('builder.bracketDiagram')}</Ref>
+     {Number.isFinite(c.boardPsuGap)&&<small>{msgText('builder.boardEdgeToPsu')} {$t(c.boardPsuGap)} mm{(c.nearestPart&&c.nearestPart!=='PCB'?msgText('phrases.nearestGapMm', ((v.board?.extension?.members.includes(c.nearestPart)?msgText('builder.daughterboard'):msgText('builder.accessory'))), c.psuGap):$t(''))}。</small>}
+     <small>{(Number.isFinite(c.cableGap)?msgText('phrases.aboutMmForModularCables', c.cableGap):(Number.isFinite(c.gpuPsuGap)?msgText('phrases.verticalPsuToGpuClearanceMm', c.gpuPsuGap):$t('')))}{msgText('builder.enclosuresOnlySeeRoutingForCables')}</small>
    </div>
    {$t(extension)}
    </>
@@ -538,38 +538,38 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort,g
  const alert=adding?null:secondary?(extraIssue?.level==='bad'?extraIssue:null):issues.find(v=>v.level==='bad')||issues.find(v=>v.level==='warn')||removedHardware(active,result)||issues.find(v=>v.source==='observedContact')||issues.find(v=>v.level==='check'&&!(active==='psu'&&v.label.startsWith('电源模组出线空间')))
  const above=profile&&alert?.level==='bad'
  if(editor&&current&&slotPanel)return <GpuSockets {...{editor,result,config,change,choose,remove}} close={()=>showSlots(false)} riser={<RiserBracket {...{result,edit}}/>}/>
- const warning=alert&&<div className={'fitWarning lvl-'+alert.level} role={above?'alert':undefined}><span>{format(alert.label)}</span>{format(alert.text)}<Ref url={alert.url}>{$t("依据")}</Ref></div>
+ const warning=alert&&<div className={'fitWarning lvl-'+alert.level} role={above?'alert':undefined}><span>{format(alert.label)}</span>{format(alert.text)}<Ref url={alert.url}>{msgText('builder.source2')}</Ref></div>
  return <>
   <div className="fitFixed">
-   <div className="fitPickerTitle"><b>{$t(title[active])}</b><small aria-live="polite">{(hide||filterFactor||terms.length>0)&&shown.length+' / '}{options.length} {$t("款")}</small>
-    {row?.product?.trial?<Ref url={row.url}>{$t("规格来源")}</Ref>:row?.product?<a className="fitRef" href={'#'+row.id+(profile?'/profile/'+profile.active.id:'')+(profile?.edition?'/edition/'+profile.edition.id:'')+(!secondary&&config.finishes?.[active]?'/finish/'+config.finishes[active]:'')}>{$t("查看图鉴")}<ChevronRight/></a>:row&&<Ref url={row.url}>{$t("规格来源")}</Ref>}
-    {selectedId&&<button title={$t('移除'+title[active])} onClick={remove}><Trash2/></button>}
+   <div className="fitPickerTitle"><b>{$t(title[active])}</b><small aria-live="polite">{(hide||filterFactor||terms.length>0)&&shown.length+' / '}{options.length} {msgText('builder.models')}</small>
+    {row?.product?.trial?<Ref url={row.url}>{msgText('builder.specSource')}</Ref>:row?.product?<a className="fitRef" href={'#'+row.id+(profile?'/profile/'+profile.active.id:'')+(profile?.edition?'/edition/'+profile.edition.id:'')+(!secondary&&config.finishes?.[active]?'/finish/'+config.finishes[active]:'')}>{msgText('builder.viewInAtlas')}<ChevronRight/></a>:row&&<Ref url={row.url}>{msgText('builder.specSource')}</Ref>}
+    {selectedId&&<button title={msgText('phrases.remove3', title[active])} onClick={remove}><Trash2/></button>}
    </div>
    {editor&&<GpuControls editor={editor} select={selectGpu} showSlots={()=>showSlots(true)}/>}
-    {factors.length>1&&<div className="psuFactors" role="group" aria-label={$t('电源规格')}>
+    {factors.length>1&&<div className="psuFactors" role="group" aria-label={msgText('shell.psuFormat')}>
      {['',...factors].map(f=><button key={f} data-factor={f} aria-pressed={filterFactor===f}
-      onClick={()=>setFactor(f)}>{f||$t('全部')}</button>)}
+      onClick={()=>setFactor(f)}>{f||msgText('shell.all')}</button>)}
     </div>}
    {profile?.edition?<CaseEditionSelect profile={profile} choose={id=>change(changeCaseEdition(config,h,id))}/>: <FinishPicker place="fitFinish" spec={secondary?undefined:row?.product?.rig?.finishes} value={config.finishes?.[active]} change={id=>edit({finishes:{...config.finishes,[active]:id===row.product.rig.finishes.default?undefined:id}})}/>}
-   {!!sites.length&&<button className="rotorEntry" aria-label={$t("更换风扇")} onClick={()=>openFans(row.id)}>
-      <Fan/>{$t("更换风扇")}<small>{$t(sites[0].radiator?'冷排':sites.length===1?sites[0].label:'塔体')} · {sites.length} {$t("个扇位")}{$t(altered?' · 已改 '+altered:'')}</small><ChevronRight/>
+   {!!sites.length&&<button className="rotorEntry" aria-label={msgText('builder.replaceFan')} onClick={()=>openFans(row.id)}>
+      <Fan/>{msgText('builder.replaceFan')}<small>{(sites[0].radiator?msgText('builder.radiator'):(sites.length===1?$t(sites[0].label):msgText('builder.tower')))} · {sites.length} {msgText('builder.fanMounts2')}{(altered?' '+msgText('phrases.changed', altered):$t(''))}</small><ChevronRight/>
    </button>}
    {profile&&<CaseProfilePicker profile={profile} choose={id=>change(changeCaseProfile(config,h,id))} onExample={canApply?()=>change(sample):undefined}/>}
    {above&&warning}
    {!secondary&&!adding&&<Options {...{config,result,edit,choose}} k={active}/>}
    {!above&&warning}
    <div className="fitPickTools">
-    <div className="fitFind"><label><Search/><input type="text" placeholder={$t('搜索'+title[active]+'、品牌或规格')} aria-label={$t('搜索'+title[active])} value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label={$t("清空搜索")} onClick={()=>setQuery('')}><X/></button>}</label></div>
+    <div className="fitFind"><label><Search/><input type="text" placeholder={msgText('phrases.searchBrandOrSpecs', title[active])} aria-label={msgText('phrases.search', title[active])} value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label={msgText('shell.clearSearch')} onClick={()=>setQuery('')}><X/></button>}</label></div>
     <div className="fitPickOrder">
-     <div role="group" aria-label={$t("配件排序")}>
-      <button aria-pressed={!recent} onClick={()=>sort(false)}>{$t("适配优先")}</button>
-      <button aria-pressed={recent} onClick={()=>sort(true)} title={$t("按型号首次上架顺序排列，版本更新不改变顺序")}>{$t("最近上架")}</button>
+     <div role="group" aria-label={msgText('builder.sortParts')}>
+      <button aria-pressed={!recent} onClick={()=>sort(false)}>{msgText('builder.bestFit')}</button>
+      <button aria-pressed={recent} onClick={()=>sort(true)} title={msgText('builder.sortByFirstPublicationUpdatesDoNot')}>{msgText('builder.newest')}</button>
      </div>
-     <button className="fitFilter" title={$t("隐藏已知硬冲突，未核实的型号仍保留")} aria-label={$t("隐藏冲突")} aria-description={$t(hide?hidden:undefined)} aria-pressed={hide} onClick={()=>filter(!hide)}><span>{hide&&<Check/>}</span>{$t(hide?hidden:'隐藏冲突')}</button>
+     <button className="fitFilter" title={msgText('builder.hideKnownConflictsAndKeepUnverifiedModels')} aria-label={msgText('builder.hideConflicts')} aria-description={$t(hide?hidden:undefined)} aria-pressed={hide} onClick={()=>filter(!hide)}><span>{hide&&<Check/>}</span>{(hide?$t(hidden):msgText('builder.hideConflicts'))}</button>
     </div>
    </div>
   </div>
-  <div className="fitChoices" key={query+hide+recent+filterFactor+(gpuKey||'')} aria-label={$t(title[active]+'选项')}>
+  <div className="fitChoices" key={query+hide+recent+filterFactor+(gpuKey||'')} aria-label={msgText('phrases.options', title[active])}>
    {shown.map(({row,choice,selected,issue,level,shell})=><button key={row.id} data-option={row.id} aria-pressed={selected} className="fitChoice" onClick={()=>{if(!selected)apply(choice)}}>
     <Photo row={row} Icon={icons[active]}/>
     <span className="fitMeta"><small>{$t(row.brand)}{$t(row.product?.variant?' · '+row.product.variant:'')}</small>
@@ -578,7 +578,7 @@ function Pick({index,active,config,result,edit,change,icons,choose,recent,sort,g
     </span>
     {selected&&<Check/>}
    </button>)}
-   {!shown.length&&<div className="nothingFit">{$t("没有符合条件的选件")}<button onClick={()=>{setQuery('');filter(false);setFactor('')}}>{$t("显示全部")}</button></div>}
+   {!shown.length&&<div className="nothingFit">{msgText('builder.noMatches')}<button onClick={()=>{setQuery('');filter(false);setFactor('')}}>{msgText('builder.showAll')}</button></div>}
   </div>
  </>
 }
@@ -586,17 +586,17 @@ function Checks({result,choose,report,config,setCheck,routeProgress}){
  const {issues,missing,counts}=result
  const format=storageText(result.fit)
  return <section className="fitChecks">
-  {report?.config===config&&report.error&&<p role="alert">{$t(report.error)} {$t("可返回 3D 试装重试。")}</p>}
-  {report?.config===config&&report.routing&&<p role="status"><RouteProgress channel={routeProgress} config={config} fallback={$t('正在计算管线')} details/></p>}
-  <p>{$t(counts.bad?'有 '+counts.bad+' 处硬冲突，点击对应项替换。':result.fit.intersections?.length?'有需要复核的模型交线，见下方标记。':'已选件之间未发现已知硬冲突。')}{$t("检查依据为厂商资料及尺寸估算，不代替实机装配、散热测试和 BIOS 验证。")}</p>
-  {routesFor(report,config).filter(r=>!r.ok).map(r=><article key={r.name} className="fitIssue lvl-warn"><div><Stamp level="warn"/><strong>{$t(r.name)} {$t(r.unassessed?'待核实':'未接通')}</strong></div><p>{$t(r.reason)}</p><div><button onClick={()=>setCheck('routing')}>{$t("检查管线")}<ChevronRight/></button></div></article>)}
-  {routesFor(report,config).filter(r=>r.ok&&(r.elbow||r.sourceElbow)).map(r=><article key={r.name} className="fitIssue lvl-warn"><div><Stamp level="warn"/><strong>{$t(r.name)} · {$t(r.sourceElbow?.rim&&!r.elbow?'风扇侧出线':'需配弯头')}</strong></div><p>{$t(r.straightIssue)}</p><div><button onClick={()=>setCheck('routing')}>{$t('检查管线')}<ChevronRight/></button></div></article>)}
+  {report?.config===config&&report.error&&<p role="alert">{$t(report.error)} {msgText('builder.returnToThe3dViewToRetry')}</p>}
+  {report?.config===config&&report.routing&&<p role="status"><RouteProgress channel={routeProgress} config={config} fallback={msgText('builder.routingCablesAndHoses')} details/></p>}
+  <p>{(counts.bad?msgText('phrases.conflictsSelectAnAffectedPartToReplace', counts.bad):(result.fit.intersections?.length?msgText('builder.meshIntersectionsNeedReviewSeeTheMarkers'):msgText('builder.noKnownHardConflictsBetweenSelectedParts')))}{msgText('builder.checksUsePublishedDataAndSizeEstimates')}</p>
+  {routesFor(report,config).filter(r=>!r.ok).map(r=><article key={r.name} className="fitIssue lvl-warn"><div><Stamp level="warn"/><strong>{$t(r.name)} {(r.unassessed?msgText('builder.toVerify'):msgText('builder.unrouted'))}</strong></div><p>{$t(r.reason)}</p><div><button onClick={()=>setCheck('routing')}>{msgText('builder.checkRouting')}<ChevronRight/></button></div></article>)}
+  {routesFor(report,config).filter(r=>r.ok&&(r.elbow||r.sourceElbow)).map(r=><article key={r.name} className="fitIssue lvl-warn"><div><Stamp level="warn"/><strong>{$t(r.name)} · {(r.sourceElbow?.rim&&!r.elbow?msgText('builder.fanSideExit'):msgText('builder.needsElbow'))}</strong></div><p>{$t(r.straightIssue)}</p><div><button onClick={()=>setCheck('routing')}>{msgText('builder.checkRouting')}<ChevronRight/></button></div></article>)}
   <Clearances {...{result,choose}}/>
-  {missing.length>0&&<div className="fitMissing">{$t("待选")} {missing.map(k=><button key={k} onClick={()=>choose(k)}>{$t(title[k])}<ChevronRight/></button>)}</div>}
+  {missing.length>0&&<div className="fitMissing">{msgText('builder.pending')} {missing.map(k=><button key={k} onClick={()=>choose(k)}>{$t(title[k])}<ChevronRight/></button>)}</div>}
   {issues.map(({level,keys,label,text,url,jump},i)=><article key={i} className={'fitIssue lvl-'+level}>
    <div><Stamp level={level}/><strong>{format(label)}</strong></div>
    <p>{format(text)}</p>
-   <div>{keys.map(k=><button className={jump===k?'mainJump':''} key={k} onClick={()=>choose(k)}>{$t(title[k])}<ChevronRight/></button>)}<Ref url={url}>{$t("依据")}</Ref></div>
+   <div>{keys.map(k=><button className={jump===k?'mainJump':''} key={k} onClick={()=>choose(k)}>{$t(title[k])}<ChevronRight/></button>)}<Ref url={url}>{msgText('builder.source2')}</Ref></div>
   </article>)}
  </section>
 }
@@ -613,12 +613,12 @@ export default function Selector(props){
  },[active,check,recentFor,props.initialRecent])
  const failures=routesFor(props.report,props.config).filter(r=>!r.ok).length
  const count=result.counts.bad+result.counts.check+result.counts.warn+failures
- return <aside className="fitPanel" aria-label={$t("选择与检查")}>
-  <div className="fitTabs" onKeyDown={browseButtons} role="group" aria-label={$t("配置工具")}>
-   <button aria-pressed={!check} onClick={()=>setCheck(false)}>{$t("挑选配件")}</button>
-   <button aria-pressed={check===true} onClick={()=>setCheck(true)}>{$t("装机检查")} {!!count&&<em>{$t(count)}</em>}</button>
-   <button className="routeTab" aria-label={$t("管线")} aria-pressed={check==='routing'} onClick={()=>setCheck('routing')}>{$t("管线")}{!!failures&&<em title={$t(failures+' 条未接通或待核实')}>{$t(failures)}</em>}</button>
-   <button aria-pressed={check==='lighting'} onClick={props.openLights}>{$t("影棚灯光")}</button>
+ return <aside className="fitPanel" aria-label={msgText('builder.selectionAndChecks')}>
+  <div className="fitTabs" onKeyDown={browseButtons} role="group" aria-label={msgText('builder.buildTools')}>
+   <button aria-pressed={!check} onClick={()=>setCheck(false)}>{msgText('builder.parts3')}</button>
+   <button aria-pressed={check===true} onClick={()=>setCheck(true)}>{msgText('builder.buildChecks')} {!!count&&<em>{$t(count)}</em>}</button>
+   <button className="routeTab" aria-label={msgText('builder.routing')} aria-pressed={check==='routing'} onClick={()=>setCheck('routing')}>{msgText('builder.routing')}{!!failures&&<em title={msgText('phrases.disconnectedOrUnverified', failures)}>{$t(failures)}</em>}</button>
+   <button aria-pressed={check==='lighting'} onClick={props.openLights}>{msgText('builder.lighting')}</button>
   </div>
   {check==='routing'?<CablePanel {...props}/>:check==='lighting'?<LightPanel {...props}/>:check?<Checks {...props}/>:active==='aic'||active==='bay'?<ExpansionPicker {...props} Photo={Photo} key={active}/>:active==='second'?<StoragePicker {...props} Photo={Photo}/>:active==='fan'&&result.v.chassis?.mounts?.fans?.length?<FanPicker {...props} Photo={Photo} key={props.config.chassis}/>:<Pick {...props} key={active} recent={recentFor===active} sort={v=>setRecentFor(v?active:null)}/>}
  </aside>

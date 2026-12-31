@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React from 'react'
 import { Aperture, CirclePower, Link2, Link2Off, Pause, Play, RotateCcw, ArrowLeftRight } from 'lucide-react'
 import { title } from '@partscope/fit/inventory'
@@ -32,9 +32,9 @@ function Device({device:d,state,adjust}){
    <div>
     <b>{$t(title[d.role])}{$t(d.count>1?' × '+d.count:'')}</b>
     <span title={$t(d.name)}>{$t(d.name)}</span>
-    <select aria-label={$t(title[d.role]+'灯光')} value={mode} onChange={e=>set(e.target.value)}>
-      {state.sync&&<option value="sync">{$t("同步")}</option>}
-      <option value="local">{$t("单件")}</option><option value="off">{$t("关闭")}</option>
+    <select aria-label={msgText('phrases.lighting', title[d.role])} value={mode} onChange={e=>set(e.target.value)}>
+      {state.sync&&<option value="sync">{msgText('builder.sync')}</option>}
+      <option value="local">{msgText('builder.perPart')}</option><option value="off">{msgText('builder.off')}</option>
     </select>
    </div>
    <details><summary>{$t([basisWords[d.basis], d.summary].filter(Boolean).join(' · ')||'查看灯区')}</summary>
@@ -56,44 +56,44 @@ export default function LightPanel({studio:s, report, result,config,adjust,setCh
  const isPlaying=motion(s.mode)
  const dual=['flow','gradient','chase'].includes(s.mode)
  const changed=Object.keys(s.devices).length>0
- return <section aria-label={$t("整机影棚")} className="benchStudio">
+ return <section aria-label={msgText('builder.studio')} className="benchStudio">
   <div className="lightPart">
    <div className="lightHeading">
-     <h3><i className="rgbSeal"/>{$t("神光同步")}</h3>
-     <button className="lightPower" role="switch" aria-label={$t("整机灯光总开关")} aria-checked={s.power} onClick={()=>adjust({power:!s.power})}><CirclePower/>{$t(s.power?'开启':'关闭')}</button>
+     <h3><i className="rgbSeal"/>{msgText('builder.rgbSync')}</h3>
+     <button className="lightPower" role="switch" aria-label={msgText('builder.masterLightingSwitch')} aria-checked={s.power} onClick={()=>adjust({power:!s.power})}><CirclePower/>{(s.power?msgText('builder.on'):msgText('builder.off'))}</button>
    </div>
    <div className="routeMode">
-     <button aria-pressed={s.sync} onClick={()=>adjust({sync:true})}><Link2/>{$t("整机同步")}</button>
-     <button aria-pressed={!s.sync} onClick={()=>adjust({sync:false})}><Link2Off/>{$t("沿用单件")}</button>
+     <button aria-pressed={s.sync} onClick={()=>adjust({sync:true})}><Link2/>{msgText('builder.syncAll')}</button>
+     <button aria-pressed={!s.sync} onClick={()=>adjust({sync:false})}><Link2Off/>{msgText('builder.perPart2')}</button>
    </div>
-   <p className="studioHint" aria-live="polite">{$t(!current||report.waiting.length?'正在识别已装入的灯区…':!actual.length?'已装入的配件没有可调灯区。':!s.power?'已关闭所有接入的模拟灯区。':!s.sync?'跟随图鉴中各单件的灯效和分区。':links.length?links.length+' 类配件同步 · '+links.map(d=>title[d.role]).join('、'):'在下方把设备设为「同步」。')}</p>
+   <p className="studioHint" aria-live="polite">{(!current||report.waiting.length?msgText('builder.detectingInstalledLightingZones'):(!actual.length?msgText('builder.installedPartsHaveNoAdjustableLightingZones'):(!s.power?msgText('builder.allConnectedLightingZonesAreOff'):(!s.sync?msgText('builder.usesEffectsAndZonesSetForIndividual'):(links.length?msgText('phrases.syncedCategories', links.length, links.map(d=>title[d.role]).join('、')):msgText('builder.setADeviceBelowToSync'))))))}</p>
    {actual.length>0&&<>
     {s.sync&&<fieldset disabled={!s.power} className="lightStyles">
       <div className="modes">{['solid','gradient','breath','flow','spectrum','chase','native'].map(mode=>
        <button key={mode} aria-pressed={s.mode===mode} onClick={()=>adjust({mode,paused:false})}>{$t(effects[mode])}</button>)}
-       <button title={$t("重置灯效和配色")} aria-label={$t("重置灯效和配色")} onClick={()=>{const {mode,from,to,speed,reverse,paused,bloom,brightness}=studioPreset();adjust({mode,from,to,speed,reverse,paused,bloom,brightness})}}><RotateCcw/></button></div>
+       <button title={msgText('builder.resetEffectsAndColors')} aria-label={msgText('builder.resetEffectsAndColors')} onClick={()=>{const {mode,from,to,speed,reverse,paused,bloom,brightness}=studioPreset();adjust({mode,from,to,speed,reverse,paused,bloom,brightness})}}><RotateCcw/></button></div>
       {!['native','spectrum'].includes(s.mode)&&<div className="studioDye">
        <Ink label="灯光主色" color={s.from} change={from=>adjust({from})}/>
-       {dual&&<><button title={$t("交换两端颜色")} onClick={()=>adjust({from:s.to,to:s.from})}><ArrowLeftRight/></button>
+       {dual&&<><button title={msgText('builder.swapColors')} onClick={()=>adjust({from:s.to,to:s.from})}><ArrowLeftRight/></button>
        <Ink label="灯光辅色" color={s.to} change={to=>adjust({to})}/></>}
-       {!dual&&['#ff4f54','#ffbf5c','#f8faff','#27ffcb','#4585ff','#ab6dff'].map(c=><button key={c} aria-label={$t('选择 '+c)} className="quickDye" style={{'--dye':c}} onClick={()=>adjust({from:c})}/>)}
+       {!dual&&['#ff4f54','#ffbf5c','#f8faff','#27ffcb','#4585ff','#ab6dff'].map(c=><button key={c} aria-label={msgText('phrases.select3', c)} className="quickDye" style={{'--dye':c}} onClick={()=>adjust({from:c})}/>)}
       </div>}
     </fieldset>}
     <Range label="亮度" value={s.brightness} onChange={brightness=>adjust({brightness})}/>
     <Range label="溢光" value={s.bloom} max={150} onChange={bloom=>adjust({bloom})}/>
     {s.sync&&isPlaying&&<><Range label="速度" value={s.speed} min={10} max={200} onChange={speed=>adjust({speed})}/>
     <div className="lightPlay">
-      <button disabled={!active} onClick={()=>adjust({paused:!s.paused})}>{s.paused?<Play/>:<Pause/>}{$t(s.paused?'继续':'暂停')}</button>
-      {s.mode!=='breath'&&<button aria-pressed={s.reverse} onClick={()=>adjust({reverse:!s.reverse})}><ArrowLeftRight/>{$t("反向")}</button>}
+      <button disabled={!active} onClick={()=>adjust({paused:!s.paused})}>{s.paused?<Play/>:<Pause/>}{(s.paused?msgText('shell.resume'):msgText('shell.pause'))}</button>
+      {s.mode!=='breath'&&<button aria-pressed={s.reverse} onClick={()=>adjust({reverse:!s.reverse})}><ArrowLeftRight/>{msgText('builder.reverse')}</button>}
     </div></>}
    </>}
   </div>
   {pixel&&<div className="lightPart"><PixelEditor key={config.chassis} master={s.power} screen={pixel}/></div>}
   <div className="lightPart">
-   <div className="lightHeading"><h3>{$t("已装配件")} <small>{actual.length} {$t("类可调")}</small></h3>
-     {changed&&<button onClick={()=>adjust({devices:{},sync:true})}>{$t("恢复同步")}</button>}</div>
+   <div className="lightHeading"><h3>{msgText('builder.installedParts')} <small>{actual.length} {msgText('builder.adjustableCategories')}</small></h3>
+     {changed&&<button onClick={()=>adjust({devices:{},sync:true})}>{msgText('builder.restoreSync')}</button>}</div>
    {!!actual.length&&<ul className="lightingDevices">{actual.map(d=><Device key={d.role} device={d} state={s} adjust={adjust}/>)}</ul>}
-   {!!spare.length&&<details className="spareParts"><summary>{$t("未接入灯效 ·")} {spare.length} {$t("类")}</summary>
+   {!!spare.length&&<details className="spareParts"><summary>{msgText('builder.noLightingControl')} {spare.length} {msgText('builder.categories2')}</summary>
    {spare.map(role=>{
      const row=result.rows[role]
      const why=result.unplaced.has(role)?'未安装':report?.bad.includes(role)?'加载失败':list.some(d=>d.role===role)?'无可调灯区数据':report?.proxies.includes(role)?'仅尺寸参考':'当前视图未装入'
@@ -101,13 +101,13 @@ export default function LightPanel({studio:s, report, result,config,adjust,setCh
    })}</details>}
   </div>
   <div className="lightPart">
-   <div className="lightHeading"><h3><Aperture/>{$t("摄影棚")}</h3><button onClick={()=>adjust({ev:0,yaw:0})}>{$t("重置布光")}</button></div>
+   <div className="lightHeading"><h3><Aperture/>{msgText('builder.photoStudio')}</h3><button onClick={()=>adjust({ev:0,yaw:0})}>{msgText('builder.resetLighting')}</button></div>
    <div className="routeMode">{[['studio','原模影棚'],['compact','轻量预览']].map(([id,label])=><button key={id} aria-pressed={s.quality===id} onClick={()=>adjust({quality:id})}>{$t(label)}</button>)}</div>
    <Range label="曝光" min={-1.5} max={1.5} step={0.1} unit=" EV" value={s.ev} onChange={ev=>adjust({ev})}/>
    <Range label="光位" min={-180} max={180} unit="°" value={s.yaw} onChange={yaw=>adjust({yaw})}/>
-   <p className="studioHint">{$t(s.quality==='studio'?'原始模型 · 斜视焦距可调，正视与测量为平行投影。':'优先简化网格，保留灯区原模，关闭屏幕空间遮蔽和反弹光。')}{$t("切换画质会重新载入场景。")}</p>
+   <p className="studioHint">{(s.quality==='studio'?msgText('builder.fullModelsWithAdjustableFocalLengthIn'):msgText('builder.usesLighterMeshesWhileKeepingFullLighting'))}{msgText('builder.changingQualityReloadsTheScene')}</p>
   </div>
-  <p className="studioFoot">{$t("仅网页模拟，偏好保存在本机。整机设置不会改写图鉴的单件配色。")}</p>
-  <button className="backToView" onClick={()=>setCheck(false)}>{$t("返回试装")}</button>
+  <p className="studioFoot">{msgText('builder.simulationOnlySettingsStayOnThisDevice')}</p>
+  <button className="backToView" onClick={()=>setCheck(false)}>{msgText('builder.backToBuild')}</button>
  </section>
 }

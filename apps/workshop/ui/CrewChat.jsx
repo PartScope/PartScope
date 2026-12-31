@@ -1,4 +1,4 @@
-import { $t, getLocale } from '@partscope/i18n'
+import { $t, msgText, getLocale } from '@partscope/i18n'
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {ArrowDown,ArrowUp,ArrowUpRight,Box,Check,CheckCheck,ChevronDown,ChevronRight,FileImage,ImagePlus,LoaderCircle,MessagesSquare,Paperclip,RotateCw,Square,User,Workflow,X} from 'lucide-react'
 import {get,post} from './api'
@@ -45,27 +45,27 @@ function Response({text,short=false}){
  const [full,expand]=useState(false)
  const long=short&&text?.length>460
  const body=long&&!full?text.slice(0,384).replace(/\n[^\n]*$/,'')+'…':text
- return <div className="cc-copy"><Markdown text={body}/>{long&&<button type="button" className="cc-small" onClick={()=>expand(!full)}>{$t(full?'收起详情':'查看完整报告')}<ChevronDown/></button>}</div>
+ return <div className="cc-copy"><Markdown text={body}/>{long&&<button type="button" className="cc-small" onClick={()=>expand(!full)}>{(full?msgText('workshop.collapseDetails'):msgText('workshop.viewCompleteReport'))}<ChevronDown/></button>}</div>
 }
 function Thumb({file,index,remove,preview}){
  const [src,set]=useState()
  useEffect(()=>{const u=URL.createObjectURL(file);set(u);return ()=>URL.revokeObjectURL(u)},[file])
  return <div className="cc-chip">
-  <button type="button" className="cc-open" title={$t('查看图片 '+(index+1))} onClick={()=>preview({src})}><img alt={$t('附件 '+(index+1))} src={src}/></button>
-  <button type="button" aria-label={$t('移除图片 '+(index+1))} onClick={remove}><X/></button>
+  <button type="button" className="cc-open" title={msgText('workshop.viewImage2', (index+1))} onClick={()=>preview({src})}><img alt={msgText('workshop.attachment', (index+1))} src={src}/></button>
+  <button type="button" aria-label={msgText('workshop.removeImage2', (index+1))} onClick={remove}><X/></button>
  </div>
 }
 function CameraArt({src,point,preview,width,height}){
- return <button type="button" className="cw-attachment" aria-label={$t("查看原图")} onClick={()=>preview({src,point})}>
-  <img width={width} height={height} src={src} loading="lazy" alt={$t("对话附图")}/>{point&&<i style={{left:point[0]*100+'%',top:point[1]*100+'%'}}/>}
+ return <button type="button" className="cw-attachment" aria-label={msgText('workshop.viewOriginalImage')} onClick={()=>preview({src,point})}>
+  <img width={width} height={height} src={src} loading="lazy" alt={msgText('workshop.dialogueWithImage')}/>{point&&<i style={{left:point[0]*100+'%',top:point[1]*100+'%'}}/>}
  </button>
 }
 function PictureViewer({photo,close}){
  const ref=useRef()
  useEffect(()=>{const el=ref.current;if(photo&&!el.open)el.showModal();if(!photo&&el.open)el.close()},[photo])
  return <dialog ref={ref} className="cc-viewer" onClose={close} onClick={e=>{if(e.currentTarget===e.target)close()}}>
-  <button className="cc-close" type="button" aria-label={$t("关闭大图")} onClick={close}><X/></button>
-  {photo&&<div className="cw-attachment"><img alt={$t("查看对话原图")} src={photo.src}/>{photo.point&&<i style={{left:photo.point[0]*100+'%',top:photo.point[1]*100+'%'}}/>}</div>}
+  <button className="cc-close" type="button" aria-label={msgText('workshop.closeLargeImage')} onClick={close}><X/></button>
+  {photo&&<div className="cw-attachment"><img alt={msgText('workshop.viewOriginalImageInConversation')} src={photo.src}/>{photo.point&&<i style={{left:photo.point[0]*100+'%',top:photo.point[1]*100+'%'}}/>}</div>}
  </dialog>
 }
 function Receipt({m,p,phases,action,busy}){
@@ -79,8 +79,8 @@ function Receipt({m,p,phases,action,busy}){
  return <div className="cc-receipt" data-status={held?'held':state}>
   {state==='sent'||state==='checked'?<CheckCheck/>:<Workflow/>}
   <span>{$t(label(phases,m.route))} · {$t(text)}{$t(m.receipt?' · '+clock(m.receipt):'')}</span>
-  {held&&t&&!['signed','cancelled'].includes(p.state)&&<button type="button" className="cc-small" disabled={busy} onClick={()=>arm?action('confirm',{id:m.id}):set(true)}>{$t(arm?'确认重开此工序及后续检查':'从此处返工')}</button>}
-  {['queued','confirm'].includes(state)&&<button type="button" className="cc-small" disabled={busy} onClick={()=>action('withdraw',{id:m.id})}>{$t("撤回交办")}</button>}
+  {held&&t&&!['signed','cancelled'].includes(p.state)&&<button type="button" className="cc-small" disabled={busy} onClick={()=>arm?action('confirm',{id:m.id}):set(true)}>{(arm?msgText('workshop.confirmToRestartThisProcessAndSubsequent'):msgText('workshop.startOverFromHere'))}</button>}
+  {['queued','confirm'].includes(state)&&<button type="button" className="cc-small" disabled={busy} onClick={()=>action('withdraw',{id:m.id})}>{msgText('workshop.withdrawAssigned')}</button>}
  </div>
 }
 function CheckResult({value:r,live,job,title:product}){
@@ -93,35 +93,35 @@ function CheckResult({value:r,live,job,title:product}){
  }
  const current=r.reviewIssues?.some(v=>!v.older)
  const title=r.status==='unseated'?'装配错位 · 待返修':r.status==='partial'?'分件预览 · 待整机复验':r.status==='verified'&&!r.reviewIssues?.length?'逐项复验通过':r.status==='missing'?'仍有缺件':r.status==='preview'?'预览已更新 · 待复验':current?'验收已退回':r.reviewIssues?.length?'已有新版 · 待复验':r.status==='pending'?'检入版待复验':'等待装配'
- return <section className="cc-checked" data-state={r.status} aria-label={$t("本条意见复验")}>
-  <header><b>{$t(title)}</b>{r.asset&&<span title={$t(r.asset)}>{$t(r.seq?'预览帧 '+r.seq:'检入 r'+r.rev)}</span>}</header>
+ return <section className="cc-checked" data-state={r.status} aria-label={msgText('workshop.thisSuggestionReview')}>
+  <header><b>{$t(title)}</b>{r.asset&&<span title={$t(r.asset)}>{(r.seq?msgText('phrases.preview', r.seq):msgText('workshop.checkInR2', r.rev))}</span>}</header>
   {r.position&&<p className="cc-warning">{$t(r.position)}</p>}
   {r.relay&&<details className="cc-relay">
-   <summary title={$t(stamp(r.relay.received))}>{$t("原话已转交 · 建模工位于")} {$t(clock(r.relay.received))} {$t("接收")}</summary>
-   <small>{$t("该回执记录的是转交时间，原始留言未留回执。")}</small>
+   <summary title={$t(stamp(r.relay.received))}>{msgText('workshop.originalMessageHasBeenPassedOnModeling')} {$t(clock(r.relay.received))} {msgText('workshop.receive')}</summary>
+   <small>{msgText('workshop.thisReceiptRecordsTheDeliveryTimeThe')}</small>
    {r.relay.followup&&<p><time title={$t(stamp(r.relay.followup.at))}>{$t(clock(r.relay.followup.at))}</time>　{$t(r.relay.followup.text)}</p>}
   </details>}
   {r.expected.map(t=>{
    const seq=t.seq||r.seq
    const position=t.saved?'检入 r'+r.rev:seq?'帧 '+seq:'有实体'
    const href=link(t)
-   const text=<><span>{$t(t.label)}</span>{t.triangles?<small title={$t("从当前 GLB 的有效场景回读")}>{$t(position)} · {t.triangles.toLocaleString()} {$t("面")}</small>:<em>{$t(r.seq?'本帧未包含':'未检测到实体')}</em>}</>
-   return href?<a key={t.id} href={href} title={$t('查看 '+t.label+' 特写')}>{$t(text)}<ArrowUpRight size={14}/></a>:<div key={t.id}>{$t(text)}</div>
+   const text=<><span>{$t(t.label)}</span>{t.triangles?<small title={msgText('workshop.readEffectiveSceneFromCurrentGlb')}>{$t(position)} · {t.triangles.toLocaleString()} {msgText('workshop.surface')}</small>:<em>{(r.seq?msgText('workshop.thisFrameDoesNotInclude'):msgText('workshop.noEntityDetected'))}</em>}</>
+   return href?<a key={t.id} href={href} title={msgText('phrases.viewCloseUp', t.label)}>{$t(text)}<ArrowUpRight size={14}/></a>:<div key={t.id}>{$t(text)}</div>
   })}
   {r.baseline&&live&&<button type="button" className="cc-showdiff" aria-haspopup="dialog" onClick={()=>compare({...r,links:Object.fromEntries(r.expected.map(t=>[t.id,link(t)]))})}>
-   <Box/>{$t("反馈前后对比")} <small>r{$t(r.baseline.rev)} → {$t(r.seq?'帧 '+r.seq:'r'+r.rev)}</small>
+   <Box/>{msgText('workshop.feedbackBeforeAndAfterComparison')} <small>r{$t(r.baseline.rev)} → {(r.seq?msgText('phrases.frame', r.seq):$t('r'+r.rev))}</small>
   </button>}
   {$t(diff&&createPortal(<React.Suspense fallback={null}><ChangeViewer job={job} title={$t(product)} request={diff} close={()=>compare(null)}/></React.Suspense>,document.body))}
   {!!r.reviewIssues?.length&&<details className="cc-verdict">
-   <summary>{$t("查看")} {r.reviewIssues.length} {$t("项复查记录")}</summary>
+   <summary>{msgText('atlas.view')} {r.reviewIssues.length} {msgText('workshop.itemReviewRecord')}</summary>
    {r.reviewIssues.map((v,i)=><div key={v.at+'-'+i} data-older={v.older}>
-    <header><b>{$t(v.older?'旧版记录':'本版检查')}{$t(v.rev?' · r'+v.rev:'')}</b><time title={$t(stamp(v.at))}>{$t(clock(v.at))}</time></header>
+    <header><b>{(v.older?msgText('workshop.oldVersionRecord'):msgText('workshop.thisVersionCheck'))}{$t(v.rev?' · r'+v.rev:'')}</b><time title={$t(stamp(v.at))}>{$t(clock(v.at))}</time></header>
     <small>{$t(r.expected.find(t=>t.id===v.part)?.label||v.part)}　·　{$t(({collect:'补充资料与尺寸',layout:'复查配准与标注',build:'修改模型',deliver:'复查交付',teardown:'补实物图',model:'修改模型',annotate:'复查标注',stock:'复核公共件'})[v.role]||'重新核查')}</small>
     <p>{$t(v.issue)}</p>
-    {v.older&&<small>{$t(v.role==='teardown'&&v.unchanged?'原记录所需的实拍仍待补充。':'原记录保留至新版独立复验。')}</small>}
+    {v.older&&<small>{(v.role==='teardown'&&v.unchanged?msgText('workshop.photoEvidenceRequiredForOriginalRecordIs'):msgText('workshop.originalRecordsRetainedForIndependentVerificationIn'))}</small>}
    </div>)}
   </details>}
-  {r.inspection&&!r.reviewIssues?.length?<p>{$t(r.inspection.review)}<br/>{$t(r.inspection.limits)}</p>:r.expected.length>0&&<small>{$t("实体检查仅核对零件是否存在。形状、位置和开孔另行复验。")}</small>}
+  {r.inspection&&!r.reviewIssues?.length?<p>{$t(r.inspection.review)}<br/>{$t(r.inspection.limits)}</p>:r.expected.length>0&&<small>{msgText('workshop.physicalCheckVerifiesOnlyThatPartsExist')}</small>}
  </section>
 }
 function Operator({entry:e,p,phases,preview,busy,action,live}){
@@ -131,10 +131,10 @@ function Operator({entry:e,p,phases,preview,busy,action,live}){
   <div className="cc-bubble">
    {!!m?.media?.length&&<div className="cc-images">{m.media.map((v,i)=><CameraArt key={i} {...v} src={'/api/crew/'+p.key+'/photo?item='+m.id+'&index='+i} preview={preview} point={i===0?context?.point:undefined}/>)}</div>}
    {context?.image&&<div className="cc-images"><CameraArt src={'/api/crew/'+p.key+'/image?item='+f.id} preview={preview} point={context.point}/></div>}
-   {context&&<small className="cw-annotation">r{$t(context.rev)} · {$t(context.seq?'帧 '+context.seq:'检入版')}{$t(context.part&&' · '+context.part.label)}</small>}
+   {context&&<small className="cw-annotation">r{$t(context.rev)} · {(context.seq?msgText('phrases.frame', context.seq):msgText('workshop.checkedIn'))}{$t(context.part&&' · '+context.part.label)}</small>}
    {e.text&&<p>{$t(e.text)}</p>}
   </div>
-  <small className="cc-meta"><time title={$t(stamp(e.at))}>{$t(clock(e.at))}</time>{f&&<span>{$t(label(phases,f.role))} · {$t(f.reworkedAt?'工序完成，待复核':f.sentAt?'已交给工位':f.id?'已记录':'历史反馈')}</span>}{m&&<span><Check/>{$t("已发送")}{$t(m.mode==='ask'?(fourStep(p)?' · 仅聊天':' · 仅讨论'):m.target?' · '+label(phases,m.target):'')}</span>}</small>
+  <small className="cc-meta"><time title={$t(stamp(e.at))}>{$t(clock(e.at))}</time>{f&&<span>{$t(label(phases,f.role))} · {(f.reworkedAt?msgText('workshop.processCompletedAwaitingReview'):(f.sentAt?msgText('workshop.alreadyAssignedToWorkspace'):(f.id?msgText('workshop.recorded'):msgText('workshop.historicalFeedback'))))}</span>}{m&&<span><Check/>{msgText('workshop.sent')}{(m.mode==='ask'?((fourStep(p)?' '+msgText('workshop.onlyChat'):' '+msgText('workshop.discussOnly'))):(m.target?$t(' · '+label(phases,m.target)):$t('')))}</span>}</small>
   {m&&<Receipt p={p} m={m} phases={phases} busy={busy} action={action}/>}
   <CheckResult live={live} job={p.key} title={$t(p.name||p.query)} value={p.responses?.find(v=>m?v.key===m.id:['model','build'].includes(f?.role)&&v.kind==='feedback'&&(f.id?v.key===f.id:v.at===f.at))}/>
  </article>
@@ -143,24 +143,24 @@ function Agent({entry:e,phases,busy,action,live,p}){
  const m=e.m,pending=['queued','writing'].includes(m?.state)
  if(e.kind==='frame'){
   const seq=e.detail?.seq
-  return <div className="cc-frame"><Box/><span>{$t(seq?'帧 '+seq+'　':'')}{$t(e.detail?.label||e.text)}</span>{live&&<a href={live}>{$t("查看预览")}<ArrowUpRight/></a>}</div>
+  return <div className="cc-frame"><Box/><span>{(seq?msgText('phrases.frame', seq)+'　':$t(''))}{$t(e.detail?.label||e.text)}</span>{live&&<a href={live}>{msgText('workshop.viewPreview')}<ArrowUpRight/></a>}</div>
  }
  const who=m?'工坊助手':e.by==='supervisor'?'制作协调':e.by==='legacy'?'历史意见':label(phases,e.legacyRole&&phases[e.legacyRole]?e.legacyRole:e.role)
  const {label:badge,past,alert,since}=failureStatus(p,e)
  if(past)return <details className="cc-history" data-kind={e.kind}>
   <summary><ChevronRight/><b>{$t(who)}</b><time title={$t(stamp(e.at))}>{$t(clock(e.at))}</time><span>{$t(badge)}{$t(since?'　'+clock(since):'')}</span></summary>
-  <div><small>{$t("当时的记录")}</small><Response text={e.text} short/></div>
+  <div><small>{msgText('workshop.thePreviousRecord')}</small><Response text={e.text} short/></div>
  </details>
  return <article className={'cc-row cc-agent'+(alert?' cc-alert':'')} data-kind={e.kind} data-by="agent">
   <div className="cc-title"><i>{pending?<LoaderCircle className="cw-spin"/>:m?<MessagesSquare/>:<Box/>}</i><b>{$t(who)}</b><time title={$t(stamp(e.at))}>{$t(clock(e.at))}</time>
-   {badge&&<span>{$t(badge)}</span>}{e.kind==='research'&&<span>{$t("专项取证")}</span>}{e.kind==='finding'&&<span>{$t("补证结果")}</span>}
-   {e.guide&&<span>{$t(label(phases,e.guide.route))} · {$t(e.guide.receipt?'已接收 '+clock(e.guide.receipt):'排队中')}</span>}
+   {badge&&<span>{$t(badge)}</span>}{e.kind==='research'&&<span>{msgText('workshop.specialEvidenceCollection')}</span>}{e.kind==='finding'&&<span>{msgText('workshop.evidenceSupplementResult')}</span>}
+   {e.guide&&<span>{$t(label(phases,e.guide.route))} · {(e.guide.receipt?msgText('workshop.received2', clock(e.guide.receipt)):msgText('workshop.inQueue2'))}</span>}
   </div>
   <Response text={e.text} short={!m}/>
   {e.guide&&<CheckResult live={live} job={p.key} title={$t(p.name||p.query)} value={p.responses?.find(v=>v.kind==='relay'&&v.key===e.guide.id)}/>}
-  {pending&&!e.text&&<div className="cc-thinking">{$t(m.state==='queued'?'等待上一条回复':'正在查看工单和消息')}<i/></div>}
+  {pending&&!e.text&&<div className="cc-thinking">{(m.state==='queued'?msgText('workshop.waitingForThePreviousReply'):msgText('workshop.viewingWorkOrderAndMessages'))}<i/></div>}
   {m?.state==='failed'&&<p className="cc-warning" role="alert">{$t(m.error)}</p>}
-  {['failed','stopped'].includes(m?.state)&&<button type="button" disabled={busy} className="cc-small" onClick={()=>action('retryReply',{id:m.id})}><RotateCw/>{$t(m.state==='failed'?'重新回复':'已停止，再试一次')}</button>}
+  {['failed','stopped'].includes(m?.state)&&<button type="button" disabled={busy} className="cc-small" onClick={()=>action('retryReply',{id:m.id})}><RotateCw/>{(m.state==='failed'?msgText('workshop.replyAgain'):msgText('workshop.stoppedTryAgain'))}</button>}
  </article>
 }
 function stitch(p,previous){
@@ -212,26 +212,26 @@ function Compose({p,phases,replyTo,ship,images,files,remove,preview,input,note,e
   {warning&&<div className="cc-warning" role="alert">{$t(warning)}</div>}
   <form className="cc-compose" onSubmit={e=>{e.preventDefault();submit()}}>
    {images.length>0&&<div className="cc-chips">{images.map((img,i)=><Thumb file={img} key={i} index={i} preview={preview} remove={()=>remove(i)}/>)}</div>}
-   <textarea rows={1} ref={input} maxLength={4000} placeholder={$t("给 Agent 发消息，或直接粘贴图片…")} aria-label={$t("给建模 Agent 发消息")} value={note} onChange={e=>edit(e.target.value)}
+   <textarea rows={1} ref={input} maxLength={4000} placeholder={msgText('workshop.sendAMessageToTheAgentOr')} aria-label={msgText('workshop.sendMessageToModelingAgent')} value={note} onChange={e=>edit(e.target.value)}
     onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();submit()}}}/>
-   {direct&&<div className="cc-intent" data-reopen={!!reopen} role="status"><Workflow size={14}/><span>{$t(label(phases,to))}　{$t(reopen?'发送后立即重开本工序及后续检查，保留历史版本。':p.tasks[to]?.state==='queued'?'原话和图片随工单排队，前置工序通过后接收。':'原话和图片发给当前工位，接收后显示回执。')}</span></div>}
+   {direct&&<div className="cc-intent" data-reopen={!!reopen} role="status"><Workflow size={14}/><span>{$t(label(phases,to))}　{(reopen?msgText('workshop.sendThenImmediatelyReopenThisProcessAnd'):(p.tasks[to]?.state==='queued'?msgText('workshop.originalTextAndImagesQueueWithWork'):msgText('workshop.sendTheOriginalMessageAndImageTo')))}</span></div>}
    <footer>
     <input type="file" hidden ref={pick} multiple accept="image/png,image/jpeg,image/webp" onChange={e=>{files([...e.target.files]);e.target.value=''}}/>
-    <button type="button" className="cc-clip" aria-label={$t("添加图片")} title={$t("添加图片，也可直接粘贴或拖入")} onClick={()=>pick.current.click()}><ImagePlus/></button>
-    <label className="cc-select" title={$t("指定收件工位")}><select aria-label={$t("收件工位")} value={to} onChange={e=>{route(e.target.value);if(!e.target.value&&mode==='edit')choose('auto')}}>
-     <option value="">{$t(fourStep(p)?'不指定步骤':'自动分派')}</option>{options.map(t=><option key={t.role} value={t.role}>{$t(label(phases,t.role))}{$t(t.state==='running'?' · 在岗':t.state==='queued'?' · 排队中':'')}</option>)}
+    <button type="button" className="cc-clip" aria-label={msgText('workshop.addImage')} title={msgText('workshop.addImagesOrSimplyPasteOrDrag')} onClick={()=>pick.current.click()}><ImagePlus/></button>
+    <label className="cc-select" title={msgText('workshop.specifyReceivingWorkspace')}><select aria-label={msgText('workshop.receivingWorkspace')} value={to} onChange={e=>{route(e.target.value);if(!e.target.value&&mode==='edit')choose('auto')}}>
+     <option value="">{(fourStep(p)?msgText('workshop.noStepsSpecified'):msgText('workshop.autoAssign'))}</option>{options.map(t=><option key={t.role} value={t.role}>{$t(label(phases,t.role))}{(t.state==='running'?' '+msgText('workshop.active'):(t.state==='queued'?' '+msgText('workshop.inQueue3'):$t('')))}</option>)}
     </select><ChevronDown/></label>
-    <label className="cc-select" title={$t("仅讨论不会派发返工")}><select aria-label={$t("消息意图")} value={mode} onChange={e=>{
+    <label className="cc-select" title={msgText('workshop.onlyDiscussCasesThatWillNotBe')}><select aria-label={msgText('workshop.messageIntent')} value={mode} onChange={e=>{
      if(e.target.value==='edit'&&!to){
       const active=options.find(t=>t.state==='running'||t.state==='blocked')
       const preferred=options.find(t=>t.role===preferredRole(p))
       route(((fourStep(p)?active:null)||preferred||active||options.findLast(t=>/model/i.test(t.role))||options.at(-1))?.role||'')
      }
      choose(e.target.value)
-    }}><option value="auto">{$t(fourStep(p)?'自动分派':'对话')}</option><option value="ask">{$t(fourStep(p)?'仅聊天':'仅讨论')}</option>{options.length>0&&!closed&&<option value="edit">{$t(fourStep(p)?'定向返工':'直接交办')}</option>}</select><ChevronDown/></label>
-    <small className="cc-hint">{$t(mode==='edit'?(fourStep(p)?'定向返工':'直接交办'):mode==='ask'?'只回答，不改模型':'Shift + Enter 换行')}</small>
-    {pending&&<button type="button" disabled={busy} aria-label={$t("停止回复")} title={$t("只停止对话回复")} className="cc-stop" onClick={()=>action('stopReply',{id:pending.id})}><Square/></button>}
-    <button type="submit" className="cc-send" disabled={!canSend} aria-label={$t("发送消息")} title={$t("发送 Enter")}>{busy?<LoaderCircle className="cw-spin"/>:<ArrowUp/>}</button>
+    }}><option value="auto">{(fourStep(p)?msgText('workshop.autoAssign'):msgText('workshop.conversation'))}</option><option value="ask">{(fourStep(p)?msgText('workshop.onlyChat2'):msgText('workshop.discussOnly2'))}</option>{options.length>0&&!closed&&<option value="edit">{(fourStep(p)?msgText('workshop.directedRework'):msgText('workshop.directAssignment'))}</option>}</select><ChevronDown/></label>
+    <small className="cc-hint">{(mode==='edit'?((fourStep(p)?msgText('workshop.directedRework'):msgText('workshop.directAssignment'))):(mode==='ask'?msgText('workshop.onlyRespondDoNotModifyTheModel'):msgText('workshop.shiftEnterLineBreak')))}</small>
+    {pending&&<button type="button" disabled={busy} aria-label={msgText('workshop.stopResponding')} title={msgText('workshop.onlyStopDialogueResponse')} className="cc-stop" onClick={()=>action('stopReply',{id:pending.id})}><Square/></button>}
+    <button type="submit" className="cc-send" disabled={!canSend} aria-label={msgText('workshop.sendMessage')} title={msgText('workshop.pressEnter')}>{busy?<LoaderCircle className="cw-spin"/>:<ArrowUp/>}</button>
    </footer>
   </form>
  </div>
@@ -303,23 +303,23 @@ export function Chat({p,phases,replyTo,live,action,busy,activity,refresh,notice}
   onDrop={e=>{if(!e.dataTransfer.files.length)return;e.preventDefault();drag(false);append([...e.dataTransfer.files])}}
   onPaste={e=>{const list=[...e.clipboardData.items].filter(q=>q.kind==='file').map(q=>q.getAsFile()).filter(Boolean);if(list.length){e.preventDefault();append(list)}}}>
   {!!own.length&&<div className="cc-question">
-   <button type="button" className="cc-questionText" title={$t("定位到你发的上一条消息")} onClick={()=>toUser(latest)}><MessagesSquare/><b>{$t("最近留言")}</b><span>{$t(latest.text||'图片消息')}</span><time>{$t(clock(latest.at))}</time></button>
-   <button type="button" className="cc-showMine" onClick={()=>find(!lookup)} aria-expanded={lookup} title={$t("查看我的消息")}>{$t("我的消息 ·")} {own.length}<ChevronDown/></button>
+   <button type="button" className="cc-questionText" title={msgText('workshop.locatedToYourPreviousMessageISent')} onClick={()=>toUser(latest)}><MessagesSquare/><b>{msgText('workshop.recentComments')}</b><span>{$t(latest.text||'图片消息')}</span><time>{$t(clock(latest.at))}</time></button>
+   <button type="button" className="cc-showMine" onClick={()=>find(!lookup)} aria-expanded={lookup} title={msgText('workshop.viewMyMessages')}>{msgText('workshop.myMessages')} {own.length}<ChevronDown/></button>
    {lookup&&<div className="cc-myList">{[...own].reverse().map(e=><button type="button" onClick={()=>toUser(e)} key={e.id}><time>{$t(clock(e.at))}</time><span>{$t(e.text||'图片消息')}</span></button>)}</div>}
   </div>}
-  <div className="cc-scroll" ref={thread} role="log" aria-label={$t("建模对话")} aria-live="off" onScroll={e=>{
+  <div className="cc-scroll" ref={thread} role="log" aria-label={msgText('workshop.modelingDialog')} aria-live="off" onScroll={e=>{
    const t=e.currentTarget;sticky.current=t.scrollHeight-t.clientHeight-t.scrollTop<64;detach(!sticky.current)
   }}>
    <div className="cc-stream">
-    {!!more&&<button type="button" className="cc-earlier" disabled={loading} onClick={earlier}>{$t(loading?'正在读取…':'查看更早的消息')}</button>}
-    {!more&&<div className="cc-opener"><MessagesSquare/><strong>{$t(p.name)}</strong><span>{$t(stamp(p.created))} {$t("开始制作")}</span></div>}
+    {!!more&&<button type="button" className="cc-earlier" disabled={loading} onClick={earlier}>{(loading?msgText('workshop.reading'):msgText('workshop.viewEarlierMessages'))}</button>}
+    {!more&&<div className="cc-opener"><MessagesSquare/><strong>{$t(p.name)}</strong><span>{$t(stamp(p.created))} {msgText('workshop.startBuilding')}</span></div>}
     {items.map(e=>e.by==='user'?<Operator entry={e} p={p} live={live} phases={phases} preview={view} key={e.id} busy={busy} action={action}/>:<Agent entry={e} p={p} phases={phases} key={e.id} busy={busy} action={action} live={live}/>)}
     {$t(notice)}{$t(activity)}
    </div>
   </div>
-  {away&&<button className="cc-jump" type="button" onClick={bottom} title={$t("回到最新消息")}><ArrowDown/>{$t("最新消息")}</button>}
+  {away&&<button className="cc-jump" type="button" onClick={bottom} title={msgText('workshop.goToLatestMessage')}><ArrowDown/>{msgText('workshop.latestNews')}</button>}
   <Compose p={p} phases={phases} replyTo={replyTo} ship={ship} images={images} files={append} remove={i=>{set(images.filter((_,j)=>j!==i));warn('')}} preview={view} input={input} note={note} edit={edit} busy={pending||busy} action={action} warning={error}/>
-  {hover&&<div className="cc-drop"><FileImage/>{$t("松开添加到这条消息")}</div>}
+  {hover&&<div className="cc-drop"><FileImage/>{msgText('workshop.releaseAddedToThisMessage')}</div>}
   <PictureViewer photo={photo} close={()=>view(null)}/>
  </div>
 }

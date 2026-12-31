@@ -1,4 +1,4 @@
-import { $t, getLocale } from '@partscope/i18n'
+import { $t, msgText, getLocale } from '@partscope/i18n'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowUpRight,Box,ChevronDown,ChevronLeft,ChevronRight,EyeOff,Focus,Layers3,Link2,ListFilter,MoveUpRight,PanelLeft,Search,Undo2,X} from 'lucide-react'
 import {backAssembly,bareParts,exteriorPart,candidates,coverFor,packagedChip,plugInCard,hasDonor,origins,overlayPart,partLink,readPartLink,resolvePart,shield,stageView,travels} from './LivePartView.js'
@@ -31,7 +31,7 @@ function Popover({label,close,children}){
  },[])
  return <dialog ref={ref} className="lp-dialog" aria-label={$t(label)} onCancel={close} onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <article>
-   <header><h2>{$t(label)}</h2><button className="lp-icon" title={$t("关闭")} aria-label={$t("关闭对话框")} onClick={close}><X/></button></header>
+   <header><h2>{$t(label)}</h2><button className="lp-icon" title={msgText('builder.off')} aria-label={msgText('workshop.closeDialog')} onClick={close}><X/></button></header>
    {children}
   </article>
  </dialog>
@@ -44,31 +44,31 @@ function Finder({model,pick,close,scope,selected}){
  const pane=useRef(),input=useRef()
  useEffect(()=>{pane.current.scrollTop=0},[query,n,tab])
  return <Popover label="零件特写" close={close}>
-  <label className="lp-find"><Search/><input ref={input} type="search" placeholder={$t("输入零件名称、编号或丝印")} aria-label={$t("搜索本帧零件")} value={query}
+  <label className="lp-find"><Search/><input ref={input} type="search" placeholder={msgText('workshop.enterPartNameNumberOrSilkscreen')} aria-label={msgText('workshop.searchPartsForThisFrame')} value={query}
     onChange={e=>{search(e.target.value);next(0)}} onKeyDown={e=>{
      if(e.key==='Enter'&&onPage[0]&&!e.nativeEvent.isComposing){e.preventDefault();pick(onPage[0])}
     }}/></label>
   <div className="lp-pages">
-   <div className="lp-choice" role="group" aria-label={$t("筛选分件")}>
+   <div className="lp-choice" role="group" aria-label={msgText('workshop.filterComponents')}>
     {groups.map(([k,v])=><button key={k} aria-pressed={tab===k} onClick={()=>{setTab(k);next(0)}}>{$t(v)}</button>)}
    </div>
-   <span role="status">{list.length} {$t("个")}</span>
+   <span role="status">{list.length} {msgText('builder.positions2')}</span>
    {count>1&&<div className="lp-steps">
-    <button className="lp-icon" aria-label={$t("上一页零件")} disabled={!n} onClick={()=>next(n-1)}><ChevronLeft/></button>
+    <button className="lp-icon" aria-label={msgText('workshop.previousComponent')} disabled={!n} onClick={()=>next(n-1)}><ChevronLeft/></button>
     <span>{n+1} / {$t(count)}</span>
-    <button className="lp-icon" aria-label={$t("下一页零件")} disabled={n+1===count} onClick={()=>next(n+1)}><ChevronRight/></button>
+    <button className="lp-icon" aria-label={msgText('workshop.nextPart')} disabled={n+1===count} onClick={()=>next(n+1)}><ChevronRight/></button>
    </div>}
   </div>
-  <div className="lp-list" ref={pane} aria-label={$t("本帧分件")}>
+  <div className="lp-list" ref={pane} aria-label={msgText('workshop.componentBreakdownForThisFrame')}>
    {onPage.map(p=><button type="button" key={p.id} onClick={()=>pick(p)} aria-pressed={selected===p.id} data-member={p.id}>
     <div><b>{$t(p.label||p.id)}</b><small>{p.id}</small></div>
-    {scope?<em data-source={hasDonor(p)||exteriorPart(p)?'sample':'target'}>{$t(scopeName(p))}</em>:<small>{$t(p.side==='back'?'背面':p.side==='front'?'正面':'')}</small>}
+    {scope?<em data-source={hasDonor(p)||exteriorPart(p)?'sample':'target'}>{$t(scopeName(p))}</em>:<small>{(p.side==='back'?msgText('builder.back'):(p.side==='front'?msgText('atlas.front'):$t('')))}</small>}
     <ChevronRight/>
    </button>)}
-   {!onPage.length&&<div className="lp-empty" role="status">{$t("本帧没有匹配的零件。")}{(query||tab!=='all')&&
-    <button className="lp-clear" onClick={()=>{search('');setTab('all');next(0);input.current?.focus()}}>{$t("清除筛选")}</button>}</div>}
+   {!onPage.length&&<div className="lp-empty" role="status">{msgText('workshop.noPartMatchesInThisFrame')}{(query||tab!=='all')&&
+    <button className="lp-clear" onClick={()=>{search('');setTab('all');next(0);input.current?.focus()}}>{msgText('workshop.clearFilter')}</button>}</div>}
   </div>
-  <footer>{$t("选中零件可查看装配位置、单件外形和分离效果。")}</footer>
+  <footer>{msgText('workshop.selectAComponentToViewItsAssembly')}</footer>
  </Popover>
 }
 const confidence=(part,model)=>part?.evidenceKind==='design'?'原创设计':({observed:model?.skill?.evidenceKind==='measurement'?'工程可见':'照片可见',verified:'原厂或实测',corroborated:'多源印证',inferred:'结构推定',unknown:'待核实'})[part?.level]
@@ -77,14 +77,14 @@ function EvidenceDetails({part,stream,model,close}){
  return <Popover label="分件依据" close={close}>
   <div className="lp-provenance">
    <section><small>{part.id}　·　{$t(label)}</small><h3>{$t(part.label||part.id)}</h3>
-    <p>{$t("模型包围尺寸")}　{$t(sizeOf(part))}</p>
+    <p>{msgText('workshop.modelBoundingDimensions')}　{$t(sizeOf(part))}</p>
     {part.description&&<p>{$t(part.description)}</p>}
    </section>
-   <section><small>{$t("取证范围")}</small>
+   <section><small>{msgText('workshop.evidenceScope')}</small>
     <p>{$t(part.detail||'尚未补充本件测量说明。')}</p>
-    {stream.draft&&<p>{$t("当前为工位预览，依据随本帧更新。")}</p>}
-    <a href={'#workshop/'+stream.id+'/sources'}>{$t("查看工单证据库")} <ArrowUpRight/></a>
-    <a href={'#workshop/'+stream.id+'/bom'}>{$t(model?.skill?.evidenceKind==='measurement'?'查看工程标注':'查看照片标注')} <ArrowUpRight/></a>
+    {stream.draft&&<p>{msgText('workshop.currentlyViewingWorkspacePreviewUpdatedWithThis')}</p>}
+    <a href={'#workshop/'+stream.id+'/sources'}>{msgText('workshop.viewWorkOrderEvidenceLibrary')} <ArrowUpRight/></a>
+    <a href={'#workshop/'+stream.id+'/bom'}>{(model?.skill?.evidenceKind==='measurement'?msgText('workshop.viewEngineeringAnnotations'):msgText('workshop.viewPhotoAnnotations'))} <ArrowUpRight/></a>
    </section>
   </div>
  </Popover>
@@ -93,20 +93,20 @@ function OriginDetails({scope,part,stream,close}){
  const ref=part?.source
  return <Popover label="装配来源" close={close}>
   <div className="lp-provenance">
-   <section><small>{$t("目标实物")}</small><h3>{$t(scope.target)}</h3>
-    <p>{$t("外壳、导光件、板边与接点共")} {$t(scope.remaining)} {$t("个独立分件。依据本项目实拍和厂图还原可见轮廓，遮挡区、内壁厚度和材质参数含推定。")}</p>
-    <a href={'#workshop/'+stream.id+'/bom'}>{$t("查看目标原片标注")} <ArrowUpRight/></a>
+   <section><small>{msgText('workshop.targetPhysicalItem')}</small><h3>{$t(scope.target)}</h3>
+    <p>{msgText('workshop.caseLightGuideBoardEdgeAndConnection')} {$t(scope.remaining)} {msgText('workshop.anIndependentComponentBasedOnOnSite')}</p>
+    <a href={'#workshop/'+stream.id+'/bom'}>{msgText('workshop.viewTargetOriginalFilmAnnotations')} <ArrowUpRight/></a>
    </section>
-   <section><small>{$t("授权参照 · 推断")}</small><h3>{$t(scope.donor)}</h3>
-    <p>{$t("内部布局取自另一件样板，共")} {$t(scope.layout)} {$t("个位置")}{$t(scope.stock?'，复用 '+scope.stock+' 个公共件版本':'')}{$t("。目标实物的芯片型号、布线、焊球和不可见结构仍待核实。")}</p>
-    {scope.overlay>0&&<p>{$t(scope.overlay)} {$t("个原分件在这次预览中叠加了样板轮廓或开孔，原项目保持独立。")}</p>}
-    <a href={'#workshop/'+stream.id+'/bom/donor'}>{$t("查看参照原片标注")} <ArrowUpRight/></a>
+   <section><small>{msgText('workshop.authorizationReferenceInference')}</small><h3>{$t(scope.donor)}</h3>
+    <p>{msgText('workshop.internalLayoutDerivedFromAnotherSampleTotal')} {$t(scope.layout)} {msgText('workshop.aPosition')}{(scope.stock?msgText('phrases.sharedPartVersionsReused', scope.stock):$t(''))}{msgText('workshop.theGpuChipModelRoutingSolderBalls')}</p>
+    {scope.overlay>0&&<p>{$t(scope.overlay)} {msgText('workshop.thisOriginalComponentHasBeenOverlaidWith')}</p>}
+    <a href={'#workshop/'+stream.id+'/bom/donor'}>{msgText('workshop.viewReferencePhotoAnnotations')} <ArrowUpRight/></a>
    </section>
    {part&&<section>
     <small>{$t(scopeName(part))}　·　{part.id}</small><h3>{$t(part.label)}</h3>
-    <p>{$t(sizeOf(part))}　{$t(part.side==='back'?'背面':part.side==='front'?'正面':'')}</p>
+    <p>{$t(sizeOf(part))}　{(part.side==='back'?msgText('builder.back'):(part.side==='front'?msgText('atlas.front'):$t('')))}</p>
     {(ref?.detail||part.detail)&&<p>{$t(ref?.detail||part.detail)}</p>}
-    {exteriorPart(part)&&part.proof&&<small>{$t("外观依据")}　{$t(part.proof)}</small>}
+    {exteriorPart(part)&&part.proof&&<small>{msgText('workshop.appearanceReference')}　{$t(part.proof)}</small>}
     {(ref?.stockKey||ref?.id)&&<p>{$t([ref.id,ref.stockKey].filter(Boolean).join(' · '))}</p>}
     {ref?.hash&&<code>{ref.hash}</code>}
    </section>}
@@ -214,63 +214,63 @@ export default function LiveParts({host,model,stream,stage,interact,status,ready
   io&&['shield','挡板特写',()=>pick(io)]
  ].filter(Boolean)
  return <>
-  <div className="live-view-pills lp-controls" role="group" aria-label={$t("预览视角")}>
-   {plates.length>0&&<button className="lp-open" disabled={!ready} onClick={()=>show('packages')} aria-haspopup="dialog"><Layers3/>{$t("丝印对照")}</button>}
-   <button className="lp-open" disabled={!ready} onClick={()=>show('parts')} aria-haspopup="dialog" title={$t("按编号或名称搜索本帧零件")}><ListFilter/>{$t("零件特写")}</button>
-   {plug&&<button className="lp-shield" disabled={!ready} onClick={()=>pick(plug.root)} aria-pressed={!!cartridge} title={$t("查看扩展卡和专用插槽")}><Layers3/>DIMM.2</button>}
-   {rear&&<button className="lp-shield" disabled={!ready} onClick={()=>pick(rear.root,selected===rear.root&&mode==='remove'?'detail':'remove')} aria-pressed={selected===rear.root&&mode==='remove'} title={$t("背面散热片与标贴一起拆装")}><Layers3/>{$t(selected===rear.root&&mode==='remove'?'装背甲':'拆背甲')}</button>}
-   {io&&<button className="lp-shield" disabled={!ready} onClick={()=>pick(io)} aria-pressed={selected===io} title={$t(io.label)}><PanelLeft/>{$t("挡板特写")}</button>}
+  <div className="live-view-pills lp-controls" role="group" aria-label={msgText('workshop.previewView')}>
+   {plates.length>0&&<button className="lp-open" disabled={!ready} onClick={()=>show('packages')} aria-haspopup="dialog"><Layers3/>{msgText('atlas.compareMarkings')}</button>}
+   <button className="lp-open" disabled={!ready} onClick={()=>show('parts')} aria-haspopup="dialog" title={msgText('workshop.searchThisFrameSComponentsByNumber')}><ListFilter/>{msgText('workshop.componentCloseUp')}</button>
+   {plug&&<button className="lp-shield" disabled={!ready} onClick={()=>pick(plug.root)} aria-pressed={!!cartridge} title={msgText('workshop.viewExpansionCardsAndDedicatedSlots')}><Layers3/>DIMM.2</button>}
+   {rear&&<button className="lp-shield" disabled={!ready} onClick={()=>pick(rear.root,selected===rear.root&&mode==='remove'?'detail':'remove')} aria-pressed={selected===rear.root&&mode==='remove'} title={msgText('workshop.rearRadiatorAndLabelAreAssembledAnd')}><Layers3/>{(selected===rear.root&&mode==='remove'?msgText('workshop.installRearPanel'):msgText('workshop.removeRearPanel'))}</button>}
+   {io&&<button className="lp-shield" disabled={!ready} onClick={()=>pick(io)} aria-pressed={selected===io} title={$t(io.label)}><PanelLeft/>{msgText('workshop.slotCoverCloseUp')}</button>}
    {views.map(([id,t])=>
     <button className="lp-view" key={id} disabled={!ready} onClick={()=>general(id)} aria-pressed={status.view===id}>{$t(t)}</button>)}
    <label className="lp-view-select">
     <span>{$t(views.find(([key])=>key===status.view)?.[1]||'切换视角')}</span><ChevronDown/>
-    <select disabled={!ready} aria-label={$t("切换视角")} value={views.some(([v])=>v===status.view)?status.view:''} onChange={e=>{
+    <select disabled={!ready} aria-label={msgText('workshop.switchView')} value={views.some(([v])=>v===status.view)?status.view:''} onChange={e=>{
      const key=e.target.value,extra=special.find(([id])=>id===key)
      if(extra)extra[2]();else general(key)
     }}>
-     <option value="" disabled hidden>{$t("切换视角")}</option>
+     <option value="" disabled hidden>{msgText('workshop.switchView')}</option>
      <optgroup label="预览视角">{views.map(([v,t])=><option key={v} value={v}>{$t(t)}</option>)}</optgroup>
      {special.length>0&&<optgroup label="零件操作">{special.map(([v,t])=><option key={v} value={v}>{$t(t)}</option>)}</optgroup>}
     </select>
    </label>
   </div>
-  {scope&&<button className="lp-origin" aria-haspopup="dialog" aria-label={$t("查看装配来源")} onClick={()=>show('source')}>
-   <Layers3/><span>{$t(scope.target)}</span><b>{$t(scope.donor)} {$t("· 推断")}</b><ChevronRight/>
+  {scope&&<button className="lp-origin" aria-haspopup="dialog" aria-label={msgText('workshop.viewAssemblySource')} onClick={()=>show('source')}>
+   <Layers3/><span>{$t(scope.target)}</span><b>{$t(scope.donor)} {msgText('workshop.infer')}</b><ChevronRight/>
   </button>}
-  {picked&&<div className="lp-picked" role="group" aria-label={$t("选件特写")} data-part={selected.id} data-view={mode}>
+  {picked&&<div className="lp-picked" role="group" aria-label={msgText('workshop.optionalComponentCloseUp')} data-part={selected.id} data-view={mode}>
    <div className="lp-identity" aria-live="polite">
     <b title={$t(selected.label)}>{$t(selected.label||selected.id)}</b>
     <small title={$t(sizeOf(selected))}>{selected.id}　·　{$t(socket&&({detail:'针床',lift:'保护盖已移开',covered:'已装保护盖',explode:'插座拆分'})[mode]||lane)}</small>
    </div>
    {scope&&<button className="lp-source" data-source={hasDonor(selected)||exteriorPart(selected)?'sample':'target'} onClick={()=>show('source')}>{$t(scopeName(selected))}</button>}
    {!scope&&confidence(selected,model)&&<button className="lp-source" data-source={['inferred','unknown'].includes(selected.level)?'sample':'target'}
-    title={$t("查看尺寸、证据和未核实的结构")} onClick={()=>show('basis')} aria-haspopup="dialog">{$t(confidence(selected,model))}<ChevronRight/></button>}
+    title={msgText('workshop.viewDimensionsEvidenceAndUnverifiedStructures')} onClick={()=>show('basis')} aria-haspopup="dialog">{$t(confidence(selected,model))}<ChevronRight/></button>}
    <div className="lp-choice">
-    {plate&&<button onClick={()=>show('packages')} aria-haspopup="dialog">{$t("丝印对照")}</button>}
-    {socketOwner&&<button onClick={()=>pick(model.components.find(c=>c.id===socketOwner),'lift')}><Layers3/>{$t("拆盖看针床")}</button>}
-    {socket&&<><button onClick={()=>pick(selected,'covered')} aria-pressed={mode==='covered'}><Layers3/>{$t("闭盖")}</button>
-     <button onClick={()=>pick(selected,'lift')} aria-pressed={mode==='lift'||mode==='explode'}><MoveUpRight/>{$t("拆盖")}</button></>}
-    {heat&&<button onClick={()=>pick(selected,'covered')} aria-pressed={mode==='covered'} title={$t('装回 '+heat.label)}><Layers3/>{$t("装回")}</button>}
-    {heat&&travels(heat)&&<button onClick={()=>pick(selected,'lift')} aria-pressed={mode==='lift'} title={$t("沿已登记的分离方向抬起散热装甲")}><MoveUpRight/>{$t("抬起")}</button>}
-    <button onClick={()=>pick(selected,cartridge&&mode==='detail'?'outside':'detail')} aria-pressed={mode==='detail'||cartridge&&mode==='outside'} title={$t(heat?'移开对应散热装甲，查看封装':cartridge&&mode==='detail'?'从主板边缘查看装机方向':cartridge&&mode==='outside'?'从内存侧查看装机方向':'装配位置特写')}><Focus/>{$t(socket?'针床':heat?'去盖':cartridge?mode==='detail'?'板边侧':mode==='outside'?'内存侧':'竖插':'装配')}</button>
-    {chip&&<button onClick={()=>pick(chip)} title={$t(chip.label)}><Layers3/>{$t("看芯片")}</button>}
-    {exposed?<button onClick={()=>pick(selected,mode==='uncover'?'reverseCard':'uncover')} title={$t("从扩展卡另一侧查看 M.2 插座")}><Undo2/>{$t("翻面")}</button>:<button onClick={()=>pick(selected,'solo')} aria-pressed={mode==='solo'} title={$t("单独查看零件")}><Box/>{$t(cartridge?(selected===plug.socket?'座体':'整卡'):'单件')}</button>}
-    {cartridge&&<button onClick={()=>pick(selected,exposed?'solo':'uncover')} aria-pressed={exposed} title={$t(exposed?'装回两片散热件':'移开扩展卡的两片散热件')}><Layers3/>{$t(exposed?'合盖':'拆盖')}</button>}
-    {!socket&&travels(motion)&&<button onClick={()=>pick(selected,'pull')} aria-pressed={mode==='pull'} title={$t('沿本帧指定方向分离　'+mm(Math.hypot(...motion.explode))+' mm')}><MoveUpRight/>{$t(cartridge?'拔出':'分离')}</button>}
-    {!socket&&(!heat||mode==='remove')&&model.components.length>1&&<button onClick={()=>pick(selected,mode==='remove'?'detail':'remove')} aria-pressed={mode==='remove'} title={$t("拆下或装回此件")}>
-     {mode==='remove'?<><Undo2/>{$t("装回")}</>:<><EyeOff/>{$t(cartridge?'空槽':'拆下')}</>}</button>}
+    {plate&&<button onClick={()=>show('packages')} aria-haspopup="dialog">{msgText('atlas.compareMarkings')}</button>}
+    {socketOwner&&<button onClick={()=>pick(model.components.find(c=>c.id===socketOwner),'lift')}><Layers3/>{msgText('workshop.removeCoverToViewNeedleBed')}</button>}
+    {socket&&<><button onClick={()=>pick(selected,'covered')} aria-pressed={mode==='covered'}><Layers3/>{msgText('atlas.closeCover')}</button>
+     <button onClick={()=>pick(selected,'lift')} aria-pressed={mode==='lift'||mode==='explode'}><MoveUpRight/>{msgText('atlas.removeCover')}</button></>}
+    {heat&&<button onClick={()=>pick(selected,'covered')} aria-pressed={mode==='covered'} title={msgText('phrases.reinstall', heat.label)}><Layers3/>{msgText('builder.reinstall')}</button>}
+    {heat&&travels(heat)&&<button onClick={()=>pick(selected,'lift')} aria-pressed={mode==='lift'} title={msgText('workshop.liftTheRadiatorArmorAlongTheRegistered')}><MoveUpRight/>{msgText('workshop.raise')}</button>}
+    <button onClick={()=>pick(selected,cartridge&&mode==='detail'?'outside':'detail')} aria-pressed={mode==='detail'||cartridge&&mode==='outside'} title={(heat?msgText('workshop.removeTheCorrespondingHeatShieldAndInspect'):(cartridge&&mode==='detail'?msgText('workshop.viewPcAssemblyDirectionFromTheMotherboard'):(cartridge&&mode==='outside'?msgText('workshop.viewAssemblyDirectionFromMemorySide'):msgText('workshop.assemblyLocationCloseUp'))))}><Focus/>{(socket?msgText('atlas.pinArray'):(heat?msgText('systems.removeCover'):(cartridge?(mode==='detail'?msgText('workshop.edgeSide'):(mode==='outside'?msgText('workshop.memorySide'):msgText('systems.vertical'))):msgText('atlas.assembled'))))}</button>
+    {chip&&<button onClick={()=>pick(chip)} title={$t(chip.label)}><Layers3/>{msgText('workshop.lookAtTheChip')}</button>}
+    {exposed?<button onClick={()=>pick(selected,mode==='uncover'?'reverseCard':'uncover')} title={msgText('workshop.viewTheM2SocketFromThe')}><Undo2/>{msgText('workshop.flipRear')}</button>:<button onClick={()=>pick(selected,'solo')} aria-pressed={mode==='solo'} title={msgText('workshop.viewPartIndividually')}><Box/>{(cartridge?((selected===plug.socket?msgText('workshop.baseHousing'):msgText('workshop.fullCard'))):msgText('builder.perPart'))}</button>}
+    {cartridge&&<button onClick={()=>pick(selected,exposed?'solo':'uncover')} aria-pressed={exposed} title={(exposed?msgText('workshop.reinstallTwoHeatDissipationComponents'):msgText('workshop.removeTheTwoHeatSinksFromThe'))}><Layers3/>{(exposed?msgText('builder.closed'):msgText('atlas.removeCover'))}</button>}
+    {!socket&&travels(motion)&&<button onClick={()=>pick(selected,'pull')} aria-pressed={mode==='pull'} title={msgText('phrases.separateByMmInTheDirectionSpecified', mm(Math.hypot(...motion.explode)))}><MoveUpRight/>{(cartridge?msgText('workshop.remove'):msgText('workshop.separate'))}</button>}
+    {!socket&&(!heat||mode==='remove')&&model.components.length>1&&<button onClick={()=>pick(selected,mode==='remove'?'detail':'remove')} aria-pressed={mode==='remove'} title={msgText('workshop.removeOrReinstallThisItem')}>
+     {mode==='remove'?<><Undo2/>{msgText('builder.reinstall')}</>:<><EyeOff/>{(cartridge?msgText('workshop.emptySlot'):msgText('builder.remove'))}</>}</button>}
    </div>
-   <button className="lp-icon" title={$t("复制特写链接")} aria-label={$t("复制特写链接")} onClick={copy}><Link2/></button>
-   <button className="lp-icon" title={$t("取消选中")} aria-label={$t("取消选中")} onClick={()=>general()}><X/></button>
+   <button className="lp-icon" title={msgText('workshop.copyCloseUpLink')} aria-label={msgText('workshop.copyCloseUpLink')} onClick={copy}><Link2/></button>
+   <button className="lp-icon" title={msgText('workshop.deselect')} aria-label={msgText('workshop.deselect')} onClick={()=>general()}><X/></button>
   </div>}
   {alert&&<div className="lp-message" role="status">{$t(alert)}</div>}
-  {sample&&plate&&<button className="pc-mounted" onClick={()=>sampleFor('')}><EyeOff/>{$t("样片印字 · 仅供参考　返回实装")}</button>}
+  {sample&&plate&&<button className="pc-mounted" onClick={()=>sampleFor('')}><EyeOff/>{msgText('workshop.samplePieceWithPrintingForReferenceOnly')}</button>}
   {dialog==='packages'&&plates.length>0&&<PackageCompare plates={plates} start={plate?.id} close={()=>show('')} showModel={displayPackage} sampling={sample}/>}
   {dialog==='parts'&&<Finder model={model} selected={selected?.id} scope={scope} pick={p=>pick(p)} close={()=>show('')}/>}
   {dialog==='basis'&&picked&&<EvidenceDetails model={model} part={selected} stream={stream} close={()=>show('')}/>}
   {dialog==='source'&&scope&&<OriginDetails scope={scope} stream={stream} part={selected} close={()=>show('')}/>}
   {dialog==='link'&&<Popover label="复制特写链接" close={()=>show('')}>
-    <input aria-label={$t("特写链接")} className="lp-url" readOnly value={share} onFocus={e=>e.target.select()}/>
+    <input aria-label={msgText('workshop.closeUpLink')} className="lp-url" readOnly value={share} onFocus={e=>e.target.select()}/>
    </Popover>}
  </>
 }

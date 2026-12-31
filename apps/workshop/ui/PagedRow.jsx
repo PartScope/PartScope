@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React,{useLayoutEffect,useRef,useState} from 'react'
 import {ChevronLeft,ChevronRight} from 'lucide-react'
 
@@ -42,8 +42,8 @@ export default function PagedRow({name,className,current,children}){
   el.scrollBy({left:dir*Math.min(amount,Math.max(35,dir*change)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
  }
  return <div className={'pagedRow paged-'+className} role="group" aria-label={$t(name)} data-scroll={overflow||undefined} ref={root}>
-  {overflow&&<button type="button" className="rowArrow" title={$t('上一组'+name)} aria-label={$t('上一组'+name)} disabled={!(state&2)} onClick={()=>page(-1)}><ChevronLeft size={17}/></button>}
+  {overflow&&<button type="button" className="rowArrow" title={msgText('workshop.previousGroupOf', name)} aria-label={msgText('workshop.previousGroupOf', name)} disabled={!(state&2)} onClick={()=>page(-1)}><ChevronLeft size={17}/></button>}
   <div className={className} ref={port}>{children}</div>
-  {overflow&&<button type="button" className="rowArrow" title={$t('下一组'+name)} aria-label={$t('下一组'+name)} disabled={!(state&4)} onClick={()=>page(1)}><ChevronRight size={17}/></button>}
+  {overflow&&<button type="button" className="rowArrow" title={msgText('workshop.nextGroupOf', name)} aria-label={msgText('workshop.nextGroupOf', name)} disabled={!(state&4)} onClick={()=>page(1)}><ChevronRight size={17}/></button>}
  </div>
 }

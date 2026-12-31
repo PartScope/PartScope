@@ -14,7 +14,7 @@
 
 ## 修改译文
 
-英文界面文案按模块保存在 [packages/i18n/en](packages/i18n/en/)。以原文为键，保留标识符、测量值及不确定性。原文中的每个 `{}` 按顺序对应译文中的 `{0}`、`{1}` 等。只在显示时翻译，避免影响选中状态、三维场景和导出数据。核对两种语言的可见标签、无障碍名称、标题和错误提示，运行 `node --test tests/i18n.test.ts`。
+界面用稳定消息 ID 调用 `msgText`，例如 `shell.hardwareAtlas`。英文原文保存在 [en](packages/i18n/en/)，简体中文保存在 [zh-CN](packages/i18n/zh-CN/)。两边使用相同的 ID 和 `{0}`、`{1}` 等编号占位符。`$t` 只用于兼容既有模型和求解器的显示文本。只在显示时翻译，避免影响选中状态、三维场景和导出数据。核对两种语言的可见标签、无障碍名称、标题和错误提示，运行 `node --test tests/i18n.test.ts`。
 
 型号专属说明由[模型仓库](https://github.com/PartScope/PartScope-Models/tree/main/locales/en)维护。反馈术语问题时，请附型号编号、原文和建议译文。
 

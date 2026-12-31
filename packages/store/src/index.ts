@@ -3,7 +3,15 @@ import { join, resolve } from 'node:path'
 import { mkdirSync, renameSync, existsSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm, stat, readFile, writeFile, mkdir, copyFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { categories, idSchema, versionSchema, commandSchema, parse, requireValid } from '@partscope/contract'
+import {
+  variants,
+  categories,
+  idSchema,
+  versionSchema,
+  commandSchema,
+  parse,
+  requireValid,
+} from '@partscope/contract'
 import type { Manifest, Category, Inventory, Package, Command, Catalog } from '@partscope/contract'
 import { archive, copyFolder, extractZip, inside } from './files.ts'
 import { inspect, projectLinks } from './inspect.ts'
@@ -248,7 +256,18 @@ export class ModelStore {
         brand: m.brand,
         name: m.name,
         cover: String(product.cover),
-        releases: versions.all(row.id) as unknown as Package['releases'],
+        releases: versions.all(row.id).map(({ version, installed, files, size, adapter }) => {
+          const kind = variants.find((v) => v === adapter)
+          if (
+            !kind ||
+            typeof version !== 'string' ||
+            typeof installed !== 'string' ||
+            typeof files !== 'number' ||
+            typeof size !== 'number'
+          )
+            throw Error('Invalid stored release for ' + row.id)
+          return { version, installed, files, size, adapter: kind }
+        }),
       })
     }
     return { revision, items }
@@ -316,7 +335,7 @@ export class ModelStore {
         await mkdir(join(output, '..'), { recursive: true })
         const source = inside(this.location(m), f.path)
         if (f.path.endsWith('.json')) {
-          const json = JSON.parse(await readFile(source, 'utf8'))
+          const json: unknown = JSON.parse(await readFile(source, 'utf8'))
           await writeFile(output, JSON.stringify(projectLinks(json, m)))
         } else await copyFile(source, output)
       }

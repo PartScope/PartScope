@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {ChevronLeft,ChevronRight,MapPin,LocateFixed,Eye,EyeOff,FileImage,History,LockKeyhole,
  ScanLine,ListFilter,RefreshCw,AlertTriangle,X,Link2,ArrowRight,Columns2} from 'lucide-react'
@@ -73,9 +73,9 @@ export function AnnotationGate({Manual}){
  const auto=showRef||available&&(choice&&choice!=='donor'?choice==='auto':!manualTarget&&(!manual||jump||data.workflow===4&&!target&&total>0))
  const refresh=feed.status===409?reload:feed.refresh
  const controls=available?<Tabs label="标注来源" className={'annotationModes'+(donor?' annThree':'')} value={showRef?'donor':auto?'auto':'manual'} onChange={setChoice}
-  options={[['auto',<><LockKeyhole size={13}/>{$t("工位标注")} <small>{$t(nfmt(total))}</small></>],...(donor?[['donor',<>{$t("授权参照")} <small>{$t(nfmt(donorN))}</small></>]]:[]),['manual',<>{$t("手工清单")} <small>{$t(nfmt(manual))}</small></>]]}/>:
-  feed.error?<button type="button" className="annotationRetry" onClick={refresh} title={$t(feed.error)}><RefreshCw size={14}/>{$t("重试工位标注")}</button>:null
- if(feed.pending&&!manual&&!choice)return <Main className="annotationWait"><Spinner>{$t("读取工位标注")}</Spinner></Main>
+  options={[['auto',<><LockKeyhole size={13}/>{msgText('workshop.workspaceLabeling')} <small>{$t(nfmt(total))}</small></>],...(donor?[['donor',<>{msgText('workshop.authorizationReference')} <small>{$t(nfmt(donorN))}</small></>]]:[]),['manual',<>{msgText('workshop.manualChecklist')} <small>{$t(nfmt(manual))}</small></>]]}/>:
+  feed.error?<button type="button" className="annotationRetry" onClick={refresh} title={$t(feed.error)}><RefreshCw size={14}/>{msgText('workshop.retryWorkspaceAnnotation')}</button>:null
+ if(feed.pending&&!manual&&!choice)return <Main className="annotationWait"><Spinner>{msgText('workshop.readWorkspaceAnnotations')}</Spinner></Main>
  return <><style>{css}</style><GalleryStyle/>
   {auto?<Workcell key={showRef?'donor':'project'} data={showRef?donor:data} controls={controls} error={feed.error} refresh={refresh}/>:<Manual annotationControls={controls} keepManual={()=>setChoice('manual')}/>}
  </>
@@ -84,22 +84,22 @@ function SourceDetails({data,photo,active,lost,onClose}){
  const {go,snap}=useDesk()
  function open(stage){onClose();go(stage,photo.id)}
  const job=data.order,isRef=data.kind==='donor'
- return <Modal className="annProvenance" title={$t("标注来源与版本")} onClose={onClose} footer={
-  <>{photo&&!isRef&&<Button icon={FileImage} onClick={()=>open('sources')}>{$t("查看原片")}</Button>}
-   {photo&&!isRef&&photo.inverse&&<Button kind="primary" icon={ScanLine} onClick={()=>open('align')}>{$t("检查配准")}</Button>}</>}>
+ return <Modal className="annProvenance" title={msgText('workshop.labelSourceAndVersion')} onClose={onClose} footer={
+  <>{photo&&!isRef&&<Button icon={FileImage} onClick={()=>open('sources')}>{msgText('workshop.viewOriginalPhoto')}</Button>}
+   {photo&&!isRef&&photo.inverse&&<Button kind="primary" icon={ScanLine} onClick={()=>open('align')}>{msgText('workshop.verifyAlignment')}</Button>}</>}>
   <section className="annSourceHead">
    <div><strong>{$t(kindName(data.kind))}</strong><Pill type={data.state==='current'?'ok':'sand'}>{$t(stateName(data.state))}</Pill></div>
-   {isRef?<p>{$t("授权样板只用于布局推断，照片和像素坐标属于样板。板面坐标为推定位置，不能证明目标产品的型号、布线或装配。")}</p>:<p>{$t("工位标注只供查看。手工清单独立保存，切换视图不会增删工单内容。")}</p>}
+   {isRef?<p>{msgText('workshop.authorizationSampleIsSolelyForLayoutInference')}</p>:<p>{msgText('workshop.workspaceLabelingIsForViewingOnlyManual')}</p>}
   </section>
   {active&&<section><h3>{$t(active.label||active.id)}</h3>
    <KeyVal k="编号" mono>{active.id}</KeyVal>
    <KeyVal k="来源类别">{$t(basisName(active.mode))}</KeyVal>
-   {(active.level||isRef)&&<KeyVal k="依据等级">{$t(isRef?'授权推断':({measured:'实测',verified:'已核验',projected:'配准投影',inferred:'推断',observed:'照片观察'})[active.level]||'待核对')}</KeyVal>}
+   {(active.level||isRef)&&<KeyVal k="依据等级">{(isRef?msgText('workshop.authorizationInference'):$t(({measured:'实测',verified:'已核验',projected:'配准投影',inferred:'推断',observed:'照片观察'})[active.level]||'待核对'))}</KeyVal>}
    {active.original!==active.source&&<KeyVal k="原始点位" mono>{$t(active.original)}</KeyVal>}
    {active.mode==='projection'&&active.fromPx&&<KeyVal k="原始坐标" mono>{$t(xy(active.fromPx))} px</KeyVal>}
-   {active.mode==='projection'&&<p>{$t("当前坐标由登记的配准关系投影生成，未在这张照片中单独实测。")}</p>}
-   {active.type==='aux'&&<p>{$t("此处为独立图像量测，未关联装配清单中的零件。")}</p>}
-   <KeyVal k={isRef?'推定中心':'板面中心'} mono>{$t(active.mm?xy(active.mm)+' mm':'未测量')}</KeyVal>
+   {active.mode==='projection'&&<p>{msgText('workshop.theCurrentCoordinatesAreProjectedFromThe')}</p>}
+   {active.type==='aux'&&<p>{msgText('workshop.thisIsAnIndependentImageMeasurementNot')}</p>}
+   <KeyVal k={isRef?'推定中心':'板面中心'} mono>{(active.mm?$t(xy(active.mm)+' mm'):msgText('workshop.notMeasured'))}</KeyVal>
    <KeyVal k={active.mode==='projection'?'投影位置':'原片位置'} mono>{$t(xy(active.px))} px</KeyVal>
    {active.box&&<KeyVal k="取证框" mono>{$t(xy(active.box))} px</KeyVal>}
    {active.size&&<KeyVal k="尺寸" mono>{$t(active.size.map(x=>fmt(x,4)).join(' × '))} mm</KeyVal>}
@@ -112,7 +112,7 @@ function SourceDetails({data,photo,active,lost,onClose}){
     <KeyVal k="资料编号" mono>{photo.id}</KeyVal>
       {photo.photoLabel&&<KeyVal k="照片进度">{$t(photo.photoLabel)}</KeyVal>}
       {photo.viewNote&&<p>{$t(photo.viewNote)}</p>}
-      {photo.recheckCount>0&&<KeyVal k="等待重审">{$t(photo.recheckCount)} {$t("条，复核后显示")}</KeyVal>}
+      {photo.recheckCount>0&&<KeyVal k="等待重审">{$t(photo.recheckCount)} {msgText('workshop.itemReviewedAndDisplayed')}</KeyVal>}
     <KeyVal k="本图依据">{$t([...new Set(photo.entries.map(q=>basisName(q.mode)))].join(' · ')||'仅供参考，没有已核验点位')}</KeyVal>
     {Number.isFinite(photo.rms)&&<KeyVal k="配准 RMS" mono>{$t(fmt(photo.rms,4))} mm</KeyVal>}
     {typeof photo.scope==='string'&&<p>{$t(photo.scope)}</p>}</>}
@@ -125,7 +125,7 @@ function SourceDetails({data,photo,active,lost,onClose}){
   </section>
   {data.workflow!==4&&<section className="annDigests">{[['原片指纹',photo?.hash],['投影来源',active?.fromHash],['本图量测',active?.proof||photo?.proof],['点位数据',data.digest],['标注快照',data.version],['资料依据',data.proof]].map(([name,digest])=>
    digest&&<div key={name}><span>{$t(name)}</span><code>{$t(String(digest))}</code></div>)}</section>}
-  {lost>0&&<Note type="warn">{$t("有")} {$t(lost)} {$t("条记录与当前原片不匹配，未显示在图中。")}</Note>}
+  {lost>0&&<Note type="warn">{msgText('builder.found')} {$t(lost)} {msgText('workshop.oneRecordDoesNotMatchTheCurrent')}</Note>}
   {[...(data.issues||[]),...(data.missing||[]),...(data.limits||[])].map((s,i)=><Note type="warn" key={i}>{$t(String(s))}</Note>)}
  </Modal>
 }
@@ -218,52 +218,52 @@ function Workcell({data,controls,error,refresh}){
    <div className="annPhotoChoice">
     {quickSides&&<Tabs label="观察面" options={images.map(s=>[s.id,<>{$t(faceName(s.side))} <small>{$t(s.index.size)}</small></>])} value={photo.id} onChange={id=>choosePhoto(photos.get(id))}/>}
     {images.length>1&&<Button className="annCompare" icon={Columns2} aria-pressed={!!second} onClick={()=>switchPair(second?null:compareCandidate(images,photo,active))}>
-     {$t(second?'结束对照':'并排对照')}</Button>}
+     {(second?msgText('workshop.endComparison'):msgText('workshop.sideBySideComparison'))}</Button>}
     {images.length===1&&<span className="annSingle">{$t(currentSide)}</span>}
     <IconBtn label={hidden?'显示工位标注':'只看原片'} icon={hidden?EyeOff:Eye} active={hidden} onClick={()=>hide(v=>!v)}/>
     <IconBtn label="刷新工位标注" icon={RefreshCw} onClick={refresh}/>
    </div>
-   <Button className="annCompact" icon={ListFilter} onClick={goSearch}>{$t("搜索与清单")}</Button>
+   <Button className="annCompact" icon={ListFilter} onClick={goSearch}>{msgText('workshop.searchAndList')}</Button>
   </header>
-  {isRef&&<button type="button" className="annAlert annDonor" onClick={()=>openDetails()}><Link2 size={15}/><span>{$t("样板实拍 · 仅用于布局推断")}</span><ArrowRight size={15}/></button>}
+  {isRef&&<button type="button" className="annAlert annDonor" onClick={()=>openDetails()}><Link2 size={15}/><span>{msgText('workshop.samplePhotoForLayoutInferenceOnly')}</span><ArrowRight size={15}/></button>}
   {alert&&<button className="annAlert" type="button" onClick={()=>openDetails()}><AlertTriangle size={15}/><span>{$t(alert)}</span><ArrowRight size={15}/></button>}
   {photo?<div className={'mapSurface annPhoto'+(second?' annSplit':'')}>
    <PhotoStage {...{doc,data,photo,selection:active,pick,focus,hidden,inspect:openDetails,plane}} rows={onPhoto} paired={!!second}
     back={()=>pick(active,{original:true})}
-    other={hidden?<button type="button" onClick={()=>hide(false)}>{$t("恢复标注")}</button>:!!different?<button type="button" onClick={()=>pick(matches[0],{original:true})}>{$t("前往")}{$t(faceName(matches[0].side))}{$t("结果")}</button>:
-      type!=='all'||term?<button type="button" onClick={restore}>{$t("清除筛选")} <X size={14}/></button>:null}/>
+    other={hidden?<button type="button" onClick={()=>hide(false)}>{msgText('workshop.restoreAnnotations')}</button>:!!different?<button type="button" onClick={()=>pick(matches[0],{original:true})}>{msgText('workshop.goTo')}{$t(faceName(matches[0].side))}{msgText('workshop.result')}</button>:
+      type!=='all'||term?<button type="button" onClick={restore}>{msgText('workshop.clearFilter')} <X size={14}/></button>:null}/>
    {second&&<PhotoStage {...{doc,data,selection:active,pick,focus,hidden,inspect:openDetails}} photo={second}
      plane={pair} rows={onSecond} secondary paired swap={()=>choosePhoto(second)}/>}
-  </div>:<Empty icon={FileImage} title={$t("暂时没有匹配的原片")} desc="请核对资料和标注版本。"><Button onClick={()=>openDetails()}>{$t("查看来源与版本")}</Button></Empty>}
+  </div>:<Empty icon={FileImage} title={msgText('workshop.noMatchingOriginalFootageAvailableTemporarily')} desc="请核对资料和标注版本。"><Button onClick={()=>openDetails()}>{msgText('workshop.viewSourceAndVersion')}</Button></Empty>}
   {images.length>1&&<PhotoDeck {...{doc,data,images,photo,active}} other={second} pick={choosePhoto} compare={switchPair}/>}
   <div className="annLayers">
-   <div role="group" aria-label={$t("工位标注层")}>
-    <button type="button" className="solo" aria-pressed={!hidden&&type==='all'} onClick={()=>layer('all')}>{$t("全部")}</button>
+   <div role="group" aria-label={msgText('workshop.workspaceAnnotationLayer')}>
+    <button type="button" className="solo" aria-pressed={!hidden&&type==='all'} onClick={()=>layer('all')}>{msgText('shell.all')}</button>
     {(independent.length?['parts','zones','aux']:['parts','zones']).map(k=><button type="button" key={k} onClick={()=>layer(k)} aria-pressed={!hidden&&type===k} className="solo">
      <i className={'annDot '+k}/>{$t(title(k))} <strong>{$t(photo?.[k]||0)}</strong></button>)}
    </div>
-   <span className="annGuide">{$t("单击定位，滚轮缩放，拖动平移")}</span>
-   <button type="button" className="annVersion" onClick={()=>openDetails()} aria-label={$t("查看标注来源与版本")}>
-    <History size={15}/><span>{$t("来源与版本")}</span><b>r{$t(data.rev)}</b>
+   <span className="annGuide">{msgText('workshop.clickToPlaceScrollToZoomDrag')}</span>
+   <button type="button" className="annVersion" onClick={()=>openDetails()} aria-label={msgText('workshop.viewAnnotationSourceAndVersion')}>
+    <History size={15}/><span>{msgText('workshop.sourceAndVersion')}</span><b>r{$t(data.rev)}</b>
    </button>
   </div>
  </Main>
- <Inspector className="annInspector" title={$t(isRef?'授权参照':'工位标注')} tag={<Pill type={stale?'sand':''}><LockKeyhole size={12}/>{$t("只读")}</Pill>}
+ <Inspector className="annInspector" title={(isRef?msgText('workshop.authorizationReference'):msgText('workshop.workspaceLabeling'))} tag={<Pill type={stale?'sand':''}><LockKeyhole size={12}/>{msgText('workshop.readOnly')}</Pill>}
   footer={<div className="annBottom">
-   <button type="button" className="annStatus" onClick={()=>openDetails()} title={$t('查看工位更新 · '+stamp(data.version))}>
+   <button type="button" className="annStatus" onClick={()=>openDetails()} title={msgText('workshop.viewStationUpdates', stamp(data.version))}>
     <i data-stale={stale||undefined}/><span>{$t(kindName(data.kind))}</span><b>{$t(status)}</b>
    </button>
-   {isRef||!photo?.inverse?<Button className="small" onClick={()=>openDetails()}>{$t("查看来源")}</Button>:photo&&<Button className="small" onClick={()=>go('align',photo.id)}>{$t("查看配准")}</Button>}
+   {isRef||!photo?.inverse?<Button className="small" onClick={()=>openDetails()}>{msgText('workshop.viewSource')}</Button>:photo&&<Button className="small" onClick={()=>go('align',photo.id)}>{msgText('workshop.viewAlignment')}</Button>}
   </div>}>
    <div className="annSearch" ref={input}>
-    <SearchBox value={query} onChange={filter} placeholder={$t("搜索全部照片中的编号或名称")}
+    <SearchBox value={query} onChange={filter} placeholder={msgText('workshop.searchAllPhotosForPartNumbersOr')}
      onKeyDown={e=>{
       if(e.nativeEvent?.isComposing)return
       if(e.key==='Enter'&&matches.length){e.preventDefault();pick(matches[0],{fromList:true})}
       if(e.key==='Escape'){e.stopPropagation();filter('')}
      }}/>
     <div className="annCount">
-     <span>{$t(term?'匹配':photo?.index.size?viewName(photo):'全部定位')} <b>{matches.length}</b> / {$t(nfmt(rows.length+independent.length))}</span>
+     <span>{(term?msgText('builder.fits'):(photo?.index.size?$t(viewName(photo)):msgText('workshop.allPositioning')))} <b>{matches.length}</b> / {$t(nfmt(rows.length+independent.length))}</span>
      {maxPage>0&&<div>
       <IconBtn label="上一页标注" icon={ChevronLeft} disabled={!current} onClick={()=>setPage(current-1)}/>
       <span>{$t(current+1)} / {$t(maxPage+1)}</span>
@@ -271,29 +271,29 @@ function Workcell({data,controls,error,refresh}){
      </div>}
     </div>
    </div>
-   <div className="annRows" ref={list} aria-label={$t("工位标注列表")}>
+   <div className="annRows" ref={list} aria-label={msgText('workshop.workspaceLabelingList')}>
     {pageRows.map(p=><button type="button" key={p.key} title={$t(p.id+' · '+p.label)} aria-pressed={selected===p.key}
       ref={selected===p.key?activeBtn:null} data-marker={p.id} onClick={()=>pick(p,{fromList:true})}>
      <i className={'annDot '+p.type}/>
      <span><b>{$t(p.label||p.id)}</b><small>{p.id}</small></span>
-     {term?<small>{$t(faceName(p.side))}</small>:selected===p.key?<LocateFixed size={16}/>:p.mode!=='native'?<small>{$t(p.mode==='projection'?'投影':'量测')}</small>:null}
+     {term?<small>{$t(faceName(p.side))}</small>:selected===p.key?<LocateFixed size={16}/>:p.mode!=='native'?<small>{(p.mode==='projection'?msgText('workshop.projection'):msgText('workshop.measurement'))}</small>:null}
     </button>)}
-    {!pageRows.length&&<div className="annNoHits"><p>{$t(data.rebasing?'更新完成后会自动加载新点位':term?'找不到匹配的标注':'这个图层暂无标注')}</p>
-     {!data.rebasing&&<Button className="small" onClick={restore}>{$t("清除筛选")}</Button>}</div>}
+    {!pageRows.length&&<div className="annNoHits"><p>{(data.rebasing?msgText('workshop.afterUpdateNewPointsWillBeAutomatically'):(term?msgText('workshop.noMatchingAnnotationFound'):msgText('workshop.thisLayerHasNoAnnotations')))}</p>
+     {!data.rebasing&&<Button className="small" onClick={restore}>{msgText('workshop.clearFilter')}</Button>}</div>}
    </div>
-   {active?<section className="annSelection" aria-label={$t("所选标注")}>
+   {active?<section className="annSelection" aria-label={msgText('workshop.selectedAnnotations')}>
     <div><span><i className={'annDot '+active.type}/>{$t(title(active.type))}　{active.id}</span>
      <IconBtn icon={X} label="取消标注选择" onClick={reset}/>
     </div>
     <strong>{$t(active.label)}</strong>
     <p className="annMeasure">{$t(active.mm?'X '+fmt(active.mm[0],3)+'　Y '+fmt(active.mm[1],3)+' mm':xy(active.px)+' px')}</p>
-    <p className="annBasis">{$t(observed?basisName(observed.mode):'当前照片没有此件的位置')}{$t(active.views?.length>1?' · '+active.views.length+' 张关联':'')}</p>
+    <p className="annBasis">{(observed?$t(basisName(observed.mode)):msgText('workshop.theCurrentPhotoDoesNotShowThe'))}{(active.views?.length>1?msgText('workshop.linkedPhotos', active.views.length):$t(''))}</p>
     {selectedHere.note&&<p className="annWitness">{$t(selectedHere.note)}</p>}
-    <div><button className="link" onClick={()=>{pick(active,{fromList:true})}}><LocateFixed size={14}/>{$t("定位")}</button>
-     <button className="link" onClick={()=>openDetails(photos.get(selectedHere.source))}><Link2 size={14}/>{$t("查看依据")}</button>
-     {active.source!==photo?.id&&<button className="link" onClick={()=>pick(active,{fromList:true,original:true})}>{$t("原始标注")}</button>}</div>
+    <div><button className="link" onClick={()=>{pick(active,{fromList:true})}}><LocateFixed size={14}/>{msgText('shell.locate')}</button>
+     <button className="link" onClick={()=>openDetails(photos.get(selectedHere.source))}><Link2 size={14}/>{msgText('workshop.viewEvidence')}</button>
+     {active.source!==photo?.id&&<button className="link" onClick={()=>pick(active,{fromList:true,original:true})}>{msgText('workshop.originalAnnotation')}</button>}</div>
    </section>:<div className="annHint"><MapPin size={16}/>
-     <span>{$t(data.rebasing?'定位基准更新期间可以缩放原片、切换照片或并排对照。':photo?.recheckCount>0?photo.recheckCount+' 条记录待重审，复核后显示。':!photo?.index.size?'此图仅供参考，选中清单项会回到其标注原片。':isRef?'板面坐标为样板推断，未写入目标产品。':data.kind==='prefab'?'外观预制只覆盖已核实的可见分件。':'图中圆点为零件，菱形为禁区。仅测得中心的记录不绘制范围。')}</span></div>}
+     <span>{(data.rebasing?msgText('workshop.duringBenchmarkPositioningUpdateYouCanZoom'):(photo?.recheckCount>0?msgText('workshop.recordsWillAppearAfterReview', photo.recheckCount):(!photo?.index.size?msgText('workshop.thisImageIsForReferenceOnlySelecting'):(isRef?msgText('workshop.boardSurfaceCoordinatesInferredFromSampleNot'):(data.kind==='prefab'?msgText('workshop.appearancePreFabricationCoversOnlyVerifiedVisible'):msgText('workshop.theDotsInTheFigureRepresentComponents'))))))}</span></div>}
  </Inspector>
  {details&&<SourceDetails data={data} photo={detailsPhoto} active={detailsPhoto?.index.get(selected)} lost={lost.length} onClose={()=>show('')}/>}
  </>

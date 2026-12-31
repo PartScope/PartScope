@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React, { useCallback, useMemo, useState } from 'react'
 import {
   Check,
@@ -158,7 +158,7 @@ function DiskOption({ row, mounted, commit, locate }) {
           {$t(row.brand)} · {$t(description)}
         </small>
         <strong>{$t(row.name)}</strong>
-        {!row.product && <em>{$t('尺寸参考，无实体模型')}</em>}
+        {!row.product && <em>{msgText('atlas.dimensionsOnlyNo3dModel2')}</em>}
       </span>
       <span className="bayChoose">
         {selected && <Check size={13} />}
@@ -209,23 +209,23 @@ export function BayPicker({ picker }) {
       <header>
         <h2>{$t(title)}</h2>
         <span role="status">
-          {$t('已装')} {units.length} {$t('· 空位')} {seats.length - units.length}
+          {msgText('builder.installed')} {units.length} {msgText('atlas.empty')} {seats.length - units.length}
         </span>
         <button
           type="button"
           className="bayOverview"
-          title={$t(card ? '查看扩展卡和已装硬盘' : '单独查看全部托盘和已装硬盘')}
+          title={(card?msgText('fit.viewTheExpansionCardAndInstalledDrives'):msgText('atlas.showAllTraysAndInstalledDrivesIn'))}
           onClick={overview}
         >
           <LayoutGrid size={14} />
-          {$t(units.length ? '查看装盘' : card ? '查看盘位' : '看全部托盘')}
+          {(units.length?msgText('atlas.viewDrives'):(card?msgText('fit.viewBays'):msgText('atlas.allTrays')))}
         </button>
       </header>
       {!single && (
         <div
           className="bayTrays"
           role="group"
-          aria-label={$t(card ? '选择盘位' : '选择托盘')}
+          aria-label={(card?msgText('fit.selectADriveBay'):msgText('atlas.selectTray'))}
           style={{ '--bay-cols': Math.min(seats.length, 8) }}
         >
           {seats.map(({ key, seat, index }) => {
@@ -252,8 +252,8 @@ export function BayPicker({ picker }) {
       <div className="bayTarget">
         <button
           type="button"
-          title={$t(card ? '定位所选盘位' : '定位所选托盘')}
-          aria-label={$t('定位 ' + seat.label)}
+          title={(card?msgText('fit.focusOnTheSelectedDriveBay'):msgText('atlas.focusOnSelectedTray'))}
+          aria-label={msgText('phrases.locate', seat.label)}
           data-bay-tray={single ? active : undefined}
           data-loaded={single ? !!mounted : undefined}
           onClick={() => focus(active)}
@@ -264,34 +264,34 @@ export function BayPicker({ picker }) {
         {mounted ? (
           <button type="button" onClick={() => commit('remove')}>
             <Minus size={13} />
-            {$t('取出')}
+            {msgText('atlas.remove')}
           </button>
         ) : (
-          <span>{$t('空位')}</span>
+          <span>{msgText('builder.empty')}</span>
         )}
       </div>
       <div className="bayInterface">{$t(limits)}</div>
       {card && mounted && (
         <p className="bayStatus" role="status">
-          {$t('此位已占用，选择其他硬盘会替换当前盘。')}
+          {msgText('fit.thisBayIsOccupiedChoosingAnotherDrive')}
         </p>
       )}
       {compatible.length > 0 ? (
-        <div className="bayDisks" role="group" aria-label={$t('为' + seat.label + '选择硬盘')}>
+        <div className="bayDisks" role="group" aria-label={msgText('phrases.selectADriveFor', seat.label)}>
           {compatible.map((row) => (
             <DiskOption key={row.id} {...{ row, mounted, commit }} locate={() => focus(active)} />
           ))}
         </div>
       ) : (
         <p className="bayCaution">
-          {$t(card ? '库内暂时没有适配此盘位的硬盘。' : '库内暂时没有适配此托盘的盘。')}
+          {(card?msgText('fit.noDrivesInTheLibraryFitThis'):msgText('atlas.noDrivesInTheLibraryFitThis'))}
         </p>
       )}
       {card && note && (
         <p className={mounted ? 'bayCaution' : 'bayStatus'} aria-live="polite">
           {$t(note)}
           {mounted && seat.tray.noteByForm?.[mounted.row.info.form] && (
-            <span> {$t('所列净空仅适用于说明中的型号，其他型号需另行核对。')}</span>
+            <span> {msgText('fit.theClearanceAppliesOnlyToTheModel')}</span>
           )}
         </p>
       )}
@@ -303,43 +303,37 @@ export function BayPicker({ picker }) {
               className="bayFill"
               disabled={!open.length}
               onClick={() => commit('fill')}
-              title={$t('仅在可用空位装入 ' + mounted.row.name + '，保留其他硬盘')}
+              title={msgText('phrases.fillEmptyBaysWithKeepInstalledDrives', mounted.row.name)}
             >
               <Layers size={15} />
-              {$t(
-                open.length
-                  ? '填满空位 · ' + open.length + ' 个'
-                  : units.length === seats.length
-                    ? '托盘已满'
-                    : '其余空位不适用此盘',
-              )}
+              {(open.length?msgText('phrases.fillEmptyBays', open.length):(units.length === seats.length?msgText('atlas.allTraysFull'):msgText('atlas.noOtherEmptyTrayFitsThisDrive')))}
             </button>
           )}
           <button
             type="button"
-            aria-label={$t('撤销上次试装')}
-            title={$t('撤销上次试装')}
+            aria-label={msgText('atlas.undoLastChange')}
+            title={msgText('atlas.undoLastChange')}
             disabled={!canUndo}
             onClick={() => commit('undo')}
           >
             <Undo2 size={15} />
-            {$t('撤销')}
+            {msgText('shell.undo')}
           </button>
           <button
             type="button"
-            aria-label={$t(card ? '清空盘位' : '清空托盘')}
+            aria-label={(card?msgText('fit.emptyDriveBays'):msgText('atlas.emptyAllTrays'))}
             disabled={!units.length && !skipped}
             onClick={() => commit('clear')}
           >
             <Trash2 size={13} />
-            {$t('清空')}
+            {msgText('atlas.clear')}
           </button>
         </div>
       )}
       {excluded.length > 0 && (
         <details className="bayExcluded">
           <summary>
-            {$t('不适配此位 ·')} {excluded.length} {$t('款')}
+            {msgText('atlas.doesnTFit')} {excluded.length} {msgText('builder.models')}
             <ChevronDown size={14} />
           </summary>
           {excluded.map(({ row, reason }) => (
@@ -355,20 +349,13 @@ export function BayPicker({ picker }) {
       {seat.bank && (
         <details className="bayBus">
           <summary>
-            {$t('背板与安装要求')}
+            {msgText('atlas.backplaneAndInstallation')}
             <ChevronDown size={14} />
           </summary>
           <p>{$t(seat.bank.label)}</p>
           {usage?.lanes > 0 && (
             <p>
-              {$t(
-                '已选 ' +
-                  usage.drives.length +
-                  ' 盘，目标 PCIe ×' +
-                  usage.lanes +
-                  (Number.isFinite(usage.max) ? '，背板 ×' + usage.max : '') +
-                  '。',
-              )}
+              {msgText('phrases.drivesSelectedPcieLanesRequired2', usage.drives.length, usage.lanes, ((Number.isFinite(usage.max)?msgText('phrases.backplane', usage.max):$t(''))))}
             </p>
           )}
           {seat.tray.note && <p>{$t(seat.tray.note)}</p>}
@@ -376,21 +363,17 @@ export function BayPicker({ picker }) {
       )}
       {shortage && (
         <p className="bayCaution" role="alert">
-          {$t('所选盘需要的 PCIe 通道超过背板容量。')}
+          {msgText('atlas.theseDrivesNeedMorePcieLanesThan')}
         </p>
       )}
       {skipped > 0 && (
         <p className="bayCaution">
-          {$t('有')} {$t(skipped)} {$t('条记录不再匹配当前型号或盘位，已跳过。')}
+          {msgText('builder.found')} {$t(skipped)} {msgText('atlas.savedEntriesSkippedBecauseTheModelOr')}
         </p>
       )}
       <p className="baySave">
-        {$t(
-          picker.saved === false
-            ? '浏览器未能保存，本次选择仅在当前页面有效。'
-            : '仅保存在本机图鉴，不改动装机清单。',
-        )}{' '}
-        {$t('每位限装一块，主机链路和供电需另核对。')}
+        {(picker.saved === false?msgText('atlas.browserStorageIsUnavailableYourChangesWill'):msgText('atlas.savedInThisBrowserSAtlasYour'))}{' '}
+        {msgText('atlas.oneDrivePerBayCheckTheHost')}
       </p>
     </section>
   )

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 const file = (value: string) => fileURLToPath(new URL(value, import.meta.url))
@@ -10,11 +10,11 @@ export default defineConfig(({ mode }) => {
       {
         target: 'http://127.0.0.1:5241',
         changeOrigin: true,
-        configure: (server: any) =>
-          server.on('proxyReq', (req: any) => {
+        configure: (server) =>
+          server.on('proxyReq', (req) => {
             if (req.getHeader('origin')) req.setHeader('origin', 'http://127.0.0.1:5241')
           }),
-      },
+      } satisfies ProxyOptions,
     ]),
   )
   return {

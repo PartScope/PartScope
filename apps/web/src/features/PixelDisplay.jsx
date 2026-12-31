@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React,{useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import {Eraser,Grid3X3,PanelRight,Pause,Play,Power,RotateCcw,Undo2,X} from 'lucide-react'
 import {displaySpec,screenProgram,frameDelay,pixelTime,paintPixels,palette} from '@partscope/renderer/studio/pixel-program'
@@ -130,7 +130,7 @@ function PixelGrid({screen,editing,bank,paint,brush}){
  }
  return <canvas className="pxGrid" ref={node} style={{aspectRatio:size+'/'+h,opacity:editing?1:Math.max(.34,program.brightness/100)}}
     data-edit={!!editing} tabIndex={editing?0:undefined} role={editing?'application':'img'}
-    aria-label={$t(editing?bank.name+'点阵绘制区，方向键移动，空格上色，删除键擦除':'点阵预览，'+w+' 列 × '+h+' 行')}
+    aria-label={(editing?msgText('phrases.pixelEditorUseTheArrowKeysTo', bank.name):msgText('phrases.pixelPreviewColumnsRows', w, h))}
     onPointerDown={start} onPointerMove={move} onLostPointerCapture={()=>pen.current=null}
     onFocus={()=>editing&&setCursor({x:0,y:0})} onBlur={()=>setCursor(null)} onKeyDown={key}/>
 }
@@ -171,51 +171,51 @@ export function PixelEditor({screen,master=true,close,onDock}){
    for(const i of indices)cells[i]=String(index)
    commit(cells.join(''),start)
  }
- const header=<><strong><Grid3X3/>{$t("机箱点阵")}</strong>
-    {close&&<button className="deskDock" title={$t("切换面板位置")} aria-label={$t("切换面板位置")} aria-pressed={side} onClick={()=>dock(!side)}><PanelRight/></button>}
-    <button title={$t("恢复点阵默认设置")} aria-label={$t("恢复点阵默认设置")} onClick={()=>{undo.current=[];reset()}}><RotateCcw/></button>
-    <button aria-label={$t("点阵电源")} className="rgb-power" aria-pressed={p.enabled} title={$t(p.enabled?'关闭点阵':'点亮点阵')} onClick={()=>change({enabled:!p.enabled})}><Power/></button>
-    {close&&<button title={$t("关闭点阵面板")} aria-label={$t("关闭点阵面板")} onClick={close}><X/></button>}</>
+ const header=<><strong><Grid3X3/>{msgText('shell.ledMatrix')}</strong>
+    {close&&<button className="deskDock" title={msgText('shell.movePanel')} aria-label={msgText('shell.movePanel')} aria-pressed={side} onClick={()=>dock(!side)}><PanelRight/></button>}
+    <button title={msgText('shell.restoreDisplayDefaults')} aria-label={msgText('shell.restoreDisplayDefaults')} onClick={()=>{undo.current=[];reset()}}><RotateCcw/></button>
+    <button aria-label={msgText('shell.displayPower')} className="rgb-power" aria-pressed={p.enabled} title={(p.enabled?msgText('shell.turnOffDisplay'):msgText('shell.turnOnDisplay'))} onClick={()=>change({enabled:!p.enabled})}><Power/></button>
+    {close&&<button title={msgText('shell.closeDisplayPanel')} aria-label={msgText('shell.closeDisplayPanel')} onClick={close}><X/></button>}</>
  const body=<div className="pixelEditor">
    <div className="pxReadout">
-    <div className="pxMeta"><span>{$t(spec.columns)} × {$t(spec.rows)} · {spec.columns*spec.rows} {$t("颗 LED")}</span>
-       <span>{$t(!master?'整机灯光已关':!p.enabled||!p.brightness?'已熄屏':motions&&p.paused?'已暂停':'实时预览')}</span></div>
+    <div className="pxMeta"><span>{$t(spec.columns)} × {$t(spec.rows)} · {spec.columns*spec.rows} {msgText('shell.leds')}</span>
+       <span>{(!master?msgText('shell.systemLightingOff'):(!p.enabled||!p.brightness?msgText('shell.displayOff'):(motions&&p.paused?msgText('shell.paused'):msgText('shell.livePreview'))))}</span></div>
     <PixelGrid screen={screen}/>
     <div className="pxMarkers">{spec.panels.map(v=><span key={v.id} style={{flex:v.columns}}>{$t(v.label)}</span>)}</div>
    </div>
-   <div role="group" aria-label={$t("点阵模式")} className="pxTabs">{modes.map(([id,name])=>
+   <div role="group" aria-label={msgText('shell.displayMode')} className="pxTabs">{modes.map(([id,name])=>
      <button key={id} aria-pressed={p.mode===id} onClick={()=>change({mode:id,paused:false})}>{$t(name)}</button>)}</div>
    {p.mode==='caption'&&spec.panels.map(({id,label,columns},i)=>{
      const length=Array.from(p.labels[i]).reduce((v,ch)=>v+(/^[a-zA-Z0-9 :.!?+/-]$/.test(ch)?6:Math.min(spec.rows,16)+1),-1)
      return <label key={id} className="pxCaption"><span>{$t(label)}</span>
-       <input value={p.labels[i]} autoComplete="off" spellCheck="false" placeholder={$t("留空熄灭该面")} aria-label={$t(label+'点阵文字')} onChange={e=>change({labels:p.labels.map((s,j)=>i===j?e.target.value:s)})}/>
-       {!p.scroll&&length>columns&&<small>{$t("超过")} {$t(columns)} {$t("列，开启滚动可看全")}</small>}</label>
+       <input value={p.labels[i]} autoComplete="off" spellCheck="false" placeholder={msgText('shell.leaveBlankToTurnThisSideOff')} aria-label={msgText('phrases.pixelText', label)} onChange={e=>change({labels:p.labels.map((s,j)=>i===j?e.target.value:s)})}/>
+       {!p.scroll&&length>columns&&<small>{msgText('shell.over')} {$t(columns)} {msgText('shell.columnsEnableScrollingToSeeTheFull')}</small>}</label>
    })}
-   {p.mode==='clock'&&<p>{$t("使用本机时间，侧面显示时分秒，正面显示月日。")}</p>}
+   {p.mode==='clock'&&<p>{msgText('shell.usesLocalTimeTheSideShowsHours')}</p>}
    {draw&&<>
-     {banks.length>1&&<div role="group" aria-label={$t("绘制位置")} className="pxTabs">{banks.map((v,i)=><button key={v.left} aria-pressed={part===i} onClick={()=>focus(i)}>{$t(v.name)}</button>)}</div>}
+     {banks.length>1&&<div role="group" aria-label={msgText('shell.drawPosition')} className="pxTabs">{banks.map((v,i)=><button key={v.left} aria-pressed={part===i} onClick={()=>focus(i)}>{$t(v.name)}</button>)}</div>}
      <PixelGrid key={active.left} screen={screen} editing paint={paint} brush={brush} bank={active}/>
    </>}
-   <div className="pxDots" role="group" aria-label={$t(draw?'画笔颜色':'点阵颜色')}>
+   <div className="pxDots" role="group" aria-label={(draw?msgText('shell.brushColor'):msgText('shell.displayColor'))}>
      {(draw?palette:palette.slice(1)).map((c,i)=>{
         const selected=draw?brush===i:p.ink===c
         return <button key={c} style={{'--swatch':c}} title={$t(names[draw?i:i+1])} aria-label={$t(names[draw?i:i+1])} aria-pressed={selected}
           onClick={()=>draw?color(i):change({ink:c})}>{draw&&!i?<Eraser/>:<i/>}</button>
      })}
-     {!draw&&<label title={$t("自选颜色")}><input aria-label={$t("自选点阵颜色")} type="color" value={p.ink} onChange={e=>change({ink:e.target.value})}/></label>}
+     {!draw&&<label title={msgText('shell.customColor')}><input aria-label={msgText('shell.customDisplayColor')} type="color" value={p.ink} onChange={e=>change({ink:e.target.value})}/></label>}
    </div>
-   {draw&&<div className="pxActions"><span>{$t("拖动上色")}</span>
-     <button aria-label={$t("撤销上一步绘制")} disabled={!undo.current.length} onClick={()=>commit(undo.current.pop(),false)}><Undo2/>{$t("撤销")}</button>
-     <button disabled={!/[1-9]/.test(p.drawing)} onClick={()=>commit('0'.repeat(p.drawing.length),true)}>{$t("清空画布")}</button></div>}
+   {draw&&<div className="pxActions"><span>{msgText('shell.dragToDraw')}</span>
+     <button aria-label={msgText('shell.undoLastStroke')} disabled={!undo.current.length} onClick={()=>commit(undo.current.pop(),false)}><Undo2/>{msgText('shell.undo')}</button>
+     <button disabled={!/[1-9]/.test(p.drawing)} onClick={()=>commit('0'.repeat(p.drawing.length),true)}>{msgText('shell.clearCanvas')}</button></div>}
    {(p.mode==='caption'||motions)&&<div className="pxActions">
-      {p.mode==='caption'&&<label><input type="checkbox" checked={p.scroll} onChange={e=>change({scroll:e.target.checked,paused:false})}/>{$t("横向滚动")}</label>}
-      {motions&&<button aria-label={$t(p.paused?'继续点阵':'暂停点阵')} onClick={()=>change({paused:!p.paused})}>{p.paused?<Play/>:<Pause/>}{$t(p.paused?'继续':'暂停')}</button>}</div>}
-   <label className="pxLevel">{$t("亮度")}<input type="range" min={0} max={100} aria-label={$t("点阵亮度")} value={p.brightness} onChange={e=>change({brightness:+e.target.value})}/><output>{$t(p.brightness)}%</output></label>
-   <p className="pxNote">{$t(stored?'图鉴和装机台共用本机设置。':'暂存于此标签页。')}{$t("仅模拟显示，不写入硬件或分享链接。")}</p>
-   {spec.note&&<details><summary>{$t("点阵布局与依据")}</summary><p>{$t(spec.note)}</p>{/^https?:\/\//.test(spec.source)&&<a target="_blank" rel="noreferrer" href={spec.source}>{$t("查看资料 ↗")}</a>}</details>}
+      {p.mode==='caption'&&<label><input type="checkbox" checked={p.scroll} onChange={e=>change({scroll:e.target.checked,paused:false})}/>{msgText('shell.scrollHorizontally')}</label>}
+      {motions&&<button aria-label={(p.paused?msgText('shell.resumeDisplay'):msgText('shell.pauseDisplay'))} onClick={()=>change({paused:!p.paused})}>{p.paused?<Play/>:<Pause/>}{(p.paused?msgText('shell.resume'):msgText('shell.pause'))}</button>}</div>}
+   <label className="pxLevel">{msgText('shell.brightness')}<input type="range" min={0} max={100} aria-label={msgText('shell.displayBrightness')} value={p.brightness} onChange={e=>change({brightness:+e.target.value})}/><output>{$t(p.brightness)}%</output></label>
+   <p className="pxNote">{(stored?msgText('shell.theAtlasAndBuilderShareTheseSettings'):msgText('shell.savedInThisTabOnly'))}{msgText('shell.thisPreviewDoesNotChangeTheHardware')}</p>
+   {spec.note&&<details><summary>{msgText('shell.layoutAndSources')}</summary><p>{$t(spec.note)}</p>{/^https?:\/\//.test(spec.source)&&<a target="_blank" rel="noreferrer" href={spec.source}>{msgText('shell.viewReference')}</a>}</details>}
  </div>
- return close?<aside className={'rgb-desk frosted pxDesk'+(side?' on-left':'')} aria-label={$t("机箱点阵编辑器")}
+ return close?<aside className={'rgb-desk frosted pxDesk'+(side?' on-left':'')} aria-label={msgText('shell.caseDisplayEditor')}
        onPointerDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key!=='Escape')e.stopPropagation()}}>
      <header>{$t(header)}</header><div className="rgb-scroll">{$t(body)}</div></aside>:
-     <section className="rigPixel" aria-label={$t("机箱点阵编辑器")}><div className="pxTitle">{$t(header)}</div>{$t(body)}</section>
+     <section className="rigPixel" aria-label={msgText('shell.caseDisplayEditor')}><div className="pxTitle">{$t(header)}</div>{$t(body)}</section>
 }

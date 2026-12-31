@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React from 'react'
 import { ChevronDown, ExternalLink } from 'lucide-react'
 import { browseButtons } from '../../shared/navigation.js'
@@ -9,7 +9,7 @@ export function CaseProfileSelect({ profile, choose }) {
   return (
     <div className="stageProfile" title={$t(profile.active.note || profile.active.label)}>
       <select
-        aria-label={$t('机箱装法')}
+        aria-label={msgText('atlas.caseLayout')}
         aria-description={profile.active.note && $t(profile.active.note)}
         value={profile.active.id}
         onChange={(e) => choose(e.target.value)}
@@ -28,7 +28,7 @@ export function CaseProfileSelect({ profile, choose }) {
 export function CaseEditionSelect({ profile, choose, compact=false }) {
   const e=profile?.edition
   if(!e || typeof choose!=='function')return null
-  const title=$t('机箱套装')
+  const title=msgText('phrases.caseEdition')
   const select=(
     <div className="stageProfile editionSelect" title={$t(e.note||e.label)}>
       <span className="editionSwatch" data-finish={e.finish} data-front={e.front} aria-hidden="true"/>
@@ -64,7 +64,7 @@ export function CaseProfileNote({ profile }) {
       {note && $t(note)}
       {source && (
         <a href={url} rel="noopener noreferrer" target="_blank">
-          {$t('装法依据')}
+          {msgText('atlas.layoutReference')}
           <ExternalLink size={13} />
         </a>
       )}
@@ -74,14 +74,14 @@ export function CaseProfileNote({ profile }) {
 
 export function CaseProfilePicker({ profile, choose, onExample }) {
   if (!profile) return null
-  const title = $t('机箱装法')
+  const title = msgText('atlas.caseLayout')
   return (
     <section className="caseProfilePicker" aria-label={title}>
       <div className="caseProfileHeading">
         <strong>{title}</strong>
         {onExample && (
-          <button type="button" onClick={onExample} title={$t('替换为此装法的整机清单，可撤销')}>
-            {$t('套用装机示例')}
+          <button type="button" onClick={onExample} title={msgText('fit.replaceThePartsListWithThisLayout')}>
+            {msgText('fit.useExampleBuild')}
           </button>
         )}
       </div>

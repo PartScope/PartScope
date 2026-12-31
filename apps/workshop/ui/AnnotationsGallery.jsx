@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {ChevronLeft,ChevronRight,Columns2,FileImage,LocateFixed,ArrowLeftRight,X,PanelBottomClose,PanelBottomOpen,Link2} from 'lucide-react'
 import {IconBtn,Button,Spinner} from './common'
@@ -80,16 +80,16 @@ export function PhotoDeck({doc,data,images,photo,other,active,pick,compare}){
   const next=(index+(index<0&&dir<0?1:0)+dir+set.length)%set.length
   pick(set[next]);show(null)
  }
- return <section className={'annDeck'+(collapsed?' shut':'')} aria-label={$t("照片浏览")}>
+ return <section className={'annDeck'+(collapsed?' shut':'')} aria-label={msgText('workshop.photoBrowsing')}>
   <header>
-   <div className="annTags" role="group" aria-label={$t("筛选照片")}>
+   <div className="annTags" role="group" aria-label={msgText('workshop.filterPhotos')}>
     {options.map(({k,n})=><button type="button" key={k} aria-pressed={k===tag} onClick={()=>apply(k)}>
      {k==='related'&&<Link2 size={12}/>}{$t(categories[k])} <span>{n}</span>
     </button>)}
    </div>
    <div className="annFilmSteps">
-    {!!status.size&&<select className="annProgress" aria-label={$t("按照片工位进度筛选")} title={$t("按照片工位进度筛选")} value={phase} onChange={e=>statusFilter(e.target.value)}>
-     <option value="">{$t("全部进度 ·")} {images.length}</option>
+    {!!status.size&&<select className="annProgress" aria-label={msgText('workshop.filterByWorkshopProgress')} title={msgText('workshop.filterByWorkshopProgress')} value={phase} onChange={e=>statusFilter(e.target.value)}>
+     <option value="">{msgText('workshop.allProgress')} {images.length}</option>
      {[...status].map(([k,{name,items}])=><option key={k} value={k}>{$t(name)} · {items.length}</option>)}
     </select>}
     <IconBtn label="上一张照片" icon={ChevronLeft} disabled={set.length<2} onClick={()=>step(-1)}/>
@@ -100,18 +100,18 @@ export function PhotoDeck({doc,data,images,photo,other,active,pick,compare}){
   </header>
   {!collapsed&&<div className="annFilm">
    {count>1&&<IconBtn label="上一组照片" icon={ChevronLeft} disabled={page===0} onClick={()=>show(page-1)}/>}
-   <div ref={track} className="annTrack" style={{'--per':capacity}} role="group" aria-label={$t("照片缩略图")}>
+   <div ref={track} className="annTrack" style={{'--per':capacity}} role="group" aria-label={msgText('workshop.photoThumbnail')}>
     {slice.map(s=>{
      const selected=s===photo,comparison=s===other,hit=key&&s.index.has(key)
      const mode=(hit&&s.index.get(key)?.mode)||s.mode
      return <div key={s.id} className="annTile" data-sel={selected?'main':comparison?'compare':undefined}>
       <button type="button" className="annChoose" title={$t(photoTitle(s,mode))} data-progress={s.photoState}
-       aria-label={$t('查看照片 '+s.label)} data-photo={s.id} aria-pressed={selected}
+       aria-label={msgText('workshop.viewPhoto2', s.label)} data-photo={s.id} aria-pressed={selected}
        onClick={()=>{pick(s);show(null)}}>
        <img loading="lazy" decoding="async" alt="" draggable="false" src={imageURL(doc,data,s,true)}/>
-       <span><b>{$t(viewName(s))}</b>{s.index.size?<em>{$t(s.index.size)} {$t("点")}</em>:<em>{$t(progress(s)||'参考')}</em>}</span>
+       <span><b>{$t(viewName(s))}</b>{s.index.size?<em>{$t(s.index.size)} {msgText('workshop.point')}</em>:<em>{$t(progress(s)||'参考')}</em>}</span>
        {(selected||comparison)&&<small>{selected?'A':'B'}</small>}
-       {hit&&<i title={$t("有当前零件记录")}><LocateFixed size={13}/></i>}
+       {hit&&<i title={msgText('workshop.thereIsCurrentPartRecord')}><LocateFixed size={13}/></i>}
       </button>
       {!selected&&<IconBtn icon={comparison?X:Columns2} label={(comparison?'移除对照 ':'设为对照 ')+s.label}
        className="annPin" onClick={()=>compare(comparison?null:s)}/>}
@@ -148,8 +148,8 @@ export function PhotoStage({doc,data,photo,secondary=false,paired,rows,selection
    rect={{x:0,y:0,w:photo.width,h:photo.height}} pad={paired?26:38} mode="move"
    onTap={(point,scale,e)=>{if(hasImage&&!hidden&&!isRef)pick(nearest(rows,point,scale,e.pointerType==='touch'?18:10),{here:true})}}
    draw={(c,v)=>paintAnnotations(c,v,hasImage&&img,rows,mark,hidden||isRef)}>
-   {pending&&<div className="annOverlay"><Spinner>{$t("读取原片")}</Spinner></div>}
-   {(error||img&&!hasImage)&&<div className="annOverlay"><Button onClick={()=>inspect(photo)}>{$t("核对原片与分辨率")}</Button></div>}
+   {pending&&<div className="annOverlay"><Spinner>{msgText('workshop.readOriginalPhoto')}</Spinner></div>}
+   {(error||img&&!hasImage)&&<div className="annOverlay"><Button onClick={()=>inspect(photo)}>{msgText('workshop.verifyOriginalPhotoWithResolution')}</Button></div>}
    {hasImage&&<div className="annRibbon">
     <button type="button" onClick={()=>inspect(photo)} title={$t(photoTitle(photo,mode))}>
      {paired?<b>{$t(position)}</b>:<FileImage size={14}/>}<span>{$t(photo.label)}</span>
@@ -157,10 +157,10 @@ export function PhotoStage({doc,data,photo,secondary=false,paired,rows,selection
     </button>
     {$t(secondary?<IconBtn icon={ArrowLeftRight} label="交换主图与对照图" onClick={swap}/>:other)}
    </div>}
-   {hasImage&&!!mark&&!hidden&&<button className="annLocator" onClick={()=>pick(mark,{here:true})} title={$t("定位选中标注")}><LocateFixed size={14}/>{mark.id}</button>}
-   {hasImage&&!!selection&&!mark&&!hidden&&secondary&&<span className="annReturn annNoLocation">{$t("对照图未定位该件")}</span>}
-   {hasImage&&!!selection&&!mark&&!hidden&&!secondary&&<button type="button" className="annReturn" onClick={back} title={$t("返回该件标注原图")}>
-    <LocateFixed size={14}/><span>{$t("此图无对应点")}</span>{$t("返回原标注")}</button>}
+   {hasImage&&!!mark&&!hidden&&<button className="annLocator" onClick={()=>pick(mark,{here:true})} title={msgText('workshop.positionSelectMarked')}><LocateFixed size={14}/>{mark.id}</button>}
+   {hasImage&&!!selection&&!mark&&!hidden&&secondary&&<span className="annReturn annNoLocation">{msgText('workshop.referenceImageDoesNotLocateThisItem')}</span>}
+   {hasImage&&!!selection&&!mark&&!hidden&&!secondary&&<button type="button" className="annReturn" onClick={back} title={msgText('workshop.returnTheOriginalImageWithThisItem')}>
+    <LocateFixed size={14}/><span>{msgText('workshop.noCorrespondingPointInThisImage')}</span>{msgText('workshop.returnOriginalAnnotation')}</button>}
   </Plane>
  </div>
 }

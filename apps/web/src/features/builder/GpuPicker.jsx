@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React, { useEffect, useRef } from 'react'
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Plus, Trash2, TriangleAlert, X } from 'lucide-react'
 import { gpuConflict, slotWarning } from '@partscope/fit/expansion'
@@ -16,11 +16,11 @@ export function GpuControls({ editor, select, showSlots }) {
   if (!cards.length) return null
   if (adding)
     return (
-      <div className="gpuEditor gpuDraft" role="group" aria-label={$t('添加显卡')}>
-        <strong>{$t('选择要添加的显卡')}</strong>
+      <div className="gpuEditor gpuDraft" role="group" aria-label={msgText('fit.addGpu')}>
+        <strong>{msgText('fit.chooseAGpuToAdd')}</strong>
         <button onClick={() => select(cards[0].key)}>
           <X />
-          {$t('取消添加')}
+          {msgText('fit.cancel')}
         </button>
       </div>
     )
@@ -29,10 +29,10 @@ export function GpuControls({ editor, select, showSlots }) {
     <div className="gpuEditor" data-gpu-key={current.key}>
       {cards.length > 1 ? (
         <label className="gpuSwitch">
-          <select aria-label={$t('编辑显卡')} value={current.key} onChange={(e) => select(e.target.value)}>
+          <select aria-label={msgText('fit.editGpu')} value={current.key} onChange={(e) => select(e.target.value)}>
             {cards.map((g, i) => (
               <option key={g.key} value={g.key}>
-                {i + 1} · {$t(g.row?.name || g.id)} · {g.socket?.id || g.requested || $t('待选位')}
+                {i + 1} · {$t(g.row?.name || g.id)} · {g.socket?.id || g.requested || msgText('builder.chooseAMount')}
               </option>
             ))}
           </select>
@@ -44,7 +44,7 @@ export function GpuControls({ editor, select, showSlots }) {
       {cards.length < 16 && (
         <button className="gpuAdd" onClick={() => select('+')}>
           <Plus />
-          {$t('添加显卡')}
+          {msgText('fit.addGpu')}
         </button>
       )}
       <button
@@ -55,10 +55,10 @@ export function GpuControls({ editor, select, showSlots }) {
       >
         {current.reason && <TriangleAlert />}
         <span>
-          {slot || $t('待选位')}
-          {slot && !current.requested && <> · {$t('自动')}</>}
+          {slot || msgText('builder.chooseAMount')}
+          {slot && !current.requested && <> · {msgText('shell.auto')}</>}
         </span>
-        <b>{$t(slot ? '更换插槽' : '选择插槽')}</b>
+        <b>{(slot?msgText('fit.changeSlot'):msgText('fit.chooseSlot'))}</b>
         <ChevronRight />
       </button>
     </div>
@@ -68,14 +68,14 @@ export function GpuControls({ editor, select, showSlots }) {
 function SocketSpec({ socket: s }) {
   return (
     <small>
-      {$t('机械长度')} ×{s.mechanical}
-      {s.open && <> · {$t('开放式槽尾')}</>} ·{' '}
+      {msgText('fit.mechanical2')} ×{s.mechanical}
+      {s.open && <> · {msgText('fit.openEnded')}</>} ·{' '}
       {s.lanes ? (
         <>
-          {$t('接线')} {s.gen ? 'PCIe ' + s.gen + '.0 ' : ''}×{s.lanes}
+          {msgText('fit.wired')} {s.gen ? 'PCIe ' + s.gen + '.0 ' : ''}×{s.lanes}
         </>
       ) : (
-        $t('通道待核')
+        msgText('builder.lanesToVerify')
       )}
     </small>
   )
@@ -98,7 +98,7 @@ export function GpuSockets({ editor, result, config, change, close, choose, remo
   return (
     <section
       className="diskDesk gpuSockets"
-      aria-label={$t('显卡安装位')}
+      aria-label={msgText('fit.gpuMountingPosition')}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault()
@@ -107,11 +107,11 @@ export function GpuSockets({ editor, result, config, change, close, choose, remo
       }}
     >
       <header className="diskHead">
-        <button ref={back} onClick={close} aria-label={$t('返回显卡型号')}>
+        <button ref={back} onClick={close} aria-label={msgText('fit.backToGpuModels')}>
           <ArrowLeft />
         </button>
-        <b>{$t('显卡插槽')}</b>
-        <button onClick={remove} title={$t('移除此显卡')} aria-label={$t('移除此显卡')}>
+        <b>{msgText('fit.graphicsSlot')}</b>
+        <button onClick={remove} title={msgText('fit.removeThisGpu')} aria-label={msgText('fit.removeThisGpu')}>
           <Trash2 />
         </button>
       </header>
@@ -126,7 +126,7 @@ export function GpuSockets({ editor, result, config, change, close, choose, remo
           {g.link && <small>{$t(g.link)}</small>}
           {frame && g.socket && Number.isInteger(first) && first >= 0 && span > 0 && !g.reason && (
             <small>
-              {$t('机箱挡片')} {first + 1}
+              {msgText('fit.caseCovers')} {first + 1}
               {span > 1 ? ' – ' + (first + span) : ''}
             </small>
           )}
@@ -141,7 +141,7 @@ export function GpuSockets({ editor, result, config, change, close, choose, remo
           {$t(result.rows.board?.name || '选择主板')}
           <ChevronRight />
         </button>
-        <div className="bayGroup" aria-label={$t('显卡插槽')} role="group">
+        <div className="bayGroup" aria-label={msgText('fit.graphicsSlot')} role="group">
           {!!slots.length && (
             <button
               className="bayRow"
@@ -151,7 +151,7 @@ export function GpuSockets({ editor, result, config, change, close, choose, remo
               onClick={() => commit(undefined)}
             >
               <span className="bayRowMain">
-                <b>{$t('自动选槽')}</b>
+                <b>{msgText('fit.automaticSlot')}</b>
               </span>
               {!g.requested && <Check />}
             </button>
@@ -181,7 +181,7 @@ export function GpuSockets({ editor, result, config, change, close, choose, remo
                   <SocketSpec socket={s} />
                   {s.laneNote && <small>{$t(s.laneNote)}</small>}
                   {warning && <small className="gpuBlock">{$t(warning)}</small>}
-                  {actual && !reason && <small className="gpuCurrent">{$t('当前安装位')}</small>}
+                  {actual && !reason && <small className="gpuCurrent">{msgText('fit.currentPosition')}</small>}
                   {reason && <small className="gpuBlock">{$t(reason)}</small>}
                 </span>
                 {reason ? <TriangleAlert /> : pinned ? <Check /> : <Plus />}
@@ -189,16 +189,16 @@ export function GpuSockets({ editor, result, config, change, close, choose, remo
             )
           })}
         </div>
-        {!slots.length && result.rows.board && <p className="diskHint">{$t('未登记可用的插槽基准')}</p>}
+        {!slots.length && result.rows.board && <p className="diskHint">{msgText('builder.noSupportedSlotPositionsRegistered')}</p>}
         {expansion.cards.length > 0 && (
           <button className="diskLink" onClick={() => choose('aic')}>
-            {$t('管理扩展卡')}
+            {msgText('builder.manageExpansionCards')}
             <ChevronRight />
           </button>
         )}
         {!result.v.chassis && (
           <button className="diskLink" onClick={() => choose('chassis')}>
-            {$t('选择机箱')}
+            {msgText('builder.chooseCase')}
             <ChevronRight />
           </button>
         )}

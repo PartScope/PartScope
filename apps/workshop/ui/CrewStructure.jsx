@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,Box,Camera,ChevronRight,FileSearch,MessageSquareText,ScanLine,X} from 'lucide-react'
 import './crew-structure.css'
@@ -24,37 +24,37 @@ function Review({p,feedback,close,project}){
  useEffect(()=>{const el=ref.current;el.showModal();return ()=>el.close()},[])
  const missing=s.references.filter(v=>!v.has)
  const rows=s.rows.filter(r=>filter==='issues'?issue(r):filter==='inferred'?r.state==='inferred':true)
- return <dialog className="cs-sheet" ref={ref} aria-label={$t("结构核对")} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}}>
+ return <dialog className="cs-sheet" ref={ref} aria-label={msgText('workshop.structureVerification')} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}}>
   <section>
-   <header><div><small>{$t("结构核对")}　{$t(p.name||p.query)}{$t(s.modelRev?'　·　r'+s.modelRev:'')}</small><h3>{$t(scopeName(s))}</h3></div>
-    <button type="button" aria-label={$t("关闭结构核对")} onClick={close}><X/></button></header>
+   <header><div><small>{msgText('workshop.structureVerification')}　{$t(p.name||p.query)}{$t(s.modelRev?'　·　r'+s.modelRev:'')}</small><h3>{$t(scopeName(s))}</h3></div>
+    <button type="button" aria-label={msgText('workshop.closeStructuralVerification')} onClick={close}><X/></button></header>
    <div className="cs-main">
     <aside>
      <div className="cs-focus">
-      {s.modelRev&&broken!==src?<a href={src} target="_blank" rel="noreferrer" title={$t("打开原尺寸视图")}><img key={src} src={src} alt={$t(links?.label+'装配图')} onError={()=>fail(src)}/><ArrowUpRight/></a>:
-       <p>{$t(s.modelRev?'该区域还没有可查看的独立网格':'等待首版装配')}</p>}
+      {s.modelRev&&broken!==src?<a href={src} target="_blank" rel="noreferrer" title={msgText('workshop.openOriginalSizeView')}><img key={src} src={src} alt={msgText('workshop.assemblyDrawing', links?.label)} onError={()=>fail(src)}/><ArrowUpRight/></a>:
+       <p>{(s.modelRev?msgText('workshop.noIndependentMeshAvailableForViewingIn'):msgText('workshop.waitingForFirstAssembly'))}</p>}
      </div>
-     <div className="cs-angles" aria-label={$t("检查视角")}>{s.views.map(v=><button type="button" key={v.id} onClick={()=>see(v.id)} aria-pressed={view===v.id} title={$t(v.seen?'复核工位已查看':'复核工位尚未查看')}>{$t(v.label)}{v.seen?' ✓':''}</button>)}</div>
-     <h4><Camera/>{$t("复核工位已查看")} {s.views.length-s.missingViews} / {s.views.length} {$t("个视角")}</h4>
-     <p>{$t(missing.length?'待补 '+missing.map(r=>r.label).join('、'):'已有正反面资料，请逐项检查型号、器件与位置。')}</p>
+     <div className="cs-angles" aria-label={msgText('workshop.checkViewAngle')}>{s.views.map(v=><button type="button" key={v.id} onClick={()=>see(v.id)} aria-pressed={view===v.id} title={(v.seen?msgText('workshop.reviewWorkspaceHasBeenChecked'):msgText('workshop.reviewWorkspaceNotYetViewed'))}>{$t(v.label)}{v.seen?' ✓':''}</button>)}</div>
+     <h4><Camera/>{msgText('workshop.reviewWorkspaceHasBeenChecked')} {s.views.length-s.missingViews} / {s.views.length} {msgText('workshop.aView')}</h4>
+     <p>{(missing.length?msgText('workshop.missing', missing.map(r=>r.label).join('、')):msgText('workshop.existingFrontAndRearDataAvailablePlease'))}</p>
      <div className="cs-nav">
-      <a href={project(p.id,'sources')}><FileSearch/>{$t("证据库")}</a><a href={project(p.id,'bom')}><ScanLine/>{$t("零件标注")}</a>
-      {missing.length>0&&!locked&&<button onClick={()=>ask('collect','请补齐 '+missing.map(v=>v.label).join('、')+'。核对容量、板型、版本及遮挡区域，归档可用资料并将有效新增交给配准工位。')}><MessageSquareText/>{$t("补证")}</button>}
+      <a href={project(p.id,'sources')}><FileSearch/>{msgText('workshop.evidenceLibrary')}</a><a href={project(p.id,'bom')}><ScanLine/>{msgText('workshop.componentLabeling')}</a>
+      {missing.length>0&&!locked&&<button onClick={()=>ask('collect','请补齐 '+missing.map(v=>v.label).join('、')+'。核对容量、板型、版本及遮挡区域，归档可用资料并将有效新增交给配准工位。')}><MessageSquareText/>{msgText('workshop.provideEvidence')}</button>}
      </div>
     </aside>
     <div className="cs-list">
      <div className="cs-tabs">{[['issues','结构疑点',s.open],['inferred','推定',s.uncertain],['all','全部',s.total]].map(([k,label,n])=><button type="button" key={k} aria-pressed={filter===k} onClick={()=>choose(k)}>{$t(label)} <span>{n}</span></button>)}</div>
-     {!rows.length&&<p>{$t("此分组暂无记录，仍需逐件核实实物。")}</p>}
+     {!rows.length&&<p>{msgText('workshop.thisGroupHasNoRecordsPhysicalVerification')}</p>}
      {rows.map(r=><article key={r.key} data-state={r.state} data-check={r.key}>
-      <div><button type="button" className="cs-goto" onClick={()=>see(r.view)} title={$t("查看对应装配视角")}><strong>{$t(r.label)}</strong><ChevronRight/></button><small>{$t(labels[r.state])}</small></div>
+      <div><button type="button" className="cs-goto" onClick={()=>see(r.view)} title={msgText('workshop.viewCorrespondingAssemblyPerspective')}><strong>{$t(r.label)}</strong><ChevronRight/></button><small>{$t(labels[r.state])}</small></div>
       <p>{$t(r.reason)}</p>
       {r.hint&&<p className="cs-hint">{$t(r.hint)}</p>}
-      {r.checks.length>0&&<details><summary>{$t("逐件记录 ·")} {r.checks.length}</summary>{r.checks.map((c,i)=><p key={i}>{c.id}　{$t(c.issue||(c.need?'候选端子 '+c.sites+'，应核 '+c.need+' 位':'待人工核对'))}</p>)}</details>}
-      <footer><span title={$t(r.ids.join('、'))}>{$t("识别")} {$t(r.count)}　{$t("·　应核 ≥")} {$t(r.need)}</span>{!locked&&<button onClick={()=>ask(r.role,roleNote(s,r))}><MessageSquareText/>{$t("发给工位")}{$t(action[r.role])}</button>}</footer>
+      {r.checks.length>0&&<details><summary>{msgText('workshop.itemByItemRecord')} {r.checks.length}</summary>{r.checks.map((c,i)=><p key={i}>{c.id}　{$t(c.issue||(c.need?'候选端子 '+c.sites+'，应核 '+c.need+' 位':'待人工核对'))}</p>)}</details>}
+      <footer><span title={$t(r.ids.join('、'))}>{msgText('atlas.identify')} {$t(r.count)}　{msgText('workshop.verified')} {$t(r.need)}</span>{!locked&&<button onClick={()=>ask(r.role,roleNote(s,r))}><MessageSquareText/>{msgText('workshop.sendToWorkspace')}{$t(action[r.role])}</button>}</footer>
      </article>)}
     </div>
    </div>
-   <footer>{$t("按型号规格、实物与存档网格核查。金属片候选数仅用于排查，不能证明逐针匹配。阶段模型须人工复检。")}</footer>
+   <footer>{msgText('workshop.verifyByModelSpecificationsPhysicalUnitsAnd')}</footer>
   </section>
  </dialog>
 }
@@ -64,8 +64,8 @@ export function Structure({p,feedback,project}){
  const priority=s.rows.filter(issue).map(r=>r.label)
  const headline=priority.length?priority.slice(0,3).join('、'):s.missingReferences?s.references.filter(r=>!r.has).map(v=>v.label).join('、'):'逐件查看遮挡区域和证据'
  return <>
-  <button type="button" className="cs-line" aria-label={$t("查看结构核对")} aria-haspopup="dialog" onClick={()=>show(true)}>
-   <Box/><strong>{$t(scopeName(s))}</strong><span>{$t(headline)}</span><b>{$t("拆件核对")}<ChevronRight/></b>
+  <button type="button" className="cs-line" aria-label={msgText('workshop.reviewStructure')} aria-haspopup="dialog" onClick={()=>show(true)}>
+   <Box/><strong>{$t(scopeName(s))}</strong><span>{$t(headline)}</span><b>{msgText('workshop.disassembleAndVerify')}<ChevronRight/></b>
   </button>
   {open&&<Review {...{p,feedback,project}} close={()=>show(false)}/>}
  </>

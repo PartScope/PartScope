@@ -1,4 +1,4 @@
-import { $t, getLocale } from '@partscope/i18n'
+import { $t, msgText, getLocale } from '@partscope/i18n'
 import React,{useEffect,useRef,useState} from 'react'
 import {ChevronRight,ClipboardCheck,ArrowUpRight,Check,CircleDashed,ScanLine,ChevronDown,X} from 'lucide-react'
 
@@ -28,47 +28,47 @@ function Sheet({p,v,phases,close,project,live}){
  return <dialog ref={ref} className="vi-sheet" aria-labelledby="vi-title" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}>
   <div className="vi-shell">
    <header><div><small>{$t(p.name)}　/　r{$t(v.rev)}</small><h2 id="vi-title">{$t(title)}</h2></div>
-    <button type="button" aria-label={$t("关闭验收记录")} onClick={close}><X/></button>
+    <button type="button" aria-label={msgText('workshop.closeVerificationRecord')} onClick={close}><X/></button>
    </header>
    <div className="vi-scroll">
     <div className="vi-summary">
      {steps.map(([k,val,ok])=><section key={k} data-ok={!!ok}><small>{ok?<Check/>:<CircleDashed/>}{$t(k)}</small><strong>{$t(val)}</strong></section>)}
     </div>
-    <p className="vi-read">{$t(v.at?'最近一次本版量测 '+day(v.at)+'　·　r'+v.measuredRev+'　·　':'')}{$t(v.model?'模型 '+v.model:'尚无检入模型')}
-     {active&&<span>{$t("当前工位")}　{$t(active)}</span>}</p>
-    {v.prior&&<p className="vi-prior">{$t("上次量测　r")}{$t(v.prior.rev)} · {$t(day(v.prior.at))} · {$t(v.prior.measured?'量测通过':'量测未过')}　{$t("只作历史对照")}</p>}
+    <p className="vi-read">{(v.at?msgText('workshop.latestMeasurementForThisVersionR', day(v.at), v.measuredRev):$t(''))}{(v.model?msgText('workshop.model2', v.model):msgText('workshop.noModelCheckedIn'))}
+     {active&&<span>{msgText('workshop.currentWorkspace')}　{$t(active)}</span>}</p>
+    {v.prior&&<p className="vi-prior">{msgText('workshop.lastMeasuredR')}{$t(v.prior.rev)} · {$t(day(v.prior.at))} · {(v.prior.measured?msgText('workshop.measurementPassed'):msgText('workshop.measurementNotPassed'))}　{msgText('workshop.onlyForHistoricalReference')}</p>}
     {v.errors.map((e,i)=><p className="vi-error" key={i}>{$t(e)}</p>)}
-    <details className="vi-photos"><summary><ScanLine/>{$t("实拍对照")}　{$t(v.passed)} / {$t(count)}
-      <span>{$t(v.comparison.filter(x=>!x.count).length?'有视角缺少原图':v.visual==='running'?'正在核验':v.passed===count?'已核验':'查看可用原图数')}</span><ChevronDown/></summary>
-     <ul>{v.comparison.map(q=><li key={q.view} data-state={q.passed?'done':q.count?'waiting':'missing'}><b>{$t(q.label)}</b><span>{$t(q.passed?'已核验':q.count?q.count+' 张候选':'缺少原图')}</span></li>)}</ul>
-     <p>{$t("原图按方向和分辨率筛选。每个视角都要核对相同版本的模型，候选数量不计入验收进度。")}</p>
+    <details className="vi-photos"><summary><ScanLine/>{msgText('workshop.photoReference')}　{$t(v.passed)} / {$t(count)}
+      <span>{(v.comparison.filter(x=>!x.count).length?msgText('workshop.thereIsAViewMissingTheOriginal'):(v.visual==='running'?msgText('workshop.verifying2'):(v.passed===count?msgText('workshop.alreadyVerified'):msgText('workshop.viewAvailableOriginalImageCount'))))}</span><ChevronDown/></summary>
+     <ul>{v.comparison.map(q=><li key={q.view} data-state={q.passed?'done':q.count?'waiting':'missing'}><b>{$t(q.label)}</b><span>{(q.passed?msgText('workshop.alreadyVerified'):(q.count?msgText('workshop.candidateImages', q.count):msgText('workshop.missingOriginalPhoto')))}</span></li>)}</ul>
+     <p>{msgText('workshop.originalPhotosFilteredByDirectionAndResolution')}</p>
     </details>
-    <div className="vi-tabs" aria-label={$t("查看验收记录")}>{nav.map(([key,label,n])=>
+    <div className="vi-tabs" aria-label={msgText('workshop.viewAcceptanceRecords')}>{nav.map(([key,label,n])=>
      <button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)}>{$t(label)}{n!=null&&<small>{n}</small>}</button>)}</div>
     {tab==='issues'&&<>
-     {!!v.issues.length&&<p className="vi-hint">{$t("待处理")} {$t(v.open)} {$t("项　·　依据已变，待复测")} {$t(v.recheck)} {$t("项")}</p>}
-     {!v.issues.length&&<p className="vi-empty">{$t("当前没有未结的退回单。装配检验和实拍对照分别记录。")}</p>}
+     {!!v.issues.length&&<p className="vi-hint">{msgText('workshop.pendingProcessing')} {$t(v.open)} {msgText('workshop.itemBasisHasChangedPendingRetest')} {$t(v.recheck)} {msgText('workshop.item')}</p>}
+     {!v.issues.length&&<p className="vi-empty">{msgText('workshop.noPendingReturnOrdersCurrentlyAssemblyInspection')}</p>}
      {[...v.issues].sort((a,b)=>Number(b.blocked)-Number(a.blocked)).map(t=><details key={t.id} className="vi-row" open={t.id===first?.id}>
-      <summary><i data-hold={t.blocked}>{$t(t.blocked?'待处理':'待复测')}</i><b>{$t(t.part||phases[t.stage]?.label||'整机')}</b><span>{$t(phases[t.role]?.label||t.role)}</span><ChevronDown/></summary>
-      <p>{$t(t.issue)}</p><footer><time>{$t(day(t.at))}　{$t(!t.current?'先前版本退回':'本版退回')}</time>
-       {findingHref(p,live,t.part)&&<a href={findingHref(p,live,t.part)} onClick={close}>{$t("查看部件")}<ArrowUpRight/></a>}</footer>
+      <summary><i data-hold={t.blocked}>{(t.blocked?msgText('workshop.pendingProcessing'):msgText('workshop.pendingReview7'))}</i><b>{$t(t.part||phases[t.stage]?.label||'整机')}</b><span>{$t(phases[t.role]?.label||t.role)}</span><ChevronDown/></summary>
+      <p>{$t(t.issue)}</p><footer><time>{$t(day(t.at))}　{(!t.current?msgText('workshop.rollBackPreviousVersion'):msgText('workshop.thisVersionIsReturned'))}</time>
+       {findingHref(p,live,t.part)&&<a href={findingHref(p,live,t.part)} onClick={close}>{msgText('workshop.viewComponents')}<ArrowUpRight/></a>}</footer>
      </details>)}
     </>}
     {tab==='observations'&&<>
-     {v.prior&&!!v.readings.length&&<p className="vi-hint">{$t("以下为 r")}{$t(v.prior.rev)} {$t("的测线记录，本版需独立复测。")}</p>}
-     {!v.readings.length&&<p className="vi-empty">{$t("本版尚未写入单件测线记录。量测通过仅代表相应的自动检查通过。")}</p>}
+     {v.prior&&!!v.readings.length&&<p className="vi-hint">{msgText('workshop.theFollowingIsR')}{$t(v.prior.rev)} {msgText('workshop.theMeasurementLineRecordThisVersionRequires')}</p>}
+     {!v.readings.length&&<p className="vi-empty">{msgText('workshop.noIndividualMeasurementRecordsHaveBeenWritten')}</p>}
      {v.readings.map((q,i)=><details className="vi-row" key={q.ticket} open={i===0}>
-      <summary><i>{$t(q.rays)} {$t("条测线")}</i><b>{$t(q.part)}</b><span>{$t(day(q.at))}</span><ChevronDown/></summary>
-      <p>{$t(q.observation)}</p>{q.limit&&<p className="vi-limit">{$t("未核实范围")}　{$t(q.limit)}</p>}
-      <footer><time>{$t(q.name)}</time>{(!v.prior||v.prior.model===v.model)&&findingHref(p,live,q.part)&&<a href={findingHref(p,live,q.part)} onClick={close}>{$t("查看部件")}<ArrowUpRight/></a>}</footer>
+      <summary><i>{$t(q.rays)} {msgText('workshop.testLine')}</i><b>{$t(q.part)}</b><span>{$t(day(q.at))}</span><ChevronDown/></summary>
+      <p>{$t(q.observation)}</p>{q.limit&&<p className="vi-limit">{msgText('workshop.unverifiedScope')}　{$t(q.limit)}</p>}
+      <footer><time>{$t(q.name)}</time>{(!v.prior||v.prior.model===v.model)&&findingHref(p,live,q.part)&&<a href={findingHref(p,live,q.part)} onClick={close}>{msgText('workshop.viewComponents')}<ArrowUpRight/></a>}</footer>
      </details>)}
     </>}
-    {tab==='history'&&<ol className="vi-log">{!v.log.length&&<li>{$t("尚未进入装配检验。")}</li>}{v.log.map(e=>
+    {tab==='history'&&<ol className="vi-log">{!v.log.length&&<li>{msgText('workshop.notYetEnteredIntoAssemblyInspection')}</li>}{v.log.map(e=>
       <li key={e.seq}><time>{$t(day(e.at))}</time><div><b>{$t(phases[e.role]?.label)} · {$t(event[e.kind]||e.kind)}</b><p>{$t(e.note)}</p></div></li>)}</ol>}
    </div>
    <footer className="vi-links">
-    <a href={project(p.id,'sources')} onClick={close}>{$t("证据库")}<ArrowUpRight/></a><a href={project(p.id,'model')} onClick={close}>{$t("检入模型")}<ArrowUpRight/></a>
-    {(v.eligible||v.passed>0||v.signed)&&<a href={project(p.id,'review')} onClick={close}>{$t("验收对照")}<ArrowUpRight/></a>}
+    <a href={project(p.id,'sources')} onClick={close}>{msgText('workshop.evidenceLibrary')}<ArrowUpRight/></a><a href={project(p.id,'model')} onClick={close}>{msgText('workshop.checkInModel')}<ArrowUpRight/></a>
+    {(v.eligible||v.passed>0||v.signed)&&<a href={project(p.id,'review')} onClick={close}>{msgText('workshop.acceptanceComparison')}<ArrowUpRight/></a>}
    </footer>
   </div>
  </dialog>
@@ -78,11 +78,11 @@ export function Inspection({p,phases,live,project}){
  if(p.validationError)return <p className="vi-error">{$t(p.validationError)}</p>
  if(!v)return null
  return <>
-  <button className="vi-entry" type="button" aria-label={$t("打开验收记录")} aria-haspopup="dialog" onClick={()=>show(true)}>
-   <ClipboardCheck/><strong>{$t("验收记录")}</strong>
-   <span className="vi-wide">{$t(v.attempts?'装配检验已启动 '+v.attempts+' 轮':'等待装配检验')}</span>
-   {v.issues.length>0?<em>{$t(v.open>0?'待处理 '+v.open+' 项':'待复测 '+v.recheck+' 项')}</em>:<span>{$t(v.assembly==='waiting'?metric[v.machine]:'装配'+operation[v.assembly])}</span>}
-   <span className="vi-view">{$t("实拍对照")} {$t(v.passed)}/{v.comparison.length}</span><ChevronRight/>
+  <button className="vi-entry" type="button" aria-label={msgText('workshop.openAcceptanceRecord')} aria-haspopup="dialog" onClick={()=>show(true)}>
+   <ClipboardCheck/><strong>{msgText('workshop.acceptanceRecord')}</strong>
+   <span className="vi-wide">{(v.attempts?msgText('workshop.assemblyChecksStartedRounds', v.attempts):msgText('workshop.waitingForAssemblyInspection'))}</span>
+   {v.issues.length>0?<em>{(v.open>0?msgText('workshop.pending', v.open):msgText('workshop.awaitingRetest', v.recheck))}</em>:<span>{(v.assembly==='waiting'?$t(metric[v.machine]):msgText('workshop.assemble', operation[v.assembly]))}</span>}
+   <span className="vi-view">{msgText('workshop.photoReference')} {$t(v.passed)}/{v.comparison.length}</span><ChevronRight/>
   </button>
   {open&&<Sheet {...{p,v,phases,live,project}} close={()=>show(false)}/>}
  </>

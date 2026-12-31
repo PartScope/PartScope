@@ -1,3 +1,5 @@
+import englishShell from '../en/shell.json' with { type: 'json' }
+import chineseShell from '../zh-CN/shell.json' with { type: 'json' }
 import { useSyncExternalStore } from 'react'
 import { chooseLanguage, getLocale, snapshot, subscribe } from './locale.ts'
 
@@ -8,7 +10,7 @@ export function useLocale() {
 
 export function LanguageSwitch() {
   const en = useLocale() === 'en'
-  const label = en ? '切换到简体中文' : 'Switch to English'
+  const label = en ? chineseShell['shell.switchToSimplifiedChinese'] : englishShell['shell.switchToEnglish']
   const target = en ? 'zh-CN' : 'en'
   return (
     <button
@@ -32,7 +34,7 @@ export function LanguageSwitch() {
         <ellipse cx="12" cy="12" rx="4.1" ry="9.5" />
         <path d="M2.5 12h19" />
       </svg>
-      <span>{en ? '中文' : 'EN'}</span>
+      <span>{en ? chineseShell['shell.languageName'] : englishShell['shell.languageName']}</span>
     </button>
   )
 }

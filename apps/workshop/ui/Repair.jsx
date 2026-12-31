@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React,{useState} from 'react'
 import {currentTasks,fourStep,stageLink} from './crewWorkflow.mjs'
 import {CircleAlert,ArrowUpRight,MessageSquareText,RotateCw,Send,Layers3,Check,ChevronDown} from 'lucide-react'
@@ -57,25 +57,25 @@ export function Repair({ticket:p,phases,project,action,busy,readable,feedback}){
   if(note.trim()&&await action('feedback',{role:custom,note:note.trim()})){show('');edit(v=>({...v,[role]:''}))}
  }
  const ahead=prep&&!held
- return <section className="cw-hold" data-parallel={!!ahead} aria-label={$t("处理阻塞")}>
-  <div className="cw-hold-header">{ahead?<Layers3/>:<CircleAlert/>}<strong>{$t(ahead?'分件先行 · 整机待补证':prep?.state==='done'?'已预制可见分件 · 整机待补证':'处理阻塞')}</strong><span>{known.length} {$t("个工序待处理")}</span></div>
+ return <section className="cw-hold" data-parallel={!!ahead} aria-label={msgText('workshop.resolveBlockage')}>
+  <div className="cw-hold-header">{ahead?<Layers3/>:<CircleAlert/>}<strong>{(ahead?msgText('workshop.componentFirstFullSystemPendingEvidence'):(prep?.state==='done'?msgText('workshop.preFabricatedVisibleComponentsFullSystemAwaiting'):msgText('workshop.resolveBlockage')))}</strong><span>{known.length} {msgText('workshop.aProcessStepAwaitingHandling')}</span></div>
   {known.length>1&&<div className="cw-hold-picks">{known.map(t=><button type="button" key={t.role} aria-pressed={t.role===role} onClick={()=>setKey(t.role)}>{$t(phases[t.role]?.label||t.role)}</button>)}</div>}
-  {saved&&<p><strong>{$t(p.halt.reason)}</strong> · {$t(p.delivery.parts?p.delivery.parts+' 个分件已保留':'现有资料已保留')}</p>}
+  {saved&&<p><strong>{$t(p.halt.reason)}</strong> · {(p.delivery.parts?msgText('workshop.partsRetained', p.delivery.parts):msgText('workshop.existingMaterialsHaveBeenRetained'))}</p>}
   <p><b>{$t(known.length===1&&phase+' · ')}{$t(issues[0]||'本工序仍需复核')}</b></p>
   <p>{$t(detail)}</p>
-  {issues.length>1&&<details><summary>{$t("其余")} {issues.length-1} {$t("项检查结果")}</summary>{issues.slice(1).map(q=><p key={q}>{$t(q)}</p>)}</details>}
+  {issues.length>1&&<details><summary>{msgText('workshop.otherwise')} {issues.length-1} {msgText('workshop.itemCheckResult')}</summary>{issues.slice(1).map(q=><p key={q}>{$t(q)}</p>)}</details>}
   <div className="cw-actions">
-   {saved&&stageLink(p,'pack')&&<a className="cw-primary" download href={stageLink(p,'pack')}>{$t("下载阶段包")}</a>}
+   {saved&&stageLink(p,'pack')&&<a className="cw-primary" download href={stageLink(p,'pack')}>{msgText('workshop.downloadPhasePack')}</a>}
    {eligible&&<button className={saved?'':'cw-primary'} disabled={busy} type="button" onClick={()=>action('retry',{role,session:current.session})}><RotateCw/>{$t(retry||(saved?'重新开一轮':'重试此工序'))}</button>}
-   {step&&p.id&&<a href={project(p.id,step)}>{$t("打开")}{$t(title)}<ArrowUpRight/></a>}
-   {fourStep(p)&&feedback?<button type="button" disabled={busy} onClick={()=>feedback(role)}><MessageSquareText/>{$t("在对话中补充")}</button>:
-     p.id&&role!=='identify'&&<button type="button" disabled={busy} aria-expanded={open} onClick={()=>show(open?'':role)}><MessageSquareText/>{$t("补充线索")}<ChevronDown/></button>}
+   {step&&p.id&&<a href={project(p.id,step)}>{msgText('shell.open')}{$t(title)}<ArrowUpRight/></a>}
+   {fourStep(p)&&feedback?<button type="button" disabled={busy} onClick={()=>feedback(role)}><MessageSquareText/>{msgText('workshop.addToConversation')}</button>:
+     p.id&&role!=='identify'&&<button type="button" disabled={busy} aria-expanded={open} onClick={()=>show(open?'':role)}><MessageSquareText/>{msgText('workshop.addClue')}<ChevronDown/></button>}
   </div>
   {open&&<form onSubmit={submit} className="cw-feedback">
-   <label htmlFor="cw-guidance">{$t("交给")}{$t(phases[custom]?.label||label)} Agent</label>
-   <textarea id="cw-guidance" maxLength={1800} rows={3} placeholder={$t("贴入资料链接、原图编号或手册页码，写明要核对的地方")} value={note} onChange={e=>edit({...notes,[role]:e.target.value})}/>
-   <small>{$t(ahead?'提交后将暂停当前制作，保留已有分件，再核对新增依据。':'提交后会从指定工位重新检查，保留原始资料和历史版本。')}</small>
-   <button type="submit" className="cw-primary" disabled={busy||!note.trim()}><Send/>{$t("提交并重验")}</button>
+   <label htmlFor="cw-guidance">{msgText('workshop.handOver')}{$t(phases[custom]?.label||label)} Agent</label>
+   <textarea id="cw-guidance" maxLength={1800} rows={3} placeholder={msgText('workshop.insertDataLinkOriginalImageNumberOr')} value={note} onChange={e=>edit({...notes,[role]:e.target.value})}/>
+   <small>{(ahead?msgText('workshop.submitWillPauseCurrentAssemblyRetainExisting'):msgText('workshop.afterSubmissionItWillBeReReviewed'))}</small>
+   <button type="submit" className="cw-primary" disabled={busy||!note.trim()}><Send/>{msgText('workshop.submitAndReVerify')}</button>
   </form>}
  </section>
 }

@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {ChevronRight,Network,ArrowUpRight,Locate,Layers,X,Crosshair,ScanLine} from 'lucide-react'
 import {useDesk,useLoad,Note,Section,SearchBox,Pill,Button,Tabs,IconBtn,Toggle,Spinner} from './common'
@@ -97,32 +97,32 @@ export function TraceInspector({net,act}){
  const [scope,change]=useState('part')
  if(!net)return null
  const {show,open,close,trace:t,name,select,data,pending,error,hot,highlight,face,setFace,labels,toggle,ref,pinNets}=net
- if(!show)return <Section><Button icon={Network} onClick={()=>open(true)}>{$t(ref?'查看 '+ref+' 引脚与网络':'在模型上核对网络')}</Button></Section>
+ if(!show)return <Section><Button icon={Network} onClick={()=>open(true)}>{(ref?msgText('workshop.viewPinsAndNetsFor', ref):msgText('workshop.verifyNetworkOnModel'))}</Button></Section>
  const choices=data?.nets.filter(x=>searchKey(x.name).includes(searchKey(q))&&(!pinNets.size||scope==='all'||pinNets.has(x.name)))||[]
  return <Section className="traceInspector" title={$t(t?.name||'焊盘与网络')} action={<IconBtn icon={X} label="关闭网络核对" onClick={close}/>}>
   {pending?<Spinner/>:error?<Note type="warn">{$t(error)}</Note>:t?<>
-   <div className="traceKey"><span>{$t("正面")}</span><span>{$t("背面")}</span><span>{$t("投影层")}</span></div>
-   <p className="dim">{$t(nfmt(t.pads.length))} {$t("个焊盘 ·")} {$t(nfmt(t.refs))} {$t("个位号 ·")} {$t(nfmt(t.lines.length))} {$t("段铜线 ·")} {$t(nfmt(t.vias.length))} {$t("个过孔")}</p>
+   <div className="traceKey"><span>{msgText('atlas.front')}</span><span>{msgText('builder.back')}</span><span>{msgText('workshop.projectionLayer')}</span></div>
+   <p className="dim">{$t(nfmt(t.pads.length))} {msgText('workshop.onePad')} {$t(nfmt(t.refs))} {msgText('workshop.unitNumber2')} {$t(nfmt(t.lines.length))} {msgText('workshop.segmentCopperLine')} {$t(nfmt(t.vias.length))} {msgText('workshop.aVia')}</p>
    <Tabs label="投影面" value={face} onChange={f=>{setFace(f);if(f!=='both')act('view',f)}} options={{both:'叠加',front:'正面',back:'背面'}}/>
-   <Toggle checked={labels} onChange={toggle}>{$t("显示脚号")}</Toggle>
-   {t.lines.length?<p className="dim">{$t("按文件的 XY 位置投到板面，透过遮挡显示。层名为")} {$t(t.layers.join('、'))}{$t("。未推算内层深度或缺失线段。")}</p>:<Note>{$t("只有同网端点，没有可以复现的铜线段。")}</Note>}
+   <Toggle checked={labels} onChange={toggle}>{msgText('workshop.showPinNumber')}</Toggle>
+   {t.lines.length?<p className="dim">{msgText('workshop.placeByFileXyPositionOnBoard')} {$t(t.layers.join('、'))}{msgText('workshop.innerDepthNotCalculatedOrMissingLine')}</p>:<Note>{msgText('workshop.onlySharedNetworkEndpointsNoReproducibleCopper')}</Note>}
    <div className="actions wrap">
-    <button className="link" onClick={()=>go('board',name)}>{$t("打开点位图")} <ArrowUpRight size={14}/></button>
-    <button className="link" onClick={()=>select('')}>{$t("切换网络")}</button>
+    <button className="link" onClick={()=>go('board',name)}>{msgText('workshop.openPointMap')} <ArrowUpRight size={14}/></button>
+    <button className="link" onClick={()=>select('')}>{msgText('workshop.switchNetwork')}</button>
    </div>
    <div className="pinList pinFocus">{t.pads.slice(0,limit).map((v,i)=>
     <button key={i} className={hot===v?'on':''} onClick={()=>{highlight(hot===v?null:v);if(!showFace(v.side,face))setFace('both')}}>
      <b>{$t(v.ref)}</b><span>{$t(v.num)}</span><small>{$t(names[v.side])}</small><Crosshair size={13}/>
     </button>)}</div>
-   {t.pads.length>limit&&<button className="link" onClick={()=>more(m=>m+80)}>{$t("再显示 80 个端点")}</button>}
+   {t.pads.length>limit&&<button className="link" onClick={()=>more(m=>m+80)}>{msgText('workshop.show80EndpointsAgain')}</button>}
   </>:<>
-   {name&&<Note type="warn">{$t("当前点位中未找到这个网络。")}</Note>}
+   {name&&<Note type="warn">{msgText('workshop.noNetworkFoundAtThisLocation')}</Note>}
    {ref&&pinNets.size>0&&<Tabs value={scope} onChange={change} options={{part:ref+' · '+pinNets.size,all:'全部网络'}}/>}
-   <SearchBox placeholder={$t("按网名搜索")} value={q} onChange={v=>{setQ(v);more(18)}}/>
-   <div className="netList pinFocus">{choices.slice(0,limit).map(x=><button type="button" key={x.name} onClick={()=>select(x.name)}><span>{$t(x.name)}</span><small>{$t(nfmt(x.pins))} {$t("脚")}</small><ChevronRight size={14}/></button>)}</div>
-   {choices.length>limit&&<button className="link" onClick={()=>more(n=>n+60)}>{$t("更多网络")}</button>}
-   {!choices.length&&<p className="dim">{$t("没有匹配的具名网络。")}</p>}
-   <p className="dim">{$t("选择网络后切到去盖视角。只有本机画布显示点位层，不写入商品包和验收截图。")}</p>
+   <SearchBox placeholder={msgText('workshop.searchByUsername')} value={q} onChange={v=>{setQ(v);more(18)}}/>
+   <div className="netList pinFocus">{choices.slice(0,limit).map(x=><button type="button" key={x.name} onClick={()=>select(x.name)}><span>{$t(x.name)}</span><small>{$t(nfmt(x.pins))} {msgText('workshop.foot')}</small><ChevronRight size={14}/></button>)}</div>
+   {choices.length>limit&&<button className="link" onClick={()=>more(n=>n+60)}>{msgText('workshop.moreNetwork')}</button>}
+   {!choices.length&&<p className="dim">{msgText('workshop.noNamedNetworkFound')}</p>}
+   <p className="dim">{msgText('workshop.afterSelectingTheNetworkSwitchToThe')}</p>
   </>}
  </Section>
 }
@@ -137,7 +137,7 @@ export function TraceLayer({net,stage,ready}){
   return ()=>api.overlay(null)
  },[net?.trace,net?.face,net?.labels,net?.hot,ready])
  return !net?.trace?null:<>
-  <canvas className="traceOverlay" ref={canvas} aria-label={$t('当前网络 '+net.name+' 的板面投影')}/>
-  <button type="button" className="exitTrace" onClick={net.close}><Network size={15}/><b>{$t(net.name)}</b><span>{$t(net.trace.lines.length?'板面投影':'仅同网端点')}</span><X size={14}/></button>
+  <canvas className="traceOverlay" ref={canvas} aria-label={msgText('workshop.boardProjectionOfNet', net.name)}/>
+  <button type="button" className="exitTrace" onClick={net.close}><Network size={15}/><b>{$t(net.name)}</b><span>{(net.trace.lines.length?msgText('workshop.boardSurfaceProjection'):msgText('workshop.onlySameNetworkEndpoints'))}</span><X size={14}/></button>
  </>
 }

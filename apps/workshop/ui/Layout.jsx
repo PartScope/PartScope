@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import {recipeFor} from '../rules/contract.mjs'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Layers2,CircuitBoard,Package,Image,Eye,EyeOff,Copy,Move,MapPin,Pin,Boxes,Plus,Ruler,Scan,SquareDashed,Trash2,PenLine,AlertTriangle,TriangleAlert,FileDown,Upload,MoreHorizontal,RotateCcw,Download,ShieldCheck,NotepadText,Check,CircleDot,CircleOff,ArrowRight,Link,Settings2,FileSpreadsheet} from 'lucide-react'
@@ -65,8 +65,8 @@ function EditPart({info,close,after}){
  }
  function explode(i,n){const a=[...v.explode];a[i]=n;set({...v,explode:a})}
  return <Modal className="wide editPart" title={$t((id?'修改':'添加')+(zone?'禁放区域':'零件'))} onClose={close}
-  footer={<>{id&&<Button kind={del?'danger':'plain'} onClick={remove} icon={Trash2}>{$t(del?'确定移除':'移除')}</Button>}<span className="flex"/><Button onClick={close}>{$t("取消")}</Button>
-  <Button type="submit" form="part-details" kind="primary" disabled={!!busy} icon={Check}>{$t("保存")}{$t(zone?'区域':'零件')}</Button></>}>
+  footer={<>{id&&<Button kind={del?'danger':'plain'} onClick={remove} icon={Trash2}>{(del?msgText('workshop.confirmRemoval'):msgText('shell.remove'))}</Button>}<span className="flex"/><Button onClick={close}>{msgText('workshop.cancel')}</Button>
+  <Button type="submit" form="part-details" kind="primary" disabled={!!busy} icon={Check}>{msgText('workshop.save')}{(zone?msgText('workshop.area'):msgText('workshop.parts'))}</Button></>}>
   <form id="part-details" className="stack" onSubmit={save}>
    <div className="fields triple">
     <Input label="唯一编号" required disabled={!!id} {...bind('id')}/><Input required label="名称" {...bind('name')}/>
@@ -75,30 +75,30 @@ function EditPart({info,close,after}){
     <Menu label="主要材质" options={policy.surfaces} {...bind('material')}/>
     <Menu label="父件" empty="根部件" options={doc.bom.parts.filter(p=>p.id!==v.id).map(p=>[p.id,p.id+' · '+p.name])} {...bind('parent')}/></>}
    </div>
-   {v.repeat&&<Note>{$t("按")} {$t(v.repeat.seed)} {$t("同封装放置。")}{$t(v.repeat.note)} <button type="button" className="link" onClick={()=>set({...v,repeat:undefined,proof:'',detail:'',level:'unknown'})}>{$t("改为独立核对")}</button></Note>}
-   <div className="formTitle">{$t("外形与位置")} <span>{$t("毫米 · 正视公共坐标")}</span></div>
-   {initial?.ref&&<Note>{$t("中心取自已核对位号，外形和厚度需另查封装图或实测。记录焊盘范围无法证明封装本体尺寸。")}</Note>}
+   {v.repeat&&<Note>{msgText('builder.using')} {$t(v.repeat.seed)} {msgText('workshop.placeTogetherInTheSamePackage')}{$t(v.repeat.note)} <button type="button" className="link" onClick={()=>set({...v,repeat:undefined,proof:'',detail:'',level:'unknown'})}>{msgText('workshop.changeToIndependentVerification')}</button></Note>}
+   <div className="formTitle">{msgText('workshop.shapeAndPosition')} <span>{msgText('workshop.millimeterFrontPublicCoordinate')}</span></div>
+   {initial?.ref&&<Note>{msgText('workshop.centerTakenFromVerifiedPositionNumberShape')}</Note>}
    <div className="fields triple">
     {geomKeys.filter(([k])=>!circular||!['w','h','angle'].includes(k)).map(([k,label])=>
      <Numeric key={k} label={label} required min={['w','h','d'].includes(k)?.001:k==='angle'?-360:-5000} max={k==='angle'?360:5000} {...bind(k)}/>)}
     {circular&&<Numeric label="半径" required min=".001" {...bind('r')}/>}
-    {!zone&&<><Input label="关联位号" placeholder={$t("仅限已绑定的点位图")} {...bind('ref')}/><Input label="丝印或料号" placeholder={$t("不明留空")} {...bind('marking')}/></>}
+    {!zone&&<><Input label="关联位号" placeholder={msgText('workshop.onlyForBoundLocationMaps')} {...bind('ref')}/><Input label="丝印或料号" placeholder={msgText('workshop.unknownEmptySpace')} {...bind('marking')}/></>}
    </div>
-   <div className="formTitle">{$t("证据与适用范围")}</div>
+   <div className="formTitle">{msgText('workshop.evidenceAndApplicabilityScope')}</div>
    <div className="fields">
     <SourceSelect label="位置依据" wide={zone} disabled={!!v.sourceBox} filter={s=>s.format!=='report'} {...bind('proof')}/>
     {!zone&&<Menu label="证据等级" options={Object.entries(policy.levels).filter(v=>v[0]!=='corroborated')} {...bind('level')}/>}
-    {zone?<><Input wide label="允许进入此区域的零件 ID" placeholder={$t("例如 PCB, J1")} value={allow} onChange={setAllow}/>
+    {zone?<><Input wide label="允许进入此区域的零件 ID" placeholder={msgText('workshop.forExamplePcbJ1')} value={allow} onChange={setAllow}/>
      <Input label="豁免理由或区域说明" required={!!allow} wide {...bind('reason')}/></>:
-     <Input label="证据定位或测量说明" wide placeholder={$t("页码、封装图或实物标记位置")} {...bind('detail')}/>}
+     <Input label="证据定位或测量说明" wide placeholder={msgText('workshop.pageNumberPackageDiagramOrPhysicalMarking')} {...bind('detail')}/>}
    </div>
-   {!zone&&v.sourceBox&&<Note>{$t("原图框")}　{$t(v.sourceBox.map(x=>fmt(x,1)).join(' , '))} {$t("px。移动到不同区域时请重新框选。")}</Note>}
-   {!zone&&proof?.format==='image'&&!v.sourceBox&&<Note type="warn">{$t("仅从照片定位需在配准图上框选零件。可以先存为草稿。")}</Note>}
+   {!zone&&v.sourceBox&&<Note>{msgText('workshop.originalBoundingBox')}　{$t(v.sourceBox.map(x=>fmt(x,1)).join(' , '))} {msgText('workshop.pxMoveToADifferentAreaAnd')}</Note>}
+   {!zone&&proof?.format==='image'&&!v.sourceBox&&<Note type="warn">{msgText('workshop.selectionOfComponentsIsRequiredOnThe')}</Note>}
    {!zone&&<>
-    <div className="formTitle">{$t("交互与分解")} <span>{$t("相对父件的位移 · mm")}</span></div>
+    <div className="formTitle">{msgText('workshop.interactionAndDecomposition')} <span>{msgText('workshop.displacementRelativeToParentComponentMm')}</span></div>
     <div className="fields triple">{['X','Y','Z'].map((k,i)=><Numeric key={k} label={'分解 Δ'+k} value={v.explode[i]} onChange={n=>explode(i,n)}/>)}</div>
-    <div className="actions wrap"><Toggle checked={v.physical} onChange={bind('physical').onChange}>{$t("制作实体")}</Toggle><Toggle checked={v.hotspot} onChange={bind('hotspot').onChange}>{$t("可单击查看")}</Toggle></div>
-    {v.hotspot&&<Input label="公开的部件说明" placeholder={$t("写清功能、使用限制和推定依据，不要包含文件路径")} textarea {...bind('description')}/>}
+    <div className="actions wrap"><Toggle checked={v.physical} onChange={bind('physical').onChange}>{msgText('workshop.buildPhysicalUnit')}</Toggle><Toggle checked={v.hotspot} onChange={bind('hotspot').onChange}>{msgText('workshop.clickToView')}</Toggle></div>
+    {v.hotspot&&<Input label="公开的部件说明" placeholder={msgText('workshop.clarifyFunctionUsageLimitationsAndPresumedBasis')} textarea {...bind('description')}/>}
    </>}
   </form>
  </Modal>
@@ -109,44 +109,44 @@ function Exceptions({close}){
  const parts=doc.bom.parts.map(p=>[p.id,p.id+' · '+p.name])
  const gaps=recipeFor(doc.category,base.recipes).parts.filter(k=>!['base','ic','rotor'].includes(k)&&!doc.bom.parts.some(p=>p.kind===k&&p.physical))
  const change=(i,k,s)=>set(v.map((o,j)=>j===i?{...o,[k]:s}:o))
- return <Modal title={$t("装配接触与不适用项")} onClose={close}>
+ return <Modal title={msgText('workshop.assemblyContactAndInapplicableItems')} onClose={close}>
   <form className="stack" onSubmit={async e=>{
    e.preventDefault()
    const ok=await run('bom',{bom:{...doc.bom,exemptions:v},zoneNote:note,exceptions:exc})
    if(ok)close()
   }}>
-   <Note>{$t("仅放行有证据的包围体交叠，如接口穿孔或内腔套合。此处不能免除未建模、错位和穿入禁区的问题。")}</Note>
+   <Note>{msgText('workshop.onlyAllowOverlappingOfSolidBodiesWith')}</Note>
    {v.map((q,i)=><div className="paper stack tight" key={i}>
     <div className="fields">{['a','b'].map(k=><Menu label={'零件 '+k.toUpperCase()} key={k} value={q[k]} empty="选择部件" options={parts} required onChange={s=>change(i,k,s)}/>)}</div>
     <SourceSelect required value={q.proof} onChange={s=>change(i,'proof',s)}/>
     <Input label="装配依据" required minLength="4" value={q.reason} onChange={s=>change(i,'reason',s)}/>
-    <button type="button" className="link" onClick={()=>set(v.filter((_v,j)=>j!==i))}>{$t("移除此项")}</button>
+    <button type="button" className="link" onClick={()=>set(v.filter((_v,j)=>j!==i))}>{msgText('workshop.removeThisItem')}</button>
    </div>)}
-   <Button icon={Plus} onClick={()=>set([...v,{a:'',b:'',proof:'',reason:''}])}>{$t("登记接触关系")}</Button>
+   <Button icon={Plus} onClick={()=>set([...v,{a:'',b:'',proof:'',reason:''}])}>{msgText('workshop.registerContactRelationships')}</Button>
    <Input label="无须禁放区的原因（如适用）" value={note} onChange={update}/>
-   {!!gaps.length&&<h3>{$t("按版本确认不适用的部件")}</h3>}
+   {!!gaps.length&&<h3>{msgText('workshop.confirmComponentsNotApplicableByVersion')}</h3>}
    {gaps.map(k=><div key={k} className="stack tight"><Toggle checked={!!exc[k]} onChange={yes=>{
     const a={...exc};if(yes)a[k]={reason:'',proof:''};else delete a[k];E(a)
-   }}>{$t(policy.parts[k])}{$t("不适用")}</Toggle>
+   }}>{$t(policy.parts[k])}{msgText('workshop.notApplicable')}</Toggle>
     {exc[k]&&<><SourceSelect required value={exc[k].proof} onChange={p=>E({...exc,[k]:{...exc[k],proof:p}})}/>
     <Input label="排除依据" required value={exc[k].reason} onChange={p=>E({...exc,[k]:{...exc[k],reason:p}})}/></>}
    </div>)}
-   <Button type="submit" kind="primary">{$t("保存核对记录")}</Button>
+   <Button type="submit" kind="primary">{msgText('workshop.saveVerificationRecord')}</Button>
   </form>
  </Modal>
 }
 function ImportCSV({close}){
  const {run,doc}=useDesk()
  const [file,select]=useState(),[query,setQ]=useState('')
- return <Modal title={$t("追加零件清单")} onClose={close}>
+ return <Modal title={msgText('workshop.additionalPartsList')} onClose={close}>
   <div className="stack">
-   <Note>{$t("CSV 使用 UTF-8，尺寸单位为毫米。保留完整表头，先删除示例行。相同编号会阻止整批提交。证据列 proof 填本项目中的原件编号。")}</Note>
-   <div className="actions wrap"><a className="btn" href="/api/sample/bom.csv" download>{$t("CSV 样板")}</a>
-    <DownloadBtn name={doc.id+'-parts.csv'} url={projectUrl(doc.id,'parts')}>{$t("当前清单")}</DownloadBtn></div>
-   <details className="details"><summary>{$t("查找资料 ID")}</summary><div className="stack tight">
+   <Note>{msgText('workshop.csvUsesUtf8WithDimensionsIn')}</Note>
+   <div className="actions wrap"><a className="btn" href="/api/sample/bom.csv" download>{msgText('workshop.csvTemplate')}</a>
+    <DownloadBtn name={doc.id+'-parts.csv'} url={projectUrl(doc.id,'parts')}>{msgText('workshop.currentList')}</DownloadBtn></div>
+   <details className="details"><summary>{msgText('workshop.lookupAtlasId')}</summary><div className="stack tight">
     {doc.sources.map(s=><KeyVal k={s.label.slice(0,18)} key={s.id}><code className="selectable">{s.id}</code></KeyVal>)}</div></details>
    <input type="file" accept=".csv" onChange={e=>select(e.target.files[0])}/>
-   <Button disabled={!file} kind="primary" onClick={async()=>{if(await run('bomCsv',{},file))close()}}>{$t("导入并检查")}</Button>
+   <Button disabled={!file} kind="primary" onClick={async()=>{if(await run('bomCsv',{},file))close()}}>{msgText('workshop.importAndVerify')}</Button>
   </div>
  </Modal>
 }
@@ -304,56 +304,56 @@ function ManualAssembly({annotationControls,keepManual}){
  <Main className="assemblyWork">
   <header className={'mapBar assemblyBar'+(annotationControls?' hasAnnotations':'')}>
    {$t(annotationControls)}
-   <Menu aria-label={$t("装配底图")} value={view} onChange={setView} options={[['plan','毫米底图'],...refs.map(q=>[q.id,q.label])]}/>
+   <Menu aria-label={msgText('workshop.assemblyBaseMap')} value={view} onChange={setView} options={[['plan','毫米底图'],...refs.map(q=>[q.id,q.label])]}/>
    {!original&&<Tabs options={{front:'正面',back:'背面'}} onChange={face} value={side}/>}
-   {original&&<input type="range" min=".1" max="1" step=".05" title={$t("底图透明度")} value={alpha} onChange={e=>opacity(+e.target.value)}/>}
+   {original&&<input type="range" min=".1" max="1" step=".05" title={msgText('workshop.baseMapTransparency')} value={alpha} onChange={e=>opacity(+e.target.value)}/>}
    <span className="flex"/><IconBtn label={hidden?'显示轮廓':'隐藏轮廓'} icon={hidden?EyeOff:Eye} onClick={()=>hide(!hidden)}/>
    <div className="layerTools"><IconBtn icon={MoreHorizontal} label="零件清单工具" onClick={()=>showMore(!more)}/>
     {more&&<div className="pop stack tight">
-     <Button icon={FileSpreadsheet} onClick={()=>{edit({kind:'csv'});showMore(false)}}>{$t("导入 CSV")}</Button>
-     <Button icon={Settings2} onClick={()=>{edit({kind:'exceptions'});showMore(false)}}>{$t("接触与例外")}</Button>
-     <DownloadBtn url={projectUrl(doc.id,'parts')} name={doc.id+'-parts.csv'}>{$t("导出清单")}</DownloadBtn>
+     <Button icon={FileSpreadsheet} onClick={()=>{edit({kind:'csv'});showMore(false)}}>{msgText('workshop.importCsv')}</Button>
+     <Button icon={Settings2} onClick={()=>{edit({kind:'exceptions'});showMore(false)}}>{msgText('workshop.contactAndExceptions')}</Button>
+     <DownloadBtn url={projectUrl(doc.id,'parts')} name={doc.id+'-parts.csv'}>{msgText('builder.export')}</DownloadBtn>
     </div>}
    </div>
   </header>
   {W&&H?<><div className="mapSurface">
     <Plane draw={draw} rect={rect} ref={plane} resetKey={view} mirror={!a&&front==='back'} pad={50} onTap={selectFrom} onDrag={drag}
      onHover={p=>{if(!p||!coords.current)return;const [x,y]=toXY(p);coords.current.textContent=fmt(x)+' , '+fmt(y)+' mm'}} mode={mode}>
-     <div className="calBadge">{$t("正视")} {$t(fmt(W))} × {$t(fmt(H))} mm　·　{$t(sideLabels[front])}{$t(mode!=='move'&&'　·　拖出范围，按住 Alt 平移')}</div>
+     <div className="calBadge">{msgText('builder.front')} {$t(fmt(W))} × {$t(fmt(H))} mm　·　{$t(sideLabels[front])}{$t(mode!=='move'&&'　·　拖出范围，按住 Alt 平移')}</div>
      <div className="coords" ref={coords}/>
     </Plane>
    </div><div className="planFooter">
     <Tabs options={tools} value={mode} onChange={setMode}/>
-    <span className="flex"/><Pill type={msgs.length?'sand':'ok'}>{$t(msgs.length?'待检查 '+msgs.length+' 项':'装配检查通过')}</Pill>
-   </div></>:<Empty icon={Ruler} title={$t("先确定产品的毫米坐标")} desc="补充正视尺寸，或先用右侧清单录入待查零件。"><Button kind="primary" onClick={()=>go('identity')}>{$t("录入尺寸")}</Button></Empty>}
+    <span className="flex"/><Pill type={msgs.length?'sand':'ok'}>{(msgs.length?msgText('workshop.awaitingInspection', msgs.length):msgText('workshop.assemblyCheckPassed'))}</Pill>
+   </div></>:<Empty icon={Ruler} title={msgText('workshop.firstDetermineTheProductSMillimeterCoordinates')} desc="补充正视尺寸，或先用右侧清单录入待查零件。"><Button kind="primary" onClick={()=>go('identity')}>{msgText('workshop.enterDimensions')}</Button></Empty>}
  </Main>
- <Inspector title={$t("装配清单")} tag={<IconBtn label="添加条目" icon={Plus} onClick={()=>open(which==='zones')}/>} footer={
-  <div className="stack tight"><DownloadBtn kind="primary" disabled={!parts.length||!D||!W||!H} name={doc.id+'-制作工单.zip'} url={projectUrl(doc.id,'order')}>{$t("导出 Blender 工单")}</DownloadBtn><Next/></div>}>
+ <Inspector title={msgText('workshop.assemblyList')} tag={<IconBtn label="添加条目" icon={Plus} onClick={()=>open(which==='zones')}/>} footer={
+  <div className="stack tight"><DownloadBtn kind="primary" disabled={!parts.length||!D||!W||!H} name={doc.id+'-制作工单.zip'} url={projectUrl(doc.id,'order')}>{msgText('workshop.exportBlenderWorkOrder')}</DownloadBtn><Next/></div>}>
    <Section>
     <Tabs value={which} onChange={v=>{choose(v);setSel('');setQ('');expand(false)}} options={{parts:'零件 '+parts.length,zones:'禁区 '+zones.length}}/>
-    {!!list.length&&<SearchBox value={q} onChange={setQ} placeholder={$t("筛选 ID、名称或位号")}/>}
+    {!!list.length&&<SearchBox value={q} onChange={setQ} placeholder={msgText('workshop.filterByIdNameOrPositionNumber')}/>}
     <div className="bomList">{filtered.slice(0,all?filtered.length:130).map(q=><button key={q.id} onClick={()=>select(q.id)} className={q.id===selected?'on':''}>
      <i style={{background:marks.has(q.id)?'#ce4e31':colors[q.kind]||'#6e93a1'}}/><b>{q.id}</b><span>{$t(q.name)}</span>
      {marks.has(q.id)?<TriangleAlert size={13}/>:<small>{$t(q.side?sideLabels[q.side]:kinds[q.kind])}</small>}
     </button>)}
-    {filtered.length>130&&!all&&<button className="link" onClick={()=>expand(true)}>{$t("展开全部")} {filtered.length} {$t("个结果")}</button>}
-    {!filtered.length&&<p className="dim">{$t(q?'没有匹配项':'可拖动框选范围或手动录入。')}</p>}</div>
-    <Button icon={Plus} onClick={()=>open(which==='zones')}>{$t(which==='zones'?'新增禁放区':'新增零件')}</Button>
+    {filtered.length>130&&!all&&<button className="link" onClick={()=>expand(true)}>{msgText('workshop.expandAll')} {filtered.length} {msgText('workshop.oneResult')}</button>}
+    {!filtered.length&&<p className="dim">{(q?msgText('workshop.noMatchesFound'):msgText('workshop.dragToSelectRangeOrManuallyEnter'))}</p>}</div>
+    <Button icon={Plus} onClick={()=>open(which==='zones')}>{(which==='zones'?msgText('workshop.addRestrictedZone'):msgText('workshop.addPart'))}</Button>
    </Section>
    {active&&<Section title={$t(active.id+' · '+active.name)} action={<IconBtn icon={PenLine} label="修改选中条目" onClick={()=>edit({kind:'part',zone:!!z,id:active.id})}/>}>
     <KeyVal k="中心" mono>{$t([active.x,active.y,active.z].join(' , '))} mm</KeyVal>
     <KeyVal k="外形" mono>{$t(active.r?'R '+active.r:[active.w,active.h,active.d].join(' × '))} mm</KeyVal>
     {p&&<KeyVal k="材质">{$t(policy.surfaces[p.material])}</KeyVal>}
-    <div className="actions"><button className="link" onClick={()=>select(active.id,true)}>{$t("定位")}</button><button className="link" onClick={()=>edit({kind:'part',zone:!!z,id:active.id})}>{$t("修改")}</button>
-    {p?.physical&&<button className="link" onClick={()=>go('stock',p.id)}>{$t("器件 Agent")}</button>}
-    {p&&<button className="link" onClick={()=>edit({kind:'part',initial:{...p,id:nextId(parts,'P'),ref:'',sourceBox:undefined,repeat:undefined,proof:'',detail:''}})}>{$t("复制草稿")}</button>}</div>
+    <div className="actions"><button className="link" onClick={()=>select(active.id,true)}>{msgText('shell.locate')}</button><button className="link" onClick={()=>edit({kind:'part',zone:!!z,id:active.id})}>{msgText('workshop.modify')}</button>
+    {p?.physical&&<button className="link" onClick={()=>go('stock',p.id)}>{msgText('workshop.componentAgent')}</button>}
+    {p&&<button className="link" onClick={()=>edit({kind:'part',initial:{...p,id:nextId(parts,'P'),ref:'',sourceBox:undefined,repeat:undefined,proof:'',detail:''}})}>{msgText('workshop.copyDraft')}</button>}</div>
    </Section>}
-   {hasMap&&board&&<Section title={$t('位号核对 · '+nfmt(inventory.counts.total-inventory.counts.open)+' / '+nfmt(inventory.counts.total))}>
-    <Button icon={CircuitBoard} onClick={()=>edit({kind:'inventory'})}>{$t("逐位号核对与批量放置")}</Button>
-    {!!inventory.counts.open&&<SearchBox value={refQ} onChange={lookup} placeholder={$t("待核对的位号或型号")}/>}
-    <div className="netList">{candidates.slice(0,25).map(o=><button key={o.ref} onClick={()=>useRefPart(o)}><b>{$t(o.ref)}</b><small>{$t(mechanic(o)?'机械位置':o.dnp?'未装':sideLabels[o.side]||'待查')}</small><Plus size={14}/></button>)}</div>
+   {hasMap&&board&&<Section title={msgText('workshop.referenceCheck2', nfmt(inventory.counts.total-inventory.counts.open), nfmt(inventory.counts.total))}>
+    <Button icon={CircuitBoard} onClick={()=>edit({kind:'inventory'})}>{msgText('workshop.verifyBitByBitAndBatchPlace')}</Button>
+    {!!inventory.counts.open&&<SearchBox value={refQ} onChange={lookup} placeholder={msgText('workshop.toBeVerifiedPartNumbersOrModels')}/>}
+    <div className="netList">{candidates.slice(0,25).map(o=><button key={o.ref} onClick={()=>useRefPart(o)}><b>{$t(o.ref)}</b><small>{(mechanic(o)?msgText('workshop.mechanicalPosition'):(o.dnp?msgText('workshop.notInstalled'):$t(sideLabels[o.side]||'待查')))}</small><Plus size={14}/></button>)}</div>
    </Section>}
-   <Section title={$t("装配检查")}><Issues onFix={fix}/><button className="link" onClick={()=>edit({kind:'exceptions'})}>{$t("接触与例外")}</button></Section>
+   <Section title={msgText('workshop.assemblyInspection2')}><Issues onFix={fix}/><button className="link" onClick={()=>edit({kind:'exceptions'})}>{msgText('workshop.contactAndExceptions')}</button></Section>
  </Inspector>
  {info?.kind==='part'&&<EditPart info={info} close={()=>edit(null)} after={select}/>}
  {info?.kind==='exceptions'&&<Exceptions close={()=>edit(null)}/>}

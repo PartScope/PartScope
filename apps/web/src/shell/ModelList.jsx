@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React, {useMemo, useState} from 'react'
 import {ArrowDown, ArrowUp, Check, Columns2, Heart, Plus} from 'lucide-react'
 import {specSheet} from '@partscope/fit/catalog-fields'
@@ -56,8 +56,8 @@ export function ModelList({items,type,current,asset,adding,choose,compare,favori
     {adding&&<Plus size={18} className="modelAdd"/>}
    </button>
    {!adding&&<div className="modelActions">
-    <button type="button" className={'icon'+(favorite.includes(x.id)?' lit':'')} aria-label={$t(favorite.includes(x.id)?'取消收藏':'收藏')} aria-pressed={favorite.includes(x.id)} onClick={()=>toggleFav(x.id)}><Heart fill={favorite.includes(x.id)?'currentColor':'none'}/></button>
-    <button type="button" className={'icon'+(compare.includes(x.id)?' lit':'')} aria-label={$t(compare.includes(x.id)?'移出对比':'加入对比')} aria-pressed={compare.includes(x.id)} onClick={()=>changeCompare(x.id)}>{compare.includes(x.id)?<Check/>:<Columns2/>}</button>
+    <button type="button" className={'icon'+(favorite.includes(x.id)?' lit':'')} aria-label={(favorite.includes(x.id)?msgText('shell.removeFromFavorites'):msgText('shell.favorite'))} aria-pressed={favorite.includes(x.id)} onClick={()=>toggleFav(x.id)}><Heart fill={favorite.includes(x.id)?'currentColor':'none'}/></button>
+    <button type="button" className={'icon'+(compare.includes(x.id)?' lit':'')} aria-label={(compare.includes(x.id)?msgText('shell.removeFromComparison'):msgText('shell.compare2'))} aria-pressed={compare.includes(x.id)} onClick={()=>changeCompare(x.id)}>{compare.includes(x.id)?<Check/>:<Columns2/>}</button>
    </div>}
   </div>)}
   {!data.length&&empty}

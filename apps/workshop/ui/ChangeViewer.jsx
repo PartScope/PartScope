@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,ChevronLeft,ChevronRight,LoaderCircle,RotateCw,X} from 'lucide-react'
 import {get} from './api'
@@ -88,29 +88,29 @@ export default function ChangeViewer({job,title,request,close}){
   work().catch(e=>{if(!signal.aborted)fail(e.message||'无法载入对比')}).finally(release)
   return ()=>{ac.abort();release();for(const url of images)URL.revokeObjectURL(url)}
  },[job,request,retry])
- return <dialog className="ps-diff" aria-label={$t("反馈前后对比")} ref={modal}
+ return <dialog className="ps-diff" aria-label={msgText('workshop.feedbackBeforeAndAfterComparison')} ref={modal}
   onCancel={close} onClick={e=>{if(e.target===modal.current)close()}}>
   <article>
    <header>
-    <div><small>{$t(title)}　{$t("/　同机位对比")}</small><h2>{$t("反馈前后")}</h2></div>
-    <button type="button" aria-label={$t("关闭反馈对比")} onClick={close}><X/></button>
+    <div><small>{$t(title)}　{msgText('workshop.rearViewComparison')}</small><h2>{msgText('workshop.feedbackBeforeAndAfter')}</h2></div>
+    <button type="button" aria-label={msgText('workshop.disableFeedbackComparison')} onClick={close}><X/></button>
    </header>
    <div ref={rig} aria-hidden="true" className="ps-diff-render"/>
-   {!result?<div role="status" className="ps-diff-loading">{issue?<><span>{$t(issue)}</span><button type="button" onClick={()=>{fail('');reload(x=>x+1)}}><RotateCw/>{$t("重新加载")}</button></>:<><LoaderCircle className="cw-spin"/><span>{$t(step)}</span></>}</div>:<>
-    <nav aria-label={$t("对比部件")}>{result.parts.map((p,i)=><button key={p.id} type="button" aria-pressed={i===index} onClick={()=>{select(i);split(50)}}>{$t(p.label)}</button>)}</nav>
-    <div className="ps-diff-bar"><span>{$t("反馈时　r")}{$t(result.prior)}</span><span>{$t(result.latest)}　·　{$t(request.status==='verified'&&!request.reviewIssues?.length?'反馈已复验':'待复验')}</span></div>
+   {!result?<div role="status" className="ps-diff-loading">{issue?<><span>{$t(issue)}</span><button type="button" onClick={()=>{fail('');reload(x=>x+1)}}><RotateCw/>{msgText('atlas.reload')}</button></>:<><LoaderCircle className="cw-spin"/><span>{$t(step)}</span></>}</div>:<>
+    <nav aria-label={msgText('workshop.compareComponents')}>{result.parts.map((p,i)=><button key={p.id} type="button" aria-pressed={i===index} onClick={()=>{select(i);split(50)}}>{$t(p.label)}</button>)}</nav>
+    <div className="ps-diff-bar"><span>{msgText('workshop.feedbackWhenR')}{$t(result.prior)}</span><span>{$t(result.latest)}　·　{(request.status==='verified'&&!request.reviewIssues?.length?msgText('workshop.feedbackHasBeenVerified'):msgText('workshop.pendingReview3'))}</span></div>
     <div className="ps-diff-stage" style={{'--split':at+'%'}}>
-     <img src={pick.after} alt={$t('新版本的'+pick.label)} draggable="false"/>
-     <img className="ps-diff-front" src={pick.before} alt={$t('反馈时的'+pick.label+'所在区域')} draggable="false"/>
+     <img src={pick.after} alt={msgText('workshop.inTheNewVersion', pick.label)} draggable="false"/>
+     <img className="ps-diff-front" src={pick.before} alt={msgText('workshop.areaContainingAtTheTimeOfFeedback', pick.label)} draggable="false"/>
      <div className="ps-diff-handle" hidden={at===0||at===100} aria-hidden="true"><i><ChevronLeft/><ChevronRight/></i></div>
-     <input aria-label={$t("反馈前后分界")} type="range" min="0" max="100" value={at} aria-valuetext={$t('反馈时占 '+at+'%')} onChange={e=>split(+e.target.value)}/>
+     <input aria-label={msgText('workshop.feedbackBeforeAfterBoundary')} type="range" min="0" max="100" value={at} aria-valuetext={msgText('workshop.atTheTimeOfFeedback', at)} onChange={e=>split(+e.target.value)}/>
     </div>
     <footer>
-     <div aria-label={$t("对比方式")}>{[[100,'反馈时'],[50,'对比'],[0,'修改后']].map(([v,text])=>
+     <div aria-label={msgText('workshop.comparisonMethod')}>{[[100,'反馈时'],[50,'对比'],[0,'修改后']].map(([v,text])=>
       <button key={v} type="button" aria-pressed={at===v} onClick={()=>split(v)}>{$t(text)}</button>)}</div>
-     <a href={request.links[pick.id]} onClick={close}>{$t("进入 3D 特写")} <ArrowUpRight/></a>
+     <a href={request.links[pick.id]} onClick={close}>{msgText('workshop.enter3dCloseUp')} <ArrowUpRight/></a>
     </footer>
-    <p>{$t(pick.prior?'原模型同编号有 '+pick.prior.toLocaleString()+' 个三角面。':'反馈时未检出这个编号的实体。')}{$t("新模型有")} {pick.now.toLocaleString()} {$t("个三角面。")}{$t(/_PCH$/.test(pick.id)?'两图均移开对应的散热装甲。':'')}</p>
+    <p>{(pick.prior?msgText('workshop.theOriginalModelHasTrianglesWithThis', pick.prior.toLocaleString()):msgText('workshop.noEntityWithThisNumberWasFound'))}{msgText('workshop.newModelHas')} {pick.now.toLocaleString()} {msgText('workshop.aTriangularFace')}{(/_PCH$/.test(pick.id)?msgText('workshop.moveTheCorrespondingHeatSinksAwayFrom'):$t(''))}</p>
    </>}
   </article>
  </dialog>

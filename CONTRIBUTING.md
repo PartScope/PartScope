@@ -14,7 +14,7 @@ Use this repository for the application, renderer, fit rules, local workshop and
 
 ## Improve a translation
 
-English UI messages are grouped in [packages/i18n/en](packages/i18n/en/). The key is the source text. Preserve identifiers, measurements and uncertainty. A source placeholder `{}` maps to `{0}`, `{1}` and so on in source order. Translate at the display boundary so a language switch preserves the selection, scene and export. Check the visible label, accessible name, title and any error message in both languages. Run `node --test tests/i18n.test.ts`.
+Use a stable message ID such as `shell.hardwareAtlas` with `msgText`. Keep English defaults in [en](packages/i18n/en/) and the same keys in [zh-CN](packages/i18n/zh-CN/). Use indexed placeholders such as `{0}` and `{1}`. Reserve `$t` for display values from existing model packages and solver output. Translate at the display boundary so a language switch preserves the selection, scene and export. Check the visible label, accessible name, title and any error message in both languages. Run `node --test tests/i18n.test.ts`.
 
 Product-specific translations live in [the model library](https://github.com/PartScope/PartScope-Models/tree/main/locales/en). Report technical wording problems with the product ID, the original wording and a proposed replacement.
 

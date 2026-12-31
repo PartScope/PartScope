@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import { useState, useEffect } from 'react'
 import { DownloadCloud, CheckCircle2, Pause } from 'lucide-react'
 type Snapshot = {
@@ -75,34 +75,32 @@ export default function OfflineModels() {
     report(status)
     wait(false)
   }
-  if (!supported) return <p>{$t('此浏览器或站点地址不支持离线缓存。请使用 HTTPS 或 localhost。')}</p>
+  if (!supported) return <p>{msgText('shell.offlineStorageIsUnavailableHereUseHttps')}</p>
   return (
     <section className="offlineModels">
       {state?.total && state.remaining === 0 ? <CheckCircle2 /> : <DownloadCloud />}
       <div>
         <b>
-          {$t(
-            !state
-              ? '正在准备缓存'
-              : !state.total
-                ? '离线缓存不可用'
-                : !state.remaining
-                  ? '整库已保存在此浏览器'
-                  : state.paused && !state.running
-                    ? '下载已暂停'
-                    : '离线图鉴',
-          )}
+          {!state
+            ? msgText('shell.preparingCache')
+            : !state.total
+              ? msgText('shell.offlineCacheUnavailable')
+              : !state.remaining
+                ? msgText('shell.allModelsAreSavedInThisBrowser')
+                : state.paused && !state.running
+                  ? msgText('shell.downloadPaused')
+                  : msgText('shell.offlineAtlas')}
         </b>
-        <p>{$t('浏览过的资源会自动保存。下载完整图鉴后可离线查看全部公开模型。外部资料链接需要联网。')}</p>
+        <p>{msgText('shell.viewedAssetsAreSavedAutomaticallyDownloadThe')}</p>
         {state && state.remaining > 0 && (
           <>
             <progress
-              aria-label={$t('图鉴文件下载进度')}
+              aria-label={msgText('shell.atlasDownloadProgress')}
               max={state.total}
               value={state.total - state.remaining}
             />
             <p>
-              {state.total - state.remaining} / {$t(state.total)} {$t('个文件 · 剩余')}{' '}
+              {state.total - state.remaining} / {$t(state.total)} {msgText('shell.filesRemaining')}{' '}
               {(state.bytes / 1048576).toFixed(1)} MiB
             </p>
             <button
@@ -111,20 +109,18 @@ export default function OfflineModels() {
               disabled={pending || (state.running && state.paused)}
               onClick={() => void start()}
             >
-              {$t(
-                state.running ? (
-                  <>
-                    <Pause />
-                    {$t(state.paused ? '正在暂停' : '暂停下载')}
-                  </>
-                ) : state.error ? (
-                  '重试下载'
-                ) : state.paused ? (
-                  '继续下载'
-                ) : (
-                  '下载完整图鉴'
-                ),
-              )}
+              {state.running
+                ? $t(
+                    <>
+                      <Pause />
+                      {state.paused ? msgText('shell.pausing') : msgText('shell.pauseDownload')}
+                    </>,
+                  )
+                : state.error
+                  ? msgText('shell.retryDownload')
+                  : state.paused
+                    ? msgText('shell.resumeDownload')
+                    : msgText('shell.downloadEntireAtlas')}
             </button>
           </>
         )}

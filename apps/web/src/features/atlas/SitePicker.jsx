@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React from 'react'
 import {ChevronLeft,ChevronRight,FlipHorizontal2} from 'lucide-react'
 
@@ -18,14 +18,14 @@ export function SitePicker({group,site,part,pick}){
   const next=idx<0?(dir===1?firstFace:face.at(-1).n-1):(idx+dir+list.length)%list.length
   to(list[next])
  }
- return <div className="siteNav" role="group" aria-label={$t("逐颗查看")}>
-   <button className="siteGroup" aria-pressed={!site} title={$t("返回分组特写")} onClick={()=>pick(part)}>{$t("整组")}</button>
-   {other.length?<button className="siteFlip" aria-label={$t('翻到'+(back?'正面':'背面')+group.name)} title={$t('查看'+(back?'正面':'背面')+'的 '+other.length+(vacancy?' 组':' 颗'))}
-    onClick={()=>to(other[(site?.faceIndex||1)-1]||other[0])}><FlipHorizontal2/>{$t(back?'背面':'正面')}</button>:<span>{$t(back?'背面':'正面')}</span>}
-   <button type="button" className="jumpSite" title={$t(vacancy?'上一个焊位':'上一颗')} aria-label={$t(vacancy?'上一个焊位':'上一颗')} onClick={()=>change(-1)}><ChevronLeft/></button>
+ return <div className="siteNav" role="group" aria-label={msgText('atlas.inspectIndividually')}>
+   <button className="siteGroup" aria-pressed={!site} title={msgText('atlas.backToGroupDetail')} onClick={()=>pick(part)}>{msgText('atlas.entireGroup')}</button>
+   {other.length?<button className="siteFlip" aria-label={msgText('phrases.flipTo2', ((back?msgText('atlas.front'):msgText('builder.back'))), group.name)} title={msgText('phrases.viewOnThe', ((back?msgText('atlas.front'):msgText('builder.back'))), other.length, ((vacancy?' '+msgText('builder.groups'):' '+msgText('atlas.leds'))))}
+    onClick={()=>to(other[(site?.faceIndex||1)-1]||other[0])}><FlipHorizontal2/>{(back?msgText('builder.back'):msgText('atlas.front'))}</button>:<span>{(back?msgText('builder.back'):msgText('atlas.front'))}</span>}
+   <button type="button" className="jumpSite" title={(vacancy?msgText('atlas.previousFootprint'):msgText('atlas.previousIc'))} aria-label={(vacancy?msgText('atlas.previousFootprint'):msgText('atlas.previousIc'))} onClick={()=>change(-1)}><ChevronLeft/></button>
    <div className="siteNumbers">
     {face.map(s=><button type="button" aria-label={$t(s.name)} title={$t(s.name)} key={s.n} data-seq={s.n} aria-pressed={s.n===site?.n} onClick={()=>to(s)}>{$t(s.faceIndex)}</button>)}
    </div>
-   <button type="button" className="jumpSite" title={$t(vacancy?'下一个焊位':'下一颗')} aria-label={$t(vacancy?'下一个焊位':'下一颗')} onClick={()=>change(1)}><ChevronRight/></button>
+   <button type="button" className="jumpSite" title={(vacancy?msgText('atlas.nextFootprint'):msgText('atlas.nextIc'))} aria-label={(vacancy?msgText('atlas.nextFootprint'):msgText('atlas.nextIc'))} onClick={()=>change(1)}><ChevronRight/></button>
  </div>
 }

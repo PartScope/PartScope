@@ -1,7 +1,7 @@
 import {useLocale} from '@partscope/i18n/react'
 import {Cable} from 'lucide-react'
 import RouteGallery,{routeExample} from './RouteGallery.jsx'
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import {productFinish,finishDescription} from '@partscope/fit/finishes'
 import {exportRotors} from '@partscope/fit/cooling-fans'
 import {reviseCard,exportCards,exportGpus} from '@partscope/fit/expansion'
@@ -99,7 +99,7 @@ export default function Builder(props){
 }
 function Workbench({products,route,revision,notify,trial=false}){
  const cableLanguage=useLocale()
- const routingLabel=cableLanguage==='en'?'Wiring plans':'走线方案'
+ const routingLabel=msgText('builder.wiringPlans')
  const index=useMemo(()=>inventory(products),[revision,products])
  const demo=useMemo(()=>index.demos.find(d=>d.demo===route.tab),[index,route.tab])
  const example=useMemo(()=>route.id==='routes'?routeExample(index,route.tab):route.id==='case'?exampleFor(index,route.tab,route.finish,route.caseProfile,route.caseEdition):route.id==='demo'&&demo?sanitize(demo.config):undefined,[index,route.id,route.tab,route.finish,route.caseProfile,route.caseEdition,demo])
@@ -138,14 +138,14 @@ function Workbench({products,route,revision,notify,trial=false}){
    if(!screws?.checks?.length)return assembly
    const first=screws.checks.find(q=>q.basis==='contact')||screws.checks.reduce((a,b)=>a.overlap>b.overlap?a:b)
    const contact=first.basis==='contact',level=contact?'bad':'check'
-   const intro=screws.length+' mm 螺钉穿过 '+screws.sheet+' mm 挂耳后伸入 '+screws.reach+' mm。'
-   const text=contact?'第 '+first.hole+' 孔沿螺纹轴至内部零件仅有 '+first.available+' mm，模型出现接触。请核对原配螺钉和允许的旋入深度。'
-    :first.basis==='length'?'超出模型已复核的 '+first.tested+' mm 范围。请核对原配螺钉和允许的旋入深度。'
-    :'第 '+first.hole+' 孔距 PCB 包络约 '+first.available+' mm，差 '+first.overlap+' mm。板边和开孔有建模误差，需核实电源允许的旋入深度。'
-   const note={level,keys:['psu','chassis'],label:contact?'电源螺钉触及内部零件':'电源固定螺钉深度待核实',jump:'psu',
+   const intro=msgText('builder.screwReach',screws.length,screws.sheet,screws.reach)
+   const text=contact?msgText('builder.screwContact',first.hole,first.available)
+    :first.basis==='length'?msgText('builder.screwLimit',first.tested)
+    :msgText('builder.screwBoard',first.hole,first.available,first.overlap)
+   const note={level,keys:['psu','chassis'],label:contact?msgText('builder.psuScrewTouchesAnInternalPart'):msgText('builder.verifyPsuMountingScrewDepth'),jump:'psu',
     url:first.source||assembly.v.chassis?.manual,text:intro+text}
    return {...assembly,issues:[note,...assembly.issues],counts:{...assembly.counts,[level]:assembly.counts[level]+1}}
- },[assembly,screws])
+ },[assembly,screws,cableLanguage])
  const change=next=>commit(sanitize(next,config))
  function commit(clean){
   if(JSON.stringify(config)===JSON.stringify(clean))return
@@ -273,7 +273,7 @@ function Workbench({products,route,revision,notify,trial=false}){
  const share=async()=>{
   const link=location.href.split('#')[0]+encode(snapshot)
   try{await navigator.clipboard.writeText(link);notify('已复制装机链接，包含选件和安装设置')}
-  catch{window.prompt($t('复制装机链接'),link)}
+  catch{window.prompt(msgText('builder.copyBuildLink'),link)}
  }
  const action=(id)=>{
   if(!id)return
@@ -295,35 +295,35 @@ function Workbench({products,route,revision,notify,trial=false}){
  }
  return <main className="fitApp" data-pane={mobile} data-expanded={wide} data-lighting={lights}>
   <div className="fitHead">
-   <h1>{$t("装机台")}</h1>
+   <h1>{msgText('shell.pcBuilder')}</h1>
    {!trial&&<div className="fitPreset">
-    <SlidersHorizontal/><span>{$t("装机方案")}</span><ChevronDown/>
-    <select aria-label={$t("装机方案")} value="" onChange={e=>action(e.target.value)}>
-     <option value="" disabled>{$t("切换装机方案")}</option>
-     {choices.map((p,i)=><option key={i} value={i}>{$t(p.demo?'整机演示 · ':'')}{$t(p.name)} · {$t(p.label)}</option>)}
-     <option value="routes">{cableLanguage==='en'?'Reference builds':'参考装机'}</option>
-     <option value="blank">{$t("新建空白清单")}</option>
+    <SlidersHorizontal/><span>{msgText('builder.builds')}</span><ChevronDown/>
+    <select aria-label={msgText('builder.builds')} value="" onChange={e=>action(e.target.value)}>
+     <option value="" disabled>{msgText('builder.switchBuild')}</option>
+     {choices.map((p,i)=><option key={i} value={i}>{(p.demo?msgText('builder.demoBuild')+' ':$t(''))}{$t(p.name)} · {$t(p.label)}</option>)}
+     <option value="routes">{msgText('builder.referenceBuilds')}</option>
+     <option value="blank">{msgText('builder.newEmptyBuild')}</option>
     </select>
    </div>}
    {!trial&&import.meta.env.MODE!=='studio'&&<button type="button" className="fitHeadBtn fitCableLab" onClick={openRoutes} aria-pressed={check==='routing'} aria-label={routingLabel} title={routingLabel}><Cable/><span>{routingLabel}</span></button>}
-   <div className="fitHistory" aria-label={$t("编辑历史")} role="group">
-    <button className="fitHeadBtn" disabled={!past.length} title={$t("撤销上一步 (Ctrl Z)")} aria-label={$t("撤销")} aria-keyshortcuts="Control+z Meta+z" onClick={undo}><Undo2/></button>
-    <button className="fitHeadBtn" disabled={!future.length} title={$t("重做 (Ctrl Shift Z)")} aria-label={$t("重做")} aria-keyshortcuts="Control+Shift+z Meta+Shift+z" onClick={redo}><Redo2/></button>
+   <div className="fitHistory" aria-label={msgText('builder.editHistory')} role="group">
+    <button className="fitHeadBtn" disabled={!past.length} title={msgText('builder.undoLastChangeCtrlZ')} aria-label={msgText('shell.undo')} aria-keyshortcuts="Control+z Meta+z" onClick={undo}><Undo2/></button>
+    <button className="fitHeadBtn" disabled={!future.length} title={msgText('builder.redoCtrlShiftZ')} aria-label={msgText('builder.redo')} aria-keyshortcuts="Control+Shift+z Meta+Shift+z" onClick={redo}><Redo2/></button>
    </div>
-   {trial?<span className="fitSave">{$t("预览帧试装 · 不写入本机清单")}</span>:<><div className="fitSave">{shared?<button onClick={()=>{const before=saved();if(before){record([before]);replay([])}history.replaceState(null,'','#build');shareFlag(false);notify('已保存到此浏览器')}}>{$t("保存此方案")}</button>:<span><Check/>{$t("本机自动保存")}</span>}</div>
-   <button className="fitHeadBtn" onClick={()=>download(result,snapshot,report?.config===config&&!report.waiting?.length&&!report.routing?report:undefined)} title={$t("导出清单")}><Download/><span>{$t("导出清单")}</span></button>
-   <button className="fitShare" onClick={share} title={$t("复制装机链接")}><Share2/><span>{$t("分享")}</span></button></>}
+   {trial?<span className="fitSave">{msgText('builder.previewBuildLocalListUnchanged')}</span>:<><div className="fitSave">{shared?<button onClick={()=>{const before=saved();if(before){record([before]);replay([])}history.replaceState(null,'','#build');shareFlag(false);notify('已保存到此浏览器')}}>{msgText('builder.saveThisBuild')}</button>:<span><Check/>{msgText('builder.autosavedLocally')}</span>}</div>
+   <button className="fitHeadBtn" onClick={()=>download(result,snapshot,report?.config===config&&!report.waiting?.length&&!report.routing?report:undefined)} title={msgText('builder.export')}><Download/><span>{msgText('builder.export')}</span></button>
+   <button className="fitShare" onClick={share} title={msgText('builder.copyBuildLink')}><Share2/><span>{msgText('builder.share')}</span></button></>}
   </div>
-  <nav className="fitSub" aria-label={$t("装机视图")} onKeyDown={browseButtons}>
-   <button aria-pressed={mobile==='list'} onClick={()=>{setCheck(false);pane('list')}}>{$t("清单")}</button>
-   <button aria-pressed={mobile==='view'&&!lights} onClick={()=>{setCheck(false);pane('view')}}>{$t("3D 试装")}</button>
-   <button aria-pressed={mobile==='pick'&&!check} onClick={()=>choose(active)}>{$t("选件")}</button>
-   <button aria-pressed={mobile==='pick'&&check===true} onClick={audit}>{$t("检查")} {$t(counts.bad||'')}</button>
-   <button aria-label={$t("管线")} aria-pressed={check==='routing'} onClick={openRoutes}>{$t("管线")}{!!failures&&<i aria-hidden="true"/>}</button>
-   <button aria-pressed={lights} onClick={openLights}>{$t("灯光")}</button>
+  <nav className="fitSub" aria-label={msgText('builder.buildView')} onKeyDown={browseButtons}>
+   <button aria-pressed={mobile==='list'} onClick={()=>{setCheck(false);pane('list')}}>{msgText('builder.parts')}</button>
+   <button aria-pressed={mobile==='view'&&!lights} onClick={()=>{setCheck(false);pane('view')}}>{msgText('builder.3dFit')}</button>
+   <button aria-pressed={mobile==='pick'&&!check} onClick={()=>choose(active)}>{msgText('builder.choose')}</button>
+   <button aria-pressed={mobile==='pick'&&check===true} onClick={audit}>{msgText('builder.checks')} {$t(counts.bad||'')}</button>
+   <button aria-label={msgText('builder.routing')} aria-pressed={check==='routing'} onClick={openRoutes}>{msgText('builder.routing')}{!!failures&&<i aria-hidden="true"/>}</button>
+   <button aria-pressed={lights} onClick={openLights}>{msgText('builder.lights')}</button>
   </nav>
-  <aside className="fitList" aria-label={$t("装机清单")}>
-   <div className="fitListTop"><b>{$t("装机清单")}</b><span>{installedRoles.length} {$t("类 ·")} {$t(installedCount)} {$t("件")}</span></div>
+  <aside className="fitList" aria-label={msgText('builder.buildList')}>
+   <div className="fitListTop"><b>{msgText('builder.buildList')}</b><span>{installedRoles.length} {msgText('builder.categories')} {$t(installedCount)} {msgText('builder.items')}</span></div>
    <div className="fitParts" ref={partsRef} onKeyDown={browseButtons}>
     {[...roles,...collectionRoles].filter(k=>k!=='support'||index.groups.support?.length||config.support).map(k=>{
      const instance=extras[k]?.[0]
@@ -331,14 +331,14 @@ function Workbench({products,route,revision,notify,trial=false}){
      const Icon=icons[k]
      return <button key={k} title={$t(issue?.label||(k==='gpu'&&gpuSummary)||(k==='fan'&&fanSummary)||(k==='second'&&diskSummary)||row?.name||title[k])} data-component={k} onClick={()=>choose(k)} aria-pressed={k===active&&!check} className={'fitRow '+(row?'filled ':'')+(issue?.level==='bad'?'isProblem':'')}>
       <Photo row={row} Icon={Icon}/>
-      <span className="fitMeta"><small>{$t(k==='fan'&&fanCount===1&&fit.case?.swapFan?'CPU 下置风扇':title[k])}{$t(['cooler','gpu'].includes(k)&&result.v[k]?.changedFans?' · 自定义风扇':'')}{extras[k]?.length?' × '+extras[k].length:''}{k==='aic'&&extras.aic.length===1&&instance?.bare&&<> · {$t('已拆壳')}</>}{$t(row&&k==='board'&&fit.extension?.omitted?' · 未装竖卡':'')}{$t(row&&k==='memory'?' × '+fit.count:k==='fan'&&fanCount?' × '+fanCount:k==='second'&&diskCount?' × '+diskCount:'')}{$t(k==='second'&&diskCount>1?' · '+extensions.filter(u=>u.position).length+' 已分配':fit[k]?.slot?' · '+fit[k].slot.name:'')}</small>
+      <span className="fitMeta"><small>{(k==='fan'&&fanCount===1&&fit.case?.swapFan?msgText('builder.lowerCpuFan'):$t(title[k]))}{(['cooler','gpu'].includes(k)&&result.v[k]?.changedFans?' '+msgText('builder.customFans'):$t(''))}{extras[k]?.length?' × '+extras[k].length:''}{k==='aic'&&extras.aic.length===1&&instance?.bare&&<> · {msgText('builder.shellRemoved')}</>}{(row&&k==='board'&&fit.extension?.omitted?' '+msgText('builder.riserNotInstalled'):$t(''))}{$t(row&&k==='memory'?' × '+fit.count:k==='fan'&&fanCount?' × '+fanCount:k==='second'&&diskCount?' × '+diskCount:'')}{(k==='second'&&diskCount>1?' '+msgText('phrases.assigned', extensions.filter(u=>u.position).length):(fit[k]?.slot?$t(' · '+fit[k].slot.name):$t('')))}</small>
        <strong title={$t(k==='gpu'&&gpuSummary?gpuSummary:k==='fan'&&multi?fanSummary:k==='second'&&diskSummary||undefined)}>{$t(k==='second'&&(diskSummary||(!diskCount&&fit.storage.adapters.length?'转接件 × '+fit.storage.adapters.length:null))||k==='gpu'&&gpuSummary||k==='fan'&&fanSummary||row?.name||(instance?'未载入 · '+instance.id:null)||(config[k]?'未安装 · '+config[k]:result.missing.includes(k)?'挑选'+title[k]:'可选配'))}</strong>
       </span>{issue?.level==='bad'?<AlertCircle/>:row?<ChevronRight/>:<Plus/>}
      </button>
     })}
    </div>
    <button className={'fitCheckNow '+(counts.bad?'problem':'')} onClick={audit}>
-    {counts.bad?<AlertCircle/>:<ListChecks/>}<span>{$t(counts.bad?counts.bad+' 处冲突':fit.intersections?.length?'模型交线待复核':'装机检查')}<small>{$t(review.join(' · ')||(counts.bad?'查看冲突位置':'查看检查结果'))}</small></span><ChevronRight/>
+    {counts.bad?<AlertCircle/>:<ListChecks/>}<span>{(counts.bad?msgText('phrases.conflicts', counts.bad):(fit.intersections?.length?msgText('builder.reviewMeshIntersections'):msgText('builder.buildChecks')))}<small>{$t(review.join(' · ')||(counts.bad?'查看冲突位置':'查看检查结果'))}</small></span><ChevronRight/>
    </button>
   </aside>
   <section className="fitCenter">

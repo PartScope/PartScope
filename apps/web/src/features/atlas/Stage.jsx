@@ -1,6 +1,6 @@
 import LensControl from '../../shared/LensControl.jsx'
 import {lensDefaults} from '@partscope/renderer/lens'
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import { useLocale } from '@partscope/i18n/react'
 import {modelJSON} from '@partscope/renderer/remote'
 import './shell.css'
@@ -49,18 +49,18 @@ export function IconBtn({title,children,className='',...props}){
 function DieScrub({drive,cut,onCut,deck=false}){
  if(deck){
   const count=drive.decks
-  return <div className="dieScrub deckScrub" role="group" aria-label={$t("介质层选择")}>
-   <span>{$t("阵列层")}</span>
-   {[0,...Array.from({length:count},(_,i)=>i+1)].map(v=><button key={v} aria-label={$t(v?'第 '+v+' 层':'全部阵列')} aria-pressed={cut===v} onClick={()=>onCut(v)}>{$t(v||'全部')}</button>)}
+  return <div className="dieScrub deckScrub" role="group" aria-label={msgText('atlas.mediaLayer')}>
+   <span>{msgText('atlas.arrayLayer')}</span>
+   {[0,...Array.from({length:count},(_,i)=>i+1)].map(v=><button key={v} aria-label={(v?msgText('phrases.layer', v):msgText('atlas.allArrays'))} aria-pressed={cut===v} onClick={()=>onCut(v)}>{$t(v||'全部')}</button>)}
   </div>
  }
  const total=drive.dies,value=cut||total
  const density=drive.bits>=1024?drive.bits/1024+' Tb':drive.bits+' Gb'
  return <div className="dieScrub" data-dies={value}>
-  <label><span>{$t(cut?'第 '+value+' 片':'共 '+total+' 片')}<small>{$t(drive.bits?' × '+density:'')}</small></span>
-   <input type="range" min={1} max={total} value={value} aria-label={$t("从基板向上显示的裸片数")}
-    aria-valuetext={$t(value+' 片，共 '+total+' 片')} onChange={e=>onCut(+e.target.value)}/></label>
-  <button onClick={()=>onCut(cut?0:total)}>{$t(cut?'全部展开':'移开封盖')}</button>
+  <label><span>{(cut?msgText('phrases.die', value):msgText('phrases.dies2', total))}<small>{$t(drive.bits?' × '+density:'')}</small></span>
+   <input type="range" min={1} max={total} value={value} aria-label={msgText('atlas.numberOfDiesShownFromTheSubstrate')}
+    aria-valuetext={msgText('phrases.ofDies', value, total)} onChange={e=>onCut(+e.target.value)}/></label>
+  <button onClick={()=>onCut(cut?0:total)}>{(cut?msgText('atlas.fullyExpand'):msgText('atlas.removeLid'))}</button>
  </div>
 }
 export function Stage(props){
@@ -78,7 +78,7 @@ export function Stage(props){
  },[p,active,retry])
  if(p.viewerUrl&&(!load?.entry||load.source!==p))return <section className="stage">
   <div className="packageLoading" role="status">{load?.source===p&&load.error?
-   <span className="stageError">{$t(load.error)}<button onClick={()=>{receive(null);again(n=>n+1)}}>{$t("重试")}</button></span>:<span>{$t("正在载入分件…")}</span>}</div></section>
+   <span className="stageError">{$t(load.error)}<button onClick={()=>{receive(null);again(n=>n+1)}}>{msgText('shell.retry')}</button></span>:<span>{msgText('atlas.loadingParts')}</span>}</div></section>
  return <BoundStage {...props} p={p.viewerUrl?load.entry:p}/>
 }
 function BoundStage({active=true,caseLayout,chooseProfile,chooseEdition,shellLayout,chooseShell,pickedInsert,changeInsert,visibility,p,selected:requested,setSelected,siteIndex=0,full,setFull,initialLabels=true,onLens,pickedFinish,changeFinish,bayPicker,plate:metalwork}){
@@ -158,7 +158,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,chooseEdition,shellLay
  const [lightUI,showLight]=useState(false),[fx,setFx]=useState({ao:true,gi:true,rgb:true,clay:false,paper:false,ev:0,yaw:0})
  const [readiness,ready]=useState('loading'),[fail,warning]=useState(''),[hole,setHole]=useState(0)
  const locale=useLocale()
- const modelLabel=$t(p.name+' 交互模型。方向键旋转，加减缩放，Home 复位。')
+ const modelLabel=msgText('phrases.interactiveModelOfArrowKeysRotateAnd2', p.name)
  useEffect(()=>{
   if(readiness==='ready')root.current?.querySelector('.packageHost canvas')?.setAttribute('aria-label',modelLabel)
  },[locale,readiness,modelLabel])
@@ -402,7 +402,7 @@ function BoundStage({active=true,caseLayout,chooseProfile,chooseEdition,shellLay
  const showDies=hasDies&&!fallback&&selected<0&&['inside','explode'].includes(mode)
  const finishPicker=!fallback&&!diagram&&!rgbUI&&!lightUI&&model.finish&&<FinishPicker place="stageFinish" spec={p.rig.finishes} value={model.finish.id} change={changeFinish||chooseSurface}/>
  const showSpread=staged&&!showDies&&!fallback&&selected<0&&mode==='explode'
- return <section data-shell-off={shellLayout?.bare} data-case-profile={model.caseProfile} data-case-edition={model.caseEdition} data-insert-id={model.insertId} data-rotors={model.rotors?.join(' ')} data-plate={p.rig?.info?.brackets?metalwork:undefined} data-bay-loaded={bayStatus?.ready.join(' ')} data-bay-drives={bayStatus?.drives?.join(' ')} data-bay-displaced={bayStatus?.displaced?.join(' ')} data-product={p.id} data-stage={fallback?'fallback':readiness} data-version={p._bundle?.version} className={'stage '+(full?'immersive ':'')+(fx.paper?'paper ':'')+(explode?'exploded ':'')+(tracking?'tracking':'')} ref={root} data-board={def?.id} data-site={site?.n} data-chip-side={site?(site.back?'back':'front'):undefined} data-component={p.type&&selected>=0?selected:undefined} data-view={diagram?'map':tracking?'tracks':item?'macro':mode} data-ready={active&&readiness==='ready'} data-selected={item?.id??(bayPicker?p.detail?.[selected]?.id:undefined)} aria-label={$t("交互式硬件模型")} onPointerDown={e=>{if(menu&&!e.target.closest('.cam'))setMenu(false);if(lightUI&&!e.target.closest('.tools'))showLight(false)}}>
+ return <section data-shell-off={shellLayout?.bare} data-case-profile={model.caseProfile} data-case-edition={model.caseEdition} data-insert-id={model.insertId} data-rotors={model.rotors?.join(' ')} data-plate={p.rig?.info?.brackets?metalwork:undefined} data-bay-loaded={bayStatus?.ready.join(' ')} data-bay-drives={bayStatus?.drives?.join(' ')} data-bay-displaced={bayStatus?.displaced?.join(' ')} data-product={p.id} data-stage={fallback?'fallback':readiness} data-version={p._bundle?.version} className={'stage '+(full?'immersive ':'')+(fx.paper?'paper ':'')+(explode?'exploded ':'')+(tracking?'tracking':'')} ref={root} data-board={def?.id} data-site={site?.n} data-chip-side={site?(site.back?'back':'front'):undefined} data-component={p.type&&selected>=0?selected:undefined} data-view={diagram?'map':tracking?'tracks':item?'macro':mode} data-ready={active&&readiness==='ready'} data-selected={item?.id??(bayPicker?p.detail?.[selected]?.id:undefined)} aria-label={msgText('atlas.interactiveHardwareModel')} onPointerDown={e=>{if(menu&&!e.target.closest('.cam'))setMenu(false);if(lightUI&&!e.target.closest('.tools'))showLight(false)}}>
   <div className="gridpaper"></div>
   {ink&&plates.length>0&&<PackageCompare plates={plates} start={plate?.id} sampling={model.sample} close={()=>showInk(false)} showModel={(chosen,asSample)=>{
     const index=chosen.parts.includes(p.detail?.[selected]?.id)?selected:p.detail?.findIndex(q=>chosen.parts.includes(q.id))
@@ -412,71 +412,71 @@ function BoundStage({active=true,caseLayout,chooseProfile,chooseEdition,shellLay
   }}/>} 
   <div className="shadow"></div>
   {!fallback&&!envelope&&!electrical&&['inside','explode','bare'].includes(mode)&&p.modelReview?.inside&&<small className="sectionBasis frosted modelBasis">{$t(p.modelReview.inside)}</small>}
-  {!fallback&&envelope&&<small className="sectionBasis frosted">{$t(frontOnly?'仅核实正面外形 · 背面待补充':'外观模型 · 内部布局未核实')}</small>}
-  {!fallback&&!envelope&&p.drive?.visiblePackages&&(mode==='inside'||mode==='explode')&&<small className="sectionBasis frosted">{$t("按单面拆解照重建，另一面未核实")}</small>}
-  {packed?<div className="packageHost" inert={diagram}/>:active&&<canvas key={p.id+attempt+(compatibility===p?'-local':'-worker')} inert={diagram} tabIndex={0} role="img" aria-label={$t(p.name+' 交互示意模型。方向键旋转，加减缩放，Home 复位。')}></canvas>}
-  {active&&readiness==='loading'&&!fallback&&<div className="packageLoading" role="status">{(!p.trial||p.cover)&&<img src={asset(p)} alt=""/>}<span>{$t("正在装配模型…")}</span></div>}
+  {!fallback&&envelope&&<small className="sectionBasis frosted">{(frontOnly?msgText('atlas.frontExteriorVerifiedRearPending'):msgText('atlas.exteriorOnlyInternalLayoutUnverified'))}</small>}
+  {!fallback&&!envelope&&p.drive?.visiblePackages&&(mode==='inside'||mode==='explode')&&<small className="sectionBasis frosted">{msgText('atlas.reconstructedFromATeardownOfOneSide')}</small>}
+  {packed?<div className="packageHost" inert={diagram}/>:active&&<canvas key={p.id+attempt+(compatibility===p?'-local':'-worker')} inert={diagram} tabIndex={0} role="img" aria-label={msgText('phrases.interactiveModelOfArrowKeysRotateAnd', p.name)}></canvas>}
+  {active&&readiness==='loading'&&!fallback&&<div className="packageLoading" role="status">{(!p.trial||p.cover)&&<img src={asset(p)} alt=""/>}<span>{msgText('atlas.assemblingModel')}</span></div>}
   {bayPicker&&!fallback&&readiness==='ready'&&(bayStatus?.failed.length>0||bayStatus?.pending>0)&&<div className="bayProgress frosted" role="status">
-    {bayStatus.pending>0&&<span>{$t("正在装入")} {$t(bayStatus.pending)} {$t("块盘…")}</span>}
-    {bayStatus.failed.length>0&&<><span>{bayStatus.failed.length} {$t("块盘未能显示")}</span><button onClick={()=>retryBay(n=>n+1)}>{$t("重试")}</button></>}
+    {bayStatus.pending>0&&<span>{msgText('builder.loading')} {$t(bayStatus.pending)} {msgText('atlas.drives')}</span>}
+    {bayStatus.failed.length>0&&<><span>{bayStatus.failed.length} {msgText('atlas.drivesCouldNotBeShown')}</span><button onClick={()=>retryBay(n=>n+1)}>{msgText('shell.retry')}</button></>}
   </div>}
-  {fallback&&<div className="fallback">{(!p.trial||p.cover)&&<img alt={$t(p.name)} src={asset(p)}/>}<p className="stageError" role="alert">{$t(fail||'WebGL 暂不可用。')} {$t("可在部件列表中查询标注。")}<button onClick={()=>reload(n=>n+1)}>{$t("重试")}</button></p></div>}
+  {fallback&&<div className="fallback">{(!p.trial||p.cover)&&<img alt={$t(p.name)} src={asset(p)}/>}<p className="stageError" role="alert">{$t(fail||'WebGL 暂不可用。')} {msgText('atlas.browseAnnotationsInThePartsList')}<button onClick={()=>reload(n=>n+1)}>{msgText('shell.retry')}</button></p></div>}
   {item?.kind==='mounts'&&!fallback&&<svg className="mountOverlay">{def.mounts.filter(q=>!hole||q.n===hole).map(q=><g key={q.n} data-bore={q.n} onClick={()=>setHole(q.n)}><circle r="11"/><text x="15" y="4">{$t(String(q.n).padStart(2,'0'))}</text></g>)}</svg>}
   {tracking&&<LaneDrawing plan={model.plan} inspect={inspect} mux={model.mux} trace={key=>kind==='cpu'?controls.branch(key):controls.follow(indexFor(def,session.edges[key].part),key)}/>}
   {groupMode&&!model.mux&&labels&&!fallback&&<Footprints session={session} visibility={visibility} selected={selected} focus={()=>doIt('focus')} mode={groupMode} single={single} length={model.length} setLength={setLength} select={pick} tracking={tracking} channel={channel} setChannel={setChannel} onTrace={controls.trace} onMap={open} diagram={diagram}/>}
   {tracking&&<RouteControl visibility={visibility} {...controls} diagram={diagram} plan={model.plan} {...{memoryMode,setMemoryMode,channel,setChannel,length:model.length,setLength,single}}/>}
   {electrical&&<PowerPath p={p} step={electrical} onStep={selectPower} close={endPower} pick={pick} openPower={openPower}/>}
-  {readingPower&&p.type===6&&<React.Suspense fallback={<div className="architectureWait" role="status">{$t("正在打开架构图…")}</div>}>
+  {readingPower&&p.type===6&&<React.Suspense fallback={<div className="architectureWait" role="status">{msgText('atlas.openingArchitectureDiagram')}</div>}>
    <PowerAtlas p={p} initial={electrical?.node?.id||p.power?.nodes.find(q=>q.parts.includes(p.detail?.[selected]?.id))?.id}
      close={()=>readPower(false)}
      locate={!fallback&&p.power?(id,whole)=>{readPower(false);selectPower(id,whole)}:null}
      pick={i=>{readPower(false);pick(i)}}/>
   </React.Suspense>}
-  {fallback&&p.type===6&&<button className="powerFallback" onClick={openPower}>{$t("电源架构图")}</button>}
+  {fallback&&p.type===6&&<button className="powerFallback" onClick={openPower}>{msgText('atlas.powerArchitecture')}</button>}
   <div className={'annotations '+(readiness==='loading'||!labels||fallback||groupMode||naked||tracking||diagram||rgbUI||electrical?'off':'')}>
    <svg width="100%" height="100%">{p.parts.map(([n],i)=><polyline key={i} className={'connector '+(selected===i||hover===i?'hot':'')}/>)}</svg>
-   {p.parts.map(([n],i)=><button key={i} className={'pin '+(selected===i||hover===i?'hot':'')} data-omitted={visibility?.isHidden(i)||undefined} aria-label={$t('查看'+n)} aria-pressed={selected===i}
+   {p.parts.map(([n],i)=><button key={i} className={'pin '+(selected===i||hover===i?'hot':'')} data-omitted={visibility?.isHidden(i)||undefined} aria-label={msgText('phrases.view2', n)} aria-pressed={selected===i}
     onPointerEnter={e=>{if(e.pointerType==='mouse')setHover(i)}} onPointerLeave={()=>setHover(-1)}
     onClick={()=>pick(i===selected?-1:i)}><i aria-hidden="true"/><span>{$t(markerName(n,i))}</span></button>)}
   </div>
   {!caseLayout&&finishPicker}
   {!fallback&&<div className="stageTop" inert={diagram} data-case-finish={caseLayout&&model.finish?.id}>
-   <div role="group" aria-label={$t("模型视图")} onKeyDown={browseButtons} className={'seg frosted'+(p.chassis?' caseViews':'')}><button aria-pressed={mode==='normal'} onClick={()=>view('normal')}><Box/>{$t("3D 视图")}</button>{!envelope&&<button aria-pressed={mode==='explode'} onClick={()=>view('explode')}><Layers3/>{$t("爆炸视图")}</button>}
+   <div role="group" aria-label={msgText('atlas.modelView')} onKeyDown={browseButtons} className={'seg frosted'+(p.chassis?' caseViews':'')}><button aria-pressed={mode==='normal'} onClick={()=>view('normal')}><Box/>{msgText('atlas.3dView')}</button>{!envelope&&<button aria-pressed={mode==='explode'} onClick={()=>view('explode')}><Layers3/>{msgText('atlas.explodedView')}</button>}
     {!!p.type&&<>
-     {!envelope&&!(p.type===5&&p._bundle?.adapter==='assembly'&&!p.assembly?.interior)&&<button className="insideBtn" title={$t(hasDies?'移除顶盖，查看封装芯粒':undefined)} aria-pressed={mode==='inside'} onClick={()=>view('inside')}>{$t(p.chassis?'开侧板':'内部结构')}</button>}
-     {bayPicker&&<button aria-pressed={mode==='trays'} onClick={()=>view('trays')}>{$t("装盘视图")}</button>}
-     {p.chassis&&<><button aria-pressed={mode==='frame'} onClick={()=>view('frame')}>{$t("裸架")}</button><button aria-pressed={mode==='rear'} onClick={()=>view('rear')}>{$t("后板")}</button></>}
-     {!frontOnly&&<button className="rearToggle" aria-pressed={mode==='back'} onClick={()=>view('back')}>{$t("背面")}</button>}
+     {!envelope&&!(p.type===5&&p._bundle?.adapter==='assembly'&&!p.assembly?.interior)&&<button className="insideBtn" title={(hasDies?msgText('atlas.removeTheLidToInspectTheDies'):$t(undefined))} aria-pressed={mode==='inside'} onClick={()=>view('inside')}>{(p.chassis?msgText('builder.openSide'):msgText('atlas.internals'))}</button>}
+     {bayPicker&&<button aria-pressed={mode==='trays'} onClick={()=>view('trays')}>{msgText('atlas.drivesInstalled')}</button>}
+     {p.chassis&&<><button aria-pressed={mode==='frame'} onClick={()=>view('frame')}>{msgText('atlas.bareFrame')}</button><button aria-pressed={mode==='rear'} onClick={()=>view('rear')}>{msgText('atlas.rearPanel')}</button></>}
+     {!frontOnly&&<button className="rearToggle" aria-pressed={mode==='back'} onClick={()=>view('back')}>{msgText('builder.back')}</button>}
     </>}
-    {p.power&&<button className="powerAction" aria-pressed={!!electrical} onClick={()=>electrical?endPower():selectPower(p.power.nodes.find(q=>q.parts.includes(p.detail?.[selected]?.id))?.id||p.power.nodes[0].id)}>{$t("功率路径")}</button>}
-    {rotating&&<button aria-label={caseLayout?$t(model.spinning?'停止慢转':'风扇慢转'):undefined} aria-pressed={model.spinning} onClick={()=>{if(model.uncovered||selected>=0&&!inspectFans||side==='explode')view('normal');if(steps&&!model.spinRatio)changeLimit(steps.length-1);else setSpinning(!model.spinning)}}>{$t(model.spinning?'停转':'慢转')}</button>}
-    {def&&<><button className="rearToggle" aria-pressed={mode==='bare'} onClick={()=>view('bare')}>{$t("裸板")}</button>{!frontOnly&&<button className="rearToggle" aria-pressed={mode==='back'} onClick={()=>view('back')}>{$t("背面")}</button>}<button className="rearToggle" aria-pressed={mode==='io'} onClick={()=>view('io')}>{$t("后置 I/O")}</button></>}</div>
+    {p.power&&<button className="powerAction" aria-pressed={!!electrical} onClick={()=>electrical?endPower():selectPower(p.power.nodes.find(q=>q.parts.includes(p.detail?.[selected]?.id))?.id||p.power.nodes[0].id)}>{msgText('atlas.powerPath')}</button>}
+    {rotating&&<button aria-label={caseLayout?(model.spinning?msgText('builder.stopSlowRotation'):msgText('builder.slowSpin')):undefined} aria-pressed={model.spinning} onClick={()=>{if(model.uncovered||selected>=0&&!inspectFans||side==='explode')view('normal');if(steps&&!model.spinRatio)changeLimit(steps.length-1);else setSpinning(!model.spinning)}}>{(model.spinning?msgText('builder.stop'):msgText('builder.slow'))}</button>}
+    {def&&<><button className="rearToggle" aria-pressed={mode==='bare'} onClick={()=>view('bare')}>{msgText('atlas.barePcb')}</button>{!frontOnly&&<button className="rearToggle" aria-pressed={mode==='back'} onClick={()=>view('back')}>{msgText('builder.back')}</button>}<button className="rearToggle" aria-pressed={mode==='io'} onClick={()=>view('io')}>{msgText('atlas.rearIO')}</button></>}</div>
    {shellLayout&&chooseShell&&<div className="shellAction"><button type="button" className="shellSwitch" aria-pressed={shellLayout.bare}
      title={$t(shellLayout.note||'拆壳后需另配散热和支架。')} onClick={()=>chooseShell(!shellLayout.bare)}>
-     {shellLayout.bare?<Package/>:<PackageOpen/>}{$t(shellLayout.bare?'装回':'拆壳')}
+     {shellLayout.bare?<Package/>:<PackageOpen/>}{(shellLayout.bare?msgText('builder.reinstall'):msgText('atlas.removeShell'))}
      <span>{shellLayout.currentLength.toFixed(2)} mm</span>
    </button></div>}
    {caseLayout&&<CaseProfileSelect profile={caseLayout} choose={chooseProfile}/>}
    {caseLayout?.edition?<CaseEditionSelect profile={caseLayout} choose={chooseEdition} compact/>:caseLayout&&finishPicker}
    <div className="tools">
     <HiddenParts visibility={visibility} selected={selected} onOpen={()=>{setMenu(false);showLight(false);closeRGB()}}/>
-    {p.type===6&&<button className="quickLens psuDiagram" aria-label={$t("电源架构图")} title={$t("电源架构图与拓扑对照")} onClick={openPower}><PowerIcon size={16}/><span>{$t("架构图")}</span></button>}
+    {p.type===6&&<button className="quickLens psuDiagram" aria-label={msgText('atlas.powerArchitecture')} title={msgText('atlas.comparePsuArchitectureAndTopology')} onClick={openPower}><PowerIcon size={16}/><span>{msgText('atlas.architectureDiagram')}</span></button>}
     {firstLens&&<button className="quickLens" title={$t(lensTitle)} aria-label={$t(lensTitle)} onClick={()=>onLens?onLens(firstLens.id):location.hash=p.id+'/die/'+firstLens.id}>{diagramLens?<Microchip size={16}/>:<Microscope size={16}/>}<span>{$t(lensName)}</span></button>}
-    <button className="labelSwitch" title={$t("部件标注")} aria-pressed={labels} onClick={()=>{setLabels(!labels);setSelected(-1);setHover(-1)}}>{$t("部件标注")}<span className="toggle"/></button>
+    <button className="labelSwitch" title={msgText('atlas.partLabels')} aria-pressed={labels} onClick={()=>{setLabels(!labels);setSelected(-1);setHover(-1)}}>{msgText('atlas.partLabels')}<span className="toggle"/></button>
     <i className="divider"/>
-    {pixel&&<button className="rgb-entry pxEntry" title={$t("机箱点阵")} aria-label={$t("机箱点阵")} aria-expanded={rgbUI==='matrix'} data-lit={pixel.program.enabled&&!!pixel.program.brightness&&!fx.clay} onClick={()=>{showLight(false);highlight(null);toggleRGB(rgbUI==='matrix'?false:'matrix')}}><Grid3X3/><span>{$t("点阵")}</span></button>}
-    {lighting&&<button className="rgb-entry" title={$t("RGB 灯效")} aria-label={$t("RGB 灯效")} aria-expanded={rgbUI===true} data-lit={lighting.power&&!!lighting.brightness&&!fx.clay} onClick={()=>{showLight(false);if(rgbUI===true)closeRGB();else{highlight(null);toggleRGB(true)}}}><i className="rgb-disc"/><span>RGB</span></button>}
-    <IconBtn title={$t("渲染设置")} onClick={()=>{closeRGB();showLight(!lightUI)}}><Aperture/></IconBtn>
-    {lightUI&&<div className="frosted options"><b>{$t("实时渲染")}</b>
+    {pixel&&<button className="rgb-entry pxEntry" title={msgText('shell.ledMatrix')} aria-label={msgText('shell.ledMatrix')} aria-expanded={rgbUI==='matrix'} data-lit={pixel.program.enabled&&!!pixel.program.brightness&&!fx.clay} onClick={()=>{showLight(false);highlight(null);toggleRGB(rgbUI==='matrix'?false:'matrix')}}><Grid3X3/><span>{msgText('atlas.dotMatrix')}</span></button>}
+    {lighting&&<button className="rgb-entry" title={msgText('atlas.rgbLighting')} aria-label={msgText('atlas.rgbLighting')} aria-expanded={rgbUI===true} data-lit={lighting.power&&!!lighting.brightness&&!fx.clay} onClick={()=>{showLight(false);if(rgbUI===true)closeRGB();else{highlight(null);toggleRGB(true)}}}><i className="rgb-disc"/><span>RGB</span></button>}
+    <IconBtn title={msgText('atlas.renderSettings')} onClick={()=>{closeRGB();showLight(!lightUI)}}><Aperture/></IconBtn>
+    {lightUI&&<div className="frosted options"><b>{msgText('atlas.realTimeRendering')}</b>
      {Object.entries({paper:'浅灰影棚背景',clay:'纯材质视图',ao:'环境光遮蔽',gi:'屏幕空间间接光',...(lighting?{rgb:'RGB 灯效与溢光'}:{})}).map(([k,name])=><button key={k} className="labelSwitch" aria-pressed={k==='rgb'?model.rgb:fx[k]} disabled={!model.hdr&&k!=='rgb'&&k!=='clay'} onClick={()=>k==='rgb'?setLighting({...lighting,power:!model.rgb}):setFx({...fx,[k]:!fx[k]})}>{$t(name)}<span className="toggle"/></button>)}
-     {packed&&!p.assembly&&<div className="panelDyes" role="group" aria-label={$t("灯板色彩")}>{[['prism','光谱'],['gold','琥珀'],['ice','冰蓝'],['red','朱红'],['white','月白']].map(([recipe,title])=><button key={recipe} data-recipe={recipe} aria-label={$t(title)} title={$t(title)} aria-pressed={model.rgb&&recipe===model.recipe} onClick={()=>{setFx({...fx,recipe,rgb:true});if(lighting)setLighting({...lighting,power:true,groups:Object.fromEntries(Object.keys(lighting.groups).map(k=>[k,{...lighting.groups[k],on:true,mode:'native',paint:{}}]))})}}><i/></button>)}</div>}
+     {packed&&!p.assembly&&<div className="panelDyes" role="group" aria-label={msgText('atlas.lightingColor')}>{[['prism','光谱'],['gold','琥珀'],['ice','冰蓝'],['red','朱红'],['white','月白']].map(([recipe,title])=><button key={recipe} data-recipe={recipe} aria-label={$t(title)} title={$t(title)} aria-pressed={model.rgb&&recipe===model.recipe} onClick={()=>{setFx({...fx,recipe,rgb:true});if(lighting)setLighting({...lighting,power:true,groups:Object.fromEntries(Object.keys(lighting.groups).map(k=>[k,{...lighting.groups[k],on:true,mode:'native',paint:{}}]))})}}><i/></button>)}</div>}
       <div className="lightingControls">
-      {['ev','yaw'].map((k,i)=><label key={k}>{$t(i?'灯光方位':'曝光补偿')}<span>{$t(i?fx[k]+'°':(fx[k]>0?'+':'')+fx[k].toFixed(1)+' EV')}</span>
-      <input aria-label={$t(i?'灯光方位':'曝光补偿')} type="range" min={i?-180:-2} max={i?180:2} step={i?1:.1} value={fx[k]} onChange={e=>setFx({...fx,[k]:+e.target.value})}/></label>)}
-      <div className="shotButtons"><button className="resetLight" onClick={()=>setFx({...fx,yaw:0,ev:0,rgb:true,recipe:def?.lighting?.initial})}>{$t("重置灯光")}</button><button className="resetLight" onClick={()=>viewer.current?.photo()}>{$t("导出 PNG")}</button></div>
+      {['ev','yaw'].map((k,i)=><label key={k}>{(i?msgText('atlas.lightDirection2'):msgText('atlas.exposure'))}<span>{$t(i?fx[k]+'°':(fx[k]>0?'+':'')+fx[k].toFixed(1)+' EV')}</span>
+      <input aria-label={(i?msgText('atlas.lightDirection2'):msgText('atlas.exposure'))} type="range" min={i?-180:-2} max={i?180:2} step={i?1:.1} value={fx[k]} onChange={e=>setFx({...fx,[k]:+e.target.value})}/></label>)}
+      <div className="shotButtons"><button className="resetLight" onClick={()=>setFx({...fx,yaw:0,ev:0,rgb:true,recipe:def?.lighting?.initial})}>{msgText('atlas.resetLighting')}</button><button className="resetLight" onClick={()=>viewer.current?.photo()}>{msgText('atlas.exportPng')}</button></div>
      </div>
-     <small>{model.hdr?<>{model.focal} mm · {$t(packed?'静止后累积 10 帧':'静止后累积 16 帧')}</>:$t("设备不支持 HDR，已使用基础光照")}</small></div>}
-    <IconBtn title={$t(full?'退出全屏':'全屏查看')} onClick={()=>setFull(!full)}>{full?<Minimize/>:<Maximize/>}</IconBtn>
+     <small>{model.hdr?<>{model.focal} mm · {(packed?msgText('atlas.blends10FramesWhenStill'):msgText('atlas.blends16FramesWhenStill'))}</>:msgText('atlas.hdrUnavailableUsingBasicLighting')}</small></div>}
+    <IconBtn title={(full?msgText('atlas.exitFullScreen2'):msgText('atlas.fullScreen'))} onClick={()=>setFull(!full)}>{full?<Minimize/>:<Maximize/>}</IconBtn>
    </div>
   </div>}
   {!fallback&&!diagram&&rgbUI==='matrix'&&pixel&&<PixelEditor onDock={reframeDesk} key={p.id} master={!fx.clay} screen={pixel} close={closeRGB}/>}
@@ -486,91 +486,91 @@ function BoundStage({active=true,caseLayout,chooseProfile,chooseEdition,shellLay
      choose={selectInsert} spinning={model.spinning} pace={pace} setPace={changePace} hubs={demo}/>}
   {!fallback&&<div className="viewerNav" hidden={diagram} inert={diagram}>
    <div className="cam">
-   {menu&&<div className="cameraMenu frosted">{def&&<><button onClick={()=>view('bare')}>{$t("裸板")}</button><button onClick={()=>{setMenu(false);view("io")}}>{$t("后置 I/O")}</button><button onClick={()=>{setMenu(false);view('ioBack')}}>{$t("I/O 焊面")}</button></>}
+   {menu&&<div className="cameraMenu frosted">{def&&<><button onClick={()=>view('bare')}>{msgText('atlas.barePcb')}</button><button onClick={()=>{setMenu(false);view("io")}}>{msgText('atlas.rearIO')}</button><button onClick={()=>{setMenu(false);view('ioBack')}}>{msgText('atlas.iOSolderSide')}</button></>}
    {['正面','背面','向左旋转','向右旋转'].map((s,i)=><button key={i} onClick={()=>{if(i<2&&def)view(i?'back':'front');else if(i===1&&p.type)view('back');else{if(i<2){pick(-1);setSide('normal');setExplode(false)}doIt(['front','back','left','right'][i])}if(i<2)setMenu(false)}}>{$t(s)}</button>)}</div>}
-   <div className="frosted zoom"><LensControl value={model.focal} initial={lensDefault} onChange={changeFocal} onOpen={()=>setMenu(false)}/><IconBtn title={$t("放大")} onClick={()=>doIt('in')}><Plus/></IconBtn><IconBtn title={$t("缩小")} onClick={()=>doIt('out')}><Minus/></IconBtn></div>
-   <div className="frosted zoom"><IconBtn title={$t("选择视角")} aria-expanded={menu} onClick={()=>setMenu(!menu)}><Scan/></IconBtn><IconBtn title={$t("重置视角")} onClick={()=>{view('normal')}}><RotateCcw/></IconBtn></div>
+   <div className="frosted zoom"><LensControl value={model.focal} initial={lensDefault} onChange={changeFocal} onOpen={()=>setMenu(false)}/><IconBtn title={msgText('atlas.zoomIn')} onClick={()=>doIt('in')}><Plus/></IconBtn><IconBtn title={msgText('atlas.zoomOut')} onClick={()=>doIt('out')}><Minus/></IconBtn></div>
+   <div className="frosted zoom"><IconBtn title={msgText('atlas.selectView')} aria-expanded={menu} onClick={()=>setMenu(!menu)}><Scan/></IconBtn><IconBtn title={msgText('atlas.resetView')} onClick={()=>{view('normal')}}><RotateCcw/></IconBtn></div>
    </div>
-   <button className="axisButton" title={$t("重置视角")} aria-label={$t("坐标轴，重置视角")} onClick={()=>{view('normal')}}>
+   <button className="axisButton" title={msgText('atlas.resetView')} aria-label={msgText('atlas.axesResetView')} onClick={()=>{view('normal')}}>
     <svg className="axis" viewBox="-38 -38 76 76">{['X','Y','Z'].map((a,i)=><g key={a} style={{color:['#ff827e','#8fdfad','#72aaff'][i]}}><line stroke="currentColor" strokeWidth="1.55"/><text fill="currentColor" textAnchor="middle">{$t(a)}</text></g>)}<circle r="3" fill="#eef3f8"/></svg>
    </button>
    {showDies&&<CpuLayers dies={cpuDies} pick={pick} amount={cpuSpread} setAmount={setCpuSpread} exploded={mode==='explode'}/>}
    {showSpread&&<SpreadControl amount={cpuSpread} setAmount={setCpuSpread}/>}
-   {!showSpread&&!showDies&&!groupMode&&!tracking&&!diagram&&!electrical&&<div className="guide">{def&&selected<0&&<MapButton onClick={open}/>}<span><Orbit/>{$t("拖拽旋转")}</span><span><Mouse/>{$t("滚轮缩放")}</span><span><MousePointer2/>{$t("点击部件")}</span></div>}
+   {!showSpread&&!showDies&&!groupMode&&!tracking&&!diagram&&!electrical&&<div className="guide">{def&&selected<0&&<MapButton onClick={open}/>}<span><Orbit/>{msgText('atlas.dragToRotate')}</span><span><Mouse/>{msgText('atlas.scrollToZoom')}</span><span><MousePointer2/>{msgText('atlas.selectAPart')}</span></div>}
   </div>}
   {!groupMode&&!tracking&&!diagram&&p.parts[current]&&<div className={'tip frosted '+(selected<0?'hovered':'')} role="status">
-   <div><b>{$t(detail?.title||p.parts[current][1])}</b>{detail?.source?<a className="manual" target="_blank" rel="noreferrer" href={detail.source}>{$t(detail.page?'手册 p.'+detail.page:detail.sourceText||'拆解参考')}</a>:<small className={detail?.provisional?'provisional':undefined}>{$t(detail?.gradeText?detail.gradeText:detail?.grade==='inferred'?'部分推定':detail?.grade==='verified'?'资料核实':detail?.grade==='observed'||detail?.view==='back'?'照片重建':'示意定位')}</small>}{selected>=0&&!fallback&&<PartEye visibility={visibility} index={selected} caption onToggle={e=>{
+   <div><b>{$t(detail?.title||p.parts[current][1])}</b>{detail?.source?<a className="manual" target="_blank" rel="noreferrer" href={detail.source}>{(detail.page?msgText('phrases.manualP', detail.page):$t(detail.sourceText||'拆解参考'))}</a>:<small className={detail?.provisional?'provisional':undefined}>{(detail?.gradeText?$t(detail.gradeText):(detail?.grade==='inferred'?msgText('atlas.partlyInferred'):(detail?.grade==='verified'?msgText('atlas.verifiedInReferences'):(detail?.grade==='observed'||detail?.view==='back'?msgText('atlas.photoReconstruction'):msgText('atlas.approximateLocation')))))}</small>}{selected>=0&&!fallback&&<PartEye visibility={visibility} index={selected} caption onToggle={e=>{
     setTimer(-1);setHover(-1)
     if(e.detail===0)requestAnimationFrame(()=>root.current?.querySelector('.hiddenTrigger')?.focus({preventScroll:true}))
-   }}/>}{selected>=0&&!fallback&&<button className="focusPart" onClick={()=>doIt("focus")}><ZoomIn/>{$t("特写")}</button>}{selected>=0&&<IconBtn title={$t("关闭标注")} onClick={()=>{setSelected(-1);setHover(-1)}}><X/></IconBtn>}</div>
-   {selected>=0&&plate&&<button type="button" className="microInline" onClick={()=>showInk(true)}>{$t("丝印对照")}</button>}
-   {selected>=0&&socket&&<div role="group" className="contactFaces" aria-label={$t("插座拆装")}>
+   }}/>}{selected>=0&&!fallback&&<button className="focusPart" onClick={()=>doIt("focus")}><ZoomIn/>{msgText('atlas.closeUp')}</button>}{selected>=0&&<IconBtn title={msgText('atlas.hideLabels')} onClick={()=>{setSelected(-1);setHover(-1)}}><X/></IconBtn>}</div>
+   {selected>=0&&plate&&<button type="button" className="microInline" onClick={()=>showInk(true)}>{msgText('atlas.compareMarkings')}</button>}
+   {selected>=0&&socket&&<div role="group" className="contactFaces" aria-label={msgText('atlas.socketAssembly')}>
     <div>{[['covered','闭盖'],['lift','拆盖'],['detail','针床']].map(([key,title])=><button type="button" key={key} aria-pressed={(model.socketMode||'detail')===key}
      onClick={()=>setPartView({product:p.id,part:selected,mode:'macro',socketMode:key})}>{$t(title)}</button>)}</div>
    </div>}
-   {model.sample&&<button type="button" className="microInline" onClick={()=>sampleFor('')}>{$t("样片印字 · 返回实装")}</button>}
-   {selected>=0&&lenses.filter(d=>microscopePart(p,d)===selected).map(d=><a className="microInline" key={d.id} href={onLens?'#'+d.id:'#'+p.id+'/die/'+d.id} onClick={onLens?e=>{e.preventDefault();onLens(d.id)}:undefined}>{$t(d.kind==='package'?(d.architecture===false?'封装微距':'封装微距与架构'):d.relationship==='comparison'?'同代参考图':d.kind==='architecture'?'查看架构分区':'查看裸片显微图')} ↗</a>)}
-   {core&&!fallback&&<div className="contactFaces vramFaces"><div role="group" aria-label={$t("图形核心视角")}>
+   {model.sample&&<button type="button" className="microInline" onClick={()=>sampleFor('')}>{msgText('atlas.sampleMarkingsShowInstalledComponent')}</button>}
+   {selected>=0&&lenses.filter(d=>microscopePart(p,d)===selected).map(d=><a className="microInline" key={d.id} href={onLens?'#'+d.id:'#'+p.id+'/die/'+d.id} onClick={onLens?e=>{e.preventDefault();onLens(d.id)}:undefined}>{(d.kind==='package'?((d.architecture===false?msgText('atlas.packageCloseUp'):msgText('atlas.packageAndArchitecture'))):(d.relationship==='comparison'?msgText('atlas.sameGenerationReference'):(d.kind==='architecture'?msgText('atlas.viewArchitectureRegions'):msgText('atlas.viewDieMicrograph'))))} ↗</a>)}
+   {core&&!fallback&&<div className="contactFaces vramFaces"><div role="group" aria-label={msgText('atlas.gpuDieView')}>
     {[['','在板位置'],['core','正面读字']].map(([value,name])=><button type="button" key={value} aria-pressed={model.vramMode===value} onClick={()=>setVram(value)}>{$t(name)}</button>)}
    </div></div>}
    {vram&&!fallback&&<div className="contactFaces vramFaces">
-    <div role="group" aria-label={$t("显存封装视角")}>
+    <div role="group" aria-label={msgText('atlas.vramPackageView')}>
      {[['','在板位置'],['top','正面读字'],['balls','焊球面']].map(([value,name])=><button type="button" key={value} aria-pressed={model.vramMode===value} onClick={()=>setVram(value)}>{$t(name)}</button>)}
     </div>
-    {model.vramMode==='balls'&&kpa&&<a className="microInline" href="https://datasheet.octopart.com/MT61K512M32KPA-14%3AB-Micron-datasheet-149529543.pdf#page=6" target="_blank" rel="noreferrer">{$t("KPA 封装图 · 两组 5 × 18 ↗")}</a>}
-    {model.vramMode==='balls'&&!kpa&&<a className="microInline" href="https://www.tomshardware.com/pc-components/gpus/what-is-gddr7-memory" target="_blank" rel="noreferrer">{$t("SC28 阵列参考 · 两组 7 × 19 ↗")}</a>}
+    {model.vramMode==='balls'&&kpa&&<a className="microInline" href="https://datasheet.octopart.com/MT61K512M32KPA-14%3AB-Micron-datasheet-149529543.pdf#page=6" target="_blank" rel="noreferrer">{msgText('atlas.kpaPackageTwo518Arrays')}</a>}
+    {model.vramMode==='balls'&&!kpa&&<a className="microInline" href="https://www.tomshardware.com/pc-components/gpus/what-is-gddr7-memory" target="_blank" rel="noreferrer">{msgText('atlas.sc28ReferenceTwo719Arrays')}</a>}
    </div>}
    {selected>=0&&p.assembly?.print&&<PrintReview key={p.id+':'+selected} assembly={p.assembly} area={detail.id}/>}
    {contactView&&!fallback&&<ContactFaces gauge={contactView} face={edgeFace} onFace={f=>f===edgeFace?doIt("focus"):setEdgeFace(f)}/>}
-   <p>{$t(model.vramMode==='balls'&&kpa&&!fallback?'180 颗焊球 · 横纵节距均为 0.75 mm，左右各五列，中央留空四列。球形按封装图估计。':model.vramMode==='balls'&&!fallback?'266 颗焊球 · 横向节距 0.73 mm，纵向 0.75 mm。中间两排中心距约 2 mm，焊后球形为估计。':model.vramMode==='top'&&p.id==='pro6000'&&!fallback?'14 × 12 mm · 双面显存。该颗粒的批次字样无法核对，保留塑封原色。':model.vramMode==='top'&&!fallback?'14 × 12 mm · 环氧塑封。圆点是方向标记，批次字样只保留实拍能确认的部分。':contactView&&!fallback?'节距 '+contactView.pitch.toFixed(2)+' mm · 错位 '+contactView.stagger.toFixed(2)+' mm · '+(contactView.type==='m2-m'?'M 键':'B + M 键'):site?<><strong className="chipReading">{$t(site.name)}</strong>{$t(site.role==='vacancy'?(p.drive.empty?'NAND 焊位 · 未安装':site.w*site.h>190?'与介质封装同尺寸 · 未安装':'小型焊位 · 用途未确认'):site.role==='dram'?p.module.mark||p.module.ic||p.memory+' '+p.cell:site.role==='media'?p.drive.flashMark||p.flash:p.drive.cacheMark||p.drive.cache)}</>:p.parts[current][2]||detail?.description)}</p>
+   <p>{(model.vramMode==='balls'&&kpa&&!fallback?msgText('atlas.180SolderBalls075MmPitch'):(model.vramMode==='balls'&&!fallback?msgText('atlas.266SolderBalls073MmHorizontal'):(model.vramMode==='top'&&p.id==='pro6000'&&!fallback?msgText('atlas.1412MmDoubleSidedVramThe'):(model.vramMode==='top'&&!fallback?msgText('atlas.1412MmMoldedEpoxyTheDot'):(contactView&&!fallback?msgText('phrases.pitchMmOffsetMm', contactView.pitch.toFixed(2), contactView.stagger.toFixed(2), ((contactView.type==='m2-m'?msgText('atlas.mKey2'):msgText('atlas.bMKey')))):(site?$t(<><strong className="chipReading">{$t(site.name)}</strong>{(site.role==='vacancy'?((p.drive.empty?msgText('atlas.nandFootprintEmpty'):(site.w*site.h>190?msgText('atlas.sameSizeAsMediaPackageEmpty'):msgText('atlas.smallFootprintPurposeUnknown')))):(site.role==='dram'?$t(p.module.mark||p.module.ic||p.memory+' '+p.cell):(site.role==='media'?$t(p.drive.flashMark||p.flash):$t(p.drive.cacheMark||p.drive.cache))))}</>):$t(p.parts[current][2]||detail?.description)))))))}</p>
    {diodeView&&!fallback&&<EmitterMap layout={emitters} width={p.assembly.width} inspect={highlight} pick={s=>locate(s?{...s,product:p.id}:null)} spot={model.lightPoint}/>}
    {cluster&&selected>=0&&!fallback&&<SitePicker group={cluster} site={site} part={selected} pick={pick}/>}
-   {showBuses&&!fallback&&<div role="group" aria-label={$t("主机分支")} className="branchPicker">
+   {showBuses&&!fallback&&<div role="group" aria-label={msgText('atlas.hostBranch')} className="branchPicker">
     {[['','全部'],['nand','QLC'],['optane','傲腾']].map(([value,title])=><button data-route={value} key={value} aria-pressed={model.branch===value} onClick={()=>chooseBus(value)}>
      {value&&<i/>}{$t(title)}{value?' ×2':''}
     </button>)}
    </div>}
-   {cartridge&&!fallback&&<div className="dieScrub bearingLift"><label><span>{$t("轴芯分离")}</span>
-    <input type="range" aria-label={$t("轴芯分离")} min={0} max={100} step="1" value={Math.round(model.bearingLift*100)} aria-valuetext={Math.round(model.bearingLift*100)+'%'} onChange={e=>setSlice({product:p.id,value:+e.target.value/100})}/></label>
-    <button onClick={()=>setSlice({product:p.id,value:model.bearingLift?0:1})}>{$t(model.bearingLift?'装回轴芯':'抽出轴芯')}</button></div>}
+   {cartridge&&!fallback&&<div className="dieScrub bearingLift"><label><span>{msgText('atlas.shaftRemoval')}</span>
+    <input type="range" aria-label={msgText('atlas.shaftRemoval')} min={0} max={100} step="1" value={Math.round(model.bearingLift*100)} aria-valuetext={Math.round(model.bearingLift*100)+'%'} onChange={e=>setSlice({product:p.id,value:+e.target.value/100})}/></label>
+    <button onClick={()=>setSlice({product:p.id,value:model.bearingLift?0:1})}>{(model.bearingLift?msgText('atlas.reinsertShaft'):msgText('atlas.pullOutShaft'))}</button></div>}
    {selected>=0&&(p.fan||p.selector&&inspectFans)&&!fallback&&<FanControl f={p.selector||p.fan} limit={fanLimit} change={changeLimit} enabled={model.spinning} toggle={()=>setSpinning(!model.spinning)}
     lit={model.rgb} setLit={value=>lighting?setLighting({...lighting,power:value}):setFx({...fx,rgb:value})} selected={selected}/>}
    {!!section&&!fallback&&<DieScrub drive={p.drive} deck={deck} cut={dieCut} onCut={value=>setSlice({product:p.id,part:selected,value})}/>}
    {peerSet&&!fallback&&<div className={'sampleSwitch pinSet'+(peerSet.banks?' banks':'')} role="group" aria-label={$t(peerSet.name)}>
      {faces?.length>1?<div className="bankFaces" style={{gridRow:'span '+peerSet.banks.length}}>{faces.map(s=>
-      <button key={s.name} type="button" aria-label={$t(s.name+'总览')} title={$t(s.name+'总览')} aria-pressed={s===peerSet} onClick={()=>pick(s.root)}>{$t(s.name.replace('显存',''))}<small>{$t("全部")}</small></button>
-     )}</div>:<button style={{gridRow:peerSet.banks?'span '+peerSet.banks.length:undefined}} aria-pressed={selected===peerSet.root} onClick={()=>pick(peerSet.root)}>{$t("全部")}</button>}
+      <button key={s.name} type="button" aria-label={msgText('phrases.overview', s.name)} title={msgText('phrases.overview', s.name)} aria-pressed={s===peerSet} onClick={()=>pick(s.root)}>{$t(s.name.replace('显存',''))}<small>{msgText('shell.all')}</small></button>
+     )}</div>:<button style={{gridRow:peerSet.banks?'span '+peerSet.banks.length:undefined}} aria-pressed={selected===peerSet.root} onClick={()=>pick(peerSet.root)}>{msgText('shell.all')}</button>}
      {peerSet.banks?peerSet.banks.map(([title,group])=><div key={title} className="chipBank" style={{'--sockets':Math.max(...peerSet.banks.map(b=>b[1].length))}}>
       <span>{$t(title)}</span>{group.map((i,j)=><button key={i} title={$t(p.parts[i][0])} aria-label={$t(p.parts[i][0])} aria-pressed={selected===i} onClick={()=>pick(i)}>{$t(faces?.length>1?j+1:p.parts[i][0])}</button>)}
      </div>):peerSet.indices.map(i=><button key={i} aria-pressed={selected===i} onClick={()=>pick(i)}>{$t(p.parts[i][0])}</button>)}
    </div>}
-   {!peerSet&&p.targets&&selected>=0&&!fallback&&<div className="sampleSwitch" role="group" aria-label={$t("内部结构")}>
+   {!peerSet&&p.targets&&selected>=0&&!fallback&&<div className="sampleSwitch" role="group" aria-label={msgText('atlas.internals')}>
      {Object.entries(p.targets).filter(([k,i])=>i>=0&&k!=='core').map(([k,i])=><button key={k} aria-pressed={selected===i} onClick={()=>pick(i)}>{$t(p.parts[i][0])}</button>)}
    </div>}
    {selected>=0&&item?.kind==='mounts'&&<div className="holeButtons">{[0,...def.mounts.map(m=>m.n)].map(n=><button key={n} aria-pressed={n===hole} onClick={()=>setHole(n)}>{$t(n||'全部')}</button>)}</div>}
    {!!p.type&&selected>=0&&!fallback&&<div className="partActions componentNav">
-    <button onClick={()=>pick(step(-1))}><ArrowLeft/>{$t("上一个")}</button>
-    {hasDies&&detail?.kind==='die'?<button onClick={()=>view('inside')}><Layers3/>{$t("芯粒总览")}</button>:<button onClick={()=>view('explode')}><Layers3/>{$t("分解总览")}</button>}
-    <button onClick={()=>pick(step(1))}>{$t("下一个")}<ArrowRight/></button>
+    <button onClick={()=>pick(step(-1))}><ArrowLeft/>{msgText('atlas.previous')}</button>
+    {hasDies&&detail?.kind==='die'?<button onClick={()=>view('inside')}><Layers3/>{msgText('atlas.dieOverview')}</button>:<button onClick={()=>view('explode')}><Layers3/>{msgText('atlas.explodedOverview')}</button>}
+    <button onClick={()=>pick(step(1))}>{msgText('atlas.next')}<ArrowRight/></button>
    </div>}
-   {impellers&&<div className="wifiControls"><button aria-pressed={spinning} onClick={()=>setSpinning(!spinning)}>{$t(spinning?'停止转动':(impellers.length===2?'双风扇慢转':'叶轮慢转'))}</button></div>}
+   {impellers&&<div className="wifiControls"><button aria-pressed={spinning} onClick={()=>setSpinning(!spinning)}>{(spinning?msgText('atlas.stopRotation'):((impellers.length===2?msgText('atlas.spinBothFansSlowly'):msgText('atlas.slowRotor'))))}</button></div>}
    {linkage&&<div className="wifiControls linkage" role="group" aria-label={$t(linkage.title)}>
     {linkage.states.map(([name,at])=><button key={at} aria-pressed={model.joint===at} onClick={()=>setOperation({part:selected,at})}>{$t(name)}</button>)}
    </div>}
-   {wifiDetail&&<div className="wifiControls" role="group" aria-label={$t("无线网卡装配状态")}>
+   {wifiDetail&&<div className="wifiControls" role="group" aria-label={msgText('atlas.wiFiCardAssembly')}>
     {[['closed','装配'],['open','开盖'],['out','拔出网卡']].map(([value,label])=><button key={value} aria-pressed={model.wifiView===value} onClick={()=>setWireless({part:selected,mode:value})}>{$t(label)}</button>)}
    </div>}
    {def&&selected>=0&&!fallback&&<div className="partActions">
-    {item?.kind==='antenna'&&<button onClick={()=>pick(indexFor(def,'wifi'))}>{$t("查看无线网卡")}</button>}
+    {item?.kind==='antenna'&&<button onClick={()=>pick(indexFor(def,'wifi'))}>{msgText('atlas.viewWiFiCard')}</button>}
     {wifiDetail&&<>
-     <button onClick={()=>pick(indexFor(def,item.kind==='wifiSlot'?'wifi':'wifiSlot'))}>{$t(item.kind==='wifiSlot'?'看网卡':'看插座')}</button>
-     <button onClick={()=>pick(indexFor(def,'antenna'))}>{$t("天线座")}</button>
+     <button onClick={()=>pick(indexFor(def,item.kind==='wifiSlot'?'wifi':'wifiSlot'))}>{(item.kind==='wifiSlot'?msgText('atlas.showCard'):msgText('atlas.showSocket'))}</button>
+     <button onClick={()=>pick(indexFor(def,'antenna'))}>{msgText('atlas.antennaSocket')}</button>
     </>}
-    {kind&&<button className="traceAction" onClick={controls.trace}><Orbit/>{$t(kind==='usb4'?(def.usbLabels?'配置端口':'配置双口'):'追踪通道')}</button>}
+    {kind&&<button className="traceAction" onClick={controls.trace}><Orbit/>{(kind==='usb4'?((def.usbLabels?msgText('atlas.configurePort'):msgText('atlas.configureBothPorts'))):msgText('atlas.traceLanes2'))}</button>}
     <MapButton onClick={open}/>
    </div>}
-   {selected>=0&&['shield','back','ioBack'].includes(detail?.kind)&&<button className="ioFlip" onClick={()=>{setExplode(false);view(detail.kind==='ioBack'?'io':'ioBack')}}><Orbit/>{$t(detail.kind==='ioBack'?'查看接口正面':'查看 I/O 焊面')}</button>}
-   {detail&&selected>=0&&detail.pins&&<div className="pinout"><small>{$t("信号分组 ·")} {$t(detail.name||detail.label)}　{$t("接线方向见手册")}</small>{detail.pins.map((row,r)=><div key={r}>{row.map((s,i)=><em className={!s?'void':''} key={i}>{$t(s??'缺')}</em>)}</div>)}</div>}
+   {selected>=0&&['shield','back','ioBack'].includes(detail?.kind)&&<button className="ioFlip" onClick={()=>{setExplode(false);view(detail.kind==='ioBack'?'io':'ioBack')}}><Orbit/>{(detail.kind==='ioBack'?msgText('atlas.showConnectorFace'):msgText('atlas.showIOSolderSide'))}</button>}
+   {detail&&selected>=0&&detail.pins&&<div className="pinout"><small>{msgText('atlas.signalGroups')} {$t(detail.name||detail.label)}　{msgText('atlas.checkTheManualForConnectorOrientation')}</small>{detail.pins.map((row,r)=><div key={r}>{row.map((s,i)=><em className={!s?'void':''} key={i}>{$t(s??'缺')}</em>)}</div>)}</div>}
   </div>}
   {diagram&&<Fabric key={selected} {...controls} scope={kind} channel={channel} close={closeMap}/>}
  </section>

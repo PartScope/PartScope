@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React,{useContext,createContext,useRef,useEffect,useState} from 'react'
 import {ArrowRight,Check,TriangleAlert,ChevronRight,X,Info,LoaderCircle,PanelRightClose,ExternalLink,Download,Search,FileImage,FileText,FileDigit,CircuitBoard,KeyRound,CheckCircle2,ArrowUpRight,Undo2} from 'lucide-react'
 import {docImage,grab,fmt} from './api'
@@ -95,9 +95,9 @@ export function Issues({stage,max=6,onFix}){
  const {snap:{audit},tab,go}=useDesk()
  const messages=audit.issues.filter(i=>i.stage===(stage||tab))
  const [all,setAll]=useState(false)
- return !messages.length?<Note type="ok">{$t("这一步的检查已通过")}</Note>:<div className="issueList">
+ return !messages.length?<Note type="ok">{msgText('workshop.theCheckForThisStepHasPassed')}</Note>:<div className="issueList">
   {messages.slice(0,all?120:max).map((m,i)=><button key={i} type="button" onClick={()=>onFix?onFix(m):go(m.stage,m.target)}><span/>{$t(m.message)}<ChevronRight size={14}/></button>)}
-  {messages.length>max&&<button className="link" onClick={()=>setAll(!all)}>{$t(all?'收起':'展开其余 '+(messages.length-max)+' 项')}</button>}
+  {messages.length>max&&<button className="link" onClick={()=>setAll(!all)}>{(all?msgText('builder.collapse'):msgText('workshop.showMore', (messages.length-max)))}</button>}
  </div>
 }
 export function Empty({title,desc,icon:Icon=FileText,children}){

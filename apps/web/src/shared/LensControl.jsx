@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { msgText } from '@partscope/i18n'
 import React,{useState,useId,useLayoutEffect,useRef} from 'react'
 import {createPortal} from 'react-dom'
 import {RotateCcw,X} from 'lucide-react'
@@ -55,20 +55,20 @@ export default function LensControl({value,onChange,initial,parallel=false,persp
      window.removeEventListener('scroll',position,true)
    }
  },[open,parallel])
- const label=$t("镜头焦距")
- const hint=label+" · "+(parallel?$t("平行投影"):value+" mm")
+ const label=msgText('atlas.focalLength')
+ const hint=label+" · "+(parallel?msgText('atlas.orthographic'):value+" mm")
  return <>
    <button ref={anchor} type="button" className="lensTrigger icon" data-focal={parallel?'parallel':value} title={hint} aria-label={hint} aria-haspopup="dialog" aria-expanded={open} aria-controls={open?id:undefined}
     onClick={()=>{if(!open)onOpen?.();setOpen(!open)}}>
     {parallel?<span className="lensParallel">∥</span>:<><span>{value}</span><small>mm</small></>}
    </button>
    {open&&createPortal(<section className="lensPopover" ref={panel} id={id} aria-label={label} role="dialog">
-    <div className="lensHead"><strong>{label}</strong>{!parallel&&<output htmlFor={id+'-range'}>{value} mm</output>}<button type="button" aria-label={$t("关闭焦距设置")} onClick={close}><X size={16}/></button></div>
-    {parallel?<><p>{$t("平行投影没有透视变化。切换到斜视即可调整焦距。")}</p>
-      <button className="lensPerspective" type="button" onClick={perspective}>{$t("切换到斜视")}</button></>:<>
+    <div className="lensHead"><strong>{label}</strong>{!parallel&&<output htmlFor={id+'-range'}>{value} mm</output>}<button type="button" aria-label={msgText('atlas.closeLensControls')} onClick={close}><X size={16}/></button></div>
+    {parallel?<><p>{msgText('atlas.orthographicViewsKeepParallelLinesParallelSwitch')}</p>
+      <button className="lensPerspective" type="button" onClick={perspective}>{msgText('atlas.switchToPerspective')}</button></>:<>
     <input id={id+'-range'} type="range" aria-label={label} aria-valuetext={value+' mm'} min={minFocal} max={maxFocal} step="1" value={value} onChange={e=>onChange(e.target.valueAsNumber)}/>
     <div className="lensPresets">{presets.map(n=><button key={n} type="button" aria-label={n+" mm"} aria-pressed={value===n} onClick={()=>onChange(n)}>{n}</button>)}</div>
-    <div className="lensFooter"><span>{$t("广角")}</span><button type="button" onClick={()=>onChange(initial)}><RotateCcw size={13}/>{$t("恢复")} {initial} mm</button><span>{$t("长焦")}</span></div>
+    <div className="lensFooter"><span>{msgText('atlas.wide')}</span><button type="button" onClick={()=>onChange(initial)}><RotateCcw size={13}/>{msgText('builder.restore')} {initial} mm</button><span>{msgText('atlas.tele')}</span></div>
     </>}
    </section>,document.fullscreenElement||document.body)}
  </>

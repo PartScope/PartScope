@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import { useWorkCover, useInstalledProject } from './covers'
 import PagedRow from './PagedRow'
 import React,{useState,useEffect,useRef,useMemo} from 'react'
@@ -27,20 +27,20 @@ function Importer({close}){
  }
  const [file,pick]=useState()
  const inFile=useRef()
- return <Modal title={$t("检入候选 GLB")} onClose={close}>
+ return <Modal title={msgText('workshop.checkInCandidateGlb')} onClose={close}>
   <div className="stack">
    <input ref={inFile} hidden accept=".glb" type="file" onChange={e=>pick(e.target.files[0])}/>
    <button className="drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();pick(e.dataTransfer.files[0])}} onClick={()=>inFile.current.click()}>
-    <Boxes/><b>{$t(file?file.name:'选择或拖入模型')}</b>
-    <small>{$t(file?byteLabel(file.size):'静态 glTF 2.0 · GLB 单文件 · 至多 96 MB')}</small>
+    <Boxes/><b>{(file?$t(file.name):msgText('workshop.selectOrDragInModel'))}</b>
+    <small>{(file?$t(byteLabel(file.size)):msgText('workshop.staticGltf20GlbSingleFile'))}</small>
    </button>
-   <Note>{$t("单位为米，正面朝 +Z。实体节点名称或 extras.partscopeId 与零件 ID 一致。保留法线，使用内嵌 PBR 材质和 PNG / JPEG 纹理。先应用实例、蒙皮和几何压缩前的原始网格。")}</Note>
-   {doc.model&&<Note type="warn">{$t("将换入新候选。旧模型留在修订")} {$t(snap.rev)}{$t("。改变实体或材质后，需要重新对照和签核。")}</Note>}
-   {import.meta.env.MODE==='studio'&&<Button disabled={!!busy||!file||sending} icon={Eye} onClick={draft}>{$t(sending?'正在发送…':'送至实时预览 · 保留当前修订')}</Button>}
+   <Note>{msgText('workshop.unitIsMetersFrontFacingZEntity')}</Note>
+   {doc.model&&<Note type="warn">{msgText('workshop.replaceWithNewCandidateOldModelRemains')} {$t(snap.rev)}{msgText('workshop.afterModifyingTheEntityOrMaterialA')}</Note>}
+   {import.meta.env.MODE==='studio'&&<Button disabled={!!busy||!file||sending} icon={Eye} onClick={draft}>{(sending?msgText('workshop.sending'):msgText('workshop.sendToRealTimePreviewKeepCurrent'))}</Button>}
    <Button kind="primary" disabled={!!busy||!file||sending} icon={Upload} onClick={async()=>{
     const r=await run('model',{filename:file.name},file)
     if(r)close()
-   }}>{$t(busy?'正在检查…':'导入并校验')}</Button>
+   }}>{(busy?msgText('workshop.checking'):msgText('workshop.importAndVerify2'))}</Button>
   </div>
  </Modal>
 }
@@ -56,10 +56,10 @@ function DraftStatus({id}){
  if(!q)return null
  const g=q.coverage
  return <div role="status" className="draftStatus">
-  <b>{$t(q.draft?'制作中 · 尚未检入':q.phase==='writing'?'生成预览中':q.phase==='review'?'装配前核对':q.phase==='interrupted'?'构建中止':'等待第一帧')}</b>
-  {g&&<span>{$t("部件组覆盖")} {$t(g.done)} / {$t(g.total)}{$t(g.next?'　待补 '+g.next:'')}</span>}
-  <span>{$t(q.parts?'预览帧 '+q.seq+'　'+q.parts+' 个分组　':'')}{$t(q.label)}</span>
-  <Button kind="ghost" icon={Eye} onClick={()=>location.hash='#live/'+id}>{$t("跟随建模预览")}</Button>
+  <b>{(q.draft?msgText('workshop.inProgressNotCheckedInYet'):(q.phase==='writing'?msgText('workshop.generatingPreview'):(q.phase==='review'?msgText('workshop.preAssemblyCheck'):(q.phase==='interrupted'?msgText('workshop.assemblyInterrupted'):msgText('workshop.waitingForTheFirstFrame')))))}</b>
+  {g&&<span>{msgText('workshop.componentGroupCoverage')} {$t(g.done)} / {$t(g.total)}{(g.next?msgText('workshop.missing2', g.next):$t(''))}</span>}
+  <span>{(q.parts?msgText('workshop.previewFrameGroups', q.seq, q.parts):$t(''))}{$t(q.label)}</span>
+  <Button kind="ghost" icon={Eye} onClick={()=>location.hash='#live/'+id}>{msgText('workshop.followModelingPreview')}</Button>
  </div>
 }
 function NoModel({open}){
@@ -67,25 +67,25 @@ function NoModel({open}){
  const cover=useWorkCover(doc)
  const installed=useInstalledProject(doc.id)
  const pic=doc.sources.find(s=>s.format==='image'&&['front','angle','drawing'].includes(s.view))
- return <><Main title={$t(tab==='review'?'验收对照':'模型检入')} subtitle="检入 GLB 后，可逐件核对模型与零件清单。">
+ return <><Main title={(tab==='review'?msgText('workshop.acceptanceComparison'):msgText('workshop.modelCheckIn'))} subtitle="检入 GLB 后，可逐件核对模型与零件清单。">
   <div className="emptyModel">
-   {(pic||cover)?<figure><img src={pic?docImage(doc.id,pic):cover} alt={$t(doc.identity.name)}/><figcaption>{$t(pic?'资料库参考图':'模型包封面')}</figcaption></figure>:<Boxes size={74} strokeWidth={1.1}/>}
+   {(pic||cover)?<figure><img src={pic?docImage(doc.id,pic):cover} alt={$t(doc.identity.name)}/><figcaption>{(pic?msgText('workshop.atlasReferencePhoto'):msgText('workshop.modelPackCover'))}</figcaption></figure>:<Boxes size={74} strokeWidth={1.1}/>}
    <h2>{$t(doc.identity.name)}</h2><DraftStatus id={doc.id}/>
-   <p>{$t(installed?'图鉴已有模型包，本项目尚未检入 GLB。':'本项目尚未检入 GLB。')}</p>
+   <p>{(installed?msgText('workshop.atlasHasModelPacksButThisProject'):msgText('workshop.thisProjectHasNotBeenCheckedIn'))}</p>
    <div className="actions wrap">
-    {installed&&<a className="btn primary" href={'#'+doc.id}><Box size={16}/>{$t("查看图鉴模型")}</a>}
-    <Button kind={installed?'':'primary'} icon={Upload} onClick={open}>{$t("导入 GLB")}</Button>
+    {installed&&<a className="btn primary" href={'#'+doc.id}><Box size={16}/>{msgText('workshop.viewAtlasModels')}</a>}
+    <Button kind={installed?'':'primary'} icon={Upload} onClick={open}>{msgText('workshop.importGlb')}</Button>
     <ProofEntry/><SampleBuild empty/>
-    <Button icon={Layers} onClick={()=>go('bom')}>{$t("制作工单")}</Button></div>
+    <Button icon={Layers} onClick={()=>go('bom')}>{msgText('workshop.createWorkOrder')}</Button></div>
   </div>
- </Main><Inspector title={$t("检入条件")} footer={<Button kind="primary" block icon={ArrowRight} onClick={()=>go('bom')}>{$t("整理零件与装配")}</Button>}>
-  <Section title={$t("命名与坐标")}>
-   <p className="dim">{$t("以外形中心为原点。GLB 单位为米，正面朝 +Z，+Y 向上。部件使用清单 ID，保持独立层级与实体厚度。")}</p>
-   <KeyVal k="待匹配零件">{$t(snap.audit.metrics.parts+' 个')}</KeyVal>
-   <a className="external" href="/manual/Blender制作.md" target="_blank" rel="noreferrer">{$t("查看制作说明")} <ArrowUpRight size={13}/></a>
+ </Main><Inspector title={msgText('workshop.checkInConditions')} footer={<Button kind="primary" block icon={ArrowRight} onClick={()=>go('bom')}>{msgText('workshop.organizePartsAndAssembly')}</Button>}>
+  <Section title={msgText('workshop.namingAndCoordinates')}>
+   <p className="dim">{msgText('workshop.useTheCenterOfTheEnvelopeAs')}</p>
+   <KeyVal k="待匹配零件">{msgText('workshop.items2', snap.audit.metrics.parts)}</KeyVal>
+   <a className="external" href="/manual/Blender制作.md" target="_blank" rel="noreferrer">{msgText('workshop.viewManufacturingInstructions')} <ArrowUpRight size={13}/></a>
   </Section>
-  <Section title={$t("清单检查")}><Issues stage="bom"/></Section>
-  <Section title={$t("检入检查")}><Issues stage="model" onFix={open}/></Section>
+  <Section title={msgText('workshop.inventoryCheck')}><Issues stage="bom"/></Section>
+  <Section title={msgText('workshop.checkInVerification')}><Issues stage="model" onFix={open}/></Section>
  </Inspector></>
 }
 function RiserCheck({doc}){
@@ -94,16 +94,16 @@ function RiserCheck({doc}){
  const result=doc.model.panel?.measured?.mount
  const seated=socket&&p?.parent===socket.id&&p.w<p.d&&Math.abs(p.x-socket.x)<.12
  const url='#live/'+encodeURIComponent(doc.id)+'/part/DIMM2_CARD?view='
- return <Section title={$t("Q-DIMM.2 装配")}>
-  {!seated&&<Note type="warn">{$t("此检入版本将附件平放在主板上。请在实时预览中核对返修位置。")}</Note>}
+ return <Section title={msgText('workshop.qDimm2Assembly')}>
+  {!seated&&<Note type="warn">{msgText('workshop.thisCheckedInVersionPlacesTheAttachment')}</Note>}
   {seated&&result&&<>
    <KeyVal k="卡边中线">{$t('X '+result.contacts.axisX+' mm')}</KeyVal>
    <KeyVal k="两侧接点">{$t(result.contacts.rows.join(' + '))}</KeyVal>
    <KeyVal k="主板本体">{$t(result.hostHeight+' mm')}</KeyVal>
    <KeyVal k="装机总高">{$t(result.installedHeight+' mm')}</KeyVal>
-   <p className="dim">{$t("按本版网格测量，插深和总高为照片推定。")}</p>
+   <p className="dim">{msgText('workshop.basedOnTheGridOfThisEdition')}</p>
   </>}
-  <div className="actions"><a className="link" href={url+'detail'}>{$t("看竖插")}</a><a className="link" href={url+'pull'}>{$t("拔出")}</a><a className="link" href={url+'remove'}>{$t("看空槽")}</a></div>
+  <div className="actions"><a className="link" href={url+'detail'}>{msgText('workshop.lookAtVerticalInsert')}</a><a className="link" href={url+'pull'}>{msgText('workshop.remove')}</a><a className="link" href={url+'remove'}>{msgText('workshop.checkEmptySlots')}</a></div>
  </Section>
 }
 function ModelInfo({view,act,open,net}){
@@ -114,45 +114,45 @@ function ModelInfo({view,act,open,net}){
  const p=doc.bom.parts.find(t=>t.id===view.target)
  const list=doc.bom.parts.filter(v=>v.physical&&searchKey(v.name+v.id+v.marking).includes(searchKey(q)))
  const problems=snap.audit.issues.filter(i=>i.stage==='model')
- return <Inspector title={$t(p?'部件特写':'模型检查')} tag={problems.length?<Pill type="sand">{problems.length} {$t("项待处理")}</Pill>:<Pill type="ok">{$t("几何检查通过")}</Pill>}
-  footer={<div className="stack tight"><Next label="开始逐视角对照"/><Button kind="plain" icon={Upload} block onClick={open}>{$t("更换候选模型")}</Button></div>}>
+ return <Inspector title={(p?msgText('workshop.componentCloseUp2'):msgText('workshop.modelInspection'))} tag={problems.length?<Pill type="sand">{problems.length} {msgText('workshop.itemsPendingProcessing')}</Pill>:<Pill type="ok">{msgText('workshop.geometricCheckPassed')}</Pill>}
+  footer={<div className="stack tight"><Next label="开始逐视角对照"/><Button kind="plain" icon={Upload} block onClick={open}>{msgText('workshop.replaceCandidateModel')}</Button></div>}>
   {!p&&<><ProofEntry/><SampleBuild act={act}/></>}
   {doc.bom.parts.some(q=>q.id==='DIMM2_CARD')&&<RiserCheck doc={doc}/>} 
-  {doc.category==='board'&&!doc.sandbox&&<Section title={$t("主板交互定义")} action={<button className="link" disabled={!!busy} onClick={()=>uploadProfile.current?.click()}>{$t(doc.profile?'重新关联':'选择 JSON')}</button>}>
-   <input hidden ref={uploadProfile} type="file" accept=".json" aria-label={$t("导入交互定义")} onChange={async e=>{const f=e.target.files[0];e.target.value='';if(f)await run('profile',{},f)}}/>
-   {doc.profile?<p className="dim">{$t(doc.profile.parts)} {$t("个交互目标 ·")} {$t(doc.profile.modes)} {$t("套分配 ·")} {$t(doc.profile.paths)} {$t("组追踪 ·")} {$t(doc.profile.muxes)} {$t("组 MUX")}</p>:<p className="dim">{$t("关联 BoardUX 定义，核对镜头、链路、插槽遮罩与资源切换。")}</p>}
-   {doc.stock&&<button className="link" onClick={()=>go('stock')}>{$t("公共器件 ·")} {$t(doc.stock.count)} {$t("处装配")} <ArrowRight size={14}/></button>}
+  {doc.category==='board'&&!doc.sandbox&&<Section title={msgText('workshop.motherboardInteractionDefinition')} action={<button className="link" disabled={!!busy} onClick={()=>uploadProfile.current?.click()}>{(doc.profile?msgText('workshop.reassociate'):msgText('workshop.selectJson'))}</button>}>
+   <input hidden ref={uploadProfile} type="file" accept=".json" aria-label={msgText('workshop.importInteractionDefinition')} onChange={async e=>{const f=e.target.files[0];e.target.value='';if(f)await run('profile',{},f)}}/>
+   {doc.profile?<p className="dim">{$t(doc.profile.parts)} {msgText('workshop.anInteractiveTarget')} {$t(doc.profile.modes)} {msgText('workshop.setAllocation')} {$t(doc.profile.paths)} {msgText('workshop.groupTracking')} {$t(doc.profile.muxes)} {msgText('workshop.groupMux')}</p>:<p className="dim">{msgText('workshop.associateBoarduxDefinitionsVerifyLensLinkSlot')}</p>}
+   {doc.stock&&<button className="link" onClick={()=>go('stock')}>{msgText('workshop.commonComponents')} {$t(doc.stock.count)} {msgText('workshop.assemblyWorkspace')} <ArrowRight size={14}/></button>}
   </Section>}
   {net?.show&&<TraceInspector {...{net,act}}/>}
-  {p&&<Section title={$t(p.name)} action={<button className="link" onClick={()=>act('select','')}>{$t("取消选择")}</button>}>
+  {p&&<Section title={$t(p.name)} action={<button className="link" onClick={()=>act('select','')}>{msgText('workshop.deselect2')}</button>}>
    <div className="actions wrap"><Pill>{p.id}</Pill><Pill>{$t(policy.levels[p.level])}</Pill><Pill>{$t(policy.surfaces[p.material])}</Pill></div>
    <p className="dim">{$t(p.description||p.detail)}</p>
    {p.marking&&<KeyVal k="封装标识">{$t(p.marking)}</KeyVal>}
    <KeyVal k="毫米尺寸">{$t([p.w,p.h,p.d].join(' × '))}</KeyVal>
-   <div className="dualActions"><Button icon={Focus} onClick={()=>act('focus',p.id)}>{$t("特写")}</Button><Button icon={EyeOff} onClick={()=>act('mute',p.id)}>{$t("隐藏")}</Button></div>
-   <button className="link" onClick={()=>go('bom',p.id)}>{$t("在清单中核对")} <ArrowRight size={14}/></button>
+   <div className="dualActions"><Button icon={Focus} onClick={()=>act('focus',p.id)}>{msgText('atlas.closeUp')}</Button><Button icon={EyeOff} onClick={()=>act('mute',p.id)}>{msgText('workshop.hide')}</Button></div>
+   <button className="link" onClick={()=>go('bom',p.id)}>{msgText('workshop.verifyInTheList')} <ArrowRight size={14}/></button>
   </Section>}
-  {!!problems.length&&<Section title={$t("需修正")}><Issues stage="model" onFix={m=>m.target?go('bom',m.target):open()}/></Section>}
+  {!!problems.length&&<Section title={msgText('workshop.needsCorrection')}><Issues stage="model" onFix={m=>m.target?go('bom',m.target):open()}/></Section>}
   {!p&&<Section title={$t(doc.model.name)}>
    <KeyVal k="外形">{$t(m.size.map(n=>fmt(n,3)).join(' × '))} mm</KeyVal>
    <div className="statGrid"><Stat label="关联实体">{$t(nfmt(Object.keys(snap.audit.mapped||{}).length))}</Stat><Stat label="三角面">{$t(nfmt(m.triangles))}</Stat></div>
-   <button className="link" onClick={()=>toggle(!show)}>{$t("网格与材质")} <ChevronDown size={14}/></button>
+   <button className="link" onClick={()=>toggle(!show)}>{msgText('workshop.meshAndMaterials')} <ChevronDown size={14}/></button>
    {show&&<><KeyVal k="文件大小">{$t(byteLabel(doc.model.bytes))}</KeyVal><KeyVal k="网格节点">{$t(String(m.nodes))}</KeyVal><KeyVal k="图像纹理">{$t(String(m.images))}</KeyVal>
    <KeyVal k="材质">{$t(String(m.materials.length))}</KeyVal>
-   {m.materials.slice(0,60).map((q,i)=><div className="materialChip" key={i}><b>{$t(q.name||'材质 '+(i+1))}</b><small>{$t("金属")} {$t(fmt(q.metal))}　{$t("粗糙")} {$t(fmt(q.rough))}{$t(q.normal?'　法线':'')}{q.ao?'　AO':''}</small></div>)}</>}
+   {m.materials.slice(0,60).map((q,i)=><div className="materialChip" key={i}><b>{$t(q.name||'材质 '+(i+1))}</b><small>{msgText('workshop.metal')} {$t(fmt(q.metal))}　{msgText('workshop.rough')} {$t(fmt(q.rough))}{(q.normal?'　'+msgText('workshop.normal'):$t(''))}{q.ao?'　AO':''}</small></div>)}</>}
   </Section>}
   {net&&!net.show&&<TraceInspector {...{net,act}}/>}
-  <Section title={$t("可见性")} action={<button className="link" onClick={()=>act('restore')}>{$t("显示全部")}</button>}>
-   <SearchBox value={q} onChange={set} placeholder={$t("筛选实体 ID 和名称")}/>
+  <Section title={msgText('workshop.visibility')} action={<button className="link" onClick={()=>act('restore')}>{msgText('builder.showAll')}</button>}>
+   <SearchBox value={q} onChange={set} placeholder={msgText('workshop.filterEntityIdAndName')}/>
    <div className="meshList">{list.slice(0,max).map(x=>{
     const muted=view.muted?.includes(x.id)||view.view==='inside'&&covers.includes(x.kind)
     return <div key={x.id} className={(view.target===x.id?'on ':'')+(muted?'muted':'')}><button type="button" title={$t(x.name)} onClick={()=>act('select',x.id)}><b>{x.id}</b><span>{$t(x.name)}</span></button>
     <IconBtn icon={Focus} label={'特写 '+x.id} onClick={()=>act('focus',x.id)}/><IconBtn icon={muted?EyeOff:Eye} label={'切换可见性 '+x.id} onClick={()=>act('mute',x.id)}/></div>
-   })}{list.length>max&&<button className="link" onClick={()=>limit(max+120)}>{$t("更多实体")}</button>}</div>
+   })}{list.length>max&&<button className="link" onClick={()=>limit(max+120)}>{msgText('workshop.moreEntities')}</button>}</div>
   </Section>
-  <Section title={$t("摄影与光照")}><KeyVal k="等效焦距">67 mm</KeyVal><KeyVal k="影棚环境">{$t(view.ibl===null?'载入中':view.ibl?'HDR / PMREM':'备用灯光')}</KeyVal>
+  <Section title={msgText('workshop.photographyAndLighting')}><KeyVal k="等效焦距">67 mm</KeyVal><KeyVal k="影棚环境">{(view.ibl===null?msgText('workshop.loading'):(view.ibl?$t('HDR / PMREM'):msgText('workshop.backupLighting')))}</KeyVal>
    <KeyVal k="色调映射">PBR Neutral</KeyVal>
-   {!view.hdr&&<Note>{$t("当前设备使用兼容渲染，屏幕空间间接光未开启。")}</Note>}
+   {!view.hdr&&<Note>{msgText('workshop.currentDeviceUsesCompatibleRenderingScreenSpace')}</Note>}
   </Section>
  </Inspector>
 }
@@ -179,24 +179,24 @@ function SignView({current,change,source,pick,author,setAuthor,capture,preview,o
   }catch(e){notify(e.message,'error')}
   finally{wait(false)}
  }
- return <Inspector title={$t("逐视角验收")} tag={<Pill type={complete===8?'ok':''}>{$t(complete)} / 8</Pill>} footer={<div className="stack tight">
-  <Button kind="primary" icon={Check} disabled={disabled} block onClick={submit}>{$t(waiting?'正在渲染…':done(current)?'更新此视角':'通过并保存此视角')}</Button>
+ return <Inspector title={msgText('workshop.perViewAcceptance')} tag={<Pill type={complete===8?'ok':''}>{$t(complete)} / 8</Pill>} footer={<div className="stack tight">
+  <Button kind="primary" icon={Check} disabled={disabled} block onClick={submit}>{(waiting?msgText('workshop.rendering'):(done(current)?msgText('workshop.updateThisView'):msgText('workshop.saveAndApplyThisView')))}</Button>
   <Next label="查看交付检查"/></div>}>
   <Section title={$t(policy.comparisons[current])}>
    <div className="viewList">{entries.map(([v,title])=><button id={'check-'+v} className={current===v?'on':''} key={v} onClick={()=>change(v)}>
     {done(v)?<Check size={14}/>:<CircleDashed size={14}/>}{$t(title)}</button>)}</div>
-   {source?<><ShortSource s={source}/><button className="link" onClick={openComparison}>{$t("打开对照滑块")} <ArrowRight size={13}/></button></>:
-    <Note type="warn">{$t("缺少")}{$t(policy.views[viewOf(current)])}{$t("参考。")}<button className="link" onClick={()=>go('sources')}>{$t("补充原图")}</button></Note>}
+   {source?<><ShortSource s={source}/><button className="link" onClick={openComparison}>{msgText('workshop.openComparisonSlider')} <ArrowRight size={13}/></button></>:
+    <Note type="warn">{msgText('systems.missing')}{$t(policy.views[viewOf(current)])}{msgText('workshop.reference4')}<button className="link" onClick={()=>go('sources')}>{msgText('workshop.supplementOriginalImage')}</button></Note>}
    {refs.length>1&&<SourceSelect label="实物对照" filter={s=>refs.includes(s)} value={source?.id} onChange={pick}/>}
   </Section>
-  {selected&&<Section title={$t(done(current)?'上次核对':'对照已过期')}>
-   <img className="savedShot" src={projectUrl(doc.id,'shot/'+current+'?r='+snap.rev)} alt={$t("原验收截图")}/>
+  {selected&&<Section title={(done(current)?msgText('workshop.lastReview'):msgText('workshop.compareWithExpired'))}>
+   <img className="savedShot" src={projectUrl(doc.id,'shot/'+current+'?r='+snap.rev)} alt={msgText('workshop.originalAcceptanceScreenshot')}/>
    <p className="dim">{$t(selected.note)}</p><small className="subtle">{$t(selected.by)}　·　{$t(when(selected.at))}</small>
   </Section>}
-  <Section title={$t("记录结论")}>
-   <Input label="核对人" value={author} onChange={setAuthor} placeholder={$t("姓名或代号")}/>
-   <Input textarea label="所见差异与结论" rows={4} value={comment} onChange={note} placeholder={$t("核对结构、比例、材料和动作反馈")}/>
-   <p className="dim">{$t("确认当前视角与实物一致后再通过。此操作会保存当前画面。后续修改会使对照失效。")}</p>
+  <Section title={msgText('workshop.recordConclusion')}>
+   <Input label="核对人" value={author} onChange={setAuthor} placeholder={msgText('workshop.nameOrDesignation')}/>
+   <Input textarea label="所见差异与结论" rows={4} value={comment} onChange={note} placeholder={msgText('workshop.verifyStructureProportionsMaterialsAndActionFeedback')}/>
+   <p className="dim">{msgText('workshop.confirmThatTheCurrentViewMatchesThe')}</p>
   </Section>
  </Inspector>
 }
@@ -204,22 +204,22 @@ function Wipe({data,close}){
  const [t,move]=useState(50),[mode,switchMode]=useState('wipe')
  const [scale,setScale]=useState(1),[dx,X]=useState(0),[dy,Y]=useState(0)
  useEffect(()=>()=>URL.revokeObjectURL(data.shot),[data.shot])
- return <Modal className="compareModal" title={$t("实物与候选对照")} onClose={close}>
+ return <Modal className="compareModal" title={msgText('workshop.realVsCandidateComparison')} onClose={close}>
   <div className="stack">
    <div className="flexRow"><Tabs value={mode} onChange={switchMode} options={{wipe:'滑动对照',pair:'并排查看'}}/>
-    <button className="link" onClick={()=>{X(0);Y(0);setScale(1);move(50)}}>{$t("还原位置")}</button></div>
+    <button className="link" onClick={()=>{X(0);Y(0);setScale(1);move(50)}}>{msgText('workshop.revertPosition')}</button></div>
    <div className={'wipe '+mode}>
-    <div><img src={data.source} alt={$t("实物参考")} style={{transform:'translate('+dx+'%,'+dy+'%) scale('+scale+')'}}/></div>
-    <div style={mode==='wipe'?{clipPath:'inset(0 0 0 '+t+'%)'}:null}><img src={data.shot} alt={$t("实时渲染")}/></div>
-    <span>{$t("参考")}</span><span>{$t("渲染")}</span>
-    {mode==='wipe'&&<><b style={{left:t+'%'}}/><input aria-label={$t("参考与模型分割位置")} min="0" max="100" step=".1" value={t} type="range" onChange={e=>move(+e.target.value)}/></>}
+    <div><img src={data.source} alt={msgText('workshop.physicalReference')} style={{transform:'translate('+dx+'%,'+dy+'%) scale('+scale+')'}}/></div>
+    <div style={mode==='wipe'?{clipPath:'inset(0 0 0 '+t+'%)'}:null}><img src={data.shot} alt={msgText('atlas.realTimeRendering')}/></div>
+    <span>{msgText('workshop.reference2')}</span><span>{msgText('workshop.render')}</span>
+    {mode==='wipe'&&<><b style={{left:t+'%'}}/><input aria-label={msgText('workshop.referencesAndModelSplitPosition')} min="0" max="100" step=".1" value={t} type="range" onChange={e=>move(+e.target.value)}/></>}
    </div>
    <div className="sliders">
-    <label>{$t("参考大小")} <input value={scale} min=".3" max="3" step=".005" type="range" onChange={e=>setScale(+e.target.value)}/></label>
-    <label>{$t("水平")} <input value={dx} min="-75" max="75" step=".1" type="range" onChange={e=>X(+e.target.value)}/></label>
-    <label>{$t("垂直")} <input value={dy} min="-75" max="75" step=".1" type="range" onChange={e=>Y(+e.target.value)}/></label>
+    <label>{msgText('workshop.referenceSize')} <input value={scale} min=".3" max="3" step=".005" type="range" onChange={e=>setScale(+e.target.value)}/></label>
+    <label>{msgText('workshop.horizontal')} <input value={dx} min="-75" max="75" step=".1" type="range" onChange={e=>X(+e.target.value)}/></label>
+    <label>{msgText('fit.vertical')} <input value={dy} min="-75" max="75" step=".1" type="range" onChange={e=>Y(+e.target.value)}/></label>
    </div>
-   <p className="dim">{$t("拖动分界线。这里只改变查看位置，毫米配准与验收原图保持不变。")}</p>
+   <p className="dim">{msgText('workshop.dragTheBoundaryLineHereOnlyThe')}</p>
   </div>
  </Modal>
 }
@@ -281,29 +281,29 @@ function Studio({open}){
    <div className={'studioSurface'+(view.paper?' paperMode':'')}>
     <div className="studioCanvas" data-ready={ready} data-print={data.print?.model} data-finish={data.edition} ref={node}/>
     <TraceLayer net={net} stage={stage} ready={ready}/>
-    <div className="mapRibbon"><div><small>{$t(doc.sandbox?'CALIBRATION / 校验演练':'STUDIO / 候选模型')}</small>
+    <div className="mapRibbon"><div><small>{(doc.sandbox?msgText('workshop.calibrationCalibrationDrill'):msgText('workshop.studioCandidateModels'))}</small>
     <b>{$t(selected?.name||doc.identity.name)}</b></div>
     <div className="mapScale">{$t(doc.model.summary.size.join(' × '))} mm</div></div>
-    {error?<div className="stageStatus" role="alert">{$t(error)}</div>:!view.loaded?<div className="stageStatus"><Spinner>{$t("读取 GLB 与场景材质")}</Spinner></div>:null}
+    {error?<div className="stageStatus" role="alert">{$t(error)}</div>:!view.loaded?<div className="stageStatus"><Spinner>{msgText('workshop.readGlbAndSceneMaterials')}</Spinner></div>:null}
     {setup&&<div className="pop studioOptions stack">
-     <div className="flexRow"><b>{$t("影棚设置")}</b><button className="link" onClick={()=>act('reset')}>{$t("重置")}</button></div>
-     <div className="stack tight"><KeyVal k="曝光">{$t(fmt(view.ev,1))} EV</KeyVal><input aria-label={$t("曝光调整")} type="range" min="-2" max="2" step=".1" value={view.ev} onChange={e=>act('ev',e.target.value)}/></div>
-     <Toggle checked={view.ao} disabled={!view.hdr} onChange={v=>act('ao',v)}>{$t("接触遮蔽")}</Toggle>
-     <Toggle checked={view.gi} disabled={!view.hdr} onChange={v=>act('gi',v)}>{$t("屏幕空间间接光")}</Toggle>
-     <Toggle checked={view.clay} onChange={v=>act('clay',v)}>{$t("去纹理")}</Toggle>
-     <Toggle checked={view.paper} onChange={v=>act('paper',v)}>{$t("浅色影棚")}</Toggle>
+     <div className="flexRow"><b>{msgText('workshop.studioSetup')}</b><button className="link" onClick={()=>act('reset')}>{msgText('shell.reset')}</button></div>
+     <div className="stack tight"><KeyVal k="曝光">{$t(fmt(view.ev,1))} EV</KeyVal><input aria-label={msgText('workshop.exposureAdjustment')} type="range" min="-2" max="2" step=".1" value={view.ev} onChange={e=>act('ev',e.target.value)}/></div>
+     <Toggle checked={view.ao} disabled={!view.hdr} onChange={v=>act('ao',v)}>{msgText('workshop.contactShielding')}</Toggle>
+     <Toggle checked={view.gi} disabled={!view.hdr} onChange={v=>act('gi',v)}>{msgText('atlas.screenSpaceIndirectLighting')}</Toggle>
+     <Toggle checked={view.clay} onChange={v=>act('clay',v)}>{msgText('systems.removeTexture')}</Toggle>
+     <Toggle checked={view.paper} onChange={v=>act('paper',v)}>{msgText('workshop.lightShadeStudio')}</Toggle>
     </div>}
-    {review&&source&&<button className="compareThumb" aria-label={$t("对照滑块")} onClick={wipe} disabled={!ready}><img src={docImage(doc.id,source)} alt={$t("实物对照")}/><span><ScanEye size={14}/>{$t("对照滑块")}</span></button>}
+    {review&&source&&<button className="compareThumb" aria-label={msgText('workshop.referenceSlider')} onClick={wipe} disabled={!ready}><img src={docImage(doc.id,source)} alt={msgText('workshop.realWorldReference')}/><span><ScanEye size={14}/>{msgText('workshop.referenceSlider')}</span></button>}
     {!review&&<div className="lensTag"><Aperture size={14}/>67 mm <i/>{view.ibl?'HDR':'STUDIO'} <i/>{$t(modes[view.view])}</div>}
     <div className="planeNav">
      <IconBtn label="拉远" onClick={()=>act('zoom',1.22)} icon={Minus}/><IconBtn label="靠近" onClick={()=>act('zoom',.81)} icon={Plus}/>
      <i/><IconBtn label="重置视图" onClick={()=>{if(review)change(arm);else act('reset')}} icon={RotateCcw}/>
     </div>
    </div>
-   {review&&!suitable&&ready&&<Note type="warn">{$t("视图已偏离当前核对项目。")}<button className="link" onClick={()=>change(arm)}>{$t("还原核对视角")}</button></Note>}
+   {review&&!suitable&&ready&&<Note type="warn">{msgText('workshop.viewHasDriftedFromTheCurrentVerify')}<button className="link" onClick={()=>change(arm)}>{msgText('workshop.restoreReviewView')}</button></Note>}
    <div className="modelFoot">
-    <div className="explode"><Layers size={16}/><span>{$t("分解")}</span><input type="range" aria-label={$t("分解程度")} min="0" max="1" step=".01" value={view.amount} onChange={e=>act('explode',e.target.value)}/><b>{Math.round(view.amount*100)}%</b></div>
-    <span className="subtle">{$t(!showModel?'未标记外壳，请核对内层结构':view.target?'已选 '+view.target+' · 双击查看特写':'拖动旋转 · 滚轮缩放 · 双击特写')}</span>
+    <div className="explode"><Layers size={16}/><span>{msgText('builder.explode')}</span><input type="range" aria-label={msgText('workshop.disassemblyLevel')} min="0" max="1" step=".01" value={view.amount} onChange={e=>act('explode',e.target.value)}/><b>{Math.round(view.amount*100)}%</b></div>
+    <span className="subtle">{(!showModel?msgText('workshop.unlabeledCasingPleaseVerifyInternalStructure'):(view.target?msgText('workshop.selectedDoubleClickForACloseUp', view.target):msgText('workshop.dragToRotateScrollToZoomDouble')))}</span>
    </div>
   </Main>
   {review?<SignView key={arm} current={arm} change={change} source={source} pick={setRef} author={author} setAuthor={setAuthor} preview={suitable} capture={()=>stage.current.capture()} openComparison={wipe}/>:<ModelInfo {...{view,act,open,net}}/>}

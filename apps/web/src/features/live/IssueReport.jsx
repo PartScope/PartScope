@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,Camera,Check,LoaderCircle,MapPin,MessageSquarePlus,Send,X} from 'lucide-react'
 import {defaultIssueRole,deliveryText,issueActivity,issueDraft,issueTasks,packIssue} from './LiveIssue.js'
@@ -35,14 +35,14 @@ function Mark({shot,point,mark}){
   return ()=>URL.revokeObjectURL(url)
  },[shot])
  return <div className="ir-mark">
-  <div className="ir-field" role="button" aria-label={$t("在截图上标记问题位置")} tabIndex={0}
+  <div className="ir-field" role="button" aria-label={msgText('workshop.markALocationOnTheScreenshot')} tabIndex={0}
    onClick={e=>{const b=image.current.getBoundingClientRect();mark([(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height].map(x=>+Math.max(0,Math.min(1,x)).toFixed(5)))}}
    onKeyDown={e=>{
     const [x,y]=point||[.5,.5]
     const p={ArrowDown:[x,y+.02],ArrowUp:[x,y-.02],ArrowLeft:[x-.02,y],ArrowRight:[x+.02,y],Enter:[x,y],' ':[x,y]}[e.key]
     if(p){e.preventDefault();mark(p.map(n=>Math.max(0,Math.min(1,n))))}
    }}>
-    <img ref={image} draggable="false" alt={$t("待反馈的三维模型画面")}/>
+    <img ref={image} draggable="false" alt={msgText('workshop.3dPreviewForFeedback')}/>
     {point&&<i style={{left:point[0]*100+'%',top:point[1]*100+'%'}}/>}
   </div>
  </div>
@@ -101,42 +101,41 @@ export default function IssueReport({job,stream,phases,lens,current,frame,choice
   finally{sending.current=false;lock(false)}
  }
  return <>
-  <button type="button" aria-label={$t("反馈问题")} className="live-issue" title={$t("将选中部件与当前视角发给工位")} onClick={open} aria-haspopup="dialog"><MessageSquarePlus/>{$t("反馈问题")}</button>
-  <dialog ref={dialog} className="ir-dialog" aria-label={$t("反馈模型问题")} onCancel={e=>{if(working)e.preventDefault()}} onClose={reset}>
+  <button type="button" aria-label={msgText('workshop.reportIssue')} className="live-issue" title={msgText('workshop.sendThisPartAndViewToThe')} onClick={open} aria-haspopup="dialog"><MessageSquarePlus/>{msgText('workshop.reportIssue')}</button>
+  <dialog ref={dialog} className="ir-dialog" aria-label={msgText('shell.reportAModelIssue')} onCancel={e=>{if(working)e.preventDefault()}} onClose={reset}>
    <div className="ir-body">
-    <header><div><small>{$t("建模工坊　/")}　{$t(state?.name||stream?.name)}</small><h2>{$t(receipt?'工单对话':'反馈模型问题')}</h2></div>
-     <button type="button" aria-label={$t("关闭反馈")} disabled={working} onClick={close}><X/></button>
+    <header><div><small>{msgText('workshop.modelingStudio')}　{$t(state?.name||stream?.name)}</small><h2>{(receipt?msgText('workshop.taskChat'):msgText('shell.reportAModelIssue'))}</h2></div>
+     <button type="button" aria-label={msgText('workshop.closeFeedback')} disabled={working} onClick={close}><X/></button>
     </header>
     {error&&<p role="alert">{$t(error)}</p>}
     {receipt?<div className="ir-receipt" data-delivery={receipt.delivery} aria-live="polite">
      <strong>{delivered?<Check/>:<MessageSquarePlus/>}{$t(label(receipt.route||receipt.target||role))} · {$t(status[0])}</strong>
      <p>{$t(receipt.note)}</p>
      {receipt.answer&&<p className="ir-answer">{$t(receipt.answer)}</p>}
-     <small>{$t(receipt.context?.image||receipt.media?.length?'已保存模型截图、视角和版本'+(receipt.context?.point?'及标记点':'')+'。':'')}{$t(status[1])}</small>
-     <footer><button type="button" onClick={close}>{$t("继续预览")}</button><a className="ir-ok" href={url} onClick={close}>{$t("查看对话")}<ArrowUpRight/></a></footer>
-    </div>:state?.waiting?<div role="status"><LoaderCircle/> {$t("正在读取工单和当前视角…")}</div>:state?.roles?.length?<form onSubmit={submit} aria-busy={working}>
+     <small>{(receipt.context?.image||receipt.media?.length?msgText('phrases.savedModelScreenshotCameraAndVersion', ((receipt.context?.point?msgText('workshop.andMarker'):$t('')))):$t(''))}{$t(status[1])}</small>
+     <footer><button type="button" onClick={close}>{msgText('workshop.continuePreview')}</button><a className="ir-ok" href={url} onClick={close}>{msgText('workshop.viewChat')}<ArrowUpRight/></a></footer>
+    </div>:state?.waiting?<div role="status"><LoaderCircle/> {msgText('workshop.loadingTaskAndView')}</div>:state?.roles?.length?<form onSubmit={submit} aria-busy={working}>
      {state.blob&&<div className="ir-shot">
-      <label><input type="checkbox" disabled={working} checked={attach} onChange={e=>picture(e.target.checked)}/><Camera/>{$t("附上模型截图")}</label>
-      <small>r{$t(state.rev)}　{$t(state.seq?'帧 '+state.seq:'检入版')} · {$t(viewName[state.pose.view]||'当前视角')}</small>
+      <label><input type="checkbox" disabled={working} checked={attach} onChange={e=>picture(e.target.checked)}/><Camera/>{msgText('workshop.attachModelScreenshot')}</label>
+      <small>r{$t(state.rev)}　{(state.seq?msgText('phrases.frame', state.seq):msgText('workshop.checkedIn'))} · {$t(viewName[state.pose.view]||'当前视角')}</small>
      </div>}
-     {state.warning&&<small>{$t(state.warning)}{$t("，可先发文字，或关闭后重新取景。")}</small>}
+     {state.warning&&<small>{$t(state.warning)}{msgText('workshop.sendTextFirstOrCloseAndRecapture')}</small>}
      {attach&&state.blob&&<>
       <Mark shot={state.blob} point={point} mark={working?()=>{}:mark}/>
-      <div className="ir-help"><MapPin/>{$t(point?'已标记位置':'点击画面标记问题位置')}{point&&<button type="button" disabled={working} onClick={()=>mark()}>{$t("清除")}</button>}
+      <div className="ir-help"><MapPin/>{(point?msgText('workshop.locationMarked'):msgText('workshop.clickTheImageToMarkTheIssue'))}{point&&<button type="button" disabled={working} onClick={()=>mark()}>{msgText('shell.clear')}</button>}
        {state.part&&<b title={state.part.id}>{$t(state.part.label)}</b>}
       </div>
      </>}
-     {job.skill?<strong>{$t(label(role))} · {$t(job.name)}</strong>:<label className="ir-select">{$t("交给工位")}<select disabled={working} value={role} onChange={e=>choose(e.target.value)}>
-      {state.roles.map(k=><option value={k} key={k}>{$t(label(k))}{$t(issueActivity(state.status,state.tasks.find(t=>t.role===k))==='running'?' · 在岗':'')}</option>)}
+     {job.skill?<strong>{$t(label(role))} · {$t(job.name)}</strong>:<label className="ir-select">{msgText('workshop.assignToWorkspace')}<select disabled={working} value={role} onChange={e=>choose(e.target.value)}>
+      {state.roles.map(k=><option value={k} key={k}>{$t(label(k))}{(issueActivity(state.status,state.tasks.find(t=>t.role===k))==='running'?' '+msgText('workshop.active'):$t(''))}</option>)}
      </select></label>}
-     <label className="ir-input">{$t("问题描述")}<textarea disabled={working} value={note} onChange={e=>edit(e.target.value)} maxLength={1800} placeholder={$t("例如，PCI_E3 左端被装甲遮住了，请对照实物核对插卡净空。")} rows={3} required/></label>
+     <label className="ir-input">{msgText('workshop.describeTheIssue')}<textarea disabled={working} value={note} onChange={e=>edit(e.target.value)} maxLength={1800} placeholder={msgText('workshop.theShroudCoversTheLeftEndOf')} rows={3} required/></label>
      <small className="ir-intent" data-intent={activity} aria-live="polite">
-      {hasDonor(state.part)&&<span>{$t("选中部件包含授权样板的推断布局，目标产品内部仍待核实。")}</span>}
-      {$t(job.skill?'留言将保存在该工位的对话里。可在工位对话查看接收和处理进度。':activity==='restart'?<>{$t("提交将重开「")}{$t(label(role))}{$t("」及后续检查，保留已保存的版本。")}</>:
-       <>{$t(activity==='running'?'原话和所选附件将直接发给在岗工位。':'工位正在排队，提交后等待接收。')}{$t("若该轮已结束，提交将重开工序和后续检查。")}</>)}
+      {hasDonor(state.part)&&<span>{msgText('workshop.theSelectedPartUsesAnInferredLayout')}</span>}
+      {(job.skill?msgText('workshop.yourCommentGoesToThisWorkspaceS'):(activity==='restart'?$t(<>{msgText('workshop.submittingWillReopen')}{$t(label(role))}{msgText('workshop.andItsSubsequentChecksSavedVersionsWill')}</>):$t(<>{(activity==='running'?msgText('workshop.yourMessageAndAttachmentsGoToThe'):msgText('workshop.thisWorkspaceIsQueuedYourMessageWill'))}{msgText('workshop.ifThisRunHasEndedSubmittingWill')}</>)))}
      </small>
-     <footer>{working?<span/>:<a href={url} onClick={close}>{$t("工单对话")}<ArrowUpRight/></a>}<button className="ir-ok" type="submit" disabled={working||!note.trim()}><Send/>{$t(working?'提交中…':activity==='restart'?'提交返工':'发给工位')}</button></footer>
-    </form>:state&&<div>{$t("当前没有可接收返工的工位，")}<a href={url} onClick={close}>{$t("查看对话")}<ArrowUpRight/></a></div>}
+     <footer>{working?<span/>:<a href={url} onClick={close}>{msgText('workshop.taskChat')}<ArrowUpRight/></a>}<button className="ir-ok" type="submit" disabled={working||!note.trim()}><Send/>{(working?msgText('workshop.submitting'):(activity==='restart'?msgText('workshop.requestChanges'):msgText('workshop.sendToWorkspace')))}</button></footer>
+    </form>:state&&<div>{msgText('workshop.noWorkspaceCanTakeARevisionRight')}<a href={url} onClick={close}>{msgText('workshop.viewChat')}<ArrowUpRight/></a></div>}
    </div>
   </dialog>
  </>

@@ -121,7 +121,7 @@ test('a low panel cannot turn an inclined 12+4 into an invented two-sleeve elbow
   assert.ok(normal.distanceTo(new Vector3(...socket.axis)) < 1e-6)
   mesh.geometry.dispose()
   const short = solveFlexible([clear[0], { ...clear[1], length: 16, budget: 16 }], scene(160))
-  assert.ok(short.every(({ report: r }: any) => !r.ok))
+  assert.ok(short.every(({ report: r }: { report: { ok: boolean } }) => !r.ok))
 })
 
 test('documented Type 5 options are distinct references, never arbitrary geometry or extra cable length', () => {
@@ -143,13 +143,15 @@ test('documented Type 5 options are distinct references, never arbitrary geometr
   const pair = twinOutlets(data, dc, outlet)
   assert.equal(pair.length, 400)
   assert.deepEqual(
-    pair.angledReferences.map((r: any) => [
-      r.sku,
-      r.style,
-      r.exit,
-      r.length,
-      r.source.endsWith(r.sku.toLowerCase()),
-    ]),
+    pair.angledReferences.map(
+      (r: { sku: string; style: string; exit: string; length: number; source: string }) => [
+        r.sku,
+        r.style,
+        r.exit,
+        r.length,
+        r.source.endsWith(r.sku.toLowerCase()),
+      ],
+    ),
     [
       ['CP-8920349', 'A', 'opposite-latch', 650, true],
       ['CP-8920350', 'B', 'latch', 650, true],

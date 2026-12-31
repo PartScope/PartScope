@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React,{useEffect,useRef,useState} from 'react'
 import {ChevronDown,ExternalLink,Layers3,Minus,Plus,Scan,X} from 'lucide-react'
 import './package-compare.css'
@@ -21,21 +21,21 @@ function Magnifier({plate}){
    e.currentTarget.setPointerCapture(e.pointerId)
    drag.current={x:e.clientX,y:e.clientY,cx:center[0],cy:center[1]}
   }} onPointerMove={move} onLostPointerCapture={()=>drag.current=null}>
-   {lost.includes(v.url)?<span>{$t("此图暂不可读")}</span>:<img draggable="false" alt={$t(name)} src={v.url} onError={()=>fail(a=>[...a,v.url])}
+   {lost.includes(v.url)?<span>{msgText('atlas.imageUnavailable')}</span>:<img draggable="false" alt={$t(name)} src={v.url} onError={()=>fail(a=>[...a,v.url])}
     style={{transform:'scale('+zoom+')',transformOrigin:center.map(q=>q*100+'%').join(' ')}}/>}
   </div></figure>
  const text=tab==='installedInk'?plate.installedLines:tab==='ink'?plate.lines:null
  return <>
   <section className="pc-tools">
-   <div>{all.map(k=><button key={k} aria-pressed={tab===k} onClick={()=>pick(k)}>{$t(k==='ink'&&plate.relationship==='same-device'?'透明字层':layers[k])}</button>)}</div>
-   <div><button title={$t("缩小")} aria-label={$t("缩小对照")} disabled={zoom<=1} onClick={()=>scale(Math.max(1,zoom/2))}><Minus/></button>
-   <output>{$t(zoom)}×</output><button aria-label={$t("放大对照")} title={$t("放大")} disabled={zoom>=8} onClick={()=>scale(zoom*2)}><Plus/></button>
-   <button title={$t("复位")} aria-label={$t("复位对照")} onClick={()=>{aim([.5,.5]);scale(1)}}><Scan/></button></div>
+   <div>{all.map(k=><button key={k} aria-pressed={tab===k} onClick={()=>pick(k)}>{(k==='ink'&&plate.relationship==='same-device'?msgText('atlas.transparentMarkings'):$t(layers[k]))}</button>)}</div>
+   <div><button title={msgText('atlas.zoomOut')} aria-label={msgText('atlas.zoomOut2')} disabled={zoom<=1} onClick={()=>scale(Math.max(1,zoom/2))}><Minus/></button>
+   <output>{$t(zoom)}×</output><button aria-label={msgText('atlas.zoomIn2')} title={msgText('atlas.zoomIn')} disabled={zoom>=8} onClick={()=>scale(zoom*2)}><Plus/></button>
+   <button title={msgText('builder.reset')} aria-label={msgText('atlas.resetComparison')} onClick={()=>{aim([.5,.5]);scale(1)}}><Scan/></button></div>
   </section>
   <div className="pc-images">
    {$t(image(origin,plate.source?.owner==='measurement'?'原件裁图':plate.relationship==='same-device'?'实物裁图':'样片裁图'))}
    {$t(image(next,layers[tab],tab==='ink'||tab==='installedInk'))}
-   {!next&&!origin&&<p>{$t("缺少可用的原片对照，已保留待核记录。")}</p>}
+   {!next&&!origin&&<p>{msgText('atlas.noSourcePhotoIsAvailableForComparison')}</p>}
   </div>
   {!!text?.length&&<div className="pc-legend">{text.map((line,i)=><span key={i}><b>{$t(line.text)}</b> {$t(line.family)} {$t(line.weight)}</span>)}</div>}
  </>
@@ -49,22 +49,22 @@ export default function PackageCompare({plates,start,close,showModel,sampling}){
   el.showModal()
   return ()=>el.close()
  },[])
- return <dialog className="pc-dialog" ref={popup} aria-label={$t("封装与丝印对照")} onCancel={e=>{e.preventDefault();close()}}
+ return <dialog className="pc-dialog" ref={popup} aria-label={msgText('atlas.packageAndMarkingComparison')} onCancel={e=>{e.preventDefault();close()}}
   onClick={e=>{if(e.target===popup.current)close()}} onKeyDown={e=>e.stopPropagation()}>
   <div className="pc-body">
-   <header><div><small>{$t("封装与丝印对照")}</small>
-    <label>{$t(item.label)}<ChevronDown/><select aria-label={$t("切换封装")} value={item.id} onChange={e=>choose(e.target.value)}>{plates.map(p=><option key={p.id} value={p.id}>{$t(p.label)}</option>)}</select></label></div>
-    <span className="pc-grade" data-exact={item.relationship==='same-device'}>{$t(item.source?.owner==='measurement'?'工程投影':basis[item.relationship])}</span>
-    <button aria-label={$t("关闭封装对照")} onClick={close}><X/></button></header>
+   <header><div><small>{msgText('atlas.packageAndMarkingComparison')}</small>
+    <label>{$t(item.label)}<ChevronDown/><select aria-label={msgText('atlas.changePackage')} value={item.id} onChange={e=>choose(e.target.value)}>{plates.map(p=><option key={p.id} value={p.id}>{$t(p.label)}</option>)}</select></label></div>
+    <span className="pc-grade" data-exact={item.relationship==='same-device'}>{(item.source?.owner==='measurement'?msgText('atlas.engineeringProjection'):$t(basis[item.relationship]))}</span>
+    <button aria-label={msgText('atlas.closePackageComparison')} onClick={close}><X/></button></header>
    <Magnifier plate={item} key={item.id}/>
    <div className="pc-copy">
     {item.installedNote&&<p className="pc-install">{$t(item.installedNote)}</p>}
     {item.note&&<p>{$t(item.note)}</p>}
     {item.source?.url?<a href={item.source.url} target="_blank" rel="noreferrer">{$t(item.source.title||'查看原始资料')}<ExternalLink/></a>:<small>{$t(item.source?.title)}</small>}
    </div>
-   <footer><span>{item.parts.length} {$t("个关联分件")}</span>
-    {item.sample&&showModel&&<button aria-pressed={sampling===item.id} onClick={()=>showModel(item,true)}>{$t("查看样片印字")}</button>}
-    {showModel&&<button className="pc-open" onClick={()=>showModel(item,false)}><Layers3/>{$t("查看实装")}</button>}
+   <footer><span>{item.parts.length} {msgText('atlas.relatedParts')}</span>
+    {item.sample&&showModel&&<button aria-pressed={sampling===item.id} onClick={()=>showModel(item,true)}>{msgText('atlas.showSampleMarkings')}</button>}
+    {showModel&&<button className="pc-open" onClick={()=>showModel(item,false)}><Layers3/>{msgText('atlas.showInstalledPart')}</button>}
    </footer>
   </div>
  </dialog>

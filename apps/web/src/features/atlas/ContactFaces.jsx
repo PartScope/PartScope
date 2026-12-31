@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React from 'react'
 import './contact-faces.css'
 
@@ -10,21 +10,21 @@ const dim=([lo,hi])=>mm(lo)===mm(hi)?mm(lo):mm(lo)+'–'+mm(hi)
 export function ContactFaces({gauge,face,onFace}){
  const current=gauge.faces[face]
  return <div className="contactFaces">
-  <div role="group" aria-label={$t("切换金手指特写")}>
+  <div role="group" aria-label={msgText('atlas.toggleEdgeConnectorDetail')}>
    {['front','back'].map(key=>{
     const title=key==='front'?'正面':'背面'
-    return <button type="button" key={key} aria-pressed={key===face} aria-label={$t('触点'+title)} onClick={()=>onFace(key)}>
-     <span>{$t(title)}</span><b>{$t(gauge.faces[key].count)} {$t("触点")}</b>
+    return <button type="button" key={key} aria-pressed={key===face} aria-label={msgText('phrases.contact', title)} onClick={()=>onFace(key)}>
+     <span>{$t(title)}</span><b>{$t(gauge.faces[key].count)} {msgText('atlas.contacts')}</b>
     </button>
    })}
   </div>
   <div aria-live="polite" className="contactDims">
-   <span>{$t("板边至内端")} <b>{$t(dim(current.depth))} mm</b></span>
-   <span>{$t("可见镀层")} <b>{$t(dim(current.visible))} mm</b></span>
+   <span>{msgText('atlas.boardEdgeToInnerEnd')} <b>{$t(dim(current.depth))} mm</b></span>
+   <span>{msgText('atlas.visiblePlating')} <b>{$t(dim(current.visible))} mm</b></span>
    <div style={{display:'flex',flexBasis:'100%',justifyContent:'space-between',gap:8,flexWrap:'wrap'}}>
-    <span>{$t(face==='front'?'奇数脚':'偶数脚')}</span>
-    {gauge.type==='m2-bm'&&<span>{$t("B 缺口")} <b>12–19</b></span>}
-    <span>{$t("M 缺口")} <b>59–66</b></span>
+    <span>{(face==='front'?msgText('atlas.oddPins'):msgText('atlas.evenPins'))}</span>
+    {gauge.type==='m2-bm'&&<span>{msgText('atlas.bKey')} <b>12–19</b></span>}
+    <span>{msgText('atlas.mKey')} <b>59–66</b></span>
    </div>
   </div>
  </div>

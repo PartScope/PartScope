@@ -1,4 +1,4 @@
-import { $t, getLocale } from '@partscope/i18n'
+import { $t, msgText, getLocale } from '@partscope/i18n'
 import React,{useEffect,useRef,useState} from 'react'
 import {Pin,Activity,ArrowLeft,ArrowRight,ArrowUpRight,Box,Boxes,Check,ChevronDown,ChevronRight,CircleAlert,ClipboardCheck,FileSearch,Focus,Image,Layers3,LibraryBig,LoaderCircle,MessagesSquare,MessageSquareText,Pause,Play,Radio,RotateCw,ScanLine,Search,Send,ShieldCheck,SlidersHorizontal,Square,Workflow,X} from 'lucide-react'
 import {SeatPicker} from './SeatPicker'
@@ -102,17 +102,17 @@ function Stage({info,role,task,ticket,phases,jump,feedback}){
    <button type="button" ref={toggle} aria-expanded={opened} onClick={()=>open(!opened)}>
     <i>{active?<LoaderCircle className="cw-spin"/>:problem?<CircleAlert/>:task.state==='done'?<Check/>:null}</i>
     <b>{$t(info.label)}</b><span title={$t(desc)}>{$t(desc)}</span>
-    <small>{$t(active?task.calls+' 次操作':problem?'阻塞':task.state==='done'?m.inherited?'沿用':'完成':'待处理')}</small><ChevronDown/>
+    <small>{(active?msgText('workshop.actions', task.calls):(problem?msgText('workshop.blocking'):(task.state==='done'?(m.inherited?msgText('workshop.carryOn'):msgText('workshop.completed2')):msgText('workshop.pendingProcessing'))))}</small><ChevronDown/>
    </button>
    {opened&&<div className="cw-stepBody">
-    {task.thread&&<code>{$t(ticket.model)}　·　{$t(task.thread)}　{$t("·　第")} {$t(task.attempts)} {$t("轮")}</code>}
+    {task.thread&&<code>{$t(ticket.model)}　·　{$t(task.thread)}　{msgText('builder.slot')} {$t(task.attempts)} {msgText('workshop.wheel')}</code>}
     {task.message&&<p>{$t(display(task.message))}</p>}
     {task.issues?.map((v,i)=><p className="cw-issue" key={i}>{$t(readable(v))}</p>)}
     {m.limits?.map((v,i)=><p key={i}>{$t(readable(v))}</p>)}
     {task.lastError&&task.state!=='done'&&<p>{$t(readable(task.lastError))}</p>}
     {!task.message&&!task.issues?.length&&<p>{$t(info.work)}</p>}
-    {ticket.id&&page&&<a href={project(ticket.id,page)}>{$t("查看")}{$t(viewLabels[page])}<ArrowUpRight/></a>}
-    {fourStep(ticket)&&!['cancelled','signed'].includes(ticket.state)&&<button type="button" className="wf-return" onClick={()=>feedback(role)}><MessageSquareText/>{$t("向这一步反馈")}</button>}
+    {ticket.id&&page&&<a href={project(ticket.id,page)}>{msgText('atlas.view')}{$t(viewLabels[page])}<ArrowUpRight/></a>}
+    {fourStep(ticket)&&!['cancelled','signed'].includes(ticket.state)&&<button type="button" className="wf-return" onClick={()=>feedback(role)}><MessageSquareText/>{msgText('workshop.provideFeedbackForThisStep')}</button>}
    </div>}
   </article>
  </>
@@ -120,12 +120,12 @@ function Stage({info,role,task,ticket,phases,jump,feedback}){
 function Reference({p}){
  if(!p.donor)return null
  const data=p.donor.evidence
- return <details className="cc-reference"><summary><Layers3/>{$t("授权参照 · 银色裸板")}<span>{$t(data?.registrations||0)} {$t("/ 2 已配准")}</span></summary>
+ return <details className="cc-reference"><summary><Layers3/>{msgText('workshop.authorizationReferenceSilverBareBoard')}<span>{$t(data?.registrations||0)} {msgText('workshop.2Aligned')}</span></summary>
   <p>{$t(p.donor.scope)}</p>
   {data?.available?.map(s=><div key={s.id}>
    <a className="cc-refimg" href={'/api/crew/'+p.key+'/donor-image?source='+s.id+'&hash='+s.hash} target="_blank" rel="noreferrer">
     <img src={'/api/crew/'+p.key+'/donor-image?source='+s.id+'&hash='+s.hash} alt={s.sku} loading="lazy"/>
-   </a><div><strong>{$t(s.role==='layout'?'8200 · 拆盖布局':'8000 · 板边轮廓')}</strong><small>{$t(s.width)} × {$t(s.height)}{$t(s.transform&&' · 已校准')}</small><a href={s.page.url} target="_blank" rel="noreferrer">{$t("评测原文")}<ArrowUpRight/></a></div>
+   </a><div><strong>{(s.role==='layout'?msgText('workshop.8200DisassembleAndLayoutTheCover'):msgText('workshop.8000MotherboardEdgeContour'))}</strong><small>{$t(s.width)} × {$t(s.height)}{$t(s.transform&&' · 已校准')}</small><a href={s.page.url} target="_blank" rel="noreferrer">{msgText('workshop.reviewOriginalText')}<ArrowUpRight/></a></div>
   </div>)}
  </details>
 }
@@ -155,18 +155,18 @@ function Detail({ticket:p,phases,action,busy,usage,refresh}){
  const fold=hasPreview(p)&&four&&tasks.some(t=>t.state==='blocked')
  const inspect=role=>{setJump({role});show(true)}
  return <div className="cc-desk" data-open={side} data-flow={four?'4':'legacy'}>
-  <section className="cc-room" aria-label={$t("与 Agent 对话")}>
+  <section className="cc-room" aria-label={msgText('workshop.chatWithAgent')}>
    <header className="cc-head">
-    <div className="cc-name"><h2 title={$t(p.name)}>{p.seat&&<span className="cc-slot" title={$t("跨工序固定")}>{$t(p.seat.slot)} {$t("号工位")}</span>}{$t(p.name)}</h2>
+    <div className="cc-name"><h2 title={$t(p.name)}>{p.seat&&<span className="cc-slot" title={msgText('workshop.fixedAcrossProcesses')}>{$t(p.seat.slot)} {msgText('workshop.workspace')}</span>}{$t(p.name)}</h2>
      <div className="cw-line"><small data-status={p.state}><i/>{$t(work||(p.state==='running'?'等工位':status[p.state]))}</small><span>{$t(p.model)}</span>{p.rev>0&&<span>r{$t(p.rev)}</span>}</div>
     </div>
     <div className="cw-actions">
-     {p.id&&<a href={project(p.id,'bom')} title={$t("打开工坊的零件标注")} className="cc-wide"><ScanLine/>{$t("零件标注")}</a>}
-     {!single&&p.atlas&&<a href={'#'+p.id} title={$t('已收录图鉴 r'+p.atlas.revision+'，独立计量状态见工序')}><ArrowUpRight/>{$t("看图鉴")}</a>}
+     {p.id&&<a href={project(p.id,'bom')} title={msgText('workshop.openTheStudioSComponentLabeling')} className="cc-wide"><ScanLine/>{msgText('workshop.componentLabeling')}</a>}
+     {!single&&p.atlas&&<a href={'#'+p.id} title={msgText('workshop.inAtlasRSeeStepsForIndependent', p.atlas.revision)}><ArrowUpRight/>{msgText('workshop.checkAtlas')}</a>}
      {!hasPreview(p)&&<StageButton {...{p,action,busy}}/>}
-     {live&&<a className="cw-primary" href={live} aria-label={$t("实时预览")}><Radio/><span>{$t("实时预览")}</span></a>}
-     {p.state==='review'&&<a href={project(p.id,'review')} className="wf-inspect" aria-label={$t("验收对照")} title={$t("验收对照")}><ShieldCheck/><span>{$t("验收对照")}</span></a>}
-     <button type="button" onClick={()=>{setJump(null);show(!side)}} aria-expanded={side} title={$t("工序、进度与执行记录")} className="cc-show"><SlidersHorizontal/>{$t("工序")}{four&&<span>{$t(done)}/4</span>}</button>
+     {live&&<a className="cw-primary" href={live} aria-label={msgText('shell.livePreview')}><Radio/><span>{msgText('shell.livePreview')}</span></a>}
+     {p.state==='review'&&<a href={project(p.id,'review')} className="wf-inspect" aria-label={msgText('workshop.acceptanceComparison')} title={msgText('workshop.acceptanceComparison')}><ShieldCheck/><span>{msgText('workshop.acceptanceComparison')}</span></a>}
+     <button type="button" onClick={()=>{setJump(null);show(!side)}} aria-expanded={side} title={msgText('workshop.processProgressAndExecutionRecords')} className="cc-show"><SlidersHorizontal/>{msgText('workshop.processStep')}{four&&<span>{$t(done)}/4</span>}</button>
     </div>
    </header>
    {four&&<Steps p={p} phases={phases} jump={inspect}/>}
@@ -175,37 +175,37 @@ function Detail({ticket:p,phases,action,busy,usage,refresh}){
    {!four&&<Inspection key={p.key} {...{p,phases,live,project}}/>}
    {!four&&<AssemblyEvidence key={'assembly-'+p.key} {...{p,live,project}}/>}
    <Chat p={p} replyTo={replyTo} phases={phases} busy={busy} action={action} live={live} refresh={refresh}
-    notice={<>{$t(repair&&fold?<details className="wf-repair" onToggle={e=>{if(e.currentTarget.open)e.currentTarget.scrollIntoView({block:'nearest'})}}>
-     <summary><ChevronRight/><b>{$t("补充线索或重试")}</b><span>{$t(tasks.filter(t=>t.state==='blocked').map(t=>phases[t.role]?.label).filter(Boolean).join('、'))}</span></summary>
-     {$t(repair)}</details>:repair)}
+    notice={<>{(repair&&fold?$t(<details className="wf-repair" onToggle={e=>{if(e.currentTarget.open)e.currentTarget.scrollIntoView({block:'nearest'})}}>
+     <summary><ChevronRight/><b>{msgText('workshop.addCluesOrRetry')}</b><span>{$t(tasks.filter(t=>t.state==='blocked').map(t=>phases[t.role]?.label).filter(Boolean).join('、'))}</span></summary>
+     {$t(repair)}</details>):$t(repair))}
     {!four&&p.donor&&<Reference p={p}/>}</>}
     activity={<div className="cc-current" data-state={p.state}>
      {running.length>0?<LoaderCircle className="cw-spin"/>:open?<CircleAlert/>:<Activity/>}
      <span title={$t(notice)}>{$t(open&&!four&&p.donor?reasonFor(p,phases,usage):notice)}</span>
-     {active?<button type="button" disabled={busy} onClick={()=>action('pause')} title={$t("暂停当前工单")}><Pause/>{$t("暂停")}</button>:open?<button disabled={busy} onClick={()=>action('resume')}><Play/>{$t(p.state==='blocked'?'重验':'继续')}</button>:null}
+     {active?<button type="button" disabled={busy} onClick={()=>action('pause')} title={msgText('workshop.pauseCurrentWorkOrder')}><Pause/>{msgText('shell.pause')}</button>:open?<button disabled={busy} onClick={()=>action('resume')}><Play/>{(p.state==='blocked'?msgText('workshop.reverify'):msgText('shell.resume'))}</button>:null}
     </div>}
    />
   </section>
-  {side&&<><button className="cc-shade" aria-label={$t("收起工序抽屉")} onClick={()=>show(false)}/>
-  <aside className="cc-side" aria-label={$t("制作工序")}>
-   <header><h3>{$t("工单详情")}</h3><button type="button" onClick={()=>show(false)} aria-label={$t("收起工序")}><X/></button></header>
+  {side&&<><button className="cc-shade" aria-label={msgText('workshop.collapseProcessDrawer')} onClick={()=>show(false)}/>
+  <aside className="cc-side" aria-label={msgText('workshop.assemblyProcess')}>
+   <header><h3>{msgText('workshop.workOrderDetails')}</h3><button type="button" onClick={()=>show(false)} aria-label={msgText('workshop.collapseProcess')}><X/></button></header>
    <div className="cc-information">
     <div className="cw-actions">
-     {p.id&&<><a href={project(p.id,'sources')}><FileSearch/>{$t("证据库")}</a><a href={project(p.id,'bom')}><ScanLine/>{$t("零件标注")}</a>
-      <a href={project(p.id,'model')}><Box/>{$t("模型")}</a></>}
-     {p.state==='review'&&<a href={project(p.id,'release')}><ShieldCheck/>{$t("签核")}</a>}
-     {active?<button disabled={busy} onClick={()=>action('pause')}><Pause/>{$t("暂停")}</button>:open&&<button disabled={busy} onClick={()=>action('resume')}><Play/>{$t(p.state==='blocked'?'重验整单':'继续制作')}</button>}
-     {p.state==='paused'&&<button disabled={busy} onClick={()=>armed?action('cancel'):arm(true)}><Square/>{$t(armed?'确认取消':'取消任务')}</button>}
+     {p.id&&<><a href={project(p.id,'sources')}><FileSearch/>{msgText('workshop.evidenceLibrary')}</a><a href={project(p.id,'bom')}><ScanLine/>{msgText('workshop.componentLabeling')}</a>
+      <a href={project(p.id,'model')}><Box/>{msgText('workshop.model')}</a></>}
+     {p.state==='review'&&<a href={project(p.id,'release')}><ShieldCheck/>{msgText('workshop.signOff')}</a>}
+     {active?<button disabled={busy} onClick={()=>action('pause')}><Pause/>{msgText('shell.pause')}</button>:open&&<button disabled={busy} onClick={()=>action('resume')}><Play/>{(p.state==='blocked'?msgText('workshop.reVerifyEntireOrder'):msgText('workshop.continueMaking'))}</button>}
+     {p.state==='paused'&&<button disabled={busy} onClick={()=>armed?action('cancel'):arm(true)}><Square/>{(armed?msgText('workshop.confirmCancel'):msgText('workshop.cancelTask'))}</button>}
     </div>
     <StageHistory p={p}/>
     <div className="cw-steps">{(!open||holdGold)&&<Repair ticket={p} phases={phases} readable={readable} project={project} action={action} busy={busy} feedback={feedback}/>}
      {[...special,...standard].filter(t=>phases[t.role]).map(t=><Stage key={t.role} phases={phases} task={t} role={t.role} info={phases[t.role]} ticket={p} jump={jump} feedback={feedback}/>)}
     </div>
-    <details className="cc-records"><summary>{$t("执行记录 ·")} {$t(p.workers??running.length)} {$t("个线程运行中")}</summary>
+    <details className="cc-records"><summary>{msgText('workshop.executionLog')} {$t(p.workers??running.length)} {msgText('workshop.oneThreadRunning')}</summary>
      {log.map(e=><div key={e.seq}><time>{$t(clock(e.at))}</time>{$t(readable(e.note))}</div>)}
     </details>
-    <details className="cc-records"><summary>{$t("运行与用量")}</summary>
-     <p>{$t(p.model)} {$t("· ChatGPT 登录")}<br/>{$t("工位已启动")} {$t(tasks.reduce((x,t)=>x+t.attempts,0))} {$t("轮，累计输出")} {(p.usage.output||0).toLocaleString()} {$t("tokens。对话、输入及缓存另计，实际额度以 Codex 为准。")}</p>
+    <details className="cc-records"><summary>{msgText('workshop.operationAndUsage')}</summary>
+     <p>{$t(p.model)} {msgText('workshop.chatgptLogin')}<br/>{msgText('workshop.workspaceHasStarted')} {$t(tasks.reduce((x,t)=>x+t.attempts,0))} {msgText('workshop.wheelCumulativeOutput')} {(p.usage.output||0).toLocaleString()} {msgText('workshop.tokensDialogInputAndCacheAreAdditional')}</p>
     </details>
    </div>
   </aside></>}
@@ -270,42 +270,42 @@ export default function Crew({selected,notifyProjects,back}){
  const used=rows.reduce((v,r)=>v+(r.workers??r.running.length),0)
  const usage={count:used,max:catalog?.capacity,fixed:catalog?.seatCapacity}
  if(!catalog)return <div className="fatal">
-  {loadIssue?<><CircleAlert/><h2>{$t("建模队列加载失败")}</h2><p role="alert">{$t(loadIssue)}</p><Button kind="primary" icon={RotateCw} onClick={retry}>{$t("重新加载")}</Button></>:<Spinner>{$t("正在读取建模队列")}</Spinner>}
-  <Button kind="plain" icon={ArrowLeft} onClick={back}>{$t("项目目录")}</Button>
+  {loadIssue?<><CircleAlert/><h2>{msgText('workshop.modelingQueueLoadFailed')}</h2><p role="alert">{$t(loadIssue)}</p><Button kind="primary" icon={RotateCw} onClick={retry}>{msgText('atlas.reload')}</Button></>:<Spinner>{msgText('workshop.readingModelingQueue')}</Spinner>}
+  <Button kind="plain" icon={ArrowLeft} onClick={back}>{msgText('workshop.projectDirectory')}</Button>
  </div>
  if(catalog.skillOnly&&catalog.team)return <SkillDesk team={catalog.team} back={back} error={loadIssue||err} retry={retry} selected={selected} link={crewLink} project={project} single={single}/>
  return <div className="crew cc-layout" data-nav={nav} data-new={draft||!rows.length}>
   <header className="cw-top">
-   <button className="cc-navButton" aria-label={$t("打开工单列表")} onClick={()=>toggle(!nav)}><Workflow/>{$t("工单")}</button>
-   <button type="button" className="cw-back" onClick={back}><ArrowLeft/>{$t("项目目录")}</button>
-   <div className="cw-main"><h1>{$t("自动建模")}</h1><button className="cc-new" onClick={()=>{newItem(!draft);requestAnimationFrame(()=>input.current?.focus())}}>{draft?<X/>:<Boxes/>}{$t(draft?'取消':'新建')}</button>
+   <button className="cc-navButton" aria-label={msgText('workshop.openWorkOrderList')} onClick={()=>toggle(!nav)}><Workflow/>{msgText('workshop.workOrder')}</button>
+   <button type="button" className="cw-back" onClick={back}><ArrowLeft/>{msgText('workshop.projectDirectory')}</button>
+   <div className="cw-main"><h1>{msgText('workshop.autoModeling')}</h1><button className="cc-new" onClick={()=>{newItem(!draft);requestAnimationFrame(()=>input.current?.focus())}}>{draft?<X/>:<Boxes/>}{(draft?msgText('workshop.cancel'):msgText('workshop.new'))}</button>
     <form onSubmit={e=>{e.preventDefault();if(query.trim())send('',{query:query.trim()})}}>
-     <Search/><input type="text" name="product" aria-label={$t("产品名称")} ref={input} minLength={2} maxLength={210} value={query} onChange={e=>edit(e.target.value)} placeholder={$t("输入产品名，如 ROG CROSSHAIR X870E EDITION 20")} autoComplete="off"/>
-     <button className="cw-primary" disabled={busy||query.trim().length<2}>{$t("开始制作")}<ArrowRight/></button>
+     <Search/><input type="text" name="product" aria-label={msgText('workshop.productName')} ref={input} minLength={2} maxLength={210} value={query} onChange={e=>edit(e.target.value)} placeholder={msgText('workshop.enterProductNameSuchAsRogCrosshair')} autoComplete="off"/>
+     <button className="cw-primary" disabled={busy||query.trim().length<2}>{msgText('workshop.startBuilding')}<ArrowRight/></button>
     </form>
    </div>
-   <div className="cw-meter"><SeatPicker {...{catalog,rows,used}} refresh={()=>update(n=>n+1)}/><small>{$t("使用当前 ChatGPT 额度，交付前由你签核")}</small></div>
+   <div className="cw-meter"><SeatPicker {...{catalog,rows,used}} refresh={()=>update(n=>n+1)}/><small>{msgText('workshop.useCurrentChatgptQuotaDeliverableApprovedBy')}</small></div>
   </header>
   <ErrorBar error={loadIssue||err}/>
   <div className="cw-grid">
-   {nav&&<button className="cc-navShade" aria-label={$t("关闭工单列表")} onClick={()=>toggle(false)}/>}
-   <nav className="cw-list" aria-label={$t("建模工单")}>
-    <h3><MessagesSquare/>{$t("工单对话")} <SeatPicker {...{catalog,rows,used}} compact refresh={()=>update(n=>n+1)}/><span>{subset.length===rows.length?rows.length:subset.length+' / '+rows.length}</span></h3>
+   {nav&&<button className="cc-navShade" aria-label={msgText('workshop.closeWorkOrderList')} onClick={()=>toggle(false)}/>}
+   <nav className="cw-list" aria-label={msgText('workshop.modelingWorkOrder')}>
+    <h3><MessagesSquare/>{msgText('workshop.taskChat')} <SeatPicker {...{catalog,rows,used}} compact refresh={()=>update(n=>n+1)}/><span>{subset.length===rows.length?rows.length:subset.length+' / '+rows.length}</span></h3>
     <div className="cc-find">
-     <label><Search/><input type="search" aria-label={$t("查找工单")} value={term} onChange={e=>find(e.target.value)} placeholder={$t("查找型号或编号")}/></label>
-     <select aria-label={$t("筛选建模工单")} value={filter} onChange={e=>filterBy(e.target.value)}>{Object.entries(queueFilter).map(([k,[label,match]])=><option key={k} value={k}>{$t(label)} · {rows.filter(match).length}</option>)}</select>
+     <label><Search/><input type="search" aria-label={msgText('workshop.searchWorkOrder')} value={term} onChange={e=>find(e.target.value)} placeholder={msgText('workshop.searchModelOrNumber')}/></label>
+     <select aria-label={msgText('workshop.filterModelingWorkOrders')} value={filter} onChange={e=>filterBy(e.target.value)}>{Object.entries(queueFilter).map(([k,[label,match]])=><option key={k} value={k}>{$t(label)} · {rows.filter(match).length}</option>)}</select>
     </div>
-    {!!rows.length&&!subset.length&&<button className="cc-clear" onClick={()=>{find('');filterBy('all')}}>{$t("没有匹配的工单，清除筛选")}</button>}
+    {!!rows.length&&!subset.length&&<button className="cc-clear" onClick={()=>{find('');filterBy('all')}}>{msgText('workshop.noMatchingWorkOrderClearFilters')}</button>}
     {subset.map(row=><a onClick={()=>toggle(false)} href={crewLink(row.key)} key={row.key} aria-current={row.key===(selected||ticket?.key)?'page':undefined}>
-     <b>{row.reserved?<span className="cc-slot" title={$t(row.pending?'待交接':'已指定，补证期间保留工位')} aria-label={$t('已指定 '+row.reserved+' 号工位')}>{$t(String(row.reserved).padStart(2,'0'))}<Pin size={10} strokeWidth={2}/></span>:row.seat&&!row.draining&&<span className="cc-slot" title={$t('自 '+clock(row.seat.since)+' 保留此工位')} aria-label={$t(row.seat.slot+' 号工位')}>{$t(String(row.seat.slot).padStart(2,'0'))}</span>}{$t(row.name)}</b>
-     <div className="cw-line"><small data-status={row.state}><i/>{$t(['running','queued'].includes(row.state)&&!row.running.length?(row.pending?'等交接':row.seat?'保留中':'待补位'):status[row.state])}</small>{queueProgress(row)&&<span>{$t(queueProgress(row))}</span>}{tier(row)?<span className="cc-available" title={$t(row.delivery.scope)}>{$t(tier(row))} · {$t(needsReview(row)?'待复检':'可预览')}</span>:row.atlas?<span className="cc-available" title={$t('照片重建 r'+row.atlas.revision)}>{$t("已上图鉴")}</span>:row.delivery&&<span className="cc-available">{$t(row.delivery.hash?'有阶段模型':'已存资料')}</span>}</div>
-     {row.standard?.open&&row.state==='review'?<small className="wf-missing" title={$t(row.standard.priority.join('、'))}>{$t("结构待核")} {$t(row.standard.open)} {$t("项 ·")} {$t(row.standard.priority.slice(0,2).join('、'))}</small>:<small title={$t(reasonFor(row,catalog.phases,usage))}>{$t(reasonFor(row,catalog.phases,usage))}</small>}
+     <b>{row.reserved?<span className="cc-slot" title={(row.pending?msgText('workshop.pendingHandover'):msgText('workshop.specifiedRetainWorkspaceDuringEvidenceSupplementation'))} aria-label={msgText('workshop.assignedToStation', row.reserved)}>{$t(String(row.reserved).padStart(2,'0'))}<Pin size={10} strokeWidth={2}/></span>:row.seat&&!row.draining&&<span className="cc-slot" title={msgText('workshop.reservedSince', clock(row.seat.since))} aria-label={msgText('phrases.workspace', row.seat.slot)}>{$t(String(row.seat.slot).padStart(2,'0'))}</span>}{$t(row.name)}</b>
+     <div className="cw-line"><small data-status={row.state}><i/>{(['running','queued'].includes(row.state)&&!row.running.length?((row.pending?msgText('workshop.waitingForHandover'):(row.seat?msgText('workshop.keepChinese'):msgText('workshop.toBeFilled')))):$t(status[row.state]))}</small>{queueProgress(row)&&<span>{$t(queueProgress(row))}</span>}{tier(row)?<span className="cc-available" title={$t(row.delivery.scope)}>{$t(tier(row))} · {(needsReview(row)?msgText('workshop.pendingReview4'):msgText('workshop.previewAvailable'))}</span>:row.atlas?<span className="cc-available" title={msgText('workshop.photoReconstructionR2', row.atlas.revision)}>{msgText('workshop.published')}</span>:row.delivery&&<span className="cc-available">{(row.delivery.hash?msgText('workshop.stagedModel'):msgText('workshop.existingRecords'))}</span>}</div>
+     {row.standard?.open&&row.state==='review'?<small className="wf-missing" title={$t(row.standard.priority.join('、'))}>{msgText('workshop.structurePendingReview')} {$t(row.standard.open)} {msgText('workshop.item2')} {$t(row.standard.priority.slice(0,2).join('、'))}</small>:<small title={$t(reasonFor(row,catalog.phases,usage))}>{$t(reasonFor(row,catalog.phases,usage))}</small>}
     </a>)}
-    {!rows.length&&<p>{$t("输入名称后，工单会出现在这里。")}</p>}
+    {!rows.length&&<p>{msgText('workshop.enterANameAndTheWorkOrder')}</p>}
    </nav>
    {ticket&&(!selected||ticket.key===selected)?<Detail refresh={()=>update(n=>n+1)} key={ticket.key} usage={usage} ticket={ticket} phases={catalog.phases} action={send} busy={busy}/>:<div className="cw-empty">
-    <Boxes/><h2>{$t(catalog&&!rows.length?'从一个产品名开始':'正在读取工单')}</h2>
-    {catalog&&!rows.length&&<><p>{$t("工坊会采集资料和尺寸，配准照片、标注零件，用公共件建模，再复核交付。你可以随时查看预览，或把补充资料发给相应工位。")}</p><button className="cw-primary" onClick={()=>input.current.focus()}>{$t("输入产品名称")}</button></>}
+    <Boxes/><h2>{(catalog&&!rows.length?msgText('workshop.startWithAProductName'):msgText('workshop.readingWorkOrder'))}</h2>
+    {catalog&&!rows.length&&<><p>{msgText('workshop.theStudioCollectsDataAndDimensionsAligns')}</p><button className="cw-primary" onClick={()=>input.current.focus()}>{msgText('workshop.enterProductName')}</button></>}
    </div>}
   </div>
  </div>

@@ -24,19 +24,30 @@
       "ES2023",
       "DOM",
       "DOM.Iterable"
-    ]
+    ],
+    "noImplicitAny": true
   },
   "include": [
-    "apps/api/src/**/*.ts",
-    "apps/workshop/server.d.mts",
-    "apps/web/src/**/*.ts",
-    "apps/web/src/**/*.tsx",
-    "packages/*/src/**/*.ts",
+    "apps/**/*.ts",
+    "apps/**/*.tsx",
+    "apps/**/*.mts",
+    "apps/**/*.cts",
+    "packages/**/*.ts",
+    "packages/**/*.tsx",
+    "packages/**/*.mts",
+    "packages/**/*.cts",
     "tools/**/*.ts",
-    "tests/**/*.ts"
+    "tools/**/*.tsx",
+    "tools/**/*.mts",
+    "tools/**/*.cts",
+    "tests/**/*.ts",
+    "tests/**/*.tsx",
+    "tests/**/*.mts",
+    "tests/**/*.cts"
   ],
   "exclude": [
     "**/node_modules",
-    "**/dist"
+    "**/dist",
+    "**/dist-public"
   ]
 }

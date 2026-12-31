@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useId,useMemo,useRef,useState} from 'react'
 import {Eye,EyeOff,Search,X} from 'lucide-react'
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import './part-visibility.css'
 
 const empty=[]
@@ -48,7 +48,7 @@ export function usePartVisibility(p,selected,setSelected,caseLayout){
 export function PartEye({visibility,index,caption=false,onToggle}){
  if(!visibility?.canHide(index))return null
  const hidden=visibility.isHidden(index)
- const action=hidden?$t('显示'):$t('隐藏')
+ const action=hidden?msgText('shell.show'):msgText('atlas.hide')
  const title=action+' · '+visibility.name(index)
  return <button type="button" className={'partEye'+(caption?' partEyeText':'')} data-part-index={index}
    aria-label={title} title={title} data-hidden={hidden} onClick={e=>{
@@ -91,7 +91,7 @@ export function HiddenParts({visibility,selected,onOpen}){
  useEffect(()=>{if(open)panel.current?.focus({preventScroll:true})},[open])
  if(!visibility?.ready)return null
  const shown=hidden.slice().reverse().filter(i=>visibility.name(i).toLowerCase().includes(query.trim().toLowerCase()))
- const heading=$t('已隐藏的部件')
+ const heading=msgText('atlas.hiddenParts')
  function restore(i,keyboard){
   const position=shown.indexOf(i)
   visibility.restore([i])
@@ -106,25 +106,25 @@ export function HiddenParts({visibility,selected,onOpen}){
   <button ref={button} type="button" className="hiddenTrigger" title={heading} aria-label={heading+' · '+hidden.length}
    aria-haspopup="dialog" aria-expanded={open} aria-controls={open?id:undefined} data-active={!!hidden.length}
    onClick={()=>{if(open)close();else{onOpen();expand(true)}}}>
-   <EyeOff/><span>{$t('已隐藏')}</span><b aria-live="polite">{hidden.length}</b>
+   <EyeOff/><span>{msgText('builder.hidden')}</span><b aria-live="polite">{hidden.length}</b>
   </button>
   {open&&<section className="hiddenPanel frosted" ref={panel} id={id} tabIndex={-1} role="dialog" aria-label={heading}>
    <header><strong>{heading}</strong><b>{hidden.length}</b>
-    <button type="button" aria-label={$t('关闭')} onClick={()=>close(true)}><X/></button>
+    <button type="button" aria-label={msgText('builder.off')} onClick={()=>close(true)}><X/></button>
    </header>
    {visibility.canHide(selected)&&<button className="hideCurrent" type="button" onClick={()=>{visibility.toggle(selected);panel.current?.focus()}}>
-     <EyeOff/>{$t('隐藏所选部件')}<span>{visibility.name(selected)}</span>
+     <EyeOff/>{msgText('atlas.hideSelected')}<span>{visibility.name(selected)}</span>
    </button>}
-   {hidden.length===0?<p className="emptyHidden">{$t('选择模型上的部件并点击「隐藏」，也可以在分件列表里点击眼睛图标。')}</p>:<>
+   {hidden.length===0?<p className="emptyHidden">{msgText('atlas.selectAPartAndChooseHideOr')}</p>:<>
     {(hidden.length>=8||query)&&<label className="hiddenSearch"><Search/><input type="search" value={query} onChange={e=>search(e.target.value)}
-      placeholder={$t('搜索已隐藏的部件')} aria-label={$t('搜索已隐藏的部件')}/></label>}
+      placeholder={msgText('atlas.searchHiddenParts')} aria-label={msgText('atlas.searchHiddenParts')}/></label>}
     <ul>{shown.map(i=><li key={i}>
-     <button type="button" className="hiddenRestore" data-part-index={i} title={$t('显示')+' · '+visibility.name(i)}
-       aria-label={$t('显示')+' · '+visibility.name(i)} onClick={e=>restore(i,e.detail===0)}>
+     <button type="button" className="hiddenRestore" data-part-index={i} title={msgText('shell.show')+' · '+visibility.name(i)}
+       aria-label={msgText('shell.show')+' · '+visibility.name(i)} onClick={e=>restore(i,e.detail===0)}>
       <span>{visibility.name(i)}</span><Eye/>
      </button>
-    </li>)}{!shown.length&&<li className="emptyHidden">{$t('没有匹配的部件')}</li>}</ul>
-    <footer><button type="button" onClick={()=>{visibility.restore(hidden);close(true)}}><Eye/>{$t('全部显示')}</button></footer>
+    </li>)}{!shown.length&&<li className="emptyHidden">{msgText('atlas.noMatchingParts')}</li>}</ul>
+    <footer><button type="button" onClick={()=>{visibility.restore(hidden);close(true)}}><Eye/>{msgText('atlas.showAll')}</button></footer>
    </>}
   </section>}
  </>

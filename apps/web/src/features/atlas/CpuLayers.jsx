@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React from 'react'
 import { ChevronDown, Cpu, Layers3, Minus, Plus } from 'lucide-react'
 import './cpu-layers.css'
@@ -13,12 +13,12 @@ export function SpreadControl({ amount, setAmount, cpu = false }) {
       className={'cpuLayers frosted spreadLayers' + (cpu ? '' : ' timedSpread')}
     >
       <Layers3 aria-hidden="true" />
-      <span>{$t("分解")}</span>
-      <button type="button" aria-label={$t("收拢一档")} disabled={amount === 0} onClick={() => set(amount - 10)}>
+      <span>{msgText('builder.explode')}</span>
+      <button type="button" aria-label={msgText('atlas.collapseOneStep')} disabled={amount === 0} onClick={() => set(amount - 10)}>
         <Minus />
       </button>
       <input
-        aria-label={$t(label + '程度')}
+        aria-label={msgText('phrases.level', label)}
         aria-valuetext={$t(amount + '%')}
         type="range"
         min="0"
@@ -28,7 +28,7 @@ export function SpreadControl({ amount, setAmount, cpu = false }) {
         onChange={(e) => set(e.target.valueAsNumber)}
         style={{ '--spread': amount + '%' }}
       />
-      <button type="button" aria-label={$t("展开一档")} disabled={amount === 100} onClick={() => set(amount + 10)}>
+      <button type="button" aria-label={msgText('atlas.expandOneStep')} disabled={amount === 100} onClick={() => set(amount + 10)}>
         <Plus />
       </button>
       <output>{$t(amount)}%</output>
@@ -46,7 +46,7 @@ export function CpuLayers({ dies, pick, amount, setAmount, exploded }) {
   return (
     <div
       role="group"
-      aria-label={$t("封装芯粒")}
+      aria-label={msgText('atlas.packageDies')}
       className={'cpuLayers frosted chipLayers' + (inline ? ' compactDies' : '')}
     >
       <Cpu aria-hidden="true" />
@@ -57,7 +57,7 @@ export function CpuLayers({ dies, pick, amount, setAmount, exploded }) {
               type="button"
               key={d.id}
               title={$t(d.label)}
-              aria-label={$t('芯粒特写 · ' + d.label)}
+              aria-label={msgText('phrases.dieCloseUp', d.label)}
               onClick={() => pick(d.index)}
             >
               {$t(labels[i])}
@@ -67,14 +67,14 @@ export function CpuLayers({ dies, pick, amount, setAmount, exploded }) {
       )}
       <label className="chipPicker">
         <select
-          aria-label={$t("选择芯粒特写")}
+          aria-label={msgText('atlas.selectADie')}
           value=""
           onChange={(e) => {
             if (e.target.value !== '') pick(Number(e.target.value))
           }}
         >
           <option value="" disabled>
-            {$t("芯粒特写 ·")} {dies.length} {$t("枚")}
+            {msgText('atlas.dieDetail')} {dies.length} {msgText('atlas.dies')}
           </option>
           {dies.map((d) => (
             <option key={d.id} value={d.index}>

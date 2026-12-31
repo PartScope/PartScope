@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import {useLocale} from '@partscope/i18n/react'
 import '@partscope/i18n/studio'
 import '@partscope/i18n/style.css'
@@ -56,24 +56,24 @@ function Rail({q,setQ}){
   const active=doc.id===p.id
   return <a className={'proj'+(active?' selected':'')} key={p.id} title={$t(p.name)} href={linkFor(p.id,active?tab:p.sandbox||findSample(p)?'model':p.board?'board':p.photos?'sources':'identity')} aria-current={active?'page':undefined} onClick={()=>setDrawer('')}>
     <span><WorkPhoto project={p} fallback={p.sandbox?<FlaskConical size={19}/>:<Boxes size={18}/>}/></span>
-    <div><small>{$t(p.sandbox?'工具演练':p.manufacturer||recipeFor(p.category,base.recipes).label)}</small><b>{$t(p.name)}</b></div>
-    {p.signed?<Check size={14} aria-label={$t("已验收")}/>:p.board&&!p.sandbox?<i title={$t("含点位文件")} aria-label={$t("含点位文件")}/>:null}
+    <div><small>{(p.sandbox?msgText('workshop.toolDrill'):$t(p.manufacturer||recipeFor(p.category,base.recipes).label))}</small><b>{$t(p.name)}</b></div>
+    {p.signed?<Check size={14} aria-label={msgText('workshop.alreadyVerified3')}/>:p.board&&!p.sandbox?<i title={msgText('workshop.withPointPositionFiles')} aria-label={msgText('workshop.withPointPositionFiles')}/>:null}
    </a>
  }
- return <nav className="rail" aria-label={$t("项目目录")}>
-  <div className="brand">{!local&&<img src="./mark.svg" alt=""/>}<h2>{$t(local?'项目目录':'PartScope')}</h2>
-   <Button icon={Plus} className="newProject" title={$t("手动新建项目")} onClick={()=>setModal('new')}>{$t("新建项目")}</Button>
+ return <nav className="rail" aria-label={msgText('workshop.projectDirectory')}>
+  <div className="brand">{!local&&<img src="./mark.svg" alt=""/>}<h2>{(local?msgText('workshop.projectDirectory'):$t('PartScope'))}</h2>
+   <Button icon={Plus} className="newProject" title={msgText('workshop.manuallyCreateNewProject')} onClick={()=>setModal('new')}>{msgText('workshop.newProject')}</Button>
    <IconBtn icon={X} label="收起目录" onClick={()=>setDrawer('')}/>
   </div>
   <div className="railTools">
-   <SearchBox value={q} onChange={setQ} placeholder={$t("搜索型号、主控或颗粒")}/>
-   <a className="railQueue" href={crewLink()}><ListTodo size={16}/>{$t("自动建模队列")}<ChevronRight size={14}/></a>
+   <SearchBox value={q} onChange={setQ} placeholder={msgText('workshop.searchModelControllerOrParticle')}/>
+   <a className="railQueue" href={crewLink()}><ListTodo size={16}/>{msgText('shell.modelingQueue')}<ChevronRight size={14}/></a>
   </div>
-  <div className="railHeading"><span>{$t("项目库")}</span><span role="status">{items.length===all.length?all.length:items.length+' / '+all.length}</span></div>
-  <div className="projList" ref={list}>{items.map(row)}{!items.length&&<div className="emptyProjects"><p>{$t(q?'没有匹配的型号':'还没有正式项目')}</p>{q?<Button kind="plain" onClick={()=>setQ('')}>{$t("清除搜索")}</Button>:<Button kind="plain" onClick={()=>setModal('new')}>{$t("新建项目")}</Button>}</div>}</div>
+  <div className="railHeading"><span>{msgText('workshop.projectLibrary')}</span><span role="status">{items.length===all.length?all.length:items.length+' / '+all.length}</span></div>
+  <div className="projList" ref={list}>{items.map(row)}{!items.length&&<div className="emptyProjects"><p>{(q?msgText('workshop.noMatchingModelFound'):msgText('workshop.noOfficialProjectYet'))}</p>{q?<Button kind="plain" onClick={()=>setQ('')}>{msgText('builder.clearSearch')}</Button>:<Button kind="plain" onClick={()=>setModal('new')}>{msgText('workshop.newProject')}</Button>}</div>}</div>
   <div className="railFoot">{projects.filter(p=>p.sandbox).map(row)}
-   <button type="button" aria-current={tab==='stock'?'page':undefined} onClick={()=>go('stock')}><LibraryBig size={16}/><span>{$t("公共器件库")}</span><ChevronRight size={14}/></button>
-   <button type="button" onClick={()=>setModal('tools')}><Database size={16}/><span>{$t("本机资料库")}</span><ChevronRight size={14}/></button>
+   <button type="button" aria-current={tab==='stock'?'page':undefined} onClick={()=>go('stock')}><LibraryBig size={16}/><span>{msgText('workshop.commonComponentLibrary')}</span><ChevronRight size={14}/></button>
+   <button type="button" onClick={()=>setModal('tools')}><Database size={16}/><span>{msgText('workshop.localDatabase')}</span><ChevronRight size={14}/></button>
   </div>
  </nav>
 }
@@ -87,7 +87,7 @@ function WorkshopSteps(){
   {steps.map((s,i)=><a key={s.role} {...open(s.page)} aria-current={s===current?'step':undefined} title={$t(s.name)}>
    <span>0{i+1}</span><b className="toolStep">{$t(s.name)}</b><b className="toolShort">{$t(s.short)}</b>
   </a>)}
-  {tools?.length>1&&<div className="stepTools" role="group" aria-label={$t(current.name+'工具')}>
+  {tools?.length>1&&<div className="stepTools" role="group" aria-label={msgText('workshop.tools2', current.name)}>
    {tools.map(id=><a key={id} {...open(id)} aria-current={id===tab?'page':undefined}>{$t(stages[id])}</a>)}
   </div>}
  </PagedRow>
@@ -99,16 +99,16 @@ function Header(){
  return <header className="header">
   <div className="pageBar">
    <IconBtn icon={Menu} label="打开目录" className="showMenu" onClick={()=>setDrawer('left')}/>
-   <div className="breadcrumb"><span>{$t(recipeFor(doc.category,base.recipes).label)}</span><ChevronRight size={14}/><b>{$t(i.name)}</b>{doc.sandbox&&<Pill type="sand">{$t("演练")}</Pill>}</div>
-   <button className="revision" onClick={()=>setModal('history')} title={$t("修订与恢复")} aria-label={$t('查看项目修订 r'+snap.rev)}><History size={14}/>r{$t(String(snap.rev).padStart(2,'0'))}</button>
+   <div className="breadcrumb"><span>{$t(recipeFor(doc.category,base.recipes).label)}</span><ChevronRight size={14}/><b>{$t(i.name)}</b>{doc.sandbox&&<Pill type="sand">{msgText('workshop.drill')}</Pill>}</div>
+   <button className="revision" onClick={()=>setModal('history')} title={msgText('workshop.revisionAndRecovery')} aria-label={msgText('workshop.viewProjectRevisionR2', snap.rev)}><History size={14}/>r{$t(String(snap.rev).padStart(2,'0'))}</button>
    <span className="flex"/>
    {busy&&<Spinner>{$t(busy)}</Spinner>}
-   {snap.workshop?.key&&<a className="toWorker" href={crewLink(snap.workshop.key)} title={$t("打开当前型号的工单对话")} aria-label={$t("工单对话")}><Activity size={15}/><span>{$t("工单对话")}</span></a>}
-   {local&&<Button kind="ghost" icon={Radio} title={$t("跟随本项目的实时模型")} aria-label={$t("实时预览")} onClick={()=>location.hash='#live/'+doc.id}><span className="live-link">{$t("实时预览")}</span></Button>}
+   {snap.workshop?.key&&<a className="toWorker" href={crewLink(snap.workshop.key)} title={msgText('workshop.openCurrentModelSWorkOrderDialog')} aria-label={msgText('workshop.taskChat')}><Activity size={15}/><span>{msgText('workshop.taskChat')}</span></a>}
+   {local&&<Button kind="ghost" icon={Radio} title={msgText('workshop.followTheRealTimeModelOfThis')} aria-label={msgText('shell.livePreview')} onClick={()=>location.hash='#live/'+doc.id}><span className="live-link">{msgText('shell.livePreview')}</span></Button>}
    <IconBtn className="guideBtn" label="工作规范与帮助" icon={BookOpen} onClick={()=>setModal('guide')}/>
    <IconBtn className="projectMore" label="更多项目操作" icon={Ellipsis} onClick={()=>setModal('more')}/>
-   <Button kind="ghost gateBtn" icon={snap.audit.ready?ShieldCheck:ClipboardList} onClick={()=>setModal('checks')} aria-label={$t("查看全部检查")}>
-    <span>{$t(snap.audit.ready?'已验收':four?'人工检查':snap.doc.model?'未验收':'检查')}</span>{!four&&snap.audit.issues.length>0&&<small>{snap.audit.issues.length}</small>}</Button>
+   <Button kind="ghost gateBtn" icon={snap.audit.ready?ShieldCheck:ClipboardList} onClick={()=>setModal('checks')} aria-label={msgText('workshop.viewAllReviews')}>
+    <span>{(snap.audit.ready?msgText('workshop.alreadyVerified3'):(four?msgText('workshop.manualInspection'):(snap.doc.model?msgText('workshop.notVerified2'):msgText('builder.checks'))))}</span>{!four&&snap.audit.issues.length>0&&<small>{snap.audit.issues.length}</small>}</Button>
    {tab!=='stock'&&<IconBtn label="打开检查器" className="showInspector" icon={PanelRight} onClick={()=>setDrawer('right')}/>}
   </div>
   {four?<WorkshopSteps/>:<PagedRow name="工坊步骤" className="stepTabs" current={tab}>{snap.audit.stages.map((s,i)=>
@@ -119,11 +119,11 @@ function Header(){
 }
 function ProjectTools({close}){
  const {snap,setModal}=useDesk()
- return <Modal title={$t("项目操作")} onClose={close} narrow>
+ return <Modal title={msgText('workshop.projectOperations')} onClose={close} narrow>
   <div className="stack">
-   {snap.workshop?.key&&<a className="btn" href={crewLink(snap.workshop.key)}><Activity size={16}/>{$t("工单对话")}</a>}
-   <Button icon={History} onClick={()=>setModal('history')}>{$t("修订与恢复 r")}{$t(String(snap.rev).padStart(2,'0'))}</Button>
-   <Button icon={BookOpen} onClick={()=>setModal('guide')}>{$t("工作规范与帮助")}</Button>
+   {snap.workshop?.key&&<a className="btn" href={crewLink(snap.workshop.key)}><Activity size={16}/>{msgText('workshop.taskChat')}</a>}
+   <Button icon={History} onClick={()=>setModal('history')}>{msgText('workshop.revisionAndRecoveryR')}{$t(String(snap.rev).padStart(2,'0'))}</Button>
+   <Button icon={BookOpen} onClick={()=>setModal('guide')}>{msgText('workshop.workStandardsAndHelp')}</Button>
   </div>
  </Modal>
 }
@@ -131,12 +131,12 @@ function NewItem({close}){
  const {base,create,busy}=useDesk()
  const [u,set]=useState({category:'board',name:'',manufacturer:'',sku:'',variant:''})
  const bind=fields(u,set)
- return <Modal title={$t("新建制作项目")} onClose={close} narrow>
+ return <Modal title={msgText('workshop.createNewProject')} onClose={close} narrow>
   <form className="stack" onSubmit={async e=>{e.preventDefault();if(!busy&&u.name.trim())await create({category:u.category,identity:u})}}>
    <Select label="产品类型" options={Object.entries(base.recipes).filter(([k])=>k!=='fixture').map(([k,v])=>[k,v.label])} {...bind('category')}/>
-   <Input label="完整型号" autoFocus placeholder={$t("例如 ROG STRIX X870E-E GAMING WIFI")} required {...bind('name')}/>
+   <Input label="完整型号" autoFocus placeholder={msgText('workshop.forExampleRogStrixX870eEGaming')} required {...bind('name')}/>
    <div className="fields"><Input label="厂商" {...bind('manufacturer')}/><Input label="SKU" {...bind('sku')}/></div>
-   <Input label="版本范围" placeholder={$t("容量、是否 OC、散热器版本等")} {...bind('variant')}/>
+   <Input label="版本范围" placeholder={msgText('workshop.capacityOcCapabilityCoolerVersionEtc')} {...bind('variant')}/>
    <Note>{$t(recipeFor(u.category,base.recipes).inspect)}</Note>
    <Button type="submit" kind="primary" disabled={!!busy||!u.name.trim()}>{$t(busy||'建立项目')}</Button>
   </form>
@@ -145,19 +145,19 @@ function NewItem({close}){
 function HistoryModal({close}){
  const {doc,snap,run,notify}=useDesk(),[rows,setRows]=useState([]),[armed,arm]=useState(null)
  useEffect(()=>{get('projects/'+doc.id+'/history').then(setRows).catch(e=>notify(e.message,'error'))},[])
- return <Modal title={$t("项目修订")} onClose={close}>
-  <Note>{$t("恢复操作会新建一条修订，保留现有历史并撤销签核。已生成的展示包不受影响。")}</Note>
+ return <Modal title={msgText('workshop.projectRevision')} onClose={close}>
+  <Note>{msgText('workshop.restoringTheOperationWillCreateANew')}</Note>
   <div className="historyList">{rows.map(x=><div key={x.rev}><b className="mono">r{$t(x.rev)}</b><div><strong>{$t(x.note)}</strong><small>{$t(when(x.at))}　{$t(x.digest.slice(0,12))}</small></div>
-   {x.rev===snap.rev?<Pill type="ok">{$t("当前")}</Pill>:armed===x.rev?<Button kind="danger" onClick={async()=>{if(await run('restore',{from:x.rev}))close()}}>{$t("确认恢复")}</Button>:<Button kind="plain" icon={RotateCcw} onClick={()=>arm(x.rev)}>{$t("恢复")}</Button>}
+   {x.rev===snap.rev?<Pill type="ok">{msgText('workshop.current')}</Pill>:armed===x.rev?<Button kind="danger" onClick={async()=>{if(await run('restore',{from:x.rev}))close()}}>{msgText('workshop.confirmRestore')}</Button>:<Button kind="plain" icon={RotateCcw} onClick={()=>arm(x.rev)}>{msgText('builder.restore')}</Button>}
   </div>)}</div>
  </Modal>
 }
 function Checks({close}){
  const {snap,go}=useDesk()
- return <Modal title={$t("交付检查")} onClose={close} className="wide">
+ return <Modal title={msgText('workshop.deliveryInspection')} onClose={close} className="wide">
   <div className="checksList">{snap.audit.stages.map((s,i)=><section key={s.id}>
    <button type="button" onClick={()=>go(s.id)}><span>{$t(String(i+1).padStart(2,'0'))}</span><b>{$t(s.label)}</b>
-    {s.count?<Pill type="sand">{$t(s.count)} {$t("项待处理")}</Pill>:<Pill type="ok">{$t("通过")}</Pill>}<ChevronRight size={15}/></button>
+    {s.count?<Pill type="sand">{$t(s.count)} {msgText('workshop.itemsPendingProcessing')}</Pill>:<Pill type="ok">{msgText('workshop.through')}</Pill>}<ChevronRight size={15}/></button>
    {s.count>0&&<Issues stage={s.id} max={3}/>}
    {snap.audit.warnings.filter(m=>m.stage===s.id).slice(0,4).map((m,j)=><p key={j}>{$t(m.message)}</p>)}
   </section>)}</div>
@@ -171,26 +171,26 @@ function Tools({close}){
   try{setResult({key,r:await post(key)})}catch(e){setResult({error:e.message})}finally{setBusy('')}
  }
  const r=result?.r
- return <Modal title={$t("本机资料库")} onClose={close}>
+ return <Modal title={msgText('workshop.localDatabase')} onClose={close}>
   <div className="stack">
-   <div className="infoRow"><Database/><div><b>{projects.length} {$t("个项目 · SQLite")}</b><p>{$t("资料在本机，工作台仅通过回环地址提供服务。")}</p></div></div>
-   <Note>{$t("备份会在资料库旁创建独立目录，含全部私有原件与历史。请勿把备份放进公开站点。")}</Note>
-   <div className="actions wrap"><Button kind="primary" icon={HardDrive} disabled={!!busy} onClick={()=>run('backup')}>{$t("备份到本机")}</Button>
-    <Button icon={Check} disabled={!!busy} onClick={()=>run('check')}>{$t("检查完整性")}</Button>
-    <Button icon={MonitorCog} disabled={!!busy} onClick={()=>run('probe')}>{$t("检测 AI 连接")}</Button></div>
-   {busy&&<Spinner>{$t("正在执行，请稍候")}</Spinner>}
+   <div className="infoRow"><Database/><div><b>{projects.length} {msgText('workshop.aProjectSqlite')}</b><p>{msgText('workshop.theDataIsLocalTheWorkspaceProvides')}</p></div></div>
+   <Note>{msgText('workshop.backupsWillCreateAnIndependentDirectoryBeside')}</Note>
+   <div className="actions wrap"><Button kind="primary" icon={HardDrive} disabled={!!busy} onClick={()=>run('backup')}>{msgText('workshop.backupToLocalMachine')}</Button>
+    <Button icon={Check} disabled={!!busy} onClick={()=>run('check')}>{msgText('workshop.verifyIntegrity')}</Button>
+    <Button icon={MonitorCog} disabled={!!busy} onClick={()=>run('probe')}>{msgText('workshop.detectAiConnection')}</Button></div>
+   {busy&&<Spinner>{msgText('workshop.processingPleaseWait')}</Spinner>}
    {r&&result.key==='probe'&&<Billing result={r}/>}
-   {r&&(result.key==='probe'?<Note type={r.available?'ok':'warn'}>{$t(r.requested)} {$t(r.available?'已连接'+(r.image?' · 支持图片':''):'不可用，保留人工核对')}</Note>:
-    <Note type="ok">{$t(r.path?'已备份':'校验通过')} · {$t(r.objects)} {$t("项资料，")}{$t(r.changes)} {$t("条修订，")}{$t(byteLabel(r.bytes))}{r.path&&<p className="mono selectable">{r.path}</p>}</Note>)}
+   {r&&(result.key==='probe'?<Note type={r.available?'ok':'warn'}>{$t(r.requested)} {(r.available?msgText('workshop.connectedTo', ((r.image?' '+msgText('workshop.supportImages'):$t('')))):msgText('workshop.unavailableRetainManualVerification'))}</Note>:
+    <Note type="ok">{(r.path?msgText('workshop.alreadyBackedUp'):msgText('workshop.verificationPassed'))} · {$t(r.objects)} {msgText('workshop.itemData')}{$t(r.changes)} {msgText('workshop.oneRevision')}{$t(byteLabel(r.bytes))}{r.path&&<p className="mono selectable">{r.path}</p>}</Note>)}
    {result?.error&&<Note type="warn">{$t(result.error)}</Note>}
-   <Section title={$t("恢复与迁移")}><p className="dim">{$t("恢复命令只写入新目录，并逐项验证指纹。启动前可用 PARTSCOPE_LIBRARY 指定资料库目录。")}</p><code className="code">{$t("node ps.mjs restore-library \"备份路径\" \"新目录\"")}</code></Section>
+   <Section title={msgText('workshop.restoreAndMigration')}><p className="dim">{msgText('workshop.theRestoreCommandWritesOnlyToThe')}</p><code className="code">{msgText('workshop.nodePsMjsRestoreLibraryBackupPath')}</code></Section>
    <div className="subtle">PartScope Workshop {base.version}　·　{base.policy.version}</div>
   </div>
  </Modal>
 }
 function Guide({close}){
  const {policy,go}=useDesk()
- return <Modal title={$t("制作规程")} onClose={close} className="wide">
+ return <Modal title={msgText('workshop.assemblyProcedure')} onClose={close} className="wide">
   <div className="guideGrid">{policy.stages.map(([id,label,text],i)=><button key={id} onClick={()=>go(id)}><b><span>0{i+1}</span>　{$t(label)}</b><small>{$t(text)}</small></button>)}</div>
   <div className="actions wrap">{['操作手册','建模与交付规范','点位来源','Blender制作','交付接口'].map(v=><Ext key={v} url={'/manual/'+v+'.md'}>{$t(v)}</Ext>)}</div>
  </Modal>
@@ -239,7 +239,7 @@ export function Workshop({base,queueProject}){
   setError('')
   get('projects/'+id,ctl.signal).then(r=>{
    if(ctl.signal.aborted)return
-   state.current.rev=r.rev;setSnap(r);document.title=r.doc.identity.name+' · PartScope '+$t('建模工坊')
+   state.current.rev=r.rev;setSnap(r);document.title=r.doc.identity.name+' · PartScope '+msgText('shell.workshop')
   }).catch(e=>{if(!ctl.signal.aborted)setError(e.message)})
   return ()=>ctl.abort()
  },[id,reload])
@@ -330,11 +330,11 @@ export function Workshop({base,queueProject}){
  const ModalPage={new:NewItem,history:HistoryModal,tools:Tools,checks:Checks,guide:Guide,more:ProjectTools}[modal]
  return <Desk.Provider value={ctx}>
   {tab==='crew'?<Crew selected={target} notifyProjects={syncDirectory} back={returnProject}/>:(!id||loadError)?<div className="fatal">
-    {!id?<><FolderClosed/><h2>{$t("建立第一个项目")}</h2><p>{$t("提交自动建模工单，或手动填写型号、收集资料。")}</p><Button kind="primary" icon={ListTodo} onClick={()=>location.hash=crewLink()}>{$t("自动建模队列")}</Button><Button icon={Plus} onClick={()=>setModal('new')}>{$t("手动新建项目")}</Button></>:
-     <><TriangleAlert/><h2>{$t("项目加载失败")}</h2><p role="alert">{$t(loadError)}</p><Button kind="primary" icon={RefreshCcw} onClick={()=>refresh(v=>v+1)}>{$t("重新打开")}</Button><a className="link" href={crewLink()}>{$t("查看自动建模队列")}</a></>}
-   </div>:!snap||snap.doc.id!==id?<div className="fatal"><Spinner>{$t("正在打开项目")}</Spinner></div>:<div ref={appRef} className={'application '+(drawer?'drawer-'+drawer:'')}>
+    {!id?<><FolderClosed/><h2>{msgText('workshop.createTheFirstProject')}</h2><p>{msgText('workshop.submitAnAutomatedModelingWorkOrderOr')}</p><Button kind="primary" icon={ListTodo} onClick={()=>location.hash=crewLink()}>{msgText('shell.modelingQueue')}</Button><Button icon={Plus} onClick={()=>setModal('new')}>{msgText('workshop.manuallyCreateNewProject')}</Button></>:
+     <><TriangleAlert/><h2>{msgText('workshop.projectLoadFailed')}</h2><p role="alert">{$t(loadError)}</p><Button kind="primary" icon={RefreshCcw} onClick={()=>refresh(v=>v+1)}>{msgText('workshop.reload2')}</Button><a className="link" href={crewLink()}>{msgText('workshop.viewAutomaticModelingQueue')}</a></>}
+   </div>:!snap||snap.doc.id!==id?<div className="fatal"><Spinner>{msgText('workshop.openingProject')}</Spinner></div>:<div ref={appRef} className={'application '+(drawer?'drawer-'+drawer:'')}>
     <Rail q={query} setQ={search}/><Header/>
-    <main className="work" key={id+'/'+tab}><Suspense fallback={<div className="fatal"><Spinner>{$t("准备三维检视")}</Spinner></div>}><Page/></Suspense></main>
+    <main className="work" key={id+'/'+tab}><Suspense fallback={<div className="fatal"><Spinner>{msgText('workshop.prepare3dInspection')}</Spinner></div>}><Page/></Suspense></main>
     {drawer&&<div className="drawerCurtain" onClick={()=>setDrawer('')}/>}
    </div>}
   {ModalPage&&<ModalPage close={close}/>}
@@ -346,11 +346,11 @@ function Toast({toast,reload,close}){
  useEffect(()=>{if(ref.current?.showPopover&&!ref.current.matches(':popover-open'))ref.current.showPopover()},[toast])
  return <div popover="manual" ref={ref} role="status" className={'toast '+toast.type}>
   {toast.type==='ok'?<Check size={18}/>:<TriangleAlert size={17}/>}<span>{$t(toast.text)}</span>
-  {toast.type==='stale'&&<Button onClick={reload}>{$t("刷新")}</Button>}<IconBtn icon={X} label="关闭通知" onClick={close}/>
+  {toast.type==='stale'&&<Button onClick={reload}>{msgText('workshop.refresh')}</Button>}<IconBtn icon={X} label="关闭通知" onClick={close}/>
  </div>
 }
 export class Failure extends React.Component{
  state={err:null}
  static getDerivedStateFromError(err){return {err}}
- render(){return !this.state.err?this.props.children:<section className="fatal"><h2>{$t("工作区未能加载")}</h2><p>{$t(this.state.err.message)}</p><Button onClick={()=>location.reload()}>{$t("刷新")}</Button></section>}
+ render(){return !this.state.err?this.props.children:<section className="fatal"><h2>{msgText('workshop.workspaceFailedToLoad')}</h2><p>{$t(this.state.err.message)}</p><Button onClick={()=>location.reload()}>{msgText('workshop.refresh')}</Button></section>}
 }

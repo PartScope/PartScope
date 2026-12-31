@@ -1,4 +1,4 @@
-import { $t, getLocale } from '@partscope/i18n'
+import { $t, msgText, getLocale } from '@partscope/i18n'
 import React from 'react'
 import marks from './brands.json'
 import {productBrands} from './brand-key.js'
@@ -38,6 +38,6 @@ export function Vendor({p}){
    </React.Fragment>)}
   </div>
   {showCaption&&<span className="vendorName">{title}</span>}
-  {sample&&<span className="vendorSample">{$t('本机样品')}</span>}
+  {sample&&<span className="vendorSample">{msgText('shell.localSample')}</span>}
  </div>
 }

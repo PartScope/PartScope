@@ -1,4 +1,4 @@
-import { $t, getLocale } from '@partscope/i18n'
+import { $t, msgText, getLocale } from '@partscope/i18n'
 import {Billing} from './Billing'
 import React,{useEffect,useState,useRef} from 'react'
 import {Bot,Boxes,Search,ZoomIn,Cpu,CornerDownLeft,ChevronLeft,ChevronRight,ArrowRight,Check,AlertTriangle,BookOpen,Link2,RefreshCcw,Send,RotateCcw,Layers,Download,ScanLine,LibraryBig,LoaderCircle} from 'lucide-react'
@@ -11,7 +11,7 @@ const names={model_search:'检索',model_match:'候选匹配',model_preview:'预
 const modeName={finished:'已完成',running:'正在执行',failed:'失败',archived:'历史操作'}
 const asset=r=>'/api/models/asset?key='+encodeURIComponent(r.key)
 const time=t=>new Date(t).toLocaleTimeString(getLocale(),{hour12:false})
-const nothing=<div className="stkBlank"><Boxes size={36}/><b>{$t("尚未选择器件")}</b></div>
+const nothing=<div className="stkBlank"><Boxes size={36}/><b>{msgText('workshop.noComponentSelected')}</b></div>
 function Package({row}){
  const visible=useVisible()
  const el=useRef(),stage=useRef()
@@ -32,30 +32,30 @@ function Package({row}){
  },[mode])
  return <figure className="stkRender">
   <div className="stkScene" style={{visibility:mode==='model'?'visible':'hidden'}} ref={el}/>
-  {mode==='sheet'?(image?<img src={image} alt={$t(row.footprint+' 四视图')}/>:<Spinner>{$t("正在生成四视图")}</Spinner>):error?<p>{$t(error)}</p>:null}
-  <div><button aria-pressed={mode==='model'} onClick={()=>setMode('model')}>3D</button><button aria-pressed={mode==='sheet'} onClick={()=>setMode('sheet')}>{$t("四视图")}</button></div>
-  {mode==='model'&&<button className="stkReset" title={$t("复位视角")} onClick={()=>stage.current?.act('view','angle')}><RotateCcw size={15}/></button>}
+  {mode==='sheet'?(image?<img src={image} alt={msgText('workshop.inFourViews', row.footprint)}/>:<Spinner>{msgText('workshop.generatingFourView')}</Spinner>):error?<p>{$t(error)}</p>:null}
+  <div><button aria-pressed={mode==='model'} onClick={()=>setMode('model')}>3D</button><button aria-pressed={mode==='sheet'} onClick={()=>setMode('sheet')}>{msgText('workshop.fourViews')}</button></div>
+  {mode==='model'&&<button className="stkReset" title={msgText('workshop.resetView2')} onClick={()=>stage.current?.act('view','angle')}><RotateCcw size={15}/></button>}
  </figure>
 }
 function Explainer({row,request,refs}){
  const {go}=useDesk()
  if(!row)return nothing
  return <aside className="stkInfo">
-  {row.key?<Package key={row.key} row={row}/>:<div className="stkPending"><Download size={29}/><strong>{$t("KiCad 上游候选")}</strong><p>{$t("Agent 下载 STEP 后，会按真实几何核对尺寸和安装方向。")}</p></div>}
+  {row.key?<Package key={row.key} row={row}/>:<div className="stkPending"><Download size={29}/><strong>{msgText('workshop.kicadUpstreamCandidate')}</strong><p>{msgText('workshop.afterTheAgentDownloadsTheStepFile')}</p></div>}
   <div className="stkMeta">
    <h3>{$t(row.title||row.footprint)}</h3>
    <code>{$t(row.key||row.footprint)}</code>
    <dl>
-    <dt>{$t("来源")}</dt><dd>{$t(row.source==='kicad'||row.candidate?'KiCad':'工坊')} · {row.origin?.toUpperCase()||'STEP'}</dd>
-    {row.size&&<><dt>{$t("尺寸")}</dt><dd>{$t(dims(row))}</dd></>}
-    {!!row.pins&&<><dt>{$t("触点")}</dt><dd>{$t(row.pins)} {$t("位")}{$t(row.pitch?' · '+row.pitch+' mm 节距':'')}</dd></>}
-    {row.mount&&<><dt>{$t("安装")}</dt><dd>{row.mount.toUpperCase()}</dd></>}
-    {row.license&&<><dt>{$t("许可")}</dt><dd>{$t(row.license)}</dd></>}
-    {!!refs?.length&&<><dt>{$t("本项目")}</dt><dd>{refs.length} {$t("处")}</dd></>}
+    <dt>{msgText('workshop.source')}</dt><dd>{(row.source==='kicad'||row.candidate?$t('KiCad'):msgText('workshop.studio2'))} · {row.origin?.toUpperCase()||'STEP'}</dd>
+    {row.size&&<><dt>{msgText('shell.dimensions')}</dt><dd>{$t(dims(row))}</dd></>}
+    {!!row.pins&&<><dt>{msgText('atlas.contacts')}</dt><dd>{$t(row.pins)} {msgText('builder.positions')}{(row.pitch?msgText('workshop.mmPitch2', row.pitch):$t(''))}</dd></>}
+    {row.mount&&<><dt>{msgText('shell.install')}</dt><dd>{row.mount.toUpperCase()}</dd></>}
+    {row.license&&<><dt>{msgText('workshop.license')}</dt><dd>{$t(row.license)}</dd></>}
+    {!!refs?.length&&<><dt>{msgText('workshop.thisProject')}</dt><dd>{refs.length} {msgText('builder.locations')}</dd></>}
    </dl>
-   <div className="actions wrap"><Button icon={Bot} kind="primary" onClick={()=>request(row)}>{$t(row.key?'请 Agent 核对':'交给 Agent 预览与入库')}</Button>
+   <div className="actions wrap"><Button icon={Bot} kind="primary" onClick={()=>request(row)}>{(row.key?msgText('workshop.pleaseAgentVerify'):msgText('workshop.submitToAgentForPreviewAndPublish'))}</Button>
     {row.key&&<DownloadBtn name={row.key+'.glb'} url={asset(row)}>GLB</DownloadBtn>}</div>
-   {!!refs?.length&&<div className="stkRefs">{Array.from(new Set(refs.map(r=>r.owner))).map(id=><button key={id} onClick={()=>go('model',id)} title={$t("在检入模型中查看")}>{id}<ArrowRight size={12}/></button>)}</div>}
+   {!!refs?.length&&<div className="stkRefs">{Array.from(new Set(refs.map(r=>r.owner))).map(id=><button key={id} onClick={()=>go('model',id)} title={msgText('workshop.viewModelsInCheckIn')}>{id}<ArrowRight size={12}/></button>)}</div>}
   </div>
  </aside>
 }
@@ -80,22 +80,22 @@ function Catalog({bindings,request,focus}){
  return <section className="stockPane stkBrowse">
   <div className="stkSearch">
    <div className="stkFilters">
-    <SearchBox value={query} onChange={v=>{search(v);paginate(1)}} placeholder={$t("封装名、料号、尺寸或类别")}/>
-    <select value={origin} onChange={e=>{source(e.target.value);paginate(1)}} aria-label={$t("范围")}>
-     <option value="all">{$t("全部来源")}</option><option value="library">{$t("已入库")}</option><option value="kicad">{$t("KiCad 索引")}</option><option value="local">{$t("自建模型")}</option></select>
-    <select value={mount} onChange={e=>{filter(e.target.value);paginate(1)}} aria-label={$t("安装方式")}>
-     <option value="">{$t("安装方式")}</option><option value="smd">SMT</option><option value="tht">{$t("插件")}</option></select>
+    <SearchBox value={query} onChange={v=>{search(v);paginate(1)}} placeholder={msgText('workshop.packageNamePartNumberDimensionsOrCategory')}/>
+    <select value={origin} onChange={e=>{source(e.target.value);paginate(1)}} aria-label={msgText('workshop.range')}>
+     <option value="all">{msgText('workshop.allSources')}</option><option value="library">{msgText('workshop.published2')}</option><option value="kicad">{msgText('workshop.kicadIndex')}</option><option value="local">{msgText('workshop.selfBuiltModel')}</option></select>
+    <select value={mount} onChange={e=>{filter(e.target.value);paginate(1)}} aria-label={msgText('workshop.installationMethod')}>
+     <option value="">{msgText('workshop.installationMethod')}</option><option value="smd">SMT</option><option value="tht">{msgText('workshop.plugin')}</option></select>
    </div>
    <div className="stkList" key={page+'-'+query} aria-busy={busy}>
     {data?.results.map(v=><button key={v.key||v.candidate} aria-pressed={row===v} onClick={()=>{select(v);if(innerWidth<850)inspector.current.scrollIntoView({block:'nearest'})}}>
-     <span className={'stkTag'+(v.key?' resident':'')}>{$t(v.key?'在库':'KiCad')}</span>
-     <span><b>{$t(v.footprint)}</b><small>{$t(v.key?v.title:v.category)} {$t(v.pins?' · '+v.pins+' 位':'')}</small></span>
+     <span className={'stkTag'+(v.key?' resident':'')}>{(v.key?msgText('workshop.inLibrary'):$t('KiCad'))}</span>
+     <span><b>{$t(v.footprint)}</b><small>{$t(v.key?v.title:v.category)} {(v.pins?msgText('workshop.positions', v.pins):$t(''))}</small></span>
      <ChevronRight size={15}/>
     </button>)}
-    {data&&!data.total&&<div className="stkBlank"><Search/><strong>{$t("库中没有匹配结果")}</strong>
-     <Button icon={Bot} onClick={()=>request({missing:true,footprint:query})}>{$t("让 Agent 查找或建模")}</Button></div>}
+    {data&&!data.total&&<div className="stkBlank"><Search/><strong>{msgText('workshop.noMatchingResultsInTheLibrary')}</strong>
+     <Button icon={Bot} onClick={()=>request({missing:true,footprint:query})}>{msgText('workshop.letAgentSearchOrModel')}</Button></div>}
    </div>
-   <div className="stkPage"><span>{$t(busy?'查询中…':(nfmt(data?.total||0)+' 条结果'))}</span>
+   <div className="stkPage"><span>{(busy?msgText('workshop.querying'):(msgText('workshop.results', nfmt(data?.total||0))))}</span>
     <IconBtn icon={ChevronLeft} label="上一页" disabled={page===1||busy} onClick={()=>paginate(page-1)}/><b>{$t(page)}</b><IconBtn icon={ChevronRight} label="下一页" disabled={!data?.hasMore||busy} onClick={()=>paginate(page+1)}/></div>
   </div>
   <div ref={inspector} className="stkFocus"><Explainer row={row} request={request} refs={bindings.entries.filter(o=>o.key===row?.key)}/></div>
@@ -105,24 +105,24 @@ function Locks({bindings,visit}){
  const {doc,go}=useDesk()
  const [pick,select]=useState(''),[q,find]=useState('')
  const rows=bindings.entries.filter(r=>(!pick||r.key===pick)&&searchKey([r.owner,r.instance,r.key].join(' ')).includes(searchKey(q)))
- if(!bindings.entries.length)return <div className="stkBlank"><Link2 size={31}/><b>{$t("这个项目还未装配公共器件")}</b><Button onClick={()=>go('bom')}>{$t("查看零件清单")}</Button></div>
+ if(!bindings.entries.length)return <div className="stkBlank"><Link2 size={31}/><b>{msgText('workshop.thisProjectHasNotYetAssembledCommon')}</b><Button onClick={()=>go('bom')}>{msgText('workshop.viewPartList')}</Button></div>
  return <section className="stockPane stkLocks">
   <div className="stkLockHead">
-   <SearchBox value={q} onChange={find} placeholder={$t("位号、实例编号、模型版本")}/>
-   <select value={pick} aria-label={$t("按模型版本筛选")} onChange={e=>select(e.target.value)}>
-    <option value="">{$t("全部")} {bindings.locks.length} {$t("种版本")}</option>
+   <SearchBox value={q} onChange={find} placeholder={msgText('workshop.positionInstanceNumberModelVersion')}/>
+   <select value={pick} aria-label={msgText('workshop.filterByModelVersion')} onChange={e=>select(e.target.value)}>
+    <option value="">{msgText('shell.all')} {bindings.locks.length} {msgText('workshop.thisVersion')}</option>
     {bindings.locks.map(m=><option key={m.key} value={m.key}>{$t(m.key)}</option>)}
    </select>
-   <span>{$t(nfmt(rows.length))} {$t("处 · mm")}</span>
+   <span>{$t(nfmt(rows.length))} {msgText('workshop.placeMm')}</span>
   </div>
   <div className="stkTable">
-  <table><thead><tr><th>{$t("所属分件")}</th><th>{$t("实例")}</th><th>{$t("锁定版本")}</th><th>{$t("安装面")}</th><th>X</th><th>Y</th><th>Z</th><th>{$t("角度")}</th></tr></thead><tbody>
+  <table><thead><tr><th>{msgText('workshop.belongsToComponent')}</th><th>{msgText('workshop.instance')}</th><th>{msgText('workshop.lockVersion')}</th><th>{msgText('workshop.installationSurface')}</th><th>X</th><th>Y</th><th>Z</th><th>{msgText('workshop.angle2')}</th></tr></thead><tbody>
    {rows.map(x=><tr key={x.instance} title={$t(x.note)}><td><button onClick={()=>go('bom',x.owner)}>{$t(x.owner)}</button></td><td>{$t(x.instance)}</td>
-    <td><button onClick={()=>visit(x.key)}>{$t(x.key)}</button></td><td>{$t(x.side==='back'?'背':'正')}</td>
+    <td><button onClick={()=>visit(x.key)}>{$t(x.key)}</button></td><td>{(x.side==='back'?msgText('atlas.rear2'):msgText('workshop.positive'))}</td>
     {[x.x,x.y,x.z].map((a,i)=><td key={i}>{$t(fmt(a,3))}</td>)}<td>{$t(fmt(x.angle))}°</td></tr>)}
   </tbody></table>
   </div>
-  <div className="stkFoot">{doc.model?.stock?.digest===bindings.digest?<><Check size={15}/>{$t("已按材料抽查")} {$t(nfmt(doc.model.stock.samples))} {$t("个顶点，检入模型与锁定版本一致。")}</>:<>{$t("装配清单已更新，等待在下次检入时核对实体。")}</>}</div>
+  <div className="stkFoot">{doc.model?.stock?.digest===bindings.digest?<><Check size={15}/>{msgText('workshop.alreadyConductedRandomSampleInspection')} {$t(nfmt(doc.model.stock.samples))} {msgText('workshop.oneVertexModelCheckedInAndVersion')}</>:<>{msgText('workshop.assemblyListHasBeenUpdatedWaitingFor')}</>}</div>
  </section>
 }
 const samples=[
@@ -132,17 +132,17 @@ const samples=[
 ]
 function Steps({item,visit}){
  const logs=item?.log||[]
- if(!item)return <div className="stkBlank"><ScanLine/><strong>{$t("尚无执行记录")}</strong><p>{$t("执行后可查看检索结果、工具操作和模型预览。")}</p></div>
+ if(!item)return <div className="stkBlank"><ScanLine/><strong>{msgText('workshop.noExecutionRecords')}</strong><p>{msgText('workshop.afterExecutionYouCanViewTheSearch')}</p></div>
  const hero=logs.findLast(a=>a.preview),added=logs.findLast(a=>a.success&&a.name==='model_add')
  return <>
-  {hero&&<a className="stkProof" href={'/api/models/proof/'+item.job+'?key='+hero.preview} target="_blank" rel="noreferrer"><img src={'/api/models/proof/'+item.job+'?key='+hero.preview} alt={$t('Agent 核验的 '+hero.footprint)}/><ZoomIn size={15}/></a>}
+  {hero&&<a className="stkProof" href={'/api/models/proof/'+item.job+'?key='+hero.preview} target="_blank" rel="noreferrer"><img src={'/api/models/proof/'+item.job+'?key='+hero.preview} alt={msgText('workshop.verifiedByTheAgent', hero.footprint)}/><ZoomIn size={15}/></a>}
   {added&&<button className="stkAdded" onClick={()=>visit(added.key)}><Check size={16}/><span>{$t(added.key)}</span><ArrowRight size={15}/></button>}
   <ol className="stkSteps">{logs.map((r,i)=><li className={r.success?'':'stkFail'} key={i}>
    {r.success?<Check size={14}/>:<AlertTriangle size={14}/>}
    <b>{$t(names[r.name]||r.name)}</b><time>{$t(time(r.at))}</time>
-   <span>{$t(r.error||r.footprint||r.query||r.key||r.code||'')}{$t(r.found!=null?' · '+r.found+' 项':'')}{$t(r.size?' · '+dims(r):'')}</span>
+   <span>{$t(r.error||r.footprint||r.query||r.key||r.code||'')}{(r.found!=null?msgText('workshop.items3', r.found):$t(''))}{$t(r.size?' · '+dims(r):'')}</span>
   </li>)}</ol>
-  {item.status==='running'&&<Spinner>{$t("Agent 正在执行")}</Spinner>}
+  {item.status==='running'&&<Spinner>{msgText('workshop.agentIsExecuting')}</Spinner>}
   {item.error&&<Note type="error">{$t(item.error)}</Note>}
   {item.message&&<div className="stkResult">{item.message.split('\n').map((s,i)=>{
    if(/^\s*\|[\s:|-]+\|\s*$/.test(s)||!s.trim())return null
@@ -197,29 +197,29 @@ function Agent({request,change,home,visit,refresh}){
  if(job)jobs.unshift(home.recent.find(v=>v.job===job)||{job,at:status?.at||Date.now()})
  return <section className="stockPane stkAgent">
   <form onSubmit={start}>
-   <header><Bot size={21}/><h2>{$t(assembling?'实物装配任务':'器件任务')}</h2><span>{$t(base.requested)}</span></header>
-   <p>{$t(assembling?'仅使用当前工程。先取证和核对型号，再检索公共库、复核候选和装配。可生成实时预览，不能检入或签核。':'描述要找的封装和结构。Agent 优先复用本机版本，缺件时可下载公开模型或按尺寸创建。')}</p>
+   <header><Bot size={21}/><h2>{(assembling?msgText('workshop.physicalAssemblyTask'):msgText('workshop.componentTask'))}</h2><span>{$t(base.requested)}</span></header>
+   <p>{(assembling?msgText('workshop.useOnlyTheCurrentProjectFirstCollect'):msgText('workshop.describeTheRequiredPackageAndStructureAgent'))}</p>
    <Billing probe/>
-   <label>{$t("应用到")}<select aria-label={$t("任务零件")} value={assembling?'@assembly':owner} onChange={e=>{const a=e.target.value==='@assembly';change({owner:a?'':e.target.value,assembly:a,extract:false,references:false,...(a||!e.target.value&&permission==='bind'?{permission:'read'}:{})})}}>
-    <option value="">{$t("跨项目公共库")}</option>{!doc.sandbox&&<option value="@assembly">{$t("实物装配 ·")} {$t(doc.identity.name)} · r{$t(snap.rev)}</option>}{parts.map(p=><option key={p.id} value={p.id}>{p.id}　{$t(p.name)}</option>)}
+   <label>{msgText('workshop.appliedTo')}<select aria-label={msgText('workshop.taskComponents')} value={assembling?'@assembly':owner} onChange={e=>{const a=e.target.value==='@assembly';change({owner:a?'':e.target.value,assembly:a,extract:false,references:false,...(a||!e.target.value&&permission==='bind'?{permission:'read'}:{})})}}>
+    <option value="">{msgText('workshop.crossProjectSharedLibrary')}</option>{!doc.sandbox&&<option value="@assembly">{msgText('workshop.physicalAssembly2')} {$t(doc.identity.name)} · r{$t(snap.rev)}</option>}{parts.map(p=><option key={p.id} value={p.id}>{p.id}　{$t(p.name)}</option>)}
    </select></label>
    {picked&&<div className="stkPicked"><Cpu size={16}/><b>{$t(picked.name)}</b> {$t([picked.w,picked.h,picked.d].map(v=>fmt(v)).join(' × '))} mm</div>}
-   <label>{$t("任务描述")}<textarea value={prompt} maxLength={2200} required rows={5} placeholder={$t("例如找 2 × 6 直立排针，间距 2 mm，无护框。核对针数、安装方向和尺寸后入库。")} onChange={e=>change({prompt:e.target.value})}/></label>
-   {assembling?<div className="stkChips"><button type="button" onClick={()=>change({permission:'read',prompt:'核对本修订的取证、装配锁、实物点位、触点数与保留偏差。请给出能由工具复现的检查结果。'})}>{$t("复核型号与接口")}</button><button type="button" onClick={()=>change({prompt:'检查当前工单。缺件先检索并预览，再按授权范围处理。重新匹配后如只有一个精确解就锁定并生成实时装配预览，逐视图复核。'})}>{$t("检查并装配")}</button></div>:<div className="stkChips">{samples.map(([title,prompt],i)=><button type="button" key={i} onClick={()=>change({prompt,permission:i?'add':'read',owner:'',extract:false})}>{$t(title)}</button>)}</div>}
-   <label>{$t("允许操作")}<select aria-label={$t("操作范围")} value={permission} onChange={e=>change({permission:e.target.value})}>
-    <option value="read">{$t("检索与预览")}</option>
-    <option value="draft">{$t(assembling?'允许提交清单、锁定与预览':'下载、建模与预览')}</option>
-    <option value="add">{$t(assembling?'允许装配及核对后加库':'核对后允许加库')}</option>
-    {picked&&<option value="bind">{$t("允许加库并绑定到")} {picked.id}</option>}
+   <label>{msgText('workshop.taskDescription')}<textarea value={prompt} maxLength={2200} required rows={5} placeholder={msgText('workshop.forExampleSearchFor26Vertical')} onChange={e=>change({prompt:e.target.value})}/></label>
+   {assembling?<div className="stkChips"><button type="button" onClick={()=>change({permission:'read',prompt:'核对本修订的取证、装配锁、实物点位、触点数与保留偏差。请给出能由工具复现的检查结果。'})}>{msgText('workshop.reviewModelAndInterface')}</button><button type="button" onClick={()=>change({prompt:'检查当前工单。缺件先检索并预览，再按授权范围处理。重新匹配后如只有一个精确解就锁定并生成实时装配预览，逐视图复核。'})}>{msgText('workshop.checkAndAssemble')}</button></div>:<div className="stkChips">{samples.map(([title,prompt],i)=><button type="button" key={i} onClick={()=>change({prompt,permission:i?'add':'read',owner:'',extract:false})}>{$t(title)}</button>)}</div>}
+   <label>{msgText('workshop.allowOperation')}<select aria-label={msgText('workshop.operationRange')} value={permission} onChange={e=>change({permission:e.target.value})}>
+    <option value="read">{msgText('workshop.searchAndPreview')}</option>
+    <option value="draft">{(assembling?msgText('workshop.allowSubmissionListLockAndPreview'):msgText('workshop.downloadModelingAndPreview'))}</option>
+    <option value="add">{(assembling?msgText('workshop.allowAssemblyAndReviewBeforePublishing'):msgText('workshop.verifyThenAllowPublish'))}</option>
+    {picked&&<option value="bind">{msgText('workshop.allowAddingToLibraryAndBindingTo')} {picked.id}</option>}
    </select></label>
-   {assembling&&<label className="stkOption"><input type="checkbox" checked={!!request.references} onChange={e=>change({references:e.target.checked})}/>{$t("允许读取本批次已归档的公开实物原图")}</label>}
-   {permission!=='read'&&<label className="stkOption"><input type="checkbox" checked={online} onChange={e=>change({online:e.target.checked})}/>{$t(assembling?'允许获取公开图纸、原件和 KiCad 模型':'允许从 KiCad 官方库获取 STEP')}</label>}
-   {permission!=='read'&&!!owner&&doc.model&&<label className="stkOption"><input type="checkbox" checked={extract} onChange={e=>change({extract:e.target.checked})}/>{$t("允许从已检入 GLB 提取指定分件，保留在本机")}</label>}
-   <footer><small>{$t("每次独立会话。任务文本、所选件信息和预览会交给模型处理。发布需另行验收。")}</small>
-    <Button icon={Send} kind="primary" type="submit" disabled={running||!prompt.trim()}>{$t(running?'执行中':'执行任务')}</Button></footer>
+   {assembling&&<label className="stkOption"><input type="checkbox" checked={!!request.references} onChange={e=>change({references:e.target.checked})}/>{msgText('workshop.allowReadingThePubliclyAvailablePhysicalOriginal')}</label>}
+   {permission!=='read'&&<label className="stkOption"><input type="checkbox" checked={online} onChange={e=>change({online:e.target.checked})}/>{(assembling?msgText('workshop.allowAccessToPublicSchematicsOriginalParts'):msgText('workshop.allowObtainingStepFilesFromKicadOfficial'))}</label>}
+   {permission!=='read'&&!!owner&&doc.model&&<label className="stkOption"><input type="checkbox" checked={extract} onChange={e=>change({extract:e.target.checked})}/>{msgText('workshop.allowExtractingSpecifiedComponentsFromCheckedIn')}</label>}
+   <footer><small>{msgText('workshop.eachIndependentSessionTaskTextSelectedComponent')}</small>
+    <Button icon={Send} kind="primary" type="submit" disabled={running||!prompt.trim()}>{(running?msgText('workshop.running'):msgText('workshop.executeTask'))}</Button></footer>
   </form>
   <aside ref={panel} className="stkActivity">
-   <header><h3>{$t("工具记录")}</h3>{job&&<select value={job} aria-label={$t("查看器件任务")} onChange={e=>change({job:e.target.value})}>
+   <header><h3>{msgText('workshop.toolLog')}</h3>{job&&<select value={job} aria-label={msgText('workshop.viewDeviceTask')} onChange={e=>change({job:e.target.value})}>
     {jobs.map(v=><option key={v.job} value={v.job}>{$t(when(v.at))} · {$t(v.job.slice(-5))}</option>)}</select>}
     {status&&<span className={'stkState '+status.status}>{$t(modeName[status.status])}</span>}
    </header>
@@ -251,9 +251,9 @@ export default function Stock(){
  }
  return <section className="stock">
   <div className="stkTitle">
-   <LibraryBig size={24}/><h1>{$t("公共器件库")}</h1>
-   {home&&<span title={$t('KiCad '+home.revision)}>{$t("已入库")} {$t(nfmt(home.assets.length))} {$t("件　·　KiCad 索引")} {$t(nfmt(home.total))}</span>}
-   <button onClick={()=>target==='assembly'?go('model','proof'):go('bom',target)}><ChevronLeft size={14}/>{$t(target==='assembly'?'回到实物装配':'回到零件')}</button>
+   <LibraryBig size={24}/><h1>{msgText('workshop.commonComponentLibrary')}</h1>
+   {home&&<span title={$t('KiCad '+home.revision)}>{msgText('workshop.published2')} {$t(nfmt(home.assets.length))} {msgText('workshop.itemKicadIndex')} {$t(nfmt(home.total))}</span>}
+   <button onClick={()=>target==='assembly'?go('model','proof'):go('bom',target)}><ChevronLeft size={14}/>{(target==='assembly'?msgText('workshop.returnToPhysicalAssembly'):msgText('workshop.returnToParts'))}</button>
   </div>
   <nav className="stockNav">{[['agent','器件 Agent'],['catalog','模型检索'],['locks','项目装配']].map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>{open(null);set(id)}}>{$t(label)}{id==='locks'&&!!bindings?.count&&<small>{$t(nfmt(bindings.count))}</small>}</button>)}
    <IconBtn label="刷新器件库" icon={RefreshCcw} onClick={refresh}/></nav>

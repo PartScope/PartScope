@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import {useVisible} from './visibility'
 import React,{useEffect,useImperativeHandle,useRef,forwardRef} from 'react'
 import {Plus,Minus,Scan,RotateCw,FlipHorizontal2,Maximize,Hand,LocateFixed} from 'lucide-react'
@@ -159,7 +159,7 @@ export const Plane=forwardRef(function Plane({draw,rect,onTap,onHover,onDrag,mir
  useEffect(()=>{ops.current.tick?.()})
  return <div className={'plane '+className}>
   <canvas ref={canvas} tabIndex={0} className={mode==='move'?'':'precision'} aria-label={$t(label||'工作画布，可拖动或使用加减键缩放')}/>
-  {controls&&<div className="planeNav" aria-label={$t("画布控制")}>
+  {controls&&<div className="planeNav" aria-label={msgText('workshop.canvasControl')}>
    <IconBtn label="缩小" icon={Minus} onClick={()=>ops.current.zoom(.75)}/><span ref={unit}>1×</span>
    <IconBtn label="放大" icon={Plus} onClick={()=>ops.current.zoom(1.33)}/>
    <i/><IconBtn label="顺时针旋转" icon={RotateCw} onClick={()=>ops.current.rotate()}/>

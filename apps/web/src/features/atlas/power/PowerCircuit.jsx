@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React, {useId} from 'react'
 import {highlightRoute,routePath} from './routes.js'
 
@@ -62,11 +62,11 @@ export function PowerCircuit({graph,selected,focus,compact=false}){
  {graph.native&&<>
   {anchorText.map(([x,y,t,k])=><text x={x} y={y} key={t} fontSize="15" fontWeight="540" fill={tint[k]}>{$t(t)}</text>)}
   {linked('isolate','sync')&&<><path d="M822 218V233 M829 218V233 M822 262V331 M829 262V331" strokeDasharray="4 5" stroke="#79a4b3" opacity=".76"/>
-  <text x="825" y="253" textAnchor="middle" fontSize="14" fill="#a8bdca">{$t("高频传能")}</text></>}
+  <text x="825" y="253" textAnchor="middle" fontSize="14" fill="#a8bdca">{msgText('atlas.hfPowerTransfer')}</text></>}
   {linked('bus','outputs')&&<text x="274" y="180" fontSize="14" fill={tint.secondary}>+12 V</text>}
   {linked('sb','outputs')&&<text x="106" y="354" fontSize="14" fill={tint.aux}>+5 VSB</text>}
-  {linked('control','llc')&&<text x={linked('bus','fan')?935:715} y="357" fontSize="14" fill={tint.signal}>{$t("调节信号")}</text>}
-  {links.some(l=>l.to==='sb')&&<text x="198" y="420" fontSize="14" fill={tint.aux}>{$t("待机取电示意")}</text>}
+  {linked('control','llc')&&<text x={linked('bus','fan')?935:715} y="357" fontSize="14" fill={tint.signal}>{msgText('atlas.controlSignal2')}</text>}
+  {links.some(l=>l.to==='sb')&&<text x="198" y="420" fontSize="14" fill={tint.aux}>{msgText('atlas.standbyInputDiagram')}</text>}
  </>}
  {links.slice().sort((a,b)=>Number(lit.links.has(a))-Number(lit.links.has(b))).map((l,i)=>{
     const d=routePath(graph,l),kind=l.tone|| (l.kind==='control'?'signal':nodeAt(l.to)?.tone||'primary')

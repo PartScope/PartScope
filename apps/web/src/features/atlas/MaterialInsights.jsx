@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import React from 'react'
 import {paired} from './silicon-index.js'
 import {pairPath} from '@partscope/renderer/recipes/relations'
@@ -22,16 +22,16 @@ export function MaterialInsights({p,selected,setSelected,variants=[],select}){
   card(1,d.cell==='3D XPoint'?'介质':'闪存',p.flash,d.packages?d.packages+' 颗封装':d.visiblePackages?'单面可见 '+d.visiblePackages+' 颗':null,Boxes),
   card(p.stack,'封装剖解',stack+' 片裸片',p.density?p.density+' / 片':null,Layers3)]
   :p.insights?.map(([i,role,value,note],idx)=>card(i,role,value,note,idx?Boxes:Microchip))
- return <section className="sampleInfo" aria-label={$t("样品用料")}>
-  <div className="sampleSource"><span><Inspect/>{$t(d?.inferred?'功能分区':'用料样品')}</span><small>{$t(p.sample)}</small></div>
-  {variants.length>1&&<div className="variants" role="group" aria-label={$t("样品版本")}>
+ return <section className="sampleInfo" aria-label={msgText('atlas.sampleComponents')}>
+  <div className="sampleSource"><span><Inspect/>{(d?.inferred?msgText('atlas.functionalAreas'):msgText('atlas.componentSample'))}</span><small>{$t(p.sample)}</small></div>
+  {variants.length>1&&<div className="variants" role="group" aria-label={msgText('atlas.sampleRevision')}>
    {variants.map(v=><button aria-pressed={p.id===v.id} key={v.id} onClick={()=>{
     if(v.id!==p.id)select(v,null,selected===p.stack?v.stack:selected===p.rear?v.rear:selected)
    }}>{$t(v.variant)}</button>)}
   </div>}
   <div className="chipLinks">{$t(chips)}</div>
-  {matches.length>0&&<a className="pairLink" href={pairPath(p,matches[0].b)} aria-label={$t("查看用料对照")}>
-   <Columns2/><span>{$t([...new Set(matches.flatMap(({facts})=>facts.map(t=>t.label)))].slice(0,2).join(' · '))}</span><small>{matches.length} {$t("组对照")}</small><ChevronRight/>
+  {matches.length>0&&<a className="pairLink" href={pairPath(p,matches[0].b)} aria-label={msgText('atlas.compareComponents')}>
+   <Columns2/><span>{$t([...new Set(matches.flatMap(({facts})=>facts.map(t=>t.label)))].slice(0,2).join(' · '))}</span><small>{matches.length} {msgText('atlas.comparisons')}</small><ChevronRight/>
   </a>}
  </section>
 }

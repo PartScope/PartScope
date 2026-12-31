@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText } from '@partscope/i18n'
 import {modelJSON} from '@partscope/renderer/remote'
 import React, {useEffect, useMemo, useState, useSyncExternalStore} from 'react'
 import products,{whenCatalogChanges} from '../../../platform/data.js'
@@ -39,14 +39,14 @@ const columns=[['rectify','整流'],['pfc','功率因数校正'],['llc','主变�
 export function PowerModels({models,current,active,part,onChange}){
  const {options,reload}=models
  return <div className="powerModels">
-   <div className="modelHead"><span>{$t("同级对照")}</span>{columns.map(([id,title])=><span key={id}>{$t(title)}</span>)}</div>
+   <div className="modelHead"><span>{msgText('atlas.compareStage')}</span>{columns.map(([id,title])=><span key={id}>{$t(title)}</span>)}</div>
    {options.map(p=>{
      const nodes=p.power?.nodes||[],selected=active===p.id
      const available=!!nodes.length
      const combined=available&&!nodes.some(n=>n.id==='rectify')&&p.power.links.some(l=>l.from==='filter'&&l.to==='pfc')
      return <div className="modelLine" key={p.id} data-model={p.id} data-active={selected}>
        <button type="button" aria-pressed={selected} onClick={()=>onChange(p.id,part)} disabled={!available} title={$t(p.brand)+' '+$t(p.name)}>
-         <span><b>{$t(p.name)}</b><small>{$t(p.brand)}{$t(current.id===p.id?' · 本机':'')}</small></span>
+         <span><b>{$t(p.name)}</b><small>{$t(p.brand)}{(current.id===p.id?' '+msgText('atlas.thisModel2'):$t(''))}</small></span>
          <ChevronRight/>
        </button>
        {available?columns.map(([id,title])=>{
@@ -57,7 +57,7 @@ export function PowerModels({models,current,active,part,onChange}){
            aria-pressed={selected&&part===id} onClick={()=>onChange(p.id,id)} disabled={!cell}>
            {$t(cell?.label||'—')}
          </button>
-       }):<div className="modelPending" role="status">{$t(p.error?<><span>{$t("架构资料未载入")}</span><button onClick={reload}>{$t("重试")}</button></>:'正在读取架构…')}</div>}
+       }):<div className="modelPending" role="status">{(p.error?$t(<><span>{msgText('atlas.architectureDataUnavailable')}</span><button onClick={reload}>{msgText('shell.retry')}</button></>):msgText('atlas.loadingArchitecture'))}</div>}
      </div>
    })}
  </div>

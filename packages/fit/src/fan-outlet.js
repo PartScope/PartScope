@@ -65,10 +65,19 @@ export function fanOutlet(h, turn, space) {
     min: p.toArray().map((x, i) => Math.min(x, q.getComponent(i)) - span[i]),
     max: p.toArray().map((x, i) => Math.max(x, q.getComponent(i)) + span[i]),
   })
-  const hit = (region) => {
+  const hit = (region, rim = false) => {
     const { min, max } = space.bounds
     if (region.min.some((x, i) => x < min[i] || region.max[i] > max[i])) return '机箱内壁'
-    const obstacle = space.obstacles.find((s) => intersects(region, s))
+    const obstacle = space.obstacles.find((s) => {
+      if (!intersects(region, s)) return false
+      // Only the first tilted cross-section can overlap its own measured
+      // exit plane. Keep recessed exits, other fans and the jacket solid.
+      if (rim && h.slot && s.fanSlot === h.slot) {
+        const plane = turn.fromAxis[a] > 0 ? s.max[a] : s.min[a]
+        if (Math.abs(plane - turn.exit[a]) < 1e-6) return false
+      }
+      return true
+    })
     if (obstacle) return obstacle.label || '邻件'
   }
   let blocked
@@ -82,7 +91,7 @@ export function fanOutlet(h, turn, space) {
     const inset = (radius * Math.hypot(lateral / steps, lift + (3 * Math.abs(shift)) / steps)) / length
     const span = [0, 1, 2].map((i) => (i === a ? 0 : (i === b ? lift : half) + radius))
     const volume = box(start.clone().addScaledVector(axis, -inset), from, span)
-    const obstruction = hit(volume) || hit(sleeve)
+    const obstruction = hit(volume, true) || hit(sleeve)
     if (obstruction) {
       blocked ??= obstruction
       continue

@@ -48,6 +48,26 @@ function wire(outletCores: unknown = profile) {
   }
 }
 
+test('A blocked fan exit retains the board plug without interrupting other cable checks', () => {
+  const plug = { at: [10, 20, 30], up: [1, 0, 0], axis: [0, 0, 1], depth: 10, size: [11, 6] }
+  const line = { ...wire(), from: undefined, plugs: [plug], unavailable: 'blocked outlet' }
+  const scene = world()
+  const socket = obstacles({ world: scene, sol: [{ line }] }).find((b: { own?: number }) => b.own === 0)
+  assert.equal(socket.exit, false)
+  assert.equal(socket.min[2], 30)
+  const [solved] = solveInstallation([line], scene)
+  assert.equal(solved.report.ok, false)
+})
+
+test('Only a fan’s own registered opening can admit the first tilted ring at its rim', () => {
+  const h = wire()
+  const own = { min: [-1.98, -50, 0], max: [23, 50, 100], label: 'fan', fanSlot: 'square' }
+  const run = (box: typeof own) => expandFanChains([h], world(1.98, [box]))[0]
+  assert.ok(run(own).from)
+  assert.ok(run({ ...own, fanSlot: 'other' }).unavailable)
+  assert.ok(run({ ...own, min: [-1.98, -50, -0.5] }).unavailable)
+})
+
 test('A measured row leaves its aperture, gathers into a full jacket and retains both lengths', () => {
   const h = wire()
   const scene = world()

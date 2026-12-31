@@ -136,6 +136,9 @@ function tower(result, layout, input) {
   const paired = site.mount === 'wire' && site.clipParts?.length === 2
   const allowed =
     paired && site.holes == null ? clipTurns(site, center) : mountingTurns(site.holes, center, site.into)
+  // A four-hole pattern can still have a keyed frame. Intersect the
+  // documented frame positions with the turns that register all bores.
+  const screw = site.mount === 'screw' && site.holes?.length === 4 && Array.isArray(site.rollTurns)
   const quarters = paired
     ? allowed.filter(
         (q) =>
@@ -143,7 +146,9 @@ function tower(result, layout, input) {
           (site.pitch === 82.5 && site.size === 92) ||
           q % 2 === 0,
       )
-    : [0]
+    : screw && !site.locked && site.rollTurns.includes(0)
+      ? allowed.filter((q) => site.rollTurns.includes(q))
+      : [0]
   return {
     slot: input.slot,
     label: site.label,

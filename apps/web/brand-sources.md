@@ -6,6 +6,10 @@
 
 | 品牌 | 本地资源 | 来源 |
 | --- | --- | --- |
+| COOJ | cooj.jpg | [官网页眉字标](https://cooj.cc/cdn/shop/files/1_d540deb2-6c96-4a65-a2b7-0023b265a1aa_1500x.jpg?v=1761737912) |
+| Enhance | enhance.png | [益衡电子官网页眉字标](https://www.enhance.com.tw/new/wp-content/uploads/sites/6/2013/11/logo.png) |
+| DeepCool | deepcool.svg | [官网桌面版页眉](https://cdn.deepcool.com/public/new/Design/Header/LOGO/logo_pc_BK.svg) |
+| ID-COOLING | idcooling.png | [官网页眉](https://static.idcooling.com/uploads/web-logo.png) |
 | ASUS | asus.svg | [Simple Icons · ASUS](https://www.asus.com) |
 | MSI | msi.svg | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Micro-Star_International_logo.svg) |
 | GIGABYTE | gigabyte.svg | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Gigabyte_Technology_logo_20080107.svg) |

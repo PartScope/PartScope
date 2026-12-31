@@ -1,4 +1,8 @@
 {
+  "cooj": {"file":"cooj.jpg","cn":"","w":88,"tone":"paper"},
+  "enhance": {"file":"enhance.png","cn":"益衡","w":72,"tone":"paper"},
+  "deepcool": {"file":"deepcool.svg","cn":"九州风神","w":120},
+  "idcooling": {"file":"idcooling.png","cn":"","w":113},
   "asus": {"file":"asus.svg","cn":"华硕","w":61},
   "msi": {"file":"msi.svg","cn":"微星","w":63},
   "gigabyte": {"file":"gigabyte.svg","cn":"技嘉","w":101},

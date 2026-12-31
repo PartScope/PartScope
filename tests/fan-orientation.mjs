@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Vector3 } from 'three'
+import { Group, Quaternion, Vector3 } from 'three'
+import { validateFanSites } from '../packages/fit/src/cooling-fans.js'
 import {
   expandFanChains,
   fanSpin,
@@ -31,6 +32,54 @@ test('Only a matching hole pattern permits a roll', () => {
   )
   assert.deepEqual(mountingTurns(square.slice(1), zero, z), [0])
   assert.deepEqual(mountingTurns([zero, zero, zero], zero, z), [0])
+})
+
+test('Screw-mounted coolers intersect verified frame rolls with the physical bore pattern', () => {
+  const site = {
+    id: 'top',
+    label: 'Top',
+    owner: 'sink',
+    mount: 'screw',
+    frame: 'frame',
+    rotor: 'rotor',
+    fanParts: ['frame', 'rotor'],
+    clipParts: ['screws'],
+    screws: ['screws'],
+    at: [0, 0, 24],
+    center: [0, 0, 31.5],
+    into: z,
+    up: [0, 1, 0],
+    flow: [0, 0, -1],
+    size: 92,
+    pitch: 82.5,
+    stockThickness: 15,
+    holes: square.map(([x, y]) => [41.25 * x, 41.25 * y, 24]),
+    rollTurns: [0, 1, 2, 3],
+  }
+  const read = (s) =>
+    validateFanSites({ version: 1, unit: 'mm', sites: [s] }, new Set(['frame', 'rotor', 'screws', 'sink']), {
+      zones: [{ id: 'top-fan' }],
+    })[0]
+  const run = (s) => {
+    const input = { owner: 'cooler', slot: 'cooler/top', at: v([0, -46, 26]), axis: v([0, -1, 0]) }
+    orientFanInputs(
+      { v: { cooler: { fanSites: [s] } } },
+      { plan: { cooler: [{ center: v(zero), rot: new Quaternion() }] } },
+      { routing: { turns: { 'cooler/top': 1 } } },
+      [input],
+    )
+    return input.fanTurns[0]
+  }
+  const turn = run(read(site))
+  assert.equal(turn.quarter, 1)
+  assert.deepEqual(turn.parts, ['frame', 'rotor'])
+  assert.deepEqual(turn.zones, ['top-fan'])
+  assert.ok(v(turn.from).distanceTo(v([46, 0, 26])) < 1e-6)
+  assert.deepEqual(run(read({ ...site, rollTurns: [0, 2] })).quarters, [0, 2])
+  assert.deepEqual(run(read({ ...site, rollTurns: undefined })).quarters, [0])
+  assert.deepEqual(run({ ...site, holes: site.holes.slice(1) }).quarters, [0])
+  assert.deepEqual(run({ ...site, locked: true }).quarters, [0])
+  assert.throws(() => read({ ...site, rollTurns: [1, 4] }), /原装螺钉扇/)
 })
 
 test('Case frame, shaft and outlet roll together in world millimetres; the guard stays fixed', () => {

@@ -118,6 +118,10 @@ export function gpuBackBoxes(info, frame, tip = info.edge?.tip) {
   )
     return []
   const offset = info.edge.tip.map((x, i) => x - tip[i])
+  return projectPartBoxes(list, frame, offset)
+}
+
+export function projectPartBoxes(list, frame, offset = [0, 0, 0]) {
   return list.flatMap((b) => {
     if (!point3(b?.min) || !point3(b.max) || !b.min.every((x, i) => x < b.max[i])) return []
     const min = [...frame.at],

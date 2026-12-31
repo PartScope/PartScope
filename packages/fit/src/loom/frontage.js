@@ -123,6 +123,63 @@ function* edgeGuides(h, { card: b, n }) {
   }
 }
 
+// With a front-mounted supply, run up the free strip between the PSU and
+// the PCB before turning towards the EPS socket on the far side of a fan.
+// Work in the connector's frame so inverted layouts use the opposite rim.
+export function* epsRimGuides(world, h, f) {
+  const plane = world.tray?.plane
+  if (
+    !f.pivot ||
+    f.n !== 2 ||
+    h.toAxis?.[2] !== 1 ||
+    !(h.from[2] > plane && h.to[2] > plane && h.radius > 0 && h.fromStraight > 0 && h.toStraight > 0)
+  )
+    return
+  const u = h.fromAxis.findIndex((x) => Math.abs(x) > 0.9999)
+  if (u !== 0 && u !== 1) return
+  const v = 1 - u,
+    su = Math.sign(h.fromAxis[u]),
+    sv = Math.sign(h.from[v] - h.to[v])
+  const a = su * h.from[u],
+    b = sv * h.from[v],
+    z = h.from[2]
+  const x = su * h.to[u],
+    y = sv * h.to[v],
+    r = h.radius
+  if (!sv || x > su * f.pivot[u] - f.radius - 2 * r || a <= x + 8 * r) return
+  const pcb = world.obstacles.find(
+    (o) =>
+      !o.host &&
+      Math.abs(o.max[2] - plane) < 0.1 &&
+      span(o, 2) <= 3 &&
+      [u, v].every((k) => o.min[k] <= h.to[k] && h.to[k] <= o.max[k]),
+  )
+  const psu = world.obstacles.find(
+    (o) =>
+      o.host === 'psu' &&
+      [v, 2].every((k) => o.min[k] <= h.from[k] && h.from[k] <= o.max[k]) &&
+      (su > 0 ? o.max[u] : -o.min[u]) < a,
+  )
+  if (!pcb || !psu) return
+  const edge = sv > 0 ? pcb.max[v] : -pcb.min[v]
+  const wall = sv > 0 ? psu.min[v] : -psu.max[v]
+  if (wall - edge < 6 * r || b - edge < 10 * r || edge <= y + 8 * r) return
+  const point = (m, n, depth) => (u === 0 ? [su * m, sv * n, depth] : [sv * n, su * m, depth])
+  const bend = Math.max(6 * r, 2 * h.fromStraight)
+  const turn = (edge + wall) / 2
+  for (const depth of [f.min[2] + 2 * r, z]) {
+    yield [
+      point(a + bend, b, z),
+      point(a + bend, turn + bend, z),
+      point(a, turn, z),
+      point(x + bend, turn, depth),
+      point(x, turn - bend, depth),
+      point(x, y + bend, depth),
+      point(x, y, depth - r),
+    ]
+  }
+}
+
 // Run even without a curated gate sequence. Do not displace a user's
 // opening, a factory loom or a connection already proved through the tray.
 export function dressFaces(d, commit, refinable, presentationCost, validate) {
@@ -133,9 +190,20 @@ export function dressFaces(d, commit, refinable, presentationCost, validate) {
   let budget = 4
   for (const [i, s] of d.sol.entries()) {
     const h = s.line
+    const eps = h.family === 'eps' && h.cores === 8 && s.tracks.length === 8
     if (
       !s.report.ok ||
-      s.tracks.length !== 1 ||
+      (!eps && s.tracks.length !== 1) ||
+      (eps &&
+        (h.routes?.length ||
+          h.fixed?.length ||
+          h.deviceGuide ||
+          h.boot ||
+          h.elbow ||
+          h.sourceElbow ||
+          s.report.routeLabel ||
+          s.report.elbow ||
+          s.report.sourceElbow)) ||
       !refinable(s) ||
       h.requiredWindow ||
       s.report.through?.length ||
@@ -145,7 +213,8 @@ export function dressFaces(d, commit, refinable, presentationCost, validate) {
       h.bundle
     )
       continue
-    const before = exposure(s.tracks[0].p, faces)
+    const visible = (entry) => Math.max(...entry.tracks.map((t) => exposure(t.p, faces)))
+    const before = visible(s)
     if (before < 15) continue
     const old = presentationCost(s, plane).cost + before * 4
     const attempt = (options) => {
@@ -153,13 +222,27 @@ export function dressFaces(d, commit, refinable, presentationCost, validate) {
       const result = solveOne(trial, i, '', { count: 1, sag: 0.13, limit: 64, ...options })
       if (!result.success) return false
       const alt = result.solution
-      if (alt.tracks.length !== 1) return false
-      const after = exposure(alt.tracks[0].p, faces)
+      if (alt.tracks.length !== s.tracks.length) return false
+      const after = visible(alt)
       if (after > 0.45 * before || presentationCost(alt, plane).cost + after * 4 >= old) return false
       trial.sol[i] = alt
-      if (validate(trial).has(i)) return false
+      const failed = validate(trial)
+      if (failed.has(i)) return false
+      if (eps && failed.size) {
+        const existing = validate(d)
+        if ([...failed.keys()].some((j) => !existing.has(j))) return false
+      }
       commit(i, alt)
       return true
+    }
+    if (eps) {
+      const fan = faces.find((f) => f.pivot && f.n === 2 && s.tracks.some((t) => exposure(t.p, [f]) > 10))
+      if (fan && budget > 0) {
+        budget--
+        for (const points of epsRimGuides(d.world, h, fan))
+          if (attempt({ points, seed: 3, sag: 0.08, limit: 72 })) break
+      }
+      continue
     }
     const around = faces.some(
       (f) =>

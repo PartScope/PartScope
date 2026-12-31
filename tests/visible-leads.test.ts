@@ -4,7 +4,7 @@ import test from 'node:test'
 const load = (s: string) => import(s)
 const { Quaternion, Vector3 } = await load('three')
 const { expandFanChains, orientFanInputs } = await load('@partscope/fit/fan-orientation')
-const { displayFaces, exposure, dressFaces } = await load('@partscope/fit/loom/frontage')
+const { displayFaces, exposure, dressFaces, epsRimGuides } = await load('@partscope/fit/loom/frontage')
 const { Field } = await load('@partscope/fit/loom/lattice')
 const { polylen } = await load('@partscope/fit/loom/contact')
 
@@ -104,6 +104,40 @@ test('a different bracket, an asymmetric keyed pattern or unverified clips stay 
 
 const bounds = { min: [-105, -160, -76], max: [111, 145, 76] }
 const plate = { min: [-99, -112.5, -10], max: [75.4, -111, 58], owner: 'aic/a/pcb' }
+test('EPS uses the socket-side rim across mirrored front supplies and rejects a closed gap', () => {
+  for (const sign of [-1, 1]) {
+    const board = { min: [-86, -85, -65.6], max: [84, 85, -64] }
+    const psu = { host: 'psu', min: [135, sign > 0 ? 8 : -108, -64], max: [198, sign > 0 ? 108 : -8, 61] }
+    const world = { tray: { plane: -64 }, obstacles: [psu, board] }
+    const fan = {
+      pivot: [0, 10 * sign, -10],
+      n: 2,
+      u: 0,
+      v: 1,
+      radius: 42,
+      min: [-42, -52, -3],
+      max: [42, 52, 84],
+    }
+    const h = {
+      family: 'eps',
+      from: [172, -10 * sign, 12],
+      to: [-68, 76 * sign, -36],
+      fromAxis: [0, -sign, 0],
+      toAxis: [0, 0, 1],
+      fromStraight: 12,
+      toStraight: 4,
+      radius: 3.7,
+    }
+    const choices = [...epsRimGuides(world, h, fan)]
+    assert.ok(choices.length)
+    for (const points of choices) {
+      assert.equal(exposure([h.from, ...points, h.to], [fan]), 0)
+      assert.ok(points.some(([x, y]: number[]) => x! > board.max[0]! && x! < psu.min[0]! && y! * sign > 50))
+    }
+    psu.min[0] = 90
+    assert.deepEqual([...epsRimGuides(world, h, fan)], [])
+  }
+})
 function scene() {
   const world = {
     bounds,

@@ -2,8 +2,9 @@ import { coolerLightLines } from './front-io.js'
 import { SignalPlug, panelSignals, isFrontSignal } from './specs-signal.js'
 import { PowerPlug, gpu16Socket, atxBranch } from './specs-power.js'
 import { fanBounds } from './fan-pose.js'
-import { gpuShell, nativeStraight } from './conductors.js'
+import { gpuShell, modelCoreDiameter, nativeStraight } from './conductors.js'
 import { installedStock } from './installed-ports.js'
+import { powerEnvelopes } from './power-bay.js'
 import { displayLeads } from './case-equipment.js'
 export { displayLeads }
 import { compactPlugDepth } from './compact-routes.js'
@@ -131,6 +132,7 @@ export function routingSpace(result, layout, assets = {}, exclude) {
         ...(b.owner ? { owner: b.owner } : {}),
         ...(b.id ? { zoneId: b.id } : {}),
         ...(b.fanSeam ? { fanSeam: b.fanSeam } : {}),
+        ...(b.fanSlot ? { fanSlot: b.fanSlot } : {}),
         ...(b.port ? { port: b.port } : {}),
       })
   }
@@ -206,8 +208,12 @@ export function routingSpace(result, layout, assets = {}, exclude) {
     }
   }
   if (fit.support) add(fit.support.box, '显卡支架', 'support')
-  if (!unplaced.has('psu')) add(c.psu?.box, '电源', 'psu')
-  if (!unplaced.has('fan')) for (const f of c.fans || []) add(f.box, f.label)
+  if (!unplaced.has('psu')) {
+    const parts = powerEnvelopes(c.psu, info.psu)
+    if (parts) for (const part of parts) add(part, '电源', 'psu')
+    else add(c.psu?.box, '电源', 'psu')
+  }
+  if (!unplaced.has('fan')) for (const f of c.fans || []) add({ ...f.box, fanSlot: f.id }, f.label)
   if (!unplaced.has('cooler')) {
     obstacles.push(...fastenerBounds(c.loop?.fixture))
     for (const s of c.loop?.solids || []) add(s)
@@ -1076,7 +1082,36 @@ export function powerLines(result, layout, assets, config, space) {
             new RegExp('^(mb|atx)-?' + n + '$', 'i').test(p.id),
         ),
       )
-      if (atx && halves.every(Boolean)) {
+      // Compact supplies can have one keyed socket feeding the entire 20+4
+      // harness. Require both the measured outlet and an explicit cable record.
+      const lead = power?.boardLead ?? power?.atxLead
+      const single =
+        lead?.part &&
+        dc.find(
+          (p) =>
+            p.id === lead.part &&
+            PowerPlug.is(outlets?.[p.id]?.role, PowerPlug.ATX) &&
+            !occupied.has(p.id) &&
+            !halves.includes(p),
+        )
+      if (atx && single && !halves.some(Boolean)) {
+        occupied.add(single.id)
+        // The PSU-side pin count can differ from the 20+4 termination.
+        // Keep a full collision envelope, but estimate bend and relief from
+        // an individual insulated wire. No invented pin-to-pin mapping.
+        const rule = atxBranch(power, 0)
+        if (!lead.boot && !lead.minBendRadius && !lead.maxBendDegPer10) {
+          const diameter = lead.strandDiameter ?? modelCoreDiameter(24)
+          rule.strandDiameter = diameter
+          rule.fromStraight = lead.fromStraight ?? 3 * diameter
+          rule.toStraight = lead.toStraight ?? 3 * diameter
+          if (!lead.strandDiameter) rule.bendGrade = 'inferred'
+        }
+        const link = wire('atx', 'ATX · 24 针', boardOutlet(single), inlet(atx), rule, config.wireBend)
+        link.psuPort = single.id
+        link.termination = PowerPlug.ATX24
+        lines.push(link)
+      } else if (atx && halves.every(Boolean)) {
         for (const port of halves) occupied.add(port.id)
         const plug = inlet(atx)
         const dir = plug.up.clone().cross(plug.axis).normalize()
@@ -1252,7 +1287,7 @@ export function powerLines(result, layout, assets, config, space) {
         family: 'atx',
         id: 'ATX · 24 针',
         unassessed: true,
-        unavailable: '主板 24 针供电尚未定位完整，请核对插座朝向和电源端的两个模组口',
+        unavailable: '主板 24 针供电尚未定位完整，请核对插座朝向与电源端的模组口',
       })
   }
   if (psu && plan.board?.length && !blocked?.has('board') && info.board?.eps > 0) {

@@ -380,6 +380,44 @@ test('a closed side panel caps the rated height from the installed IHS in the ac
   assert.match(JSON.stringify(trial(110, 148.906, true, null).issues), /此机箱没有独立风扇安装位/)
 })
 
+test('fixed and moving panel leads follow their owners without accumulating profile rotations', () => {
+  const { rear } = fixture()
+  const lead = {
+    owner: 'front',
+    at: [2, 3, 4],
+    axis: [1, 0, 0],
+    fixed: [
+      [1, 3, 4],
+      [2, 3, 4],
+    ],
+  }
+  const plain = { id: 'a', label: 'A', finish: 'black', dimensions: [300, 260, 220], hide: [] }
+  const next = {
+    ...plain,
+    id: 'b',
+    frontIO: [lead, { ...lead, owner: 'brace' }, { ...lead, owner: undefined }],
+  }
+  const h = { ...rear, editions: { version: 1, default: 'a', options: [plain, next] } }
+  const tailored = {
+    ...h,
+    profiles: {
+      ...h.profiles,
+      options: h.profiles.options.map((o) => ({ ...o, example: { caseEdition: 'b' } })),
+    },
+  }
+  assert.equal(selectCaseProfile(tailored, 'dual').activeEdition.id, 'b')
+  assert.equal(selectCaseProfile(tailored, 'dual', 'a').activeEdition.id, 'a')
+  assert.equal(selectCaseProfile(tailored, 'dual', undefined, 'black').activeEdition.id, 'a')
+  const rotated = selectCaseProfile(h, 'dual', 'b')
+  const clean = (p: number[]) => p.map((n) => Number(n.toFixed(4)))
+  assert.deepEqual(clean(rotated.frontIO[0].at), [2, -3, -4])
+  assert.deepEqual(clean(rotated.frontIO[1].at), [-3, -7, -14])
+  assert.deepEqual(clean(rotated.frontIO[1].axis), [0, -1, 0])
+  assert.deepEqual(rotated.frontIO[1].fixed.at(-1), rotated.frontIO[1].at)
+  assert.deepEqual(rotated.frontIO[2].at, lead.at)
+  assert.deepEqual(selectCaseProfile(rotated, 'tower', 'b').frontIO[0].at, lead.at)
+})
+
 test('switching a case edition keeps the mount profile and restores the previous fan slots', async () => {
   const { rear } = fixture()
   const { changeCaseEdition, caseEditions } = await fit('case-profiles')
@@ -397,6 +435,7 @@ test('switching a case edition keeps the mount profile and restores the previous
     finish: 'black',
     hide: ['silver-cover'],
     disabledFans: ['front'],
+    maxGpu: rear.maxGpu - 1,
   }
   const shell = {
     ...rear,
@@ -411,9 +450,16 @@ test('switching a case edition keeps the mount profile and restores the previous
   assert.equal(restored.caseProfile, 'dual')
   assert.equal(restored.finishes.chassis, 'black')
   const one = selectCaseProfile(shell, 'dual', restored.caseEdition)
+  assert.equal(one.maxGpu, shell.maxGpu - 1)
+  const deeper = {
+    ...shell,
+    editions: { ...shell.editions, options: [plain, { ...wood, maxGpu: shell.maxGpu + 10 }] },
+  }
+  assert.equal(selectCaseProfile(deeper, 'dual', 'wood').maxGpu, shell.maxGpu)
   assert.deepEqual(profileHidden(one), new Set(['tower-tray', 'silver-cover']))
   assert.deepEqual(one.mounts.fans, [{ id: 'rear' }])
   const two = selectCaseProfile(one, 'dual', 'silver')
+  assert.equal(two.maxGpu, shell.maxGpu)
   assert.deepEqual(two.mounts.fans, shell.mounts.fans)
   assert.deepEqual(profileHidden(two), new Set(['tower-tray', 'black-cover']))
   assert.equal(changeCaseEdition(selected, shell, 'typo'), selected)

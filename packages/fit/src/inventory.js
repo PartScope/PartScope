@@ -246,7 +246,7 @@ export function exampleFor(index, id, finish, profileId, editionId) {
     chassis: id,
     ...(active ? { caseProfile: active.id } : {}),
   })
-  const edition = caseEdition(row.info, editionId, finish)
+  const edition = caseEdition(row.info, editionId ?? (finish ? undefined : sample?.caseEdition), finish)
   const option = finish && productFinish(row.product, finish)
   if (option && option.id === finish) {
     const finishes = { ...config.finishes }

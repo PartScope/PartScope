@@ -1,3 +1,6 @@
+import { PhotographyControls } from '../PhotographyControls.tsx'
+import { readOutput, saveOutput } from '../output-preferences.ts'
+import { defaultPhotography, type Photography } from '@partscope/renderer/studio/photography'
 import type { LedPick, LedPreset, TrayReport, StageStatus } from '@partscope/renderer/studio/types'
 import type { PartVisibility } from './PartVisibility.tsx'
 import type { IndexedProduct, DieInfo, ProductDetail } from '../../platform/products.ts'
@@ -9,7 +12,6 @@ import type { Emitter } from './EmitterMap.tsx'
 import type { ContactSide } from './ContactFaces.tsx'
 import type { BoardControls } from './Fabric.tsx'
 import { isRecord } from '../../platform/products.ts'
-import LensControl from '../../shared/LensControl.tsx'
 import { lensDefaults } from '@partscope/renderer/lens'
 import { $t, msgText } from '@partscope/i18n'
 import { useLocale } from '@partscope/i18n/react'
@@ -23,7 +25,6 @@ import { microscope, microscopePart } from '@partscope/renderer/microscopy'
 import { browseButtons } from '../../shared/navigation.ts'
 import React, { useState, useEffect, useRef } from 'react'
 import {
-  Aperture,
   ZoomIn,
   Box,
   Layers3,
@@ -107,7 +108,10 @@ interface PartView {
   whole?: boolean
   socketMode?: string
 }
-type RenderSettings = Pick<AtlasState, 'ao' | 'gi' | 'rgb' | 'clay' | 'paper' | 'ev' | 'yaw' | 'recipe'>
+type RenderSettings = { photography: Photography } & Pick<
+  AtlasState,
+  'ao' | 'gi' | 'rgb' | 'clay' | 'paper' | 'ev' | 'yaw' | 'recipe'
+>
 type ViewerLoad = { source: IndexedProduct; entry?: IndexedProduct; error?: string }
 
 export function IconBtn({
@@ -355,7 +359,8 @@ function BoundStage({
     saveOk(remember(v))
   }
   const [lightUI, showLight] = useState(false),
-    [fx, setFx] = useState<RenderSettings>({
+    [fx, setFx] = useState<RenderSettings>(() => ({
+      photography: readOutput(),
       ao: true,
       gi: true,
       rgb: true,
@@ -363,7 +368,7 @@ function BoundStage({
       paper: false,
       ev: 0,
       yaw: 0,
-    })
+    }))
   const [readiness, ready] = useState('loading'),
     [fail, warning] = useState(''),
     [hole, setHole] = useState(0)
@@ -938,6 +943,14 @@ function BoundStage({
             : naked || item?.view === 'under'
               ? 'bare'
               : 'normal'
+  const inspection = !!(
+    fx.paper ||
+    fx.clay ||
+    model.explode ||
+    tracking ||
+    diagram ||
+    ['back', 'bare', 'io', 'ioBack', 'pcb', 'explode'].includes(mode)
+  )
   const view = (k: string) => {
     if ((frontOnly && k === 'back') || (envelope && ['inside', 'explode'].includes(k))) return
     setHover(-1)
@@ -1001,6 +1014,7 @@ function BoundStage({
       data-bay-drives={bayStatus?.drives?.join(' ')}
       data-bay-displaced={bayStatus?.displaced?.join(' ')}
       data-product={p.id}
+      data-studio={fx.photography.enabled && !inspection ? 'film' : undefined}
       data-stage={fallback ? 'fallback' : readiness}
       data-version={p._bundle?.version}
       className={
@@ -1022,7 +1036,6 @@ function BoundStage({
       onPointerDown={(e) => {
         if (!(e.target instanceof Element)) return
         if (menu && !e.target.closest('.cam')) setMenu(false)
-        if (lightUI && !e.target.closest('.tools')) showLight(false)
       }}
     >
       <div className="gridpaper"></div>
@@ -1452,123 +1465,115 @@ function BoundStage({
                 <span>RGB</span>
               </button>
             )}
-            <IconBtn
-              title={msgText('atlas.renderSettings')}
-              onClick={() => {
-                closeRGB()
-                showLight(!lightUI)
+            <PhotographyControls
+              viewportKind={packed ? 'studio' : 'atlas'}
+              open={lightUI}
+              toggle={(next) => {
+                if (next) {
+                  closeRGB()
+                  setMenu(false)
+                }
+                showLight(next)
               }}
+              value={fx}
+              change={(update) => {
+                if (update.photography) saveOutput(update.photography)
+                setFx({ ...fx, ...update })
+              }}
+              focal={model.focal}
+              initial={lensDefault}
+              changeFocal={changeFocal}
+              hdr={!!model.hdr}
+              suspended={inspection}
+              reset={() => {
+                saveOutput(defaultPhotography)
+                setFx({
+                  ...fx,
+                  photography: defaultPhotography,
+                  paper: false,
+                  clay: false,
+                  yaw: 0,
+                  ev: 0,
+                  rgb: true,
+                  recipe: def?.lighting?.initial,
+                })
+              }}
+              photo={() => viewer.current?.photo()}
             >
-              <Aperture />
-            </IconBtn>
-            {lightUI && (
-              <div className="frosted options">
-                <b>{msgText('atlas.realTimeRendering')}</b>
-                {(
-                  [
-                    ['paper', msgText('atlas.lightGrayStudio')],
-                    ['clay', msgText('atlas.materialsOnly')],
-                    ['ao', msgText('atlas.ambientOcclusion')],
-                    ['gi', msgText('atlas.screenSpaceIndirectLighting')],
-                    ['rgb', msgText('atlas.rgbEffectsAndBloom')],
-                  ] as const
-                ).map(([k, name]) =>
-                  k === 'rgb' && !lighting ? null : (
+              {(
+                [
+                  ['paper', msgText('atlas.lightGrayStudio')],
+                  ['clay', msgText('atlas.materialsOnly')],
+                  ['ao', msgText('atlas.ambientOcclusion')],
+                  ['gi', msgText('atlas.screenSpaceIndirectLighting')],
+                  ['rgb', msgText('atlas.rgbEffectsAndBloom')],
+                ] as const
+              ).map(([k, name]) =>
+                k === 'rgb' && !lighting ? null : (
+                  <button
+                    key={k}
+                    className="labelSwitch"
+                    aria-pressed={k === 'rgb' ? model.rgb : fx[k]}
+                    disabled={!model.hdr && k !== 'rgb' && k !== 'clay'}
+                    onClick={() =>
+                      k === 'rgb' && lighting
+                        ? setLighting({ ...lighting, power: !model.rgb })
+                        : setFx({ ...fx, [k]: !fx[k] })
+                    }
+                  >
+                    {$t(name)}
+                    <span className="toggle" />
+                  </button>
+                ),
+              )}
+              {packed && !p.assembly && (
+                <div className="panelDyes" role="group" aria-label={msgText('atlas.lightingColor')}>
+                  {[
+                    ['prism', msgText('atlas.spectrum')],
+                    ['gold', msgText('atlas.amber')],
+                    ['ice', msgText('atlas.iceBlue')],
+                    ['red', msgText('atlas.vermilion')],
+                    ['white', msgText('atlas.moonWhite')],
+                  ].map(([recipe, title]) => (
                     <button
-                      key={k}
-                      className="labelSwitch"
-                      aria-pressed={k === 'rgb' ? model.rgb : fx[k]}
-                      disabled={!model.hdr && k !== 'rgb' && k !== 'clay'}
-                      onClick={() =>
-                        k === 'rgb' && lighting
-                          ? setLighting({ ...lighting, power: !model.rgb })
-                          : setFx({ ...fx, [k]: !fx[k] })
-                      }
+                      key={recipe}
+                      data-recipe={recipe}
+                      aria-label={$t(title)}
+                      title={$t(title)}
+                      aria-pressed={model.rgb && recipe === model.recipe}
+                      onClick={() => {
+                        setFx({ ...fx, recipe, rgb: true })
+                        if (lighting)
+                          setLighting({
+                            ...lighting,
+                            power: true,
+                            groups: Object.fromEntries(
+                              Object.entries(lighting.groups).map(([k, group]) => [
+                                k,
+                                { ...group, on: true, mode: 'native', paint: {} },
+                              ]),
+                            ),
+                          })
+                      }}
                     >
-                      {$t(name)}
-                      <span className="toggle" />
+                      <i />
                     </button>
-                  ),
-                )}
-                {packed && !p.assembly && (
-                  <div className="panelDyes" role="group" aria-label={msgText('atlas.lightingColor')}>
-                    {[
-                      ['prism', msgText('atlas.spectrum')],
-                      ['gold', msgText('atlas.amber')],
-                      ['ice', msgText('atlas.iceBlue')],
-                      ['red', msgText('atlas.vermilion')],
-                      ['white', msgText('atlas.moonWhite')],
-                    ].map(([recipe, title]) => (
-                      <button
-                        key={recipe}
-                        data-recipe={recipe}
-                        aria-label={$t(title)}
-                        title={$t(title)}
-                        aria-pressed={model.rgb && recipe === model.recipe}
-                        onClick={() => {
-                          setFx({ ...fx, recipe, rgb: true })
-                          if (lighting)
-                            setLighting({
-                              ...lighting,
-                              power: true,
-                              groups: Object.fromEntries(
-                                Object.entries(lighting.groups).map(([k, group]) => [
-                                  k,
-                                  { ...group, on: true, mode: 'native', paint: {} },
-                                ]),
-                              ),
-                            })
-                        }}
-                      >
-                        <i />
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <div className="lightingControls">
-                  {(['ev', 'yaw'] as const).map((k, i) => (
-                    <label key={k}>
-                      {i ? msgText('atlas.lightDirection2') : msgText('atlas.exposure')}
-                      <span>{$t(i ? fx[k] + '°' : (fx[k] > 0 ? '+' : '') + fx[k].toFixed(1) + ' EV')}</span>
-                      <input
-                        aria-label={i ? msgText('atlas.lightDirection2') : msgText('atlas.exposure')}
-                        type="range"
-                        min={i ? -180 : -2}
-                        max={i ? 180 : 2}
-                        step={i ? 1 : 0.1}
-                        value={fx[k]}
-                        onChange={(e) => setFx({ ...fx, [k]: +e.target.value })}
-                      />
-                    </label>
                   ))}
-                  <div className="shotButtons">
-                    <button
-                      className="resetLight"
-                      onClick={() =>
-                        setFx({ ...fx, yaw: 0, ev: 0, rgb: true, recipe: def?.lighting?.initial })
-                      }
-                    >
-                      {msgText('atlas.resetLighting')}
-                    </button>
-                    <button className="resetLight" onClick={() => viewer.current?.photo()}>
-                      {msgText('atlas.exportPng')}
-                    </button>
-                  </div>
                 </div>
-                <small>
-                  {model.hdr ? (
-                    <>
-                      {model.focal} mm ·{' '}
-                      {packed
-                        ? msgText('atlas.blends10FramesWhenStill')
-                        : msgText('atlas.blends16FramesWhenStill')}
-                    </>
-                  ) : (
-                    msgText('atlas.hdrUnavailableUsingBasicLighting')
-                  )}
-                </small>
-              </div>
-            )}
+              )}
+              <small>
+                {model.hdr ? (
+                  <>
+                    {model.focal} mm ·{' '}
+                    {packed
+                      ? msgText('atlas.blends10FramesWhenStill')
+                      : msgText('atlas.blends16FramesWhenStill')}
+                  </>
+                ) : (
+                  msgText('atlas.hdrUnavailableUsingBasicLighting')
+                )}
+              </small>
+            </PhotographyControls>
             <IconBtn
               title={full ? msgText('atlas.exitFullScreen2') : msgText('atlas.fullScreen')}
               onClick={() => setFull(!full)}
@@ -1668,12 +1673,6 @@ function BoundStage({
               </div>
             )}
             <div className="frosted zoom">
-              <LensControl
-                value={model.focal}
-                initial={lensDefault}
-                onChange={changeFocal}
-                onOpen={() => setMenu(false)}
-              />
               <IconBtn title={msgText('atlas.zoomIn')} onClick={() => doIt('in')}>
                 <Plus />
               </IconBtn>

@@ -150,6 +150,7 @@ export function mountView(
   const kind = product.kind || 'cpu'
   const cover = kind === 'cpu' ? 1 : kind === 'fan' ? 0 : kind === 'gpu' ? 3 : -1
   const exposed = settings.uncover || pins[cover]?.detail?.hide
+  settings.technicalView = () => !!(state.diagram || state.explode || state.bare)
   settings.shadowRadius = Math.max(0.042, W * 0.00098)
   const surfaces = finishModel(model, undefined)
   // Recipes use millimetres. Scene units are metres.
@@ -348,14 +349,7 @@ export function mountView(
     w = canvas.clientWidth
     h = canvas.clientHeight
     if (!w || !h) return
-    renderer.setPixelRatio(
-      Math.min(
-        2.25,
-        Math.max(1.85, remote?.ratio ?? globalThis.devicePixelRatio),
-        Math.sqrt(7200000 / (w * h)),
-      ),
-    )
-    renderer.setSize(w, h, false)
+    lighting.viewport(w, h, remote?.ratio ?? globalThis.devicePixelRatio, 'atlas')
     camera.aspect = w / h
     focal = focalLength(state.focal, lensDefaults.atlas)
     camera.setFocalLength(focal)

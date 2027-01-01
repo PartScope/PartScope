@@ -1,3 +1,5 @@
+import { iris } from './camera-effects.ts'
+
 // Columns and rows each occur once. Opposite pairs keep the image
 // centered even if the next interaction interrupts accumulation.
 const patterns: Readonly<Partial<Record<number, readonly number[]>>> = {
@@ -23,10 +25,16 @@ export function subpixelSamples(count: number): [number, number][] {
 // Apply an edge-directed reconstruction to single-frame previews. Work
 // in linear premultiplied light. Coverage matters even on black geometry.
 export const filmOutput = `
+#ifdef PS_ENCODE_SDR
+ // Three.js normally skips the display transform for offscreen targets.
+ #include <tonemapping_pars_fragment>
+#endif
 varying vec2 coord;
 uniform sampler2D source;
+uniform bool cinematic;
 uniform vec2 unit;
 uniform float edgeWeight;
+${iris}
 float contrastAt(vec4 c){
  float luma=dot(max(c.rgb,vec3(0.)),vec3(.2126,.7152,.0722));
  return sqrt(luma/(1.+luma))+.25*c.a;
@@ -56,13 +64,32 @@ vec4 resolved(vec4 center){
  return mix(center,.5*(a+b),amount);
 }
 void main(){
- gl_FragColor=resolved(texture2D(source,coord));
+ gl_FragColor=defocus(resolved(texture2D(source,coord)));
  // WebGL composites premultiplied pixels. Tone mapping an already
  // attenuated edge makes threaded highlights and silhouettes too bright.
  float coverage=gl_FragColor.a;
  if(coverage>0.)gl_FragColor.rgb/=coverage;
- #include <tonemapping_fragment>
- #include <colorspace_fragment>
+ #ifdef PS_ENCODE_SDR
+  if(cinematic)gl_FragColor.rgb=AgXToneMapping(gl_FragColor.rgb);
+  else gl_FragColor.rgb=PS_STANDARD_TONE(gl_FragColor.rgb);
+ #else
+  #include <tonemapping_fragment>
+ #endif
+ if(cinematic){
+  // The shoulder is handled by AgX. Give midtones a little separation while
+  // retaining neutral darks and the colour of the original anodised finish.
+  vec3 c=max(gl_FragColor.rgb, vec3(0.));
+  c=pow(c,vec3(1.19))*1.165;
+  c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.095);
+  float peak=max(max(c.r,c.g),c.b);
+  if(peak>.685)c*=(.685+.315*tanh((peak-.685)/.315))/peak;
+  gl_FragColor.rgb=max(c,vec3(0.));
+ }
+ #ifdef PS_ENCODE_SDR
+  gl_FragColor=sRGBTransferOETF(clamp(gl_FragColor,0.,1.));
+ #else
+  #include <colorspace_fragment>
+ #endif
  if(coverage>0.)gl_FragColor.rgb*=coverage;
 }
 `

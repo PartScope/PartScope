@@ -1,0 +1,115 @@
+.tools button.cameraTrigger,.rigSwitch button.cameraTrigger,.live-view .cameraTrigger {
+  flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:33px;padding:0 9px;font:600 12px/1 'Inter Variable',system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:0;color:#d4dee9;
+  border:1px solid #62748766;border-radius:7px;background:#121b25d9
+}
+.tools button.cameraTrigger:hover,.rig button.cameraTrigger:hover,.live-view .cameraTrigger:hover,
+button.cameraTrigger[aria-expanded=true]{color:#75f0da;border-color:#57dfc594;background:#163836}
+.live-zoom .cameraTrigger span{display:none}
+.cameraTrigger svg{width:17px;height:17px;flex:none}
+.photoPanel {
+ position:fixed;z-index:3500;display:flex;flex-direction:column;max-height:calc(100dvh - 16px);
+ border:1px solid #3b4958;border-radius:13px;overflow:hidden;
+ color:#eef3f9;background:#131b24;box-shadow:0 14px 48px #02050977,0 3px 9px #02050955;
+ font:500 13px/1.35 'Inter Variable',system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+.photoPanel button{font:inherit;color:#bdcbda;display:inline-flex;align-items:center;justify-content:center;
+ gap:6px;border:none;background:transparent;border-radius:6px;min-height:30px;padding:3px 5px;cursor:pointer}
+.photoPanel button:hover{color:white;background:#263645}
+.photoPanel :focus-visible,.cameraTrigger:focus-visible{outline:2px solid #71edd7;outline-offset:2px}
+.photoHead{display:flex;align-items:center;gap:7px;padding:10px 12px 10px 16px;border-bottom:1px solid #2c3845}
+.photoHead>svg{color:#6be9d0}
+.photoHead strong{font-size:14px;font-weight:650;margin-right:auto}
+.photoHead button{width:30px}
+.photoBody{padding:13px 16px 16px;overflow:auto;overscroll-behavior:contain}
+.photoModes,.focalStops{display:grid;gap:5px}
+.photoModes{grid-template-columns:1fr 1fr;padding:3px;background:#0b1118;border-radius:8px;margin-bottom:9px}
+.photoModes button[aria-pressed=true]{background:#1a393a;color:#71eed7;box-shadow:inset 0 0 0 1px #2c5755}
+.focalStops{grid-template-columns:repeat(5,minmax(0,1fr));margin:3px 0 9px}
+.focalStops button{color:#c6d3df;font-size:12px;background:#1c2732;border:1px solid #32404e}
+.focalStops button[aria-pressed=true]{border-color:#4baf9d;color:#72efd6;background:#183939}
+.photoDial{display:grid;align-items:center;grid-template-columns:var(--dial-label,58px) minmax(50px,1fr) 64px;gap:8px;min-height:35px;color:#c6d2e0;font-size:12.5px}
+.photoPanel:lang(en){--dial-label:92px}
+.photoTrack {position:relative;display:flex;align-items:center}
+.photoTrack>div {position:absolute;left:7px;right:7px;pointer-events:none}
+.photoTrack i {position:absolute;top:-5px;width:1px;height:10px;background:#a9c6d9}
+.photoDial input {
+  appearance:none;margin:0;width:100%;min-width:0;height:32px;cursor:pointer;touch-action:pan-y;
+  background:linear-gradient(#51d8c0,#51d8c0) left center no-repeat,linear-gradient(#394a59,#394a59) left center no-repeat;
+}
+.photoDial input::-webkit-slider-thumb {
+  appearance:none;position:relative;width:14px;height:14px;border-radius:50%;background:#6ce9d3;
+  box-shadow:0 0 0 2px #111c24,0 1px 3px #08121b;
+}
+.photoDial input::-moz-range-thumb {
+  width:14px;height:14px;border-radius:50%;background:#6ce9d3;border:0;box-shadow:0 0 0 2px #111c24;
+}
+.photoDial input:active::-webkit-slider-thumb {background:#c3fff5;box-shadow:0 0 0 5px #52dcb838}
+.photoDial input:active::-moz-range-thumb {background:#c3fff5;box-shadow:0 0 0 5px #52dcb838}
+.photoDial .dialValue{justify-content:flex-end;padding-inline:0;color:#ecf4fd;white-space:nowrap}
+.photoDial .dialValue:is([data-default=false],.autoFocus){color:#70e6d2}
+.photoDial .dialValue:enabled:hover{background:transparent;text-decoration:underline;text-underline-offset:4px}
+.photoDial :disabled{cursor:default}
+.rig:has(.cameraTrigger[aria-expanded=true]) .rigNotes {visibility:hidden;pointer-events:none}
+@media(forced-colors:active){
+  .photoDial input{appearance:auto}
+  .photoTrack>div{display:none}
+}
+.photoDial:has(:disabled){opacity:.48}
+.photoLight,.photoAdvanced{border-top:1px solid #303a46;margin-top:10px;padding-top:9px}
+.photoPanel button.photoExport,.photoPanel button.photoPerspective{width:100%;min-height:36px;font-weight:600;color:#9deeda;background:#183837;border:1px solid #2e5e5a;margin-top:11px}
+.photoPanel button.photoExport:hover,.photoPanel button.photoPerspective:hover{background:#21534f}
+.photoAdvanced summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;color:#c4d1df;min-height:30px}
+.photoAdvanced summary::-webkit-details-marker{display:none}
+.photoAdvanced[open] summary svg{transform:rotate(180deg)}
+.photoAdvanced .labelSwitch{display:flex;justify-content:space-between;width:100%;min-height:33px;padding:1px 0;text-align:left;font-size:12px}
+.photoAdvanced .toggle{flex:none}
+.photoAdvanced small,.photoPanel p{display:block;line-height:1.5;color:#aebecd;font-size:12px;margin:5px 0 0}
+.photoPanel[data-place=sheet]{height:min(52dvh,475px);max-height:calc(100dvh - 16px)}
+.photoPanel[data-place=split]{height:calc(100dvh - 16px)}
+.rig .rigToolbar .rigSwitch button.cameraTrigger{min-width:34px}
+.rig .rigToolbar .rigSwitch button.cameraTrigger svg{display:block}
+.rig .rigToolbar .rigSwitch button.cameraTrigger[aria-expanded=true]{color:#77efda;border-color:#429084;background:#1a3b39}
+body:has([data-camera-editor]){overflow:hidden}
+:is(.stage,.rig,.live-view)[data-camera-editor]{
+  position:fixed!important;z-index:3499!important;inset:0 auto auto 0!important;
+  margin:0!important;min-height:0!important;max-height:none!important;
+  width:100vw!important;height:calc(100dvh - min(52dvh,475px) - 8px)!important;
+  box-shadow:0 0 0 100vmax #090f16
+}
+:is(.stage,.rig,.live-view)[data-camera-editor=landscape]{width:calc(100vw - 346px)!important;height:100dvh!important}
+[data-camera-editor] :is(.stageTop,.cam,.guide,.rigToolbar,.rigTools,.rigNotes,.annotations,.axis){visibility:hidden;pointer-events:none}
+.photoPanel[data-place=sheet] .photoHead{padding-block:5px}
+.photoPanel[data-place=sheet] .photoBody{padding-block:8px}
+@media(max-width:1250px){.stage .cameraTrigger span,.rig .cameraTrigger span{display:none}.stage .tools .cameraTrigger{padding-inline:7px}}
+@media(pointer:coarse){.photoPanel button,.photoDial input,.photoAdvanced summary{min-height:36px}.photoModes,.focalStops{gap:8px}}
+@media(max-width:370px){.photoBody{padding-inline:12px}.photoDial{gap:6px}.photoPanel .focalStops button{padding-inline:2px}}
+
+.photoSize{border-top:1px solid #303a46;margin-top:10px;padding-top:9px;display:grid;gap:6px;min-width:0}
+.photoSize .photoSelect{position:relative;display:grid;align-items:center;grid-template-columns:var(--dial-label,90px) minmax(0,1fr);gap:8px;font-size:12.5px;color:#c6d2e0}
+.photoSelect select{appearance:none;width:100%;min-width:0;min-height:32px;padding:4px 25px 4px 9px;background:#1a2631;border:1px solid #354353;color:#ecf4fd;font:inherit;border-radius:6px;cursor:pointer}
+.photoSelect select:hover{border-color:#51877f}
+.photoSelect select:disabled{opacity:.5;cursor:default}
+.photoSelect>svg{position:absolute;right:8px;pointer-events:none}
+.photoPixels{font-size:12px;line-height:1.45;color:#a3b6c7;text-align:right;letter-spacing:.15px}
+.photoPanel .photoBody{scrollbar-color:#46605f transparent;scrollbar-width:thin}
+@media(pointer:coarse){.photoSelect select{min-height:36px}}
+@media (max-width:370px){.photoSize .photoSelect{gap:6px;grid-template-columns:82px minmax(0,1fr)}}
+
+.live-view[data-camera-editor]>:not(.live-camera){visibility:hidden;pointer-events:none}
+.photoHead button.photoJump{display:none;width:auto;gap:2px;color:#70e6d2;font-size:12px}
+.photoPanel[data-clipped=true] .photoJump{display:inline-flex}
+.photoJump[data-back=true] svg{transform:rotate(180deg)}
+@media(max-width:370px){
+ .photoHead{gap:4px;padding-inline:10px 6px}
+ .photoHead strong{font-size:13px}
+}
+@media(min-width:881px) and (max-height:785px) and (pointer:fine){
+ .photoPanel[data-place=side] .photoHead{padding-block:6px}
+ .photoPanel[data-place=side] .photoBody{padding-block:8px}
+ .photoPanel[data-place=side] .photoDial{min-height:31px}
+ .photoPanel[data-place=side] .photoDial input{height:30px}
+ .photoPanel[data-place=side] :is(.photoLight,.photoSize,.photoAdvanced){margin-top:5px;padding-top:5px}
+ .photoPanel[data-place=side] .photoExport{margin-top:6px}
+}

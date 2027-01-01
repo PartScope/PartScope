@@ -1,6 +1,13 @@
+import { contactShadow } from './contact-shadow.ts'
+import { atmosphere, meter } from './camera-effects.ts'
+import { captureRadiance } from './local-reflection.ts'
+import { panelShadows } from './panel-shadows.ts'
+import { studioBank } from './light-bank.ts'
 import type { Triple } from '@partscope/fit/types'
 import type { StudioState, StudioSettings, FrameTrace } from './types.ts'
 import type { PerspectiveCamera } from 'three'
+import { easu, rcas } from './fsr.ts'
+import { outputSize, renderSize, type Resolution, type ViewportKind } from './resolution.ts'
 import { filmOutput, subpixelSamples } from './antialias.ts'
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
@@ -78,6 +85,7 @@ void main(){
 const blur = `
 varying vec2 coord;uniform sampler2D source;
 uniform vec2 axis;
+uniform bool glints,diodes;
 void main(){
  vec3 sum=vec3(0.);
  for(int i=-6;i<7;i++){
@@ -85,6 +93,7 @@ void main(){
   vec3 v=texture2D(source,coord+axis*k).rgb;
   #ifdef THRESHOLD
    float lum=max(max(v.r,v.g),v.b);
+   vec3 reflection=glints?min(v,vec3(6.))*smoothstep(2.4,5.8,lum)*.23:vec3(0.);
    #ifdef OPTICAL
    float chroma=(lum-min(v.b,min(v.r,v.g)))/max(lum,.001);
    v=min(v,vec3(4.7))*smoothstep(1.45,3.8,lum)*(.26+.74*smoothstep(.22,.73,chroma));
@@ -92,6 +101,7 @@ void main(){
    float chroma=(max(v.b,v.r)-min(v.r,v.g))/max(lum,.001);
    v=min(v,vec3(2.25))*smoothstep(.74,1.6,lum)*smoothstep(.29,.70,chroma)*smoothstep(.46,.85,v.b/max(lum,.001));
    #endif
+   v=max(diodes?v:vec3(0.),reflection);
   #endif
   sum+=v*exp(-k*k*.063);
  }
@@ -101,10 +111,11 @@ void main(){
 const combine =
   common +
   `
-uniform sampler2D scatter,halo;
+uniform sampler2D scatter,halo,fogTex;
+uniform bool useFog;
 uniform sampler2D history;
 uniform float past;
-uniform bool sweep;
+uniform bool sweep,cinematic;
 uniform bool useAO,useGI,useGlow;
 uniform float haloGain;
 void main(){
@@ -125,8 +136,12 @@ void main(){
    b+=textureLod(scatter,uv,0.)*k;total+=k;
   }
   b/=max(total,.001);
-  if(useAO)c*=1.-b.a*.86;
-  if(useGI)c+=b.rgb*(.28+min(c,vec3(.6))*.66);
+  if(useAO)c*=cinematic ? pow(max(0.,1.-b.a),1.65) : 1.-b.a*.86;
+  if(useGI)c+=b.rgb*(.28+min(c,vec3(.6))*.66)*(cinematic ? .57 : 1.);
+ }
+ if(useFog&&sampleColor.a>0.&&texelFetch(depthTex,depthPixel(coord),0).x<1.){
+  vec4 air=texture2D(fogTex,coord);
+  c=c*air.a+air.rgb*sampleColor.a;
  }
  vec3 bloom=useGlow?texture2D(halo,coord).rgb*haloGain:vec3(0.);
  #ifdef OPTICAL
@@ -154,7 +169,11 @@ export function studio(
   ready: (success: boolean) => void,
   scale = 1,
 ) {
+  const floor = contactShadow(scene)
   const exhibit = settings.exhibit
+  const normalTone = renderer.toneMapping
+  let filmLighting: boolean | undefined
+  let failedProbe = false
   const hdr = renderer.extensions.has('EXT_color_buffer_float')
   let closed = false,
     ibl: T.WebGLRenderTarget | undefined
@@ -177,7 +196,7 @@ export function studio(
         }
         ibl = generator.fromEquirectangular(t)
         scene.environment = ibl.texture
-        scene.environmentIntensity = exhibit ? 0.425 : 0.44
+        scene.environmentIntensity = filmLighting ? 0.245 : exhibit ? 0.425 : 0.44
         ready(true)
       }
       generator.dispose()
@@ -185,7 +204,8 @@ export function studio(
     () => {
       if (!closed) {
         generator.dispose()
-        fill.intensity = 3.3
+        failedProbe = true
+        if (!filmLighting) fill.intensity = 3.3
         ready(false)
       }
     },
@@ -204,6 +224,7 @@ export function studio(
   })
   key.shadow.camera.updateProjectionMatrix()
   const shadowResolution = Math.min(renderer.capabilities.maxTextureSize, settings.shadowResolution || 3072)
+  const panels = panelShadows(renderer, scene, shadowResolution)
   key.shadow.mapSize.set(shadowResolution, shadowResolution)
   key.shadow.bias = -0.000034 * Math.min(1, span / 0.18)
   key.shadow.normalBias = 0.000095 * Math.min(1, span / 0.18)
@@ -247,6 +268,13 @@ export function studio(
     ]
     lamps.push(...catches.map((light): Lamp => [light, light.position.clone()]))
   }
+  // A grazing strip leaves a narrow Fresnel reflection in clear side
+  // panels. It rotates with the set and never paints over the glass.
+  if (!exhibit && span >= 0.3) {
+    const windowStrip = box([-0.435, -0.107, 0.46], [0.085, 0.71], 0, 0xcae0ff)
+    lamps.push([windowStrip, windowStrip.position.clone()])
+  }
+  const bank = studioBank(lamps, span)
   // A tall neutral card on either side keeps a narrow rear gold bank
   // readable during free orbit. Their reflection slides under the same
   // light controls as the key. No emissive colour on the contacts.
@@ -276,6 +304,8 @@ export function studio(
   const main = buffer(true),
     live = settings.motion ? buffer(true) : null,
     light = buffer(),
+    focus = buffer(),
+    fog = buffer(),
     a = buffer(),
     b = buffer(),
     history = [buffer(), buffer()]
@@ -305,16 +335,46 @@ export function studio(
       depthWrite: false,
     })
   }
+  const lens = { value: focus.texture }
+  const reflected = shader(common + captureRadiance, {})
+  const autofocus = shader(common + meter, {
+    slopes: { value: slopes },
+    aim: { value: 0 },
+    focalLength: { value: 0 },
+    fStop: { value: 0 },
+    focusShift: { value: 0 },
+  })
+  const viewToLight = new T.Matrix4(),
+    lightDir = new T.Vector3(),
+    edgeDir = new T.Vector3()
+  const air = shader(common + atmosphere, {
+    focusTex: lens,
+    slopes: { value: slopes },
+    keyDepth: { value: null },
+    viewToLight: { value: viewToLight },
+    lightDir: { value: lightDir },
+    edgeDir: { value: edgeDir },
+    density: { value: 0 },
+    phase: { value: 0 },
+  })
   const ssgi = shader(indirect, { slopes: { value: slopes }, phase: { value: 0 } })
   const horizontal = shader(
     blur,
-    { source: { value: main.texture }, axis: { value: xaxis } },
+    {
+      source: { value: main.texture },
+      axis: { value: xaxis },
+      glints: { value: false },
+      diodes: { value: false },
+    },
     { THRESHOLD: 1 },
   )
   const vertical = shader(blur, { source: { value: a.texture }, axis: { value: yaxis } })
   const final = shader(combine, {
     scatter: { value: light.texture },
+    fogTex: { value: fog.texture },
+    useFog: { value: false },
     halo: { value: b.texture },
+    cinematic: { value: false },
     useAO: { value: true },
     useGI: { value: true },
     useGlow: { value: true },
@@ -323,7 +383,27 @@ export function studio(
     past: { value: 0 },
     sweep: { value: false },
   })
-  const film = shader(filmOutput, { source: { value: null }, edgeWeight: { value: 0 } })
+  const film = shader(filmOutput, {
+    focusTex: lens,
+    depthOfField: { value: false },
+    fastLens: { value: false },
+    cinematic: { value: false },
+    source: { value: null },
+    edgeWeight: { value: 0 },
+  })
+  // Run both spatial passes on antialiased, tone-mapped image data. The
+  // display buffer and the DOM (labels, rulers, menus) stay at output size.
+  const sdrFilm = shader(filmOutput, film.uniforms, {
+    PS_ENCODE_SDR: 1,
+    PS_STANDARD_TONE: normalTone === T.ACESFilmicToneMapping ? 'ACESFilmicToneMapping' : 'NeutralToneMapping',
+  })
+  sdrFilm.toneMapped = false
+  const displayTarget = () => new T.WebGLRenderTarget(1, 1, { depthBuffer: false, type: T.UnsignedByteType })
+  const inputSDR = displayTarget(),
+    enlarged = displayTarget()
+  const reconstruct = shader(easu, { source: { value: inputSDR.texture } })
+  const sharpen = shader(rcas, { source: { value: enlarged.texture }, gain: { value: 0 } })
+  reconstruct.toneMapped = sharpen.toneMapped = false
   const pass = (target: T.WebGLRenderTarget | null, shader: T.ShaderMaterial) => {
     renderer.setRenderTarget(target)
     quad.material = shader
@@ -355,6 +435,24 @@ export function studio(
     u = new T.Vector3(),
     v = new T.Vector3()
   let keyMoved = false
+  let viewportInfo:
+    { w: number; h: number; dpr: number; kind: ViewportKind; resolution: Resolution } | undefined
+  function viewport(w: number, h: number, dpr: number, kind: ViewportKind) {
+    const resolution = state.photography?.resolution ?? 'auto'
+    const last = viewportInfo
+    if (
+      last &&
+      last.w === w &&
+      last.h === h &&
+      last.dpr === dpr &&
+      last.kind === kind &&
+      last.resolution === resolution
+    )
+      return
+    viewportInfo = { w, h, dpr, kind, resolution }
+    const size = outputSize(w, h, dpr, kind, resolution, renderer.capabilities.maxTextureSize)
+    renderer.setDrawingBufferSize(w, h, size.scale)
+  }
   function render(interactive: boolean, index = 0) {
     cancelAnimationFrame(pending)
     pending = 0
@@ -362,34 +460,54 @@ export function studio(
     const trace = (globalThis as typeof globalThis & { __partscopePerf?: FrameTrace }).__partscopePerf
     const start = trace ? performance.now() : 0
     const { ao, gi, rgb } = state
-    renderer.toneMappingExposure = (settings.exposure ?? (exhibit ? 1.04 : 1.045)) * 2 ** (state.ev || 0)
-    if (lastYaw !== state.yaw || macroFill !== !!state.wifiView) {
+    const cinematic =
+      !!state.photography?.enabled && !state.paper && !state.clay && !settings.technicalView?.()
+    floor.show(camera.position, cinematic)
+    const changed = filmLighting !== cinematic
+    if (changed) {
+      filmLighting = cinematic
+      bank.place(cinematic)
+      if (!cinematic && failedProbe) fill.intensity = 3.3
+      scene.environmentIntensity = cinematic ? 0.245 : exhibit ? 0.425 : 0.44
+      renderer.toneMapping = cinematic ? T.AgXToneMapping : normalTone
+      renderer.shadowMap.needsUpdate = true
+    }
+    renderer.toneMappingExposure =
+      (cinematic ? 1.097 : (settings.exposure ?? (exhibit ? 1.04 : 1.045))) * 2 ** (state.ev || 0)
+    if (changed || lastYaw !== state.yaw || macroFill !== !!state.wifiView) {
       lastYaw = state.yaw
       macroFill = !!state.wifiView
       const angle = T.MathUtils.degToRad((lastYaw || 0) + (settings.keyAngle || 0))
       scene.environmentRotation.set(0.12, -0.57 + angle, 0)
-      for (const [lamp, pos] of lamps) {
+      for (const [i, [lamp, pos]] of lamps.entries()) {
         lamp.position
           .copy(macroFill && lamp === fill ? inspectionFill : pos)
           .applyAxisAngle(verticalAxis, angle)
         lamp.lookAt(0, 0, 0)
+        if (cinematic) lamp.rotateZ(bank.roll(i))
       }
       baseKey.copy(key.position)
     }
     settings.light?.(!!rgb && !state.clay && settings.rig?.on !== false, scale, settings.rig)
     settings.syncLights?.()
     if (state.clay && settings.diffuser) settings.diffuser.visible = false
-    const w = renderer.domElement.width,
-      h = renderer.domElement.height
-    if (!w || !h) return
+    const info = viewportInfo
+    if (info && info.resolution !== (state.photography?.resolution ?? 'auto'))
+      viewport(info.w, info.h, info.dpr, info.kind)
+    const outW = renderer.domElement.width,
+      outH = renderer.domElement.height
+    if (!outW || !outH) return
+    const upscaling = hdr ? (state.photography?.fsr ?? 'off') : 'off'
+    const { width: w, height: h } = renderSize(outW, outH, upscaling)
     if (trace) {
       trace.scene = scene
       trace.renderer = renderer
       trace.camera = camera
     }
+    panels.prepare(cinematic, interactive, index)
     if (!hdr) {
       renderer.setRenderTarget(null)
-      renderer.render(scene, camera)
+      panels.shade(scene, () => renderer.render(scene, camera))
       if (trace) trace.capture(start, index, interactive, renderer.info.render, w, h)
       return
     }
@@ -433,12 +551,42 @@ export function studio(
     if (settings.accumulateShadows && (index || keyMoved)) renderer.shadowMap.needsUpdate = true
     keyMoved = !!index
     renderer.setRenderTarget(surface)
-    if (surface === live) settings.motion?.draw(scene, camera, surface)
-    else renderer.render(scene, camera)
+    panels.shade(scene, () => {
+      if (surface === live) settings.motion?.draw(scene, camera, surface)
+      else renderer.render(scene, camera)
+    })
     if (trace) trace.capture(start, index, interactive, renderer.info.render, w, h)
+    if (cinematic && index === 0 && !interactive && samples > 1 && 'isPerspectiveCamera' in camera) {
+      panels.reflect(camera.projectionMatrix, w, h, (target) => pass(target, reflected))
+    }
     proj[ix] = px
     proj[iy] = py
     key.position.copy(baseKey)
+    const cameraFx = state.photography
+    const optical = cinematic && 'isPerspectiveCamera' in camera
+    const depthOfField = optical && !!cameraFx?.fStop
+    const keyDepth = key.shadow.map?.depthTexture
+    const useFog = optical && !!cameraFx?.haze && keyDepth?.compareFunction != null
+    if ((depthOfField || useFog) && cameraFx && 'isPerspectiveCamera' in camera) {
+      autofocus.uniforms.aim!.value = camera.position.length()
+      autofocus.uniforms.focalLength!.value = camera.getFocalLength() * 0.001
+      autofocus.uniforms.focusShift!.value = cameraFx.focusShift
+      autofocus.uniforms.fStop!.value = cameraFx.fStop
+      pass(focus, autofocus)
+      if (useFog) {
+        fog.setSize(Math.ceil(w / 3), Math.ceil(h / 3))
+        viewToLight.multiplyMatrices(key.shadow.matrix, camera.matrixWorld)
+        lightDir.copy(baseKey).transformDirection(camera.matrixWorldInverse)
+        edgeDir.copy(strip.position).transformDirection(camera.matrixWorldInverse)
+        air.uniforms.phase!.value = ssgi.uniforms.phase!.value
+        air.uniforms.density!.value = cameraFx.haze * 0.0017
+        air.uniforms.keyDepth!.value = keyDepth
+        pass(fog, air)
+      }
+    }
+    film.uniforms.depthOfField!.value = depthOfField
+    film.uniforms.fastLens!.value = interactive
+    final.uniforms.useFog!.value = useFog
     if (ao || gi) pass(light, ssgi)
     const enabled = !!(
       rgb &&
@@ -447,21 +595,41 @@ export function studio(
       settings.rig?.on !== false &&
       state.lighting?.bloom !== 0
     )
-    if (enabled) {
+    if (enabled || cinematic) {
+      horizontal.uniforms.glints!.value = cinematic
+      horizontal.uniforms.diodes!.value = enabled
       pass(a, horizontal)
       pass(b, vertical)
     }
+    final.uniforms.cinematic!.value = cinematic
     final.uniforms.useAO!.value = ao
     final.uniforms.useGI!.value = gi
-    final.uniforms.useGlow!.value = enabled
+    final.uniforms.useGlow!.value = enabled || cinematic
     final.uniforms.haloGain!.value = (state.lighting?.bloom ?? 100) * 0.01
     final.uniforms.past!.value = index / (index + 1)
     final.uniforms.sweep!.value = !!state.paper
     final.uniforms.history!.value = history[1 - (index % 2)]!.texture
     pass(history[index % 2]!, final)
+    film.uniforms.cinematic!.value = cinematic
     film.uniforms.source!.value = history[index % 2]!.texture
     film.uniforms.edgeWeight!.value = interactive ? (surface.samples ? 0.36 : 0.68) : 0
-    pass(null, film)
+    if (upscaling === 'off') {
+      inputSDR.setSize(1, 1)
+      enlarged.setSize(1, 1)
+      pass(null, film)
+    } else {
+      inputSDR.setSize(w, h)
+      pass(inputSDR, sdrFilm)
+      const gain = (cameraFx?.sharpness ?? 0) / 100
+      if (gain > 0) {
+        enlarged.setSize(outW, outH)
+        pass(enlarged, reconstruct)
+        sharpen.uniforms.gain!.value = gain
+        pass(null, sharpen)
+      } else {
+        pass(null, reconstruct)
+      }
+    }
     if (trace) trace.finish()
     if (!interactive && index < samples - 1) pending = requestAnimationFrame(() => render(false, index + 1))
     else if (!interactive) {
@@ -481,6 +649,8 @@ export function studio(
   }
   return {
     render,
+    viewport,
+    ground: floor.place,
     setCamera(next: PerspectiveCamera | T.OrthographicCamera) {
       camera = next
     },
@@ -492,18 +662,26 @@ export function studio(
     photo,
     incidence,
     goldCards,
-    warm: (group?: T.Object3D) => warmScene(renderer, scene, camera, hdr ? main : null, group),
+    warm: (group?: T.Object3D) =>
+      panels.shade(group ?? scene, () => warmScene(renderer, scene, camera, hdr ? main : null, group)),
     dispose() {
       closed = true
       abortProbe()
       scene.environment = null
       cancelAnimationFrame(pending)
       generator.dispose()
+      floor.dispose()
       key.shadow.dispose()
+      panels.dispose()
       for (const r of [
         main,
         live,
         light,
+        focus,
+        fog,
+        autofocus,
+        reflected,
+        air,
         a,
         b,
         ssgi,
@@ -511,6 +689,11 @@ export function studio(
         vertical,
         final,
         film,
+        sdrFilm,
+        inputSDR,
+        enlarged,
+        reconstruct,
+        sharpen,
         quad,
         ibl,
         ...history,

@@ -109,6 +109,7 @@ type InstalledDetails = Required<
   Pick<LoomResult, 'fanLines' | 'fanTurns' | 'windows' | 'routingIssues' | 'wires' | 'hoses'>
 >
 export interface AssemblyStatus extends Omit<InstalledDetails, 'fanLines'> {
+  hdr?: boolean
   fanLines: InstalledDetails['fanLines'] | []
   config: BuildConfig
   memorySeats?: AssemblyLayout['memorySeats']

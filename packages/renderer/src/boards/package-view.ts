@@ -777,6 +777,7 @@ export function mountPackage(
       pixelScreen: state.pixelScreen || null,
       identify: state.identify || null,
       yaw: state.yaw,
+      photography: state.photography,
       paper: state.paper,
       ...(state.recipe ? { recipe: state.recipe } : {}),
     }

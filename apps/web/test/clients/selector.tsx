@@ -44,6 +44,7 @@ window.bootSelector = (products, initialRecent) => {
           fanFocus={null}
           gpuFocus={null}
           diskFocus={null}
+          openCamera={() => {}}
           openLights={() => {}}
           adjust={() => {}}
           report={null}

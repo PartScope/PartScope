@@ -57,6 +57,7 @@ export interface SelectorProps extends Omit<PickerProps, 'Photo'> {
   icons: Record<HardwareRole, PartIcon>
   studio: StudioPreset
   report: PanelReport | null
+  openCamera: () => void
   openLights: () => void
   adjust: Adjust
   wiring: Wiring

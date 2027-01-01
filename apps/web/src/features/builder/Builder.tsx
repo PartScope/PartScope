@@ -340,6 +340,7 @@ function Workbench({ products, route, revision, notify = () => {}, trial = false
   const [future, replay] = useState<BuildConfig[]>([])
   const partsRef = useRef<HTMLDivElement>(null)
   const [studio, setStudio] = useState(restoreStudio)
+  const [cameraOpen, setCameraOpen] = useState(false)
   const [stage, reportLights] = useState<PanelReport | null>(null)
   const routeProgress = useMemo(createRouteProgress, [])
   const wiring = useWiringTrial(config, stage, check === 'routing', commit)
@@ -980,7 +981,18 @@ function Workbench({ products, route, revision, notify = () => {}, trial = false
           result={rigAssembly}
           config={rigConfig}
           change={wiring.pending ? (next) => change({ ...config, coolerTurn: next.coolerTurn }) : change}
-          {...{ active, choose, studio, openLights, lights, reportLights, routeProgress }}
+          {...{
+            active,
+            choose,
+            studio,
+            cameraOpen,
+            setCameraOpen,
+            adjust,
+            openLights,
+            lights,
+            reportLights,
+            routeProgress,
+          }}
         />
         <Summary result={result} />
       </section>
@@ -1006,6 +1018,11 @@ function Workbench({ products, route, revision, notify = () => {}, trial = false
           adjust,
           wiring,
           routeProgress,
+        }}
+        openCamera={() => {
+          setCheck(false)
+          pane('view')
+          setCameraOpen(true)
         }}
         edit={(patch) => change({ ...config, ...patch })}
       />

@@ -15,7 +15,9 @@ import type {
 } from './types.ts'
 import type { StageStatus, StageCommand, LedPick, LedPreset } from '@partscope/renderer/studio/types'
 import type { LucideIcon } from 'lucide-react'
-import LensControl from '../../shared/LensControl.tsx'
+import { PhotographyControls } from '../PhotographyControls.tsx'
+import { readOutput, saveOutput } from '../output-preferences.ts'
+import { type Photography } from '@partscope/renderer/studio/photography'
 import { lensDefaults } from '@partscope/renderer/lens'
 import { $t, msgText, getLocale } from '@partscope/i18n'
 import '@partscope/i18n/studio'
@@ -314,6 +316,7 @@ function Line({ items, stream }: { items: Station[]; stream: Stream | null }) {
 function frameInset(host: HTMLElement, target: string, spread: boolean): [number, number, number, number] {
   const parent = host.parentElement,
     portrait = matchMedia('(max-width:760px) and (min-height:481px), (max-width:519px)').matches
+  if (parent?.hasAttribute('data-camera-editor')) return [0, 0, 0, 0]
   const rect = host.getBoundingClientRect()
   const bounds = (selector: string) => parent?.querySelector(selector)?.getBoundingClientRect()
   const dock = bounds('.lp-controls')
@@ -374,6 +377,12 @@ function Canvas({
   const displayedCurrent = !!model && displayed === activeFrame.id + '|' + (model.edition || model.hash)
   const channel = model ? lampProfile(model, atlas) : undefined
   const [focal, changeFocal] = useState<number>(lensDefaults.studio)
+  const [cameraOpen, showCamera] = useState(false)
+  const [shot, setShot] = useState<{ photography: Photography; ev: number; yaw: number }>(() => ({
+    photography: readOutput(),
+    ev: 0,
+    yaw: 0,
+  }))
   const [lamp, editLamp] = useState<LedPreset>(),
     [panel, switchPanel] = useState(false),
     [identify, indicate] = useState<LedPick | null>(null)
@@ -382,6 +391,7 @@ function Canvas({
     [channel, lamp],
   )
   useEffect(() => {
+    showCamera(false)
     switchPanel(false)
     indicate(null)
   }, [channel, active])
@@ -477,6 +487,9 @@ function Canvas({
   useEffect(() => {
     if (active && displayedCurrent) stage.current?.act('focal', focal)
   }, [active, displayedCurrent, displayed, focal, retry])
+  useEffect(() => {
+    if (active && displayedCurrent) stage.current?.act('lighting', shot)
+  }, [active, displayedCurrent, displayed, shot, retry])
   const refresh = () => {
     stage.current?.close()
     stage.current = null
@@ -562,7 +575,30 @@ function Canvas({
                 <i />
               </>
             )}
-            <LensControl value={focal} initial={lensDefaults.studio} onChange={changeFocal} />
+            <PhotographyControls
+              value={shot}
+              change={(patch) => {
+                if (patch.photography) saveOutput(patch.photography)
+                setShot({ ...shot, ...patch })
+              }}
+              focal={focal}
+              initial={lensDefaults.studio}
+              changeFocal={changeFocal}
+              open={cameraOpen}
+              toggle={(next) => {
+                if (next) switchPanel(false)
+                showCamera(next)
+              }}
+              hdr={!!status.hdr}
+              suspended={
+                !!(
+                  status.clay ||
+                  status.paper ||
+                  status.amount ||
+                  ['back', 'side', 'pcb', 'explode'].includes(status.view ?? '')
+                )
+              }
+            />
             <Icon icon={Plus} name={msgText('atlas.zoomIn')} click={() => act('zoom', 0.82)} />
             <Icon icon={Minus} name={msgText('atlas.zoomOut')} click={() => act('zoom', 1.22)} />
             <i />

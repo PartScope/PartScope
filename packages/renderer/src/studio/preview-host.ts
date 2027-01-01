@@ -208,6 +208,7 @@ function viewState(state: ClassicState): ClassicState {
     'paper',
     'ev',
     'yaw',
+    'photography',
     'lighting',
     'identify',
     'explode',

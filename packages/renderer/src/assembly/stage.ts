@@ -258,6 +258,7 @@ export function stage(
     gi: !compact,
     yaw: initial.yaw,
     ev: initial.ev,
+    photography: initial.photography,
     rgb: false,
     lighting: initial,
   }
@@ -353,6 +354,7 @@ export function stage(
     {
       probe: host?.probe,
       mm: true,
+      technicalView: () => !!ruler || fold > 0 || cam === technical,
       exhibit: true,
       motion: lenses,
       lightScale: 1.68,
@@ -574,6 +576,7 @@ export function stage(
     world.clear()
     aux = []
     clones = []
+    illumination.ground(null)
     bounds = []
     mounts = []
   }
@@ -634,6 +637,7 @@ export function stage(
     // must all see the same upright physical shell, including inverted trays.
     const displayShift = (shift || V()).clone().applyQuaternion(world.quaternion)
     const displayBox = box.clone().applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(world.quaternion))
+    if (id === 'chassis' && !aux.includes(node)) illumination.ground(displayBox, mm)
     const m: Mount = { id, node, center: at, shift: shift || V(), box: displayBox, displayShift }
     node.userData.role = id
     world.add(node)
@@ -1194,6 +1198,7 @@ export function stage(
       limits.push('换扇位尚未就位，保留原装状态')
     if (bad.length) limits.push(bad.map((k) => title[k]).join('、') + ' 加载失败')
     const snapshot: AssemblyStatus = {
+      hdr: illumination.hdr,
       config,
       memorySeats: layout.memorySeats,
       waiting,
@@ -1316,16 +1321,13 @@ export function stage(
       bus.suspend()
       return
     }
+    illumination.viewport(w, h, host?.ratio || globalThis.devicePixelRatio, compact ? 'compact' : 'assembly')
     if (W === w && H === h) {
       draw()
       return
     }
     W = w
     H = h
-    const dpr = host?.ratio || globalThis.devicePixelRatio || 1
-    const density = compact ? Math.min(1.5, Math.max(1.15, dpr)) : Math.min(2, Math.max(dpr, 1.55))
-    r.setPixelRatio(Math.min(density, Math.sqrt((compact ? 1900000 : 6300000) / (w * h))))
-    r.setSize(w, h, false)
     Object.assign(technical, {
       left: (-w * mm) / 2,
       right: (w * mm) / 2,
@@ -1436,7 +1438,8 @@ export function stage(
     sync,
     resize,
     lighting(next) {
-      if (next.yaw !== state.yaw) dirty = true
+      if (next.yaw !== state.yaw || state.photography.enabled !== next.photography.enabled) dirty = true
+      state.photography = next.photography
       Object.assign(state, { ev: next.ev, yaw: next.yaw, lighting: next })
       if (screenDriver.count && result?.v.chassis?.pixelDisplay)
         screenDriver.set({ spec: result.v.chassis.pixelDisplay, program: next.screenProgram })

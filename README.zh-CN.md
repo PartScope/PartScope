@@ -1,39 +1,68 @@
-<a href="https://partscope.madtom.us/?lang=zh-CN"><img src="docs/media/cover.jpg" width="100%" alt="PartScope · 三维装机台，银色主板与处理器"></a>
+<a href="https://partscope.madtom.us/?lang=zh-CN#build/demo/g360-atmos-ii-pro-gold">
+  <picture>
+    <source media="(max-width: 640px)" srcset="docs/media/cover-mobile.zh-CN.jpg">
+    <img src="docs/media/cover.zh-CN.jpg" width="100%" alt="PartScope · 装得下吗？打开安装了 G360 的 MasterFrame 400">
+  </picture>
+</a>
 
 <p align="center">
-  <a href="https://partscope.madtom.us/?lang=zh-CN"><strong>打开图鉴</strong></a>　·　<a href="https://partscope.madtom.us/?lang=zh-CN#build/demo/g360-atmos-ii-pro-gold">试装整机</a>　·　<a href="https://github.com/PartScope/PartScope/releases/latest">下载</a>　·　<a href="https://partscope-models.madtom.us/?lang=zh-CN">模型库</a>　·　<a href="README.md">English</a>
+  <a href="https://partscope.madtom.us/?lang=zh-CN#build/demo/g360-atmos-ii-pro-gold"><strong>试装这台电脑</strong></a>  ·  <a href="https://partscope.madtom.us/?lang=zh-CN">硬件图鉴</a>  ·  <a href="https://github.com/PartScope/PartScope/releases/latest">下载</a>  ·  <a href="https://partscope-models.madtom.us/zh.html?lang=zh-CN">模型库</a>  ·  <a href="README.md">English</a>
 </p>
 
-# PartScope 硬件图鉴
+**PartScope** 是开源的三维硬件图鉴和装机台。选一件硬件，拆开看内部结构，再放进整机检查空间和安装冲突。浏览器打开就能用，无需注册。
 
-在浏览器里拆开一件硬件，看看它的结构，再把它装进整机。图鉴按需加载选中的模型，打开链接就能用，无需注册。
+## 电源往上挪 40 mm，冷排还装得下吗？
 
-[![持续集成](https://github.com/PartScope/PartScope/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/PartScope/PartScope/actions/workflows/ci.yml)　[简体中文](https://partscope.madtom.us/?lang=zh-CN) · [English](https://partscope.madtom.us/?lang=en)　·　[程序许可](LICENSE)　·　[讨论区](https://github.com/PartScope/PartScope/discussions)
+[打开这套装机方案](https://partscope.madtom.us/?lang=zh-CN#build/demo/g360-atmos-ii-pro-gold)，试试在 MasterFrame 400 里给显卡多留一点空间。
 
-## 从拆开一套水冷，到装进机箱
+1. 选择**机箱**，点**开侧板**。在**电源挂位**里找到「低位／竖条外侧」，看看 G360 的冷排和两根水管在哪里。
+2. 换到「高位／竖条外侧」。电源上移 40 mm，装机台会在**装机检查**中报告冷排与电源干涉。预览会撤下整套水冷，清单里仍保留 G360。
+3. 切回低位，确认水冷重新出现。点**分享**，就能把这份配置发给别人。
 
-打开 [G360 龙影二代 Pro GOLD](https://partscope.madtom.us/?lang=zh-CN#g360-atmos-ii-pro-gold)，选择**爆炸视图**。沿着固定螺钉看护网、风扇和冷排的叠放顺序，或者选中冷头顶盖，看看下面的辅助风扇。打开**数据来源**可以核对建模依据。
+<a href="https://partscope.madtom.us/?lang=zh-CN#build/demo/g360-atmos-ii-pro-gold">
+  <picture>
+    <source media="(max-width: 640px)" srcset="docs/media/mounts-mobile.zh-CN.jpg">
+    <img src="docs/media/mounts.zh-CN.jpg" width="100%" alt="同一机位下的两种挂位。低位可装入 G360，电源升高 40 mm 后与冷排冲突，预览撤下水冷。">
+  </picture>
+</a>
 
-[![G360 爆炸视图，展示三把金色风扇、护网、冷排和冷头分件](docs/media/atlas.zh-CN.jpg)](https://partscope.madtom.us/?lang=zh-CN#g360-atmos-ii-pro-gold)
+<details>
+<summary>在哪里切换电源挂位？</summary>
 
-再将同一套水冷[装入 MasterFrame 400](https://partscope.madtom.us/?lang=zh-CN#build/demo/g360-atmos-ii-pro-gold)。打开侧板，切换电源挂位，检查冷排、水管和显卡之间还剩多少空间。点击**分享**可以把这份装机清单发给别人。
+在装机清单里选中机箱，右侧会列出这个型号支持的安装方式。对比图使用的是同一副竖条外侧的两个高度。
 
-[![装好水冷的金色 MasterFrame 400，右侧可选电源挂位](docs/media/builder.zh-CN.jpg)](https://partscope.madtom.us/?lang=zh-CN#build/demo/g360-atmos-ii-pro-gold)
+<a href="https://partscope.madtom.us/?lang=zh-CN#build/demo/g360-atmos-ii-pro-gold">
+  <picture>
+    <source media="(max-width: 640px)" srcset="docs/media/builder-mobile.zh-CN.jpg">
+    <img src="docs/media/builder.zh-CN.jpg" width="100%" alt="电源装在 MasterFrame 400 的低位，右侧为装机台的电源挂位选项">
+  </picture>
+</a>
 
-还可以[试装 NH-C14S](https://partscope.madtom.us/?lang=zh-CN#build/demo/nh-c14s)，旋转下压式散热器，检查风扇下方的内存净空。尺寸与试装结论取决于具体硬件版本，采购前请核对推断项、待核项及厂商资料。
+</details>
 
-## 选择使用方式
+检查结果取决于具体型号和修订版。下单前请核对待确认项，尤其是水管弯折、插头和走线空间。
 
-| 目标 | 操作 |
-| --- | --- |
-| 在线体验 | [打开硬件图鉴](https://partscope.madtom.us/?lang=zh-CN)。顶部可切换中文和英文，当前型号和装机清单会保留。 |
-| 离线看模型 | 联网打开要看的型号，或在「微应用」里选择「下载完整图鉴」。断网前先试一次离线刷新，浏览器可能回收缓存。 |
-| 运行网页版 | 解压 [PartScope-Web.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Web.zip)，安装 Node.js 26.15.1 后运行 `node serve.mjs`，Windows 也可以双击 `start.cmd`。静态部署只需上传 `site/` 里的内容。 |
-| 自己建模 | 下载 [PartScope-Source.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Source.zip) 或克隆本仓库，按下方步骤启动本机工坊。 |
+## 拆开看，也能拍下来
+
+[单独打开 G360](https://partscope.madtom.us/?lang=zh-CN#g360-atmos-ii-pro-gold)，切到**爆炸视图**，顺着螺钉看护网、风扇和冷排怎样叠放。**数据来源**里可以查到建模依据。
+
+回到 **3D 视图**，点显示焦距的按钮打开**相机与影棚**。试着把灯光方位调到 −33°，观察金属扇叶上的反光，再调整景深和曝光。桌面端可直接导出 PNG。
+
+<a href="https://partscope.madtom.us/?lang=zh-CN#g360-atmos-ii-pro-gold">
+  <picture>
+    <source media="(max-width: 640px)" srcset="docs/media/atlas-mobile.zh-CN.jpg">
+    <img src="docs/media/atlas.zh-CN.jpg" width="100%" alt="G360 冷头和三把金色风扇，旁边是相机与影棚中的灯光、对焦和曝光设置">
+  </picture>
+</a>
+
+## 在本机运行
+
+- **只使用图鉴和装机台**　下载 [PartScope-Web.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Web.zip)，对照[发布页](https://github.com/PartScope/PartScope/releases/latest)的 `SHA256SUMS` 校验后解压。安装 Node.js 26.15.1，运行 `node serve.mjs`，或在 Windows 双击 `start.cmd`。打开 [127.0.0.1:5231](http://127.0.0.1:5231/)。
+- **准备离线使用**　首次联网时打开需要的型号，或在**微应用**里选择**下载完整图鉴**。断网前先测试离线刷新。浏览器可能会清理缓存。
 
 ### 从源码启动
 
-使用[项目指定版本的 Node.js](.node-version) 和 npm 11，在仓库根目录运行以下命令。
+克隆本仓库或解压 [PartScope-Source.zip](https://github.com/PartScope/PartScope/releases/latest/download/PartScope-Source.zip)。使用[项目指定的 Node.js 版本](.node-version)和 npm 11，在仓库根目录执行
 
 ```sh
 npm ci
@@ -41,26 +70,28 @@ npm run build:cloud
 npm run serve:static
 ```
 
-打开[本机 5231 端口](http://127.0.0.1:5231/)。首次访问需要联网读取[公开目录](https://partscope-models.madtom.us/catalog.json)，选中单件或整机后才会加载相关几何。切换模型源请参见[部署与离线使用](docs/public-site.zh-CN.md)。
+打开[本机图鉴](http://127.0.0.1:5231/)。首次访问会读取[公开目录](https://partscope-models.madtom.us/catalog.json)，按需加载几何。静态托管可发布压缩包的 `site/` 目录或源码构建的 `apps/web/dist-public/`。参见[部署与离线使用](docs/public-site.zh-CN.md)。
 
-### 本机建模工坊
+<details>
+<summary>导入模型包或使用本机建模工坊</summary>
 
-执行完 `npm ci` 后，在另一个终端里构建本机应用并启动 API。
+完成 `npm ci` 后，在仓库根目录另开终端，构建并启动本机应用和 API。
 
 ```sh
 npm run build:all
 npm start
 ```
 
-打开[模型包管理](http://127.0.0.1:5230/#packages)，导入[独立模型包](https://github.com/PartScope/PartScope-Models/releases/latest)。进入[建模工坊](http://127.0.0.1:5230/#workshop)创建工单。本机模型库初始为空，也可以[接入在线模型库](docs/public-site.zh-CN.md#本机工坊)，加载公开型号和英文说明。工坊只在回环地址运行。开发时可使用 `npm run dev`。
+本机模型库初始为空。请在[模型包管理](http://127.0.0.1:5230/#packages)导入[单个模型包](https://github.com/PartScope/PartScope-Models/releases/latest)，或[接入在线模型库](docs/public-site.zh-CN.md#本机工坊)。在[建模工坊](http://127.0.0.1:5230/#workshop)创建工单。请让工坊仅监听回环地址。开发时可用 `npm run dev`。
 
-## 参与共建
+</details>
 
-| 目标 | 入口 |
-| --- | --- |
-| 改进界面或装配规则 | [贡献指南](CONTRIBUTING.zh-CN.md) · [工程规范](docs/engineering.zh-CN.md) · [开发技能](.agents/skills/partscope-development/SKILL.md) |
-| 制作或修正模型 | [建模工作流](docs/partscope-modeling/SKILL.zh-CN.md) · [包格式](docs/model-packages.zh-CN.md) · [模型仓库](https://github.com/PartScope/PartScope-Models) |
-| 复核整机方案 | [安装与回退](docs/install-models.zh-CN.md) · [装配验证](docs/assembly-studio.zh-CN.md) · [走线依据](docs/partscope-modeling/references/wiring.zh-CN.md) |
-| 提出单件或整机需求 | [填写需求](https://github.com/PartScope/PartScope-Models/issues/new?template=request.yml) · [反馈模型问题](https://github.com/PartScope/PartScope-Models/issues/new?template=model-fix.yml) |
+## 参与开发
 
-程序采用 [AGPL-3.0-only](LICENSE)。将修改版用于网络服务时，请通过「开源与共创」提供运行版本对应的源码。独立仓库的原创模型采用 [CC BY-SA 4.0](https://github.com/PartScope/PartScope-Models/blob/main/LICENSE)。第三方资源与商标说明见[授权声明](NOTICE.md)。
+[![持续集成](https://github.com/PartScope/PartScope/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/PartScope/PartScope/actions/workflows/ci.yml) · [贡献指南](CONTRIBUTING.zh-CN.md) · [工程规范](docs/engineering.zh-CN.md) · [开发技能](.agents/skills/partscope-development/SKILL.md) · [讨论区](https://github.com/PartScope/PartScope/discussions)
+
+- **复现装机问题**　[装配检查](docs/assembly-studio.zh-CN.md) · [走线依据](docs/partscope-modeling/references/wiring.zh-CN.md) · [提交程序问题](https://github.com/PartScope/PartScope/issues/new?template=bug.yml)
+- **制作或修改硬件**　[模型仓库](https://github.com/PartScope/PartScope-Models) · [建模工作流](docs/partscope-modeling/SKILL.zh-CN.md) · [包格式](docs/model-packages.zh-CN.md) · [安装与回退](docs/install-models.zh-CN.md)
+- **补充图鉴**　[申请单件或整机](https://github.com/PartScope/PartScope-Models/issues/new?template=request.yml) · [反馈模型问题](https://github.com/PartScope/PartScope-Models/issues/new?template=model-fix.yml)
+
+程序采用 [AGPL-3.0-only](LICENSE)。通过网络提供修改版时，请在「开源与共创」提供运行版本对应的源码。独立模型库的原创模型和本页渲染图采用 [CC BY-SA 4.0](https://github.com/PartScope/PartScope-Models/blob/main/LICENSE)。[配图署名与第三方声明](NOTICE.md)

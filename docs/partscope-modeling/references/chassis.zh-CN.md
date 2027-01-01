@@ -37,7 +37,7 @@
 
 ### 机器可读的安装数据
 
-`tools/ps/chassis.mjs` 读取 `chassis.json`。模型生成脚本应同时写出此文件。前端根据安装数据定位，不能读取宣传文案来猜位置，也不能按商品名另写一套运动路径。字段名、轴向和单位按下表交接。
+`tools/ps/chassis.ts` 读取 `chassis.json`。模型生成脚本应同时写出此文件。前端根据安装数据定位，不能读取宣传文案来猜位置，也不能按商品名另写一套运动路径。字段名、轴向和单位按下表交接。
 
 | 字段 | 约定 |
 | --- | --- |
@@ -71,7 +71,7 @@
 1. 同一机身使用一份 GLB。以 V99 为例，按手册页码和同版装机视频时间点逐项核对换向支架、转接线、挡片和锁紧件。每个已证实的组合在 `chassis.json` 的 `profiles` 中登记。写入 `version: 1`、`default` 和最多 16 项 `options`。每项含唯一的 `id`、`label`、`rotation`、`hide`。默认项直接用顶层安装数据，其他项各自提供完整 `spec`，禁止嵌套 `profiles`。用 `rig.json` 的 `example.caseProfile` 选择示例布局。
 2. 图鉴保留机身实际朝向。把 GLB 米换成毫米，从原位对 `moves[].ids` 先施加 XYZ 欧拉旋转，再加 `translation`，按 `hide` 隐藏闲置件。装机时再按布局 `rotation` 转到主板正立的坐标系，三轴角度均为 90° 的整数倍。安装点、开窗、限位和走线直接写装机坐标。显示整机时仅对布局旋转取逆。前扇确实侵占卡长时，填空位下的 `maxGpu`，对应扇位标 `reducesGpuLength: true`。
 3. `layout: "bkb"` 与[背面显卡槽主板](board.zh-CN.md)配对，无转接线。`mounts.gpu` 的 `at/slots/covers` 对应背面显卡区。`rearDirect.at` 登记装好后金手指末端的预期位置，`along/up` 为显卡长度轴与拔出轴。正面扩展区独立登记 `frontSlots`、`frontCovers` 和可选的 `frontLowProfile/frontMaxLength`。挡片实体不可跨面复用。后窗上轴偏离 +Z 时，用 `receiver.windows[].lock.bearingAt` 记录三维承压点。
-4. 在装机清单中指定 `caseProfile`，从 `apps/workshop` 逐项运行 `node tools/ps-rig.mjs <product.json> --config <build.json> --out <report.json>`，保存后窗、供电插头和合盖余量。试一次超长卡或过厚前扇，再切回原布局，核对轻量模型和整模中螺钉、支柱与挡片都能复位。
+4. 在装机清单中指定 `caseProfile`，从 `apps/workshop` 逐项运行 `node tools/ps-rig.ts <product.json> --config <build.json> --out <report.json>`，保存后窗、供电插头和合盖余量。试一次超长卡或过厚前扇，再切回原布局，核对轻量模型和整模中螺钉、支柱与挡片都能复位。
 
 ### 随箱线束与电源支架
 
@@ -89,7 +89,7 @@
 - 检查导出 GLB 的真实网格。用截面和射线复核通孔、挡板、槽位、支柱、风扇孔列，验证螺钉与受力面、四角及侧板复位。核查各面运动至少五个姿态，装入路径和最终接触分开记录。安装面正常接触不能当碰撞。线束穿板和绝缘皮互穿均须修正。
 - 至少一套可落位组合，外加超宽显卡、超高散热、板型不合、非适配电源、风扇冷排争位等反例及临界值。记录实装图、检查脚本、锚点偏差和未验证限制。门板打开和闭合、装机分解和还原、跨机箱切换、清单分享与恢复均在实际网页测试。隐藏的板件不得遮挡点击或留下阴影。
 
-- 用 `tools/ps-rig.mjs` 检查真实箱体与主板。三角面相交、表面最近距离、整块平面净空和选件包络重叠分栏记录。网孔附近的凸点可能越过理论板面，须检查最近网筋。不要将包络重叠宣称为实体相交，也不要将小于配准误差的余量写成肯定兼容。
+- 用 `tools/ps-rig.ts` 检查真实箱体与主板。三角面相交、表面最近距离、整块平面净空和选件包络重叠分栏记录。网孔附近的凸点可能越过理论板面，须检查最近网筋。不要将包络重叠宣称为实体相交，也不要将小于配准误差的余量写成肯定兼容。
 - 同一副支架按实际扇厚和水室总长测试。试放矩形冷排时另记放置中心、先后顺序、后架占位、开关线、交流入口与接头。区分刚性件冲突和可重新布放的线束。不能把试尺列为已购买项目，也不能靠矩形轮廓保证一体水冷可安装。
 
 ## 4. 工位交付
@@ -100,4 +100,4 @@
 
 每款机箱建模前必须查看同版本装机或拆解视频。把链接、视频类型、可复查的画面或时间点记入工位 `routing-guide.json` 的 `videos`，仅有厂图或规格页不能代替视频。按 `modes` 逐一描述安装方向、挂位、替换件、代价及验证方法。分清厂商支持、实拍改装和推断。核对转接线占用的主板槽、独立后窗数量及高低挡片、滑盖和可拆架、双排共存和原扇互斥。
 
-按 `routes` 给 atx、eps、gpu、pcie、sata、sataData、ac、pwm、pump、argb、usb2、usb3、typeE、audio、frontPanel、display、riser、hose、gpu-hose 每类写明顺序途经的穿线口和固定点 `via`、走法 `route`、实拍或推断 `basis`。不适用时写明 `na` 原因。把已量测的孔口、背槽、扎带及禁区同步到求解器。用 `node tools/ps-wiring.mjs products/<工位> --guide` 检查。全机箱逐布局回归，分别记录缺接口、未接通、最长芯线超限、前舱跨越、穿模和未知项，附正反面及弯头证据。
+按 `routes` 给 atx、eps、gpu、pcie、sata、sataData、ac、pwm、pump、argb、usb2、usb3、typeE、audio、frontPanel、display、riser、hose、gpu-hose 每类写明顺序途经的穿线口和固定点 `via`、走法 `route`、实拍或推断 `basis`。不适用时写明 `na` 原因。把已量测的孔口、背槽、扎带及禁区同步到求解器。用 `node tools/ps-wiring.ts products/<工位> --guide` 检查。全机箱逐布局回归，分别记录缺接口、未接通、最长芯线超限、前舱跨越、穿模和未知项，附正反面及弯头证据。

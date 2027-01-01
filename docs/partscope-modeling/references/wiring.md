@@ -36,7 +36,7 @@ Represent individual power conductors through to their pins. Group them at real 
 
 ## Review
 
-Replay the cited shots. Compare both faces, connector close-ups and the closed case in the GLB, assembly data and builder. Save a reproducible configuration, script, source record and the output of `apps/workshop/tools/ps-wiring.mjs`. Report per-run length, bend, clearance, guide choice and remaining uncertainty. A failed search describes the current bounds and budget only.
+Replay the cited shots. Compare both faces, connector close-ups and the closed case in the GLB, assembly data and builder. Save a reproducible configuration, script, source record and the output of `apps/workshop/tools/ps-wiring.ts`. Report per-run length, bend, clearance, guide choice and remaining uncertainty. A failed search describes the current bounds and budget only.
 
 
 ## Factory fan hubs and prewired leads

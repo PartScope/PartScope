@@ -18,6 +18,10 @@ import localSystems from '../zh-CN/systems.json' with { type: 'json' }
 import localPhrases from '../zh-CN/phrases.json' with { type: 'json' }
 import localPower from '../zh-CN/power.json' with { type: 'json' }
 import localLanes from '../zh-CN/lanes.json' with { type: 'json' }
+import scene from '../en/scene.json' with { type: 'json' }
+import localScene from '../zh-CN/scene.json' with { type: 'json' }
+import cable from '../en/cable.json' with { type: 'json' }
+import localCable from '../zh-CN/cable.json' with { type: 'json' }
 import type workshop from '../en/workshop.json'
 
 export { chooseLanguage, chooseLocale, getLocale, locales, preferenceKey } from './locale.ts'
@@ -32,6 +36,8 @@ export type MessageId =
   | keyof typeof phrases
   | keyof typeof power
   | keyof typeof lanes
+  | keyof typeof scene
+  | keyof typeof cable
   | keyof typeof workshop
 
 const originals = new Map<string, string>()
@@ -70,6 +76,8 @@ export function register<Key extends MessageId>(
   for (const list of formats.values()) list.sort((a, b) => b.weight - a.weight)
   cache.clear()
 }
+register(scene, localScene)
+register(cable, localCable)
 register(shell, localShell)
 register(catalog, localCatalog)
 register(atlas, localAtlas)

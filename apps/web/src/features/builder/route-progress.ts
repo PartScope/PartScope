@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { RouteProgress as FitProgress } from '@partscope/fit/types'
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { formatMessage, getLocale, type MessageId } from '@partscope/i18n'
 
@@ -9,14 +10,8 @@ const phases = {
   repair: 'builder.resolvingCollisions',
   verify: 'builder.checkingClearance',
 } as const satisfies Record<string, MessageId>
-type Progress = Readonly<{
-  phase: keyof typeof phases
-  total: number
-  done: number
-  unavailable: number
-  missingPorts: number
-  missingDrives: number
-}>
+type Progress = Readonly<Parameters<FitProgress>[0]>
+const knownPhase = (phase: string): phase is keyof typeof phases => Object.hasOwn(phases, phase)
 
 // Keep progress local to the live configuration. Never show progress from a replaced build.
 export function createRouteProgress<Config extends object = object>() {
@@ -41,7 +36,7 @@ export function createRouteProgress<Config extends object = object>() {
   }
 }
 export function progressText(event: Progress | null, en: boolean, details = false) {
-  if (!event || !Object.hasOwn(phases, event.phase)) return ''
+  if (!event || !knownPhase(event.phase)) return ''
   const lang = en ? 'en' : 'zh-CN'
   const { phase, done, total, unavailable, missingPorts: ports, missingDrives: drives } = event
   const count =

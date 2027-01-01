@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,23 +7,23 @@
 <meta name="theme-color" content="#106a72">
 <link rel="icon" href="./icon-192.png">
 <link rel="manifest" href="./app.webmanifest">
-<title>PartScope · 产品检视</title>
-<script type="module" src="./entry.js"></script>
+<title>PartScope · Product viewer</title>
+<script type="module" src="./entry.ts"></script>
 </head>
 <body>
 <main id="page">
-<header><b><em></em>PartScope</b><span id="version"></span><button id="type" hidden aria-live="polite">离线保存</button></header>
+<header><b><em></em>PartScope</b><span id="version"></span><button id="type" hidden aria-live="polite">Save offline</button></header>
 <section id="viewer">
-<div id="display"></div><div id="feedback" role="status">加载本地模型…</div>
+<div id="display"></div><div id="feedback" role="status">Loading local model…</div>
 <div class="caption"><small id="make"></small><h1 id="title"></h1><p id="numbers"></p></div>
 <div id="tools"></div>
-<div class="dock"><div><button id="reset">还原</button><label>分解 <input id="range" aria-label="分解" type="range" min="0" max="1" value="0" step=".01" /></label></div><span>单击选中 · 双击特写 · 拖动环绕</span></div>
+<div class="dock"><div><button id="reset">Reset</button><label><span id="explode">Explode</span> <input id="range" aria-label="Explode" type="range" min="0" max="1" value="0" step=".01" /></label></div><span id="navigation">Click to select · Double-click for a close-up · Drag to orbit</span></div>
 </section>
 <aside>
-<div class="head"><span id="count"></span><button id="all">显示全部</button></div>
-<div id="now" hidden><h2></h2><small></small><p></p><button id="focus">查看特写</button></div>
+<div class="head"><span id="count"></span><button id="all">Show all</button></div>
+<div id="now" hidden><h2></h2><small></small><p></p><button id="focus">View close-up</button></div>
 <div id="parts"></div>
-<h3>规格</h3><div id="facts"></div><p id="scope"></p>
+<h3 id="specs">Specifications</h3><div id="facts"></div><p id="scope"></p>
 </aside>
 </main>
 </body></html>

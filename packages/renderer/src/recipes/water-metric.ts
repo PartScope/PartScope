@@ -1,7 +1,33 @@
+import type { Triple, Pair } from '@partscope/fit/types'
 // GV-N5090AORUSX W-32GD, component-side millimetres.
 // Two independently registered photo planes and the actual package heights.
 // Positions of hidden contacts and unmarked bodies are geometric estimates.
-export const waterLayout = {
+export const waterLayout: {
+  outlines: [number, number, number, number, number][]
+  components: [string, number, number, number, number, string][]
+  passives: [string, number, number, number, number, string][]
+  lands: [number, number, number, number][]
+  holes: Triple[]
+  canTurns: Record<number, number>
+  empty: Record<
+    number,
+    { frame: [number, number, number, number]; smd: [number, number, number, number][]; holes?: Triple[] }
+  >
+  fiducials: Triple[]
+  micro: ['tan' | 'slate' | 'ash', number, number, number, number][]
+  rear: {
+    poly: [number, number, number, string][]
+    core: Pair[]
+    fan: [number, number, number, number, number][]
+    ceramics: [number, number, number, number, number][]
+    pads: [number, number, number, number][]
+    empty: Pair[]
+    annular: Pair[]
+    header: Triple
+    ic: [number, number, number, number, string][]
+    crosses: Pair[]
+  }
+} = {
   outlines: [
     [81.073, 37.306, 81.073, 26.801, 0.127],
     [152.28, 26.197, 152.28, 36.788, 0.127],

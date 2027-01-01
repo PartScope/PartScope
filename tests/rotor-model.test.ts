@@ -1,3 +1,4 @@
+import { required } from './assertions.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -60,13 +61,13 @@ test('publication and static export bind a full GLB digest, independent of packa
     await json(manifest.entries.assembly, { ...assembly, info })
   })
   assert.equal(store.files(id).version, '1.0.1')
-  assert.equal(stamp(store.catalog().products[0]!), expected)
+  assert.equal(stamp(required(store.catalog().products[0])), expected)
   const archive = join(root, 'peer.psmodel')
   await writeFile(archive, await bytes(await store.download(id)))
   const peer = new ModelStore(join(root, 'peer'))
   try {
     await peer.install(archive)
-    assert.equal(stamp(peer.catalog('static').products[0]!), expected)
+    assert.equal(stamp(required(peer.catalog('static').products[0])), expected)
   } finally {
     peer.close()
   }
@@ -75,13 +76,13 @@ test('publication and static export bind a full GLB digest, independent of packa
   await revise(store, id, async ({ put, manifest }) => {
     await put(manifest.entries.geometry, next)
   })
-  assert.equal(stamp(store.catalog().products[0]!), hash(next))
+  assert.equal(stamp(required(store.catalog().products[0])), hash(next))
   assert.notEqual(hash(next), expected)
   // Replacing an installed model by a same-length GLB is caught on explicit
   // verification. Catalog reads still return the original, persisted digest.
   const m = store.files(id)
   await writeFile(join(store.location(m), m.entries.geometry), triangle())
-  assert.equal(stamp(store.catalog().products[0]!), hash(next))
+  assert.equal(stamp(required(store.catalog().products[0])), hash(next))
   await assert.rejects(store.verify(id), /不一致/)
 })
 
@@ -130,7 +131,7 @@ test('a fan receipt tracks both the recipe and its external casting', async (t) 
         ]),
       ),
     )
-    const live = () => stamp(store.catalog('static').products.find((p) => p.id === id)!)
+    const live = () => stamp(required(store.catalog('static').products.find((p) => p.id === id)))
     assert.equal(live(), expected)
     if (withCast) {
       await revise(store, id, async ({ json }) => {
@@ -145,17 +146,17 @@ test('pre-digest package records retain their verification, download and catalog
   const { root, store, close } = await sandbox()
   t.after(close)
   const id = await publish(store, root, 5)
-  const row = store.db.prepare('SELECT data FROM packages WHERE id=?').get(id)!
-  const old = JSON.parse(String(row.data))
+  const row = required(store.db.prepare('SELECT data FROM packages WHERE id=?').get(id))
+  const old: { product: { _bundle: { geometrySha256?: string } } } = JSON.parse(String(row.data))
   delete old.product._bundle.geometrySha256
   store.db.prepare('UPDATE packages SET data=? WHERE id=?').run(JSON.stringify(old), id)
   const revision = store.revision
-  assert.equal(stamp(store.catalog().products[0]!), undefined)
-  assert.equal(stamp(store.catalog('static').products[0]!), undefined)
+  assert.equal(stamp(required(store.catalog().products[0])), undefined)
+  assert.equal(stamp(required(store.catalog('static').products[0])), undefined)
   assert.equal((await store.verify(id)).version, '1.0.0')
   assert.ok((await bytes(await store.download(id))).length)
   await store.snapshot(join(root, 'old-library'))
-  assert.equal(stamp(store.catalog().products[0]!), undefined)
+  assert.equal(stamp(required(store.catalog().products[0])), undefined)
   assert.equal(store.revision, revision)
   const m = store.files(id)
   const source = join(store.location(m), m.entries.catalog)
@@ -168,5 +169,5 @@ test('unrelated product families retain their original catalog shape', async (t)
   const { root, store, close } = await sandbox()
   t.after(close)
   await store.install(await sample(root))
-  assert.equal(stamp(store.catalog().products[0]!), undefined)
+  assert.equal(stamp(required(store.catalog().products[0])), undefined)
 })

@@ -36,14 +36,14 @@ Work in `apps/workshop`. Search the local stock for `local.am5-1718-cpu-lands`, 
 
 - In `rig.json` use a common origin in millimeters for `info.contactZ` and `info.ihsZ`. Measure the working surfaces of the lands and heat spreader. Ignore raised labels and capacitors.
 - Map each `kind: "die"` to its own geometry, motion and inspection target. List featured parts under `views.focus`. Optional `views.anchors` use part IDs and 3D positions inside their bounds in the same space as `components[].center`. Invalid positions fall back to the surface.
-- For a previously reviewed order, `node tools/ps-sources.mjs 14 --supplement` attaches local read-only images to that revision. Keep earlier registration and approvals intact. Quarantine mismatched files and exclude them from public builds.
-- Run the read-only checks below with a matching library. They measure exported contact faces and tips in builder space. An unmatched CPU returns an empty board list. A workshop `product.json` can replace the first argument. Use `node tools/ps-fit-covers.mjs <board-id> --apply` only after verifying a cover was merged with the assembly mesh by mistake.
+- For a previously reviewed order, `node tools/ps-sources.ts 14 --supplement` attaches local read-only images to that revision. Keep earlier registration and approvals intact. Quarantine mismatched files and exclude them from public builds.
+- Run the read-only checks below with a matching library. They measure exported contact faces and tips in builder space. An unmatched CPU returns an empty board list. A workshop `product.json` can replace the first argument. Use `node tools/ps-fit-covers.ts <board-id> --apply` only after verifying a cover was merged with the assembly mesh by mistake.
 
 ```powershell
-node tools/ps-contacts.mjs cpu lands 1718
-node tools/ps-contacts.mjs epyc-9996 lands 7536
-node tools/ps-contacts.mjs xeon-698x lands 4710
-node tools/ps-fit-covers.mjs --all --check
+node tools/ps-contacts.ts cpu lands 1718
+node tools/ps-contacts.ts epyc-9996 lands 7536
+node tools/ps-contacts.ts xeon-698x lands 4710
+node tools/ps-fit-covers.ts --all --check
 ```
 
 At the project root start the local service and run this in a second terminal. `PS_ALL` exercises all regions and `PS_SHOTS` saves the views.

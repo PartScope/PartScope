@@ -4,17 +4,13 @@
   "version": "1.0.0",
   "type": "module",
   "exports": {
-    "./recipes/astral-metric": "./src/recipes/astral-metric.ts",
-    "./recipes/water-metric": "./src/recipes/water-metric.ts",
-    "./studio/display-roles": "./src/studio/display-roles.ts",
-    "./studio/antialias": "./src/studio/antialias.ts",
-    "./studio/rgb-atlas": "./src/studio/rgb-atlas.ts",
-    "./recipes": "./src/recipes/index.js",
-    "./boards": "./src/boards/index.js",
-    "./*": "./src/*.js"
+    "./recipes": "./src/recipes/index.ts",
+    "./boards": "./src/boards/index.ts",
+    "./*": "./src/*.ts"
   },
   "dependencies": {
     "@partscope/fit": "1.0.0",
+    "@partscope/i18n": "1.0.0",
     "brotli-dec-wasm": "2.3.2",
     "three": "0.188.0"
   },

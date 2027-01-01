@@ -1,11 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-const load = (file: string) => import(file)
-const { minFocal, maxFocal, focalLength, shiftLens, lensDefaults } = await load(
-  '../packages/renderer/src/lens.js',
-)
-const { PerspectiveCamera, OrthographicCamera, Vector3 } = await load('three')
+const { minFocal, maxFocal, focalLength, shiftLens, lensDefaults } =
+  await import('../packages/renderer/src/lens.ts')
+const { PerspectiveCamera, OrthographicCamera, Vector3 } = await import('three')
 test('lens changes preserve an off-axis pivot and the scale in its focal plane', () => {
   for (const run of Object.values(lensDefaults) as number[]) {
     for (const aspect of [0.48, 1.6]) {

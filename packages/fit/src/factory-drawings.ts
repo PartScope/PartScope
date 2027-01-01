@@ -1,43 +1,24 @@
+import type { FrontLead, ChassisInfo } from './types.ts'
 // Measured legacy releases. Chassis fit millimetres. Fixed sections end at the
 // harness breakout. No routes to the motherboard are stored here.
-type Point = readonly [number, number, number]
+type Point = [number, number, number]
 type Port = { at: Point; axis: Point; up?: Point }
-type Lead = Port & {
-  type: string
-  hide?: string[]
-  source?: string
-  radius?: number
-  owner?: string
-  fixed?: Point[]
-  cores?: number
-  exitGrade?: string
-  note?: string
-  slot?: string
-  device?: string
-  location?: string
-  pins?: number
-  pitch?: number
-  volts?: number
-  amps?: number
-  wireLength?: number
-  ratedAmps?: number
-  ampBasis?: string
-}
 type Hub = {
   id: string
   label: string
   owner: string
   source: string
   ports: (Port & { id: string; label: string; tach?: boolean; slots: string[] })[]
-  control: Port & { cores: number; hide: string[]; fixed?: Point[]; radius?: number }
+  control: Port & { cores: 2 | 3 | 4; hide: string[]; fixed?: Point[]; radius?: number }
   power: Port
 }
+type FrontPanelLead = FrontLead & { owner?: string; exitGrade?: string }
 type Drawing = {
-  frontIO?: Lead[]
-  fanLeads?: Record<string, Partial<Lead> & { device: string }>
+  frontIO?: FrontPanelLead[]
+  fanLeads?: ChassisInfo['fanLeads']
   sfxFace?: { delta: Record<string, Point>; hide: string[]; source: string }
   fanHub?: Hub
-  layouts?: Record<string, Lead[]>
+  layouts?: Record<string, FrontPanelLead[]>
   trialEnvelope?: { width: number; height: number }
 }
 const drawings = new Map<string, Drawing>()

@@ -42,7 +42,7 @@ export async function loadCatalog(signal?: AbortSignal): Promise<Registry> {
     api: 1,
     revision: data.revision,
     mode: data.mode,
-    products: indexable(data.products),
+    products: indexable(data.products).map((product) => ({ ...product })),
   }
   if (!registry) return catalog
   // Never send the private inventory, session token, or local model IDs to the registry.

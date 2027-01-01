@@ -5,10 +5,10 @@ const han = /[\u3400-\u9fff]/
 // in a fit label. Resolve those fields intact before translating the rest.
 // Keep the original solver and export values independent of the language.
 type StorageFit = {
-  expansion?: { cards: readonly { row?: { name?: string; info?: { hostNote?: string } } }[] }
+  expansion?: { cards: readonly { row?: { name?: string; info?: { hostNote?: string } } | null }[] }
   storage: {
     positions: readonly { card?: unknown; label?: string }[]
-    units: readonly { m2?: { slot: { card?: unknown } }; row?: { name?: string } }[]
+    units: readonly { m2?: { slot: { card?: unknown } }; row?: { name?: string } | null }[]
   }
 }
 export function storageText(fit: StorageFit): (value: string) => string {

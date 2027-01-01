@@ -43,7 +43,7 @@ The standoff bearing surface plus board thickness sets front Z. The union of win
 
 ## Regression
 
-Run `node --test apps/workshop/tests/skill-rear-connectors.test.mjs` at the repository root. It covers axis reversal, PCB thickness, complete windows, narrow ribs, local depth, missing data and conventional boards.
+Run `node --test apps/workshop/tests/skill-rear-connectors.test.ts` at the repository root. It covers axis reversal, PCB thickness, complete windows, narrow ribs, local depth, missing data and conventional boards.
 
 In the reference test with B850M AORUS STEALTH ICE, neither MasterFrame 400 Mesh nor FLP02 had complete tray data. Of 21 connectors, SATA3_0 was tightest. Its estimated 24.4 mm plug left about +13.01 mm and −1.35 mm respectively against panel limits alone. Both results require review. In memory, six synthetic openings passed all 21 bodies and a solid tray blocked all 21. These fixtures leave real chassis data unchanged.
 

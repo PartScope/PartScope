@@ -1,3 +1,4 @@
+import { stripTypeScriptTypes } from 'node:module'
 import { ModelStore, projectRoot } from '@partscope/store'
 import { readFile, writeFile, readdir, stat } from 'node:fs/promises'
 import { join, sep } from 'node:path'
@@ -15,10 +16,15 @@ try {
     files[path] = info.size
   }
   const tag = 'ps1-' + catalog.revision + '-' + Date.now()
-  const template = await readFile(join(projectRoot, 'tools/offline-worker.js'), 'utf8')
+  const template = await readFile(join(projectRoot, 'tools/offline-worker.ts'), 'utf8')
   await writeFile(
     join(dir, 'sw.js'),
-    'const generation=' + JSON.stringify(tag) + ', entries=' + JSON.stringify(files) + ';\n' + template,
+    'const generation=' +
+      JSON.stringify(tag) +
+      ', entries=' +
+      JSON.stringify(files) +
+      ';\n' +
+      stripTypeScriptTypes(template),
   )
   console.log(
     '公开站 · ' +

@@ -1,28 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { caseMounts, sampleCase, sampleFit, xy, xyz } from './fit-fixtures.ts'
+import type { RadiatorMount } from '@partscope/fit/types'
+import { required } from './assertions.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-const library: string = 'three'
-const { Group, Vector3 } = await import(library)
-const load = (name: string) => import('../packages/' + name + '.js')
-const { radiatorPose, checkLoop } = await load('fit/src/liquid')
-const { radiatorFrame } = await load('fit/src/loop-leads')
-const { installLoop } = await load('renderer/src/assembly/flow')
-const { twinBearing } = await load('fit/src/cpu-hoses')
-const { solveFlexible } = await load('fit/src/flex')
+const { Group, Vector3 } = await import('three')
+const { radiatorPose, checkLoop } = await import('../packages/fit/src/liquid.ts')
+const { radiatorFrame } = await import('../packages/fit/src/loop-leads.ts')
+const { installLoop } = await import('../packages/renderer/src/assembly/flow.ts')
+const { twinBearing } = await import('../packages/fit/src/cpu-hoses.ts')
+const { solveFlexible } = await import('../packages/fit/src/flex.ts')
 
 function frontCarrier() {
-  const holes = [
+  const holes: [number, number][] = [
     [-52.5, -52.5],
     [-52.5, 52.5],
     [52.5, -52.5],
     [52.5, 52.5],
   ]
   const loop = {
-    at: [0, 0, 0],
-    along: [1, 0, 0],
-    into: [0, 0, 1],
-    size: [150, 120, 38],
-    center: [0, 0, 19],
+    at: xyz(0, 0, 0),
+    along: xyz(1, 0, 0),
+    into: xyz(0, 0, 1),
+    size: xyz(150, 120, 38),
+    center: xyz(0, 0, 19),
     stackDepth: 63,
     span: 120,
     mount: {
@@ -32,7 +33,15 @@ function frontCarrier() {
       fastener: { major: 3, shaft: 2.7, height: 1.5, insert: 3, head: 7 },
       holes,
     },
-    hoses: [-12, 12].map((y) => ({ to: [67, y, 52], toAxis: [0, 0, 1], radius: 6 })),
+    hoses: [-12, 12].map((y, i) => ({
+      id: 'line-' + i,
+      from: xyz(-130, 40, 12),
+      fromAxis: xyz(0, 0, 1),
+      length: 400,
+      to: xyz(67, y, 52),
+      toAxis: xyz(0, 0, 1),
+      radius: 6,
+    })),
     parts: ['tank', 'badge', 'frame', 'rotor', 'lead', 'screws'],
     fans: [
       {
@@ -40,20 +49,26 @@ function frontCarrier() {
         rotor: 'rotor',
         extra: ['lead'],
         screws: 'screws',
-        center: [0, 0, 50.5],
-        axis: [0, 0, 1],
+        center: xyz(0, 0, 50.5),
+        axis: xyz(0, 0, 1),
       },
     ],
   }
   const rail = {
     id: 'front',
-    at: [200, 0, 0],
-    along: [0, 1, 0],
-    into: [1, 0, 0],
+    label: 'Front',
+    owner: 'carrier',
+    size: 120,
+    fanIds: ['front-fan'],
+    at: xyz(200, 0, 0),
+    along: xyz(0, 1, 0),
+    into: xyz(1, 0, 0),
     sandwich: { sheet: 1, maxFan: 29, maxRadiator: 65 },
     carrier: {
       version: 1,
       sheet: 1,
+      inspect: [],
+      steps: [],
       headroom: 5,
       travel: [-1, 1],
       profile: [
@@ -64,7 +79,7 @@ function frontCarrier() {
       ],
       slots: holes.map((at) => ({ at, owner: 'carrier' })),
     },
-  }
+  } satisfies RadiatorMount
   return { loop, rail }
 }
 test('straddled front carrier keeps clearance, fan airflow, bolt alignment and explicit hose end', () => {
@@ -75,25 +90,28 @@ test('straddled front carrier keeps clearance, fan airflow, bolt alignment and e
     assert.equal(p.flip, flip)
     assert.equal(p.fixture.slide, 0)
     assert.equal(p.fixture.screws.length, 4)
-    assert.equal(p.solids[0].min[0], 161)
-    assert.equal(p.solids[0].max[0], 199)
-    assert.equal(p.solids[1].min[0], 200)
-    assert.equal(p.solids[1].max[0], 225)
+    assert.equal(required(p.solids[0]).min[0], 161)
+    assert.equal(required(p.solids[0]).max[0], 199)
+    assert.equal(required(p.solids[1]).min[0], 200)
+    assert.equal(required(p.solids[1]).max[0], 225)
     const frame = radiatorFrame(p, true),
       core = radiatorFrame(p)
     const v = new Vector3(0, 0, 1)
+    assert.ok(frame != null)
     assert.ok(v.clone().applyQuaternion(frame.rot).x > 0.999)
+    assert.ok(core != null)
     assert.ok(v.clone().applyQuaternion(core.rot).x < -0.999)
     for (const [i, h] of loop.hoses.entries()) {
+      assert.ok(core != null)
       assert.ok(
         new Vector3(...h.to)
           .applyQuaternion(core.rot)
           .add(core.center)
-          .distanceTo(new Vector3(...p.ports[i].to)) < 1e-6,
+          .distanceTo(new Vector3(...required(p.ports[i]).to)) < 1e-6,
       )
-      assert.equal(p.ports[i].to[0], 147)
-      assert.equal(p.ports[i].to[1], flip ? -67 : 67)
-      assert.equal(p.ports[i].toAxis[0], -1)
+      assert.equal(required(p.ports[i]).to[0], 147)
+      assert.equal(required(p.ports[i]).to[1], flip ? -67 : 67)
+      assert.equal(required(p.ports[i]).toAxis[0], -1)
     }
     const wrap = new Group()
     const parts = new Map(loop.parts.map((k) => [k, new Group()]))
@@ -101,7 +119,8 @@ test('straddled front carrier keeps clearance, fan airflow, bolt alignment and e
     installLoop({ parts }, wrap, loop, p, [], [0, 0, 0])
     wrap.updateMatrixWorld(true)
     for (const [id, node] of parts) {
-      const expected = ['tank', 'badge'].includes(id) ? core : frame
+      const expected: ReturnType<typeof radiatorFrame> = ['tank', 'badge'].includes(id) ? core : frame
+      assert.ok(expected != null)
       assert.ok(node.position.distanceTo(expected.center) < 1e-6, id)
       assert.ok(node.quaternion.angleTo(expected.rot) < 1e-6, id)
     }
@@ -111,7 +130,7 @@ test('no reversed core for a non-mirrored screw grid, a rear rail, or a roof san
   const { rail, loop } = frontCarrier()
   assert.equal(radiatorPose(loop, { ...rail, into: [0, -1, 0] }, false, 0).fanAxes, undefined)
   assert.equal(radiatorPose(loop, { ...rail, at: [-200, 0, 0] }, false, 0).fanAxes, undefined)
-  loop.mount.holes[0]![1] = -52.4
+  required(loop.mount.holes[0])[1] = -52.4
   const p = radiatorPose(loop, rail, false, 0)
   assert.equal(p.fixture.ok, true)
   assert.equal(p.fanAxes, undefined)
@@ -119,16 +138,7 @@ test('no reversed core for a non-mirrored screw grid, a rear rail, or a roof san
 
 test('automatic dual-loop slide frees the top fittings, explicit zero and retained guide stay fixed', () => {
   const { rail, loop } = frontCarrier()
-  const model = {
-    ...loop,
-    hoses: loop.hoses.map((h, i) => ({
-      ...h,
-      id: 'line-' + i,
-      from: [-130, 40, 12],
-      fromAxis: [0, 0, 1],
-      length: 400,
-    })),
-  }
+  const model = loop
   function install(offset?: number, retain = false) {
     const front = {
       ...rail,
@@ -139,42 +149,48 @@ test('automatic dual-loop slide frees the top fittings, explicit zero and retain
       carrier: {
         ...rail.carrier,
         inspect: ['scoop'],
-        travel: [-120, 0],
+        travel: xy(-120, 0),
         slots: [
           ...rail.carrier.slots,
-          ...rail.carrier.slots.map((s) => ({ ...s, at: [s.at[0]! - 120, s.at[1]!] })),
+          ...rail.carrier.slots.map((s) => ({ ...s, at: xy(s.at[0] - 120, s.at[1]) })),
         ],
       },
     }
     const top = {
       ...rail,
       id: 'top',
-      at: [110, 120, 0],
-      into: [0, -1, 0],
-      along: [1, 0, 0],
+      at: xyz(110, 120, 0),
+      into: xyz(0, -1, 0),
+      along: xyz(1, 0, 0),
       label: 'top',
       size: 120,
       fanIds: ['top-fan'],
       sandwich: undefined,
     }
     const chassis = {
+      ...sampleCase(),
       manual: 'test',
-      mounts: { radiators: [front, top], fans: [] },
-      keepouts: [{ owner: 'scoop', min: [132, -80, -42], max: [149, -48, 42] }],
+      mounts: { ...caseMounts(), radiators: [front, top], fans: [] },
+      keepouts: [{ owner: 'scoop', label: 'Scoop', min: xyz(132, -80, -42), max: xyz(149, -48, 42) }],
     }
-    const fit = { case: { fans: [], metrics: [] } }
+    const fit = sampleFit()
+    const cooler = { size: xyz(60, 60, 40), sockets: [], radiator: model }
+    const gpu = { size: xyz(185, 110, 34), radiator: model }
     checkLoop({
-      rows: { cooler: {}, gpu: {} },
-      v: { chassis, cooler: { radiator: model }, gpu: { radiator: model } },
+      rows: {
+        cooler: { role: 'cooler', name: 'Pump', brand: 'Test', id: 'cooler', info: cooler },
+        gpu: { role: 'gpu', name: 'Card', brand: 'Test', id: 'gpu', info: gpu },
+      },
+      v: { chassis, cooler, gpu },
       fit,
       config: { rail: 'front', gpuRail: 'top', railOffset: offset },
       unplaced: new Set(),
       add: () => {},
     })
-    return Reflect.get(fit.case, 'loop')
+    return required(fit.case?.loop)
   }
   const auto = install()
-  assert.ok(auto.fixture.slide < -115)
+  assert.ok(required(auto.fixture.slide) < -115)
   assert.deepEqual(auto.hide, ['scoop'])
   assert.equal(install(0).fixture.slide, 0)
   assert.equal(install(-120, true).hide, undefined)
@@ -190,18 +206,18 @@ const pair = [0, 1].map((i) => {
     bundle: 'cooler-loop',
     fromOwner,
     toOwner: 'radiator-' + i,
-    from: [x, 49.98, -3.48761],
-    fromAxis: [0, 0, 1],
-    to: [203.51, 250.62, i ? -12.45 : 12.45],
-    toAxis: [-1, 0, 0],
+    from: xyz(x, 49.98, -3.48761),
+    fromAxis: xyz(0, 0, 1),
+    to: xyz(203.51, 250.62, i ? -12.45 : 12.45),
+    toAxis: xyz(-1, 0, 0),
     length: 450,
     radius: 6.2,
     minBendRadius: 34,
     fromStraight: 7,
     toStraight: 7,
     swivel: {
-      pivot: [x, 49.98, -34.76761],
-      axis: [0, -1, 0],
+      pivot: xyz(x, 49.98, -34.76761),
+      axis: xyz(0, -1, 0),
       parts: [fromOwner],
       min: i ? -55 : -5,
       max: i ? 5 : 55,
@@ -218,14 +234,14 @@ const pair = [0, 1].map((i) => {
 const spigot = {
   zoneId: 'spigot',
   label: 'pump bearing',
-  min: [-174.125, 42.01, -58.15761],
-  max: [-122.432, 65.02, -19.61761],
+  min: xyz(-174.125, 42.01, -58.15761),
+  max: xyz(-122.432, 65.02, -19.61761),
 }
 const world = {
   installed: true,
   separateWires: true,
-  bounds: { min: [-302, -283, -115], max: [302, 283, 115] },
-  obstacles: [spigot, { label: 'tray bank', min: [74.76, -128, -75.43], max: [183.36, 230.31, 88.03] }],
+  bounds: { min: xyz(-302, -283, -115), max: xyz(302, 283, 115) },
+  obstacles: [spigot, { label: 'tray bank', min: xyz(74.76, -128, -75.43), max: xyz(183.36, 230.31, 88.03) }],
 }
 
 test('the shared bearing only accepts its own two stems while both hoses clear the upper tray', () => {
@@ -234,9 +250,10 @@ test('the shared bearing only accepts its own two stems while both hoses clear t
   for (const [index, { report }] of lines.entries()) {
     assert.equal(report.ok, true, report.reason)
     assert.equal(report.length, 450)
+    assert.ok(report.tightestRadius != null)
     assert.ok(report.tightestRadius >= 34)
     const angle = report.swivel?.angle || 0,
-      arm = pair[index]!.swivel
+      arm = required(pair[index]).swivel
     assert.ok(angle >= arm.min && angle <= arm.max)
   }
 })
@@ -244,11 +261,17 @@ test('neighbouring solid and hose beyond the mounting seat remain collision chec
   const foreign = { ...spigot, zoneId: 'other' }
   assert.equal(twinBearing(pair, [foreign]), undefined)
   assert.equal(twinBearing(pair, [{ ...spigot, max: [-145, 65.02, -19.61761] }]), undefined)
-  assert.equal(twinBearing([pair[0], { ...pair[1], bundle: 'other' }], [spigot]), undefined)
-  const blocked = solveFlexible(pair, { ...world, obstacles: [foreign, world.obstacles[1]] })
+  assert.equal(
+    twinBearing([required(pair[0]), { ...required(pair[1]), bundle: 'other' }], [spigot]),
+    undefined,
+  )
+  const blocked = solveFlexible(pair, { ...world, obstacles: [foreign, required(world.obstacles[1])] })
+  assert.ok(blocked[0] != null)
   assert.equal(blocked[0].report.ok, false)
-  const plate = { label: 'plate', min: [-215, 18, 3], max: [-60, 90, 11] }
+  const plate = { label: 'plate', min: xyz(-215, 18, 3), max: xyz(-60, 90, 11) }
   const result = solveFlexible(pair, { ...world, obstacles: [...world.obstacles, plate] })
+  assert.ok(result[0] != null)
   assert.equal(result[0].report.ok, false)
+  assert.ok(result[0].report.reason != null)
   assert.match(result[0].report.reason, /plate/)
 })

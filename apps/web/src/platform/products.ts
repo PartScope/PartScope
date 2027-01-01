@@ -1,3 +1,17 @@
+import type { OpticsRecord } from '../features/atlas/assembly-catalog.ts'
+import type { PrintAssembly } from '../features/atlas/PrintReview.tsx'
+import type { PackagePlate } from '../features/atlas/PackageCompare.tsx'
+import type { PowerModel } from '../features/atlas/power/routes.ts'
+import type {
+  HardwareProduct,
+  ProfilePart,
+  AtlasScene,
+  ModelData,
+  AtlasAssembly,
+  RigFields,
+  ChassisInfo,
+} from '@partscope/fit/types'
+import type { LedProfile } from '@partscope/renderer/studio/types'
 import { categories } from '@partscope/contract/client'
 
 type Fields = Record<string, unknown>
@@ -19,21 +33,136 @@ function specification(group: unknown): group is Specification {
   )
 }
 
-// Narrow only the fields the index consumes. Keep optional model-specific data intact.
-export type IndexedProduct = Fields & {
+export type CustomMark = { src: string; cn?: string; width?: number; tone?: string }
+export type ModelInsert = {
+  label?: string
+  default: string
+  options: { id: string; label: string; ids: string[] }[]
+}
+export type ProductDetail = ProfilePart & {
+  part?: string
+  name?: string
+  sourceText?: string
+  gradeText?: string
+  provisional?: boolean
+}
+export type DieInfo = {
   id: string
   name: string
-  type: number
-  brand: string
-  cn?: string
-  tags: string[]
-  keywords?: string[]
-  parts: string[][]
-  specs: Specification[]
-  _bundle: { version: string; source: string }
-  optics?: { dies?: { name: string; id: string }[] }
-  lightDefinition?: Fields
+  area?: string
+  part?: number
+  relationship?: string
+  kind?: string
+  architecture?: boolean
+  subtitle?: string
+  die?: string
 }
+export type OpticalIndex = {
+  dies?: DieInfo[]
+  receipt?: {
+    gauges?: NonNullable<AtlasAssembly['receipt']>['gauges']
+    deviations?: { note: string; overlap: number }[]
+  }
+}
+export type IndexedProduct = HardwareProduct & {
+  _bundle: HardwareProduct['_bundle'] & { scope?: string; notice?: string; adapter?: string }
+  rig?: NonNullable<HardwareProduct['rig']> & {
+    info?: RigFields & { fanKits?: ChassisInfo['fanKits']; pixelDisplay?: ChassisInfo['pixelDisplay'] }
+  }
+  lightDefinition?: LedProfile
+  installOrder?: number
+  evidence?: [string, string, string?][]
+  power?: PowerModel
+  sample?: string
+  modelReview?: {
+    inside?: string
+    parts: number
+    grades: { observed?: number; verified?: number; inferred?: number }
+    highlight: string
+    limit: string
+  }
+  verification?: { retrieved: string; details: { label: string; value: string }[]; sourceHash: string }
+  release?: { type: string; revision: number; references: number; screens: number; models: number }
+  insights?: [number, string, string, string | null][]
+  sourceLabel?: string
+  scripted?: boolean
+  study?: OpticsRecord
+  opticsUrl?: string
+  ink?: Record<string, string>
+  optics?: NonNullable<HardwareProduct['optics']> & OpticalIndex
+  density?: string
+  maker?: string
+  memoryCode?: string
+  bladeCount?: number
+  stack?: number
+  deck?: number
+  buses?: number
+  rear?: number
+  partIds?: number[]
+  partSets?: { name: string; stock?: string; root: number; indices: number[]; banks?: [string, number[]][] }[]
+  spin?: string[]
+  rotating?: boolean
+  rotorViews?: number[]
+  insideBack?: boolean
+  targets?: Record<string, number>
+  chipLayout?: {
+    view: string
+    bounds: string
+    marks: [number, number | boolean, number, number, number, number, number?][]
+  }
+  module?: NonNullable<HardwareProduct['module']> & {
+    packMark?: string
+    memoryId?: string
+    ranks?: number
+    powerMark?: string
+    hub?: string
+    rate?: number
+    cl?: number
+    unit?: string
+    sku?: string
+    approx?: boolean
+  }
+  drive?: NonNullable<HardwareProduct['drive']> & {
+    packager?: string
+    vacancies?: number
+    otherSites?: number
+    empty?: number
+    hybrid?: boolean
+    aux?: string
+    sample?: string
+  }
+  coBrands?: string[]
+  brandMark?: CustomMark
+  assembly?: AtlasAssembly &
+    PrintAssembly &
+    OpticalIndex & {
+      coverage?: string
+      exterior?: boolean
+      interior?: boolean
+      rev?: string | number
+      missing?: { name: string; reason: string }[]
+    }
+  detail?: ProductDetail[]
+  scene?: AtlasScene & { shellOff?: { ids: string[]; stockLength?: number; length: number; note?: string } }
+  data?: ModelData & {
+    inserts?: ModelInsert
+    skill?: NonNullable<ModelData['skill']> & { packages?: PackagePlate[]; focus?: string[] }
+    rotors?: (NonNullable<ModelData['rotors']>[number] & { module?: string })[]
+  }
+}
+function ledProfile(value: unknown): value is LedProfile {
+  return (
+    isRecord(value) &&
+    strings(value.inks) &&
+    Array.isArray(value.groups) &&
+    value.groups.every(
+      (g: unknown) =>
+        isRecord(g) && typeof g.id === 'string' && (g.count === null || typeof g.count === 'number'),
+    )
+  )
+}
+
+// Validate the search index and the shared light registry at the catalog boundary.
 function isProduct(p: unknown): p is IndexedProduct {
   if (!isRecord(p) || !isRecord(p._bundle)) return false
   const optics = p.optics
@@ -62,7 +191,7 @@ function isProduct(p: unknown): p is IndexedProduct {
     (p.keywords === undefined || strings(p.keywords)) &&
     typeof p._bundle.version === 'string' &&
     typeof p._bundle.source === 'string' &&
-    (p.lightDefinition === undefined || isRecord(p.lightDefinition)) &&
+    (p.lightDefinition === undefined || ledProfile(p.lightDefinition)) &&
     Array.isArray(p.parts) &&
     p.parts.every(strings) &&
     Array.isArray(p.specs) &&

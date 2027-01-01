@@ -1,3 +1,6 @@
+import type { CardInfo, Triple } from '@partscope/fit/types'
+import { required } from './assertions.ts'
+import { map3 } from '../packages/fit/src/axes.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mkdtemp, writeFile } from 'node:fs/promises'
@@ -8,10 +11,10 @@ import { Delivery } from '@partscope/publisher'
 import { inspect, ModelStore } from '@partscope/store'
 import { bytes, read, sandbox, triangle } from './fixture.ts'
 
-const makePart = (id: string, kind: string, x: number, y = 20, size = [2, 2, 2]) => ({
+const makePart = (id: string, kind: string, x: number, y = 20, size: Triple = [2, 2, 2]) => ({
   id,
   kind,
-  center: [x, y, 0],
+  center: [x, y, 0] satisfies Triple,
   size,
 })
 const components = [
@@ -33,8 +36,8 @@ const dims = { width: 130, height: 40, depth: 10 }
 const ids = components.map((c) => c.id)
 const removed = ['cover', 'rotor', 'shaft', 'cable-plug']
 function box({ id, center, size }: (typeof components)[number]) {
-  const p = [center[0]! - 65, 20 - center[1]!, 0]
-  return { id, min: p.map((v, i) => v - size[i]! / 2), max: p.map((v, i) => v + size[i]! / 2) }
+  const p: Triple = [center[0] - 65, 20 - center[1], 0]
+  return { id, min: map3(p, (v, i) => v - size[i] / 2), max: map3(p, (v, i) => v + size[i] / 2) }
 }
 const keepouts = components.filter((c) => !removed.includes(c.id)).map(box)
 const off = { ids: removed, keepouts, length: 90, note: 'The original fan and drive carrier are removed.' }
@@ -72,7 +75,7 @@ test('shell declarations reject unsafe IDs, duplicate owners, impossible bounds 
   const valid = (shellOff: unknown) => assemblySchema.safeParse({ info: { ...stock, shellOff } })
   assert.ok(valid({ ...off, boardChecks: checks, disabledDrives: ['disk-b'] }).success)
   assert.ok(valid({ ...off, disabledDrives: [] }).success)
-  const box = keepouts[0]!
+  const box = required(keepouts[0])
   const detail = { min: box.min, max: box.max }
   const split = (solids: unknown) => valid({ ...off, keepouts: [{ ...box, solids }] })
   const parsed = split([detail])
@@ -83,7 +86,7 @@ test('shell declarations reject unsafe IDs, duplicate owners, impossible bounds 
     [{ ...detail, min: detail.max }],
     [{ ...detail, max: [Infinity, 1, 2] }],
     [{ ...detail, min: detail.min.map((v) => v - 0.01) }],
-    Array(257).fill(detail),
+    Array.from({ length: 257 }, () => detail),
   ])
     assert.ok(!split(value).success)
   const drives = [{ ...stock.drives[0], shellOffTailSupport: false }]
@@ -230,11 +233,11 @@ test('a measured shell option survives export and reinstallation without replaci
   await writeFile(archive, await bytes(await store.download(id)))
   await reader.install(archive)
   const location = reader.location(reader.files(id))
-  const rig = await read(location, 'assembly.json')
+  const rig: { info: CardInfo } = await read(location, 'assembly.json')
   assert.deepEqual(rig.info, { ...stock, shellOff: shell })
   assert.deepEqual((await read(location, 'viewer.json')).scene.shellOff, sceneOff)
-  const load = (path: string) => import(path)
-  const { cardInfo } = await load('@partscope/fit/expansion')
+
+  const { cardInfo } = await import('@partscope/fit/expansion')
   const bare = cardInfo(rig.info, true)
   assert.equal(bare.length, shell.length)
   assert.deepEqual(bare.edge, stock.edge)
@@ -243,12 +246,12 @@ test('a measured shell option survives export and reinstallation without replaci
   assert.deepEqual(bare.fitHidden, removed)
   assert.deepEqual(bare.rotors, [])
   assert.deepEqual(bare.drives[0], stock.drives[0])
-  assert.ok(bare.drives[1].disabled)
+  assert.ok(required(bare.drives[1]).disabled)
   const fullOnly = await inspect(await delivery(root, { noFit: true }))
   assert.equal(fullOnly.product.fitUrl, undefined)
-  assert.deepEqual(cardInfo((fullOnly.product.rig as { info: unknown }).info, true).drives, stock.drives)
+  assert.deepEqual(cardInfo((fullOnly.product.rig as { info: CardInfo }).info, true).drives, stock.drives)
   const unmeasured = await inspect(await delivery(root))
-  assert.equal(cardInfo((unmeasured.product.rig as { info: unknown }).info, true).boardChecks, undefined)
+  assert.equal(cardInfo((unmeasured.product.rig as { info: CardInfo }).info, true).boardChecks, undefined)
   await inspect(await delivery(root, { shell: undefined, noFit: true }))
 })
 
@@ -301,9 +304,9 @@ test('the bracket datum, fixed contacts, rotor sets and measured bare tail canno
     const shell = { ...off, ids: [...removed, id], keepouts: keepouts.filter((k) => k.id !== id) }
     await assert.rejects(inspect(await delivery(root, { shell })), new RegExp('关键分件.*' + id))
   }
-  const shaft = box(components.find((c) => c.id === 'shaft')!)
+  const shaft = box(required(components.find((c) => c.id === 'shaft')))
   const wrong = structuredClone(keepouts)
-  wrong[1]!.max[1]! += 0.3
+  required(wrong[1]).max[1] += 0.3
   for (const [patch, reason] of [
     [{ length: 89.9 }, /shellOff.length/],
     [{ ids: removed.filter((id) => id !== 'shaft'), keepouts: [...keepouts, shaft] }, /旋转组件/],

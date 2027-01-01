@@ -7,7 +7,7 @@ const products = indexable(initial)
 export const cats = labels
 export default products
 export const drafts: { id: string }[] = []
-export const byId = (id: string) => products.find((p) => p.id === id)
+export const byId = (id?: string) => products.find((p) => p.id === id)
 const norm = (s: unknown) =>
   String(s ?? '')
     .normalize('NFKC')

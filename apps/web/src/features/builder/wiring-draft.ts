@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { WireRow, RouteReport } from './route-summary.ts'
+import type { RoutingSettings as Wiring } from '@partscope/fit/types'
 import type { WiringFailure } from './wiring-text.ts'
-type Wiring = {
-  targets?: Record<string, string>
-  headers?: Record<string, string>
-  rpm?: Record<string, string>
-  turns?: Record<string, number>
-  windows?: Record<string, string>
-}
 type FanPlan = { groups: readonly { id: string; direct?: boolean; members: readonly { slot: string }[] }[] }
 type Trial = RouteReport<{ routing?: Wiring }> & {
   routingIssues?: readonly string[]
@@ -92,7 +86,11 @@ function wireId(row: WireRow) {
 // Compare with the actual baseline. An existing, unrelated unresolved endpoint
 // must not prevent adjusting another line. Requested constraints still have to
 // be present and satisfied in the new trace, even on a previously failed line.
-export function wiringFailures(previous: Trial, report: Trial, choices?: Wiring) {
+export function wiringFailures(
+  previous: Trial,
+  report: Omit<Trial, 'config'> & { config?: Trial['config'] },
+  choices?: Wiring,
+): WiringFailure[] {
   if (report.error) return [{ code: 'error', detail: String(report.error) }]
   const failures: WiringFailure[] = (report.routingIssues || []).map((detail) => ({ code: 'issue', detail }))
   if (!choiceCount(choices)) return failures // Reset must allow inspecting any failed automatic routes.

@@ -53,9 +53,12 @@ function updateDocument() {
   document
     .querySelector('meta[name="description"]')
     ?.setAttribute('content', (en ? shell : localShell)['shell.explorePcPartsIn3dCompareSpecifications'])
-  document
-    .querySelector('link[rel="manifest"]')
-    ?.setAttribute('href', en ? './manifest.webmanifest' : './manifest.zh-CN.webmanifest')
+  // The exported player owns app.webmanifest and shares this locale module.
+  const manifest = document.querySelector('link[rel="manifest"]')
+  const href = manifest?.getAttribute('href')
+  if (href === './manifest.webmanifest' || href === './manifest.zh-CN.webmanifest') {
+    manifest?.setAttribute('href', en ? './manifest.webmanifest' : './manifest.zh-CN.webmanifest')
+  }
 }
 updateDocument()
 

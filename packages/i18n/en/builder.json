@@ -1105,5 +1105,20 @@
   "builder.noMatchingHardwareInThisLibrary": "No matching hardware in this library.",
   "builder.auto": "Auto",
   "builder.thePumpWasRotatedToClearTheMotherboard": "The pump was rotated to clear the motherboard components.",
-  "builder.distanceToFace": "Distance to {0}"
+  "builder.distanceToFace": "Distance to {0}",
+  "builder.physicalPcieLanes": "Mechanical ×{0}{1} · {2}",
+  "builder.openSlotSuffix": " open-ended",
+  "builder.reverseSlotPrefix": "Back · ",
+  "builder.bracketPosition": "{0}{1} · Slot {2}",
+  "builder.outboardSuffix": " · External mount",
+  "builder.pitchSuffix": " · Pitch {0}",
+  "builder.manualPreferredSuffix": " · Recommended in manual",
+  "builder.trialFitSuffix": " · Mechanical fit",
+  "builder.selectionPrefix": "Selected · ",
+  "builder.recommendationPrefix": "Recommended · ",
+  "builder.estimatedPitchPrefix": "Estimated pitch ",
+  "builder.pitchPrefix": "Pitch ",
+  "builder.effectiveLengthSuffix": " · Approx. usable length {0} mm",
+  "builder.specPrefix": "Spec · ",
+  "builder.mountEstimateNote": " Reserved by specification. Check the adapter’s mounting holes and screws."
 }

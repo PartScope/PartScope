@@ -28,9 +28,9 @@
 在 `apps/workshop` 下用工位文件或启用中的模型编号复测。命令示例中的文件名换成当前工件和装机台导出清单。
 
 ```powershell
-node tools/ps-mating.mjs products/23-noctua-nh-c14s/product.json --config build.json --out trial-check.json
-node tools/ps-mating.mjs --id nh-c14s --config build.json --out active-check.json
-node tools/ps-rig.mjs products/13-formd-t1-reference/product.json --config build.json --out case-check.json
+node tools/ps-mating.ts products/23-noctua-nh-c14s/product.json --config build.json --out trial-check.json
+node tools/ps-mating.ts --id nh-c14s --config build.json --out active-check.json
+node tools/ps-rig.ts products/13-formd-t1-reference/product.json --config build.json --out case-check.json
 ```
 
 - 前两条用同一套网格工具扫所有允许方向、所有已配准的后框装法及原装风扇。测量时装入板载扩展卡，记录交线和内存各槽的最近点。第三条补查指定机箱、侧面风扇、水排和其他硬件。留存模型版本、复测命令、剖面和装配截图。工位内的首次检查用本地候选，发布复核后再复测活动包。

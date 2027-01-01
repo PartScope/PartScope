@@ -35,8 +35,8 @@
   },
   "scripts": {
     "dev": "vite --mode studio --host 127.0.0.1",
-    "build": "node ../../tools/build-studio.mjs",
+    "build": "node ../../tools/build-studio.ts",
     "build:public": "vite build --mode public",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.ts"
   }
 }

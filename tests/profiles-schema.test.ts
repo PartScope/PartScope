@@ -1,3 +1,4 @@
+import { required } from './assertions.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mkdtemp, writeFile } from 'node:fs/promises'
@@ -11,9 +12,8 @@ import { Delivery } from '@partscope/publisher'
 import { ModelStore } from '@partscope/store'
 import { bytes, read, sandbox } from './fixture.ts'
 
-const load = (name: string) => import(name)
-const { removableOwners, buildFitAsset } = await load('../apps/workshop/engine/stock/fit-asset.mjs')
-const { selectCaseProfile } = await load('@partscope/fit/case-profiles')
+const { removableOwners, buildFitAsset } = await import('../apps/workshop/engine/stock/fit-asset.ts')
+const { selectCaseProfile } = await import('@partscope/fit/case-profiles')
 const zero = [0, 0, 0],
   along = [1, 0, 0],
   up = [0, -1, 0]
@@ -164,14 +164,14 @@ function mutation(source: object, changes: Record<string, unknown>) {
   const copy = JSON.parse(JSON.stringify(source)) as Record<string, unknown>
   for (const [path, value] of Object.entries(changes)) {
     const parts = path.split('.')
-    const key = parts.pop()!
+    const key = required(parts.pop())
     const parent = parts.reduce((v, k) => v[k] as Record<string, unknown>, copy as Record<string, unknown>)
     if (value === undefined) delete parent[key]
     else parent[key] = value
   }
   return copy
 }
-function checked(source: object = cases) {
+function checked(source: unknown = cases) {
   const { body, issues } = inspectChassis(source, { components })
   assert.deepEqual(issues, [])
   assert.ok(body)
@@ -179,16 +179,16 @@ function checked(source: object = cases) {
 }
 test('every layout receives defaults and keeps its own hardware, limits, bearings and examples', () => {
   const body = checked()
-  assert.deepEqual(selectCaseProfile(body, 'back').mounts.gpu.rearDirect, rearDirect)
-  assert.deepEqual(selectCaseProfile(body, 'back').mounts.gpu.receiver, receiver)
+  assert.deepEqual(required(selectCaseProfile(body, 'back').mounts).gpu.rearDirect, rearDirect)
+  assert.deepEqual(required(selectCaseProfile(body, 'back').mounts).gpu.receiver, receiver)
   const front = selectCaseProfile(body, 'front'),
     remote = selectCaseProfile(body, 'remote')
-  assert.equal(front.mounts.gpu.rearDirect, undefined)
-  assert.equal(front.mounts.fans[0].reducesGpuLength, true)
-  assert.equal(front.activeProfile.example.board, 'thin')
-  assert.deepEqual(front.groups.back, [])
-  assert.equal(remote.mounts.gpu.riser.positions[0].firstSlot, 0)
-  assert.deepEqual(remote.mounts.gpu.riser.positions[0].offset, zero)
+  assert.equal(required(front.mounts).gpu.rearDirect, undefined)
+  assert.equal(required(front.mounts?.fans[0]).reducesGpuLength, true)
+  assert.equal(required(front.activeProfile?.example).board, 'thin')
+  assert.deepEqual(required(front.groups).back, [])
+  assert.equal(required(remote.mounts?.gpu.riser?.positions[0]).firstSlot, 0)
+  assert.deepEqual(required(remote.mounts?.gpu.riser?.positions[0]).offset, zero)
   assert.equal(remote.maxGpu, 234)
   assert.equal(selectCaseProfile(remote, 'back').maxGpu, 290)
   assert.ok(!Object.hasOwn(cases, 'activeProfile'))
@@ -381,7 +381,7 @@ async function delivery(
     parts: ids.map((id) => ({ id })),
     pick: {},
     shots: {},
-    targets: mb ? { peg } : {},
+    targets: { ...(mb && { peg }) },
     views: {},
   }
   const info = mb ? board : rig
@@ -453,16 +453,22 @@ test('a published multi-layout package and a rear board keep every registration 
   const site = join(root, 'snapshot')
   await peer.snapshot(site)
   assert.deepEqual(peer.catalog('static').products, store.catalog('static').products)
-  const [box, mb] = await Promise.all(
-    ['chassis', 'board'].map((kind) => read(join(site, 'test-' + kind, '1.0.0'), 'assembly.json')),
-  )
+  type Example = { example: { caseProfile: string } }
+  const [box, mb]: [Example & { info: ReturnType<typeof checked> }, Example & { info: typeof board }] =
+    await Promise.all([
+      read(join(site, 'test-chassis', '1.0.0'), 'assembly.json'),
+      read(join(site, 'test-board', '1.0.0'), 'assembly.json'),
+    ])
   assert.deepEqual(box.info, checked())
   assert.equal(box.example.caseProfile, 'front')
   assert.deepEqual(mb.info, board)
   assert.equal(mb.example.caseProfile, 'front')
-  const card = await read(join(site, 'test-chassis', '1.0.0'), 'product.json')
+  const card: { chassis: ReturnType<typeof checked> } = await read(
+    join(site, 'test-chassis', '1.0.0'),
+    'product.json',
+  )
   assert.deepEqual(card.chassis, box.info)
-  assert.equal(selectCaseProfile(card.chassis, 'remote').mounts.board.posts[0].id, 'post')
+  assert.equal(required(selectCaseProfile(card.chassis, 'remote').mounts?.board.posts?.[0]).id, 'post')
 })
 test('installation rejects a damaged alternate, a stale copy, a missing lightweight owner and an unknown example', async (t) => {
   const { root, store, close } = await sandbox()
@@ -494,9 +500,9 @@ test('a hand-authored delivery normalizes omitted defaults before the reader sel
   const { folder } = await delivery(root, { source: cases })
   await store.install(folder)
   const [card] = store.catalog('static').products
-  const h = selectCaseProfile(card!.chassis, 'remote')
-  assert.equal(h.mounts.gpu.riser.positions[0].firstSlot, 0)
-  assert.deepEqual(h.groups.sideBracket, [])
+  const h = selectCaseProfile(checked(required(card).chassis), 'remote')
+  assert.equal(required(h.mounts?.gpu.riser?.positions[0]).firstSlot, 0)
+  assert.deepEqual(required(h.groups).sideBracket, [])
 })
 
 test('hardware whitelists apply per shell, and display tilt never weakens the fitting axes', () => {
@@ -508,8 +514,8 @@ test('hardware whitelists apply per shell, and display tilt never weakens the fi
   })
   const result = checked(data)
   assert.deepEqual(selectCaseProfile(result, 'back').modelLimits, { gpu: rule })
-  assert.equal(selectCaseProfile(result, 'front').modelLimits.maxMemoryHeight, 44)
-  assert.deepEqual(selectCaseProfile(result, 'back').activeProfile.worldRotation, [0, 0, -17.5])
+  assert.equal(required(selectCaseProfile(result, 'front').modelLimits).maxMemoryHeight, 44)
+  assert.deepEqual(required(selectCaseProfile(result, 'back').activeProfile).worldRotation, [0, 0, -17.5])
   assert.deepEqual(checked({ ...plain, rotation: [0, 0, 90] }).rotation, [0, 0, 90])
   for (const [key, v] of Object.entries({
     rotation: [0, 0, 90],
@@ -567,7 +573,7 @@ test('a frame with three poses, two control locations and three card mounts reta
     ...(i ? { spec: plain } : {}),
   }))
   const result = checked({ ...plain, profiles: { version: 1, default: 'layout-0', options } })
-  assert.equal(selectCaseProfile(result, 'layout-17').activeProfile.id, 'layout-17')
+  assert.equal(required(selectCaseProfile(result, 'layout-17').activeProfile).id, 'layout-17')
 })
 
 test('display-only racks and DC-powered cases describe their real interfaces', () => {

@@ -1,6 +1,11 @@
 // Reconstructed package centres in millimetres (rounding = 0.01 mm, not tolerance).
-// Regenerate locally with parts/astral-layout.mjs and the matching board source.
-export const layout = {
+// Regenerate locally with parts/astral-layout.ts and the matching board source.
+export const layout: {
+  pads: [number, number, number, number][]
+  bores: [number, number, number, string][]
+  components: [string, number, number, number, number, number, string, string][]
+  passives: [string, number, number, number, number[]][]
+} = {
   pads: [
     [70.05, 32.12, 0, 1],
     [180.97, 107.5, 0, 1],

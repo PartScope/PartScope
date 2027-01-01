@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { msgText } from '@partscope/i18n'
 export const catalog = [
   {
     id: 'mx',
@@ -60,12 +61,12 @@ export const catalog = [
     direct: 'SYS_FAN1',
   },
 ]
-export const legend = [
-  ['#ffc76a', 'CPU 供电'],
-  ['#60e5cd', '主板供电'],
-  ['#75cbff', '显卡供电'],
-  ['#cfabfa', '前置接口'],
-  ['#ff90b7', '风扇及水泵'],
-  ['#fb995a', 'SATA 供电'],
-  ['#edf4fd', '水冷管'],
+export const legend: [string, () => string][] = [
+  ['#ffc76a', () => msgText('cable.cpuPower')],
+  ['#60e5cd', () => msgText('cable.boardPower')],
+  ['#75cbff', () => msgText('cable.gpuPower')],
+  ['#cfabfa', () => msgText('cable.frontIO')],
+  ['#ff90b7', () => msgText('cable.fansPumpLegend')],
+  ['#fb995a', () => msgText('cable.sataPower')],
+  ['#edf4fd', () => msgText('cable.hoses')],
 ]

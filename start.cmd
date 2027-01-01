@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 if exist "runtime\node.exe" (
-  "runtime\node.exe" --disable-warning=ExperimentalWarning tools\launch.mjs
+  "runtime\node.exe" --disable-warning=ExperimentalWarning tools\launch.ts
   if errorlevel 1 goto :fail
   exit /b 0
 )
@@ -13,7 +13,7 @@ if not exist apps\workshop\web\index.html call npm.cmd run build:workshop
 if errorlevel 1 goto :fail
 if not exist apps\web\dist\index.html call npm.cmd run build
 if errorlevel 1 goto :fail
-node.exe --disable-warning=ExperimentalWarning tools\launch.mjs
+node.exe --disable-warning=ExperimentalWarning tools\launch.ts
 if errorlevel 1 goto :fail
 exit /b 0
 :node

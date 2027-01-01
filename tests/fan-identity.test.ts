@@ -1,21 +1,45 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { sampleInventory } from './fit-fixtures.ts'
+import { required } from './assertions.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-const load = (name: string) => import('../packages/fit/src/' + name + '.js')
-const { inventory, resolveConfig } = await load('inventory')
-const { withFans } = await load('fan-bank')
-const { encode, decode } = await load('selection')
+const { resolveConfig } = await import('../packages/fit/src/inventory.ts')
+const { withFans } = await import('../packages/fit/src/fan-bank.ts')
+const { encode, decode } = await import('../packages/fit/src/selection.ts')
 const old = 'sl-inf-r120b'
 const fan = (id: string, sku = 'UF-RSLIN120-1B', reverse = true, diameter = 120) => ({
   type: 5,
   id,
   brand: 'Lian Li',
   name: 'Imported model',
-  fan: { sku },
+  fan: {
+    id,
+    sku,
+    reverse,
+    shape: 'infinity' as const,
+    count: 9,
+    hub: 40,
+    tip: 55,
+    wall: 2,
+    radial: 55,
+    operating: 1500,
+    flow: 50,
+    pressure: 2,
+    cable: 400,
+    width: diameter,
+    height: diameter,
+    depth: 25,
+    pitch: 105,
+    bearing: 'Fluid',
+    plug: 'PWM',
+    motor: 'PWM',
+    blade: 'Reverse',
+    family: 'Infinity',
+  },
   rig: { info: { diameter, reverse, thickness: 25 } },
 })
 test('sharing resolves the same fan by exact part number without changing mounts, exits or chain membership', () => {
-  const index = inventory([fan('new-package')])
+  const index = sampleInventory([fan('new-package')])
   const config = withFans(
     {
       chassis: 'case',
@@ -31,15 +55,17 @@ test('sharing resolves the same fan by exact part number without changing mounts
   const next = resolveConfig(index, config)
   assert.equal(config.fan, old)
   assert.equal(next.fan, 'new-package')
+  assert.ok(config.fans != null)
   assert.deepEqual(
     next.fans,
-    config.fans.map((b: Record<string, unknown>) => ({ ...b, id: 'new-package' })),
+    config.fans.map((b) => ({ ...b, id: 'new-package' })),
   )
+  assert.ok(config.rotors != null)
   assert.deepEqual(next.rotors, [{ ...config.rotors[0], id: 'new-package' }, config.rotors[1]])
   assert.equal(next.routing, config.routing)
   assert.equal(index.groups.fan.filter((r: { product?: unknown }) => r.product).length, 1)
   assert.equal(resolveConfig(index, next), next)
-  const shared = resolveConfig(index, decode(encode(config).split('/').at(-1)))
+  const shared = resolveConfig(index, required(decode(encode(config).split('/').at(-1))))
   assert.deepEqual(shared.fans, next.fans)
   assert.deepEqual(shared.rotors, next.rotors)
 })
@@ -54,6 +80,6 @@ test('do not replace an installed fan, mismatched blade, unknown SKU or ambiguou
     [{ ...fan('other'), brand: 'Other' }],
     [],
   ]) {
-    assert.equal(resolveConfig(inventory(catalog), saved), saved)
+    assert.equal(resolveConfig(sampleInventory(catalog), saved), saved)
   }
 })

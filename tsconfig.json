@@ -3,6 +3,11 @@
     "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "paths": {
+      "@site/*": ["./apps/web/src/*"],
+      "@partscope/workshop": ["./apps/workshop/ui/Embedded.tsx"],
+      "/studio-proof.ts": ["./apps/workshop/lib/studio-proof.ts"]
+    },
     "allowImportingTsExtensions": true,
     "allowJs": false,
     "checkJs": false,
@@ -14,20 +19,13 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "types": [
-      "node",
-      "vite/client",
-      "react",
-      "react-dom"
-    ],
-    "lib": [
-      "ES2023",
-      "DOM",
-      "DOM.Iterable"
-    ],
-    "noImplicitAny": true
+    "types": ["node", "vite/client", "react", "react-dom"],
+    "lib": ["ES2023", "ESNext.TypedArrays", "DOM", "DOM.Iterable"],
+    "noImplicitAny": true,
+    "noUnusedLocals": true
   },
   "include": [
+    "docs/examples/**/*.ts",
     "apps/**/*.ts",
     "apps/**/*.tsx",
     "apps/**/*.mts",
@@ -45,9 +43,5 @@
     "tests/**/*.mts",
     "tests/**/*.cts"
   ],
-  "exclude": [
-    "**/node_modules",
-    "**/dist",
-    "**/dist-public"
-  ]
+  "exclude": ["**/node_modules", "**/dist", "**/dist-public"]
 }

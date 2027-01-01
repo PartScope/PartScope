@@ -36,14 +36,14 @@ X14SRA-T 1.0.1 修正试装用网格。未安装 CPU 时保留保护盖和警告
 
 - `rig.json` 的 `info.contactZ` 和 `info.ihsZ` 使用相同原点和毫米数值，分别取镀金工作面与热盖工作面。勿用凸出的电容或文字层代替接触面。
 - 用 `kind: "die"` 对应独立实体、分解运动和阅读入口。`views.focus` 记录需要重点展示的分件，开盖视角会补齐未遮挡的芯粒标注。可通过 `views.anchors` 按分件编号填写位于该件包围盒内的三维标注点，坐标与 `components[].center` 同系。超界点回退到该件表面。
-- 对已有审签或独立装配历史的旧工单，`node tools/ps-sources.mjs 14 --supplement` 可在当前修订下附加本机只读对照图。保留旧 BOM、配准和审签，工单或版本不匹配时隔离图片。原片不随公开站发布。
-- 在完整库运行以下只读检查，从交付网格取工作面三角形和插座针尖，按装机台的坐标系核对。无配套主板时返回空板列表。也可以把首个参数换成工位的 `product.json`。仅当装机用网格合批误并保护盖时，使用 `node tools/ps-fit-covers.mjs 主板编号 --apply` 发布已复核的修订。
+- 对已有审签或独立装配历史的旧工单，`node tools/ps-sources.ts 14 --supplement` 可在当前修订下附加本机只读对照图。保留旧 BOM、配准和审签，工单或版本不匹配时隔离图片。原片不随公开站发布。
+- 在完整库运行以下只读检查，从交付网格取工作面三角形和插座针尖，按装机台的坐标系核对。无配套主板时返回空板列表。也可以把首个参数换成工位的 `product.json`。仅当装机用网格合批误并保护盖时，使用 `node tools/ps-fit-covers.ts 主板编号 --apply` 发布已复核的修订。
 
 ```powershell
-node tools/ps-contacts.mjs cpu lands 1718
-node tools/ps-contacts.mjs epyc-9996 lands 7536
-node tools/ps-contacts.mjs xeon-698x lands 4710
-node tools/ps-fit-covers.mjs --all --check
+node tools/ps-contacts.ts cpu lands 1718
+node tools/ps-contacts.ts epyc-9996 lands 7536
+node tools/ps-contacts.ts xeon-698x lands 4710
+node tools/ps-fit-covers.ts --all --check
 ```
 
 回到工程根目录，启动本机服务后在另一个终端运行。浏览器按当前版本检查焦点、图层和选区，`PS_ALL` 开启逐区点击，`PS_SHOTS` 保存各视图。

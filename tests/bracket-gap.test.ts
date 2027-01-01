@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { xyz } from './fit-fixtures.ts'
+import type { Triple } from '@partscope/fit/types'
+import { required } from './assertions.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-const part = (n: string) => import('../packages/fit/src/' + n + '.js')
-const { bracketGap, bracketRoutes, gapId } = await part('paths/bracket-gap')
-const { planInstallation } = await part('installed-routing')
-const { aperture, witness } = await part('threading')
+const { bracketGap, bracketRoutes, gapId } = await import('../packages/fit/src/paths/bracket-gap.ts')
+const { planInstallation } = await import('../packages/fit/src/installed-routing.ts')
+const { aperture, witness } = await import('../packages/fit/src/threading.ts')
 function sample(dx = 0, dy = 0) {
-  const move = (p: number[]) => [p[0]! + dx, p[1]! + dy, p[2]!]
-  const box = (label: string, min: number[], max: number[], host?: string) => ({
+  const move = (p: [number, number, number]): [number, number, number] => [p[0] + dx, p[1] + dy, p[2]]
+  const box = (label: string, min: Triple, max: Triple, host?: string) => ({
     label,
     host,
     min: move(min),
@@ -21,7 +23,7 @@ function sample(dx = 0, dy = 0) {
   const bracket = box('显卡', [-2, -34, 0], [17, 14, 80], 'gpu')
   const world = {
     obstacles: [board, port, card, fingers, lip, bracket],
-    tray: { windows: [], passages: [] },
+    tray: { channels: [], anchors: [], plane: 0, windows: [], passages: [] },
     gpuOnRiser: false,
   }
   const audio = {
@@ -29,9 +31,9 @@ function sample(dx = 0, dy = 0) {
     kind: 'wire',
     id: 'JAUD1',
     to: move([25, 17, 17]),
-    toAxis: [0, 0, 1],
+    toAxis: xyz(0, 0, 1),
     from: move([160, 192, -19]),
-    fromAxis: [0, -1, 0],
+    fromAxis: xyz(0, -1, 0),
     radius: 1.5,
     toStraight: 5,
   }
@@ -42,27 +44,36 @@ test('Front audio from an upper I/O panel descends behind the tray and crosses t
     [0, 0],
     [154, -192],
     [-412, 304],
-  ]) {
+  ] as const) {
     const { world, audio, move } = sample(dx, dy)
     const eye = bracketGap(world, [audio])
+    assert.ok(eye != null)
     assert.equal(eye.id, gapId)
     assert.deepEqual(eye.at.map(Math.round), move([30, 10, 6]))
     assert.ok(Math.abs(eye.size[2] - 8.6) < 1e-5)
     const route = {
+      label: 'Under tray',
       via: ['under'],
       evidence: ['https://example.com/manual'],
       points: [move([70, -90, -12]), move([46, -90, -5])],
     }
-    const installed = { ...world, tray: { passages: [eye] } }
+    const installed = {
+      ...world,
+      tray: { channels: [], anchors: [], windows: [], plane: 0, passages: [eye] },
+    }
     const moves = bracketRoutes(audio, installed, [route])
     assert.equal(moves.length, 2)
+    assert.ok(moves[0] != null)
     assert.deepEqual(moves[0].via, ['under', gapId])
-    assert.deepEqual(moves[0].points.slice(0, 2), route.points)
+    assert.deepEqual(required(moves[0]?.points).slice(0, 2), route.points)
     assert.equal(bracketRoutes({ ...audio, requiredWindow: 'front' }, installed, [route]).length, 0)
     const points = [move([32, 0, 5]), move([32, 22, 5])]
-    assert.ok(witness({ points, radius: audio.radius }, aperture(eye, false)))
+    assert.ok(witness({ points, radius: audio.radius }, required(aperture(eye, false))))
     assert.equal(
-      witness({ points: points.map((p) => [p[0], p[1], 9.9]), radius: audio.radius }, aperture(eye, false)),
+      witness(
+        { points: points.map((p) => [p[0], p[1], 9.9]), radius: audio.radius },
+        required(aperture(eye, false)),
+      ),
       undefined,
     )
   }
@@ -70,7 +81,7 @@ test('Front audio from an upper I/O panel descends behind the tray and crosses t
 test('The installed slot aperture follows the actual bracket foot and disappears if it is obstructed', () => {
   const { world, audio, bracket, box } = sample()
   bracket.max[0] = 35
-  assert.equal(bracketGap(world, [audio]).size[0], 7)
+  assert.equal(required(bracketGap(world, [audio])).size[0], 7)
   world.obstacles.push(box('rear brace', [35, 6, 1.6], [42, 12, 14]))
   assert.equal(bracketGap(world, [audio]), undefined)
 })
@@ -81,7 +92,7 @@ test('Never offer a slot gap for a riser, empty slot, lower header, blocked plat
   assert.equal(bracketGap(world, [{ ...audio, to: [24, 2, 9] }]), undefined)
   assert.equal(bracketGap(world, [{ ...audio, toAxis: [0, 0, -1] }]), undefined)
   const p = planInstallation([audio], world, { freeRoute: true })
-  assert.equal(p.meta.windows.filter((w: { id: string }) => w.id === gapId).length, 1)
+  assert.equal(p.meta.windows.filter((w) => w.id === gapId).length, 1)
   world.gpuOnRiser = true
   const q = planInstallation([audio], world, { freeRoute: true, routing: { windows: { JAUD1: gapId } } })
   assert.equal(q.meta.windows.length, 0)

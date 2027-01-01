@@ -34,7 +34,7 @@ rocket-2230/
 
 ## 实装配准
 
-CPU 散热器属于 `cooler`。按[散热器工位蓝图](partscope-modeling/references/cooler.zh-CN.md)登记接触面、定向安装件和可旋转组件。模型内的 `rig.example` 可携带完整装机演示。工位发布时用真实模型复核各方向，把 `coolerSurvey` 写入清单数据。主板和机箱必须指向相应版本，CPU 必须匹配冷板安装平面，内存和风扇另行核对。更换主板或机箱后可用 `ps-mating.mjs` 在发布前比对。详见[实装与影棚](assembly-studio.zh-CN.md)。
+CPU 散热器属于 `cooler`。按[散热器工位蓝图](partscope-modeling/references/cooler.zh-CN.md)登记接触面、定向安装件和可旋转组件。模型内的 `rig.example` 可携带完整装机演示。工位发布时用真实模型复核各方向，把 `coolerSurvey` 写入清单数据。主板和机箱必须指向相应版本，CPU 必须匹配冷板安装平面，内存和风扇另行核对。更换主板或机箱后可用 `ps-mating.ts` 在发布前比对。详见[实装与影棚](assembly-studio.zh-CN.md)。
 
 ## 新项目的入口
 
@@ -78,11 +78,11 @@ npm run model -- install sample-1.1.0.psmodel --stage
 
 ## 连接工位
 
-使用随附的 [partscope-modeling 技能](partscope-modeling/SKILL.zh-CN.md)。进入 `apps/workshop` 后查看 `node tools/ps-slots.mjs list`，读取用户反馈，完成取证、配准、装配和复核。依据同版来源制作 `product.json`、`product.glb` 与 `rig.json`。按型号加入 `board.json`、`chassis.json`、`contacts.json`、`optics.json`、`vendor.webp` 等资料。
+使用随附的 [partscope-modeling 技能](partscope-modeling/SKILL.zh-CN.md)。进入 `apps/workshop` 后查看 `node tools/ps-slots.ts list`，读取用户反馈，完成取证、配准、装配和复核。依据同版来源制作 `product.json`、`product.glb` 与 `rig.json`。按型号加入 `board.json`、`chassis.json`、`contacts.json`、`optics.json`、`vendor.webp` 等资料。
 
 | 命令 | 结果 |
 | --- | --- |
-| `node tools/ps-publish.mjs 产品目录/product.json --check` | 在本机检查，不切换正式版本 |
+| `node tools/ps-publish.ts 产品目录/product.json --check` | 在本机检查，不切换正式版本 |
 | `--preview` | 更新进行中的实时预览 |
 | `--stage` | 将候选送到复核 |
 | `--apply --version 1.1.0` | 复核及授权后生成不可覆盖的新版并切换目录 |

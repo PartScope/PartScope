@@ -1105,5 +1105,20 @@
   "builder.noMatchingHardwareInThisLibrary": "当前模型库中没有配件齐全的参考装机。",
   "builder.auto": "自动",
   "builder.thePumpWasRotatedToClearTheMotherboard": "已自动旋转冷头，避开主板上的器件。",
-  "builder.distanceToFace": "插座至{0}垂距"
+  "builder.distanceToFace": "插座至{0}垂距",
+  "builder.physicalPcieLanes": "机械 ×{0}{1} · {2}",
+  "builder.openSlotSuffix": " 开放式",
+  "builder.reverseSlotPrefix": "背面 · ",
+  "builder.bracketPosition": "{0}{1} · 第 {2} 挡",
+  "builder.outboardSuffix": " · 外侧固定",
+  "builder.pitchSuffix": " · 孔距 {0}",
+  "builder.manualPreferredSuffix": " · 手册优先",
+  "builder.trialFitSuffix": " · 机械试装",
+  "builder.selectionPrefix": "已选 ",
+  "builder.recommendationPrefix": "推荐 ",
+  "builder.estimatedPitchPrefix": "估算槽距 ",
+  "builder.pitchPrefix": "槽距 ",
+  "builder.effectiveLengthSuffix": " · 有效段约 {0} mm",
+  "builder.specPrefix": "规格 · ",
+  "builder.mountEstimateNote": " 按规格预留，转接件底孔和螺钉尚待核实。"
 }

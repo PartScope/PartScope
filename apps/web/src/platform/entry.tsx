@@ -12,16 +12,16 @@ import { catalogKey, loadCatalog, loadRevision, inventoryKey } from './http.ts'
 import '../styles.css'
 import './platform.css'
 const studio = import.meta.env.MODE === 'studio'
-const Portal = lazy(() => import('../shell/main.jsx'))
+const Portal = lazy(() => import('../shell/main.tsx'))
 const Packages = studio ? lazy(() => import('../features/packages/Packages.tsx')) : null
 const client = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30000, refetchOnWindowFocus: false } },
 })
-function Loading({ label = '正在打开 PartScope…' } = {}) {
+function Loading({ label = msgText('shell.openingPartscope') } = {}) {
   return (
     <div className="ps-loading" role="status">
       <img src="./mark.svg" alt="" />
-      {$t(label)}
+      {label}
     </div>
   )
 }
@@ -75,7 +75,7 @@ function PortalRoot() {
         <button onClick={() => void refetch()}>{msgText('shell.retry')}</button>
       </div>
     ) : ready === undefined ? (
-      <Loading label="正在读取图鉴目录…" />
+      <Loading label={msgText('shell.loadingCatalog')} />
     ) : null
   const portal = <Portal revision={ready?.revision ?? -1} catalogPending={pending} />
   const manager = Packages ? <Packages /> : null

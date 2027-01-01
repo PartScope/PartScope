@@ -1,4 +1,7 @@
+import { required } from './assertions.ts'
 import test from 'node:test'
+import type { Manifest } from '@partscope/contract'
+import type { Catalog } from '@partscope/contract/client'
 import assert from 'node:assert/strict'
 import { sandbox, sample, bytes } from './fixture.ts'
 import { createApp } from '../apps/api/src/app.ts'
@@ -22,9 +25,9 @@ test('API v1 streams an actual .psmodel and publishes changes without rebuilding
       source.close()
     }
   })()
-  const { token } = (await app.inject('/api/v1/session')).json()
+  const { token } = (await app.inject('/api/v1/session')).json<{ token: string }>()
   const headers = { 'x-partscope-session': token, 'content-type': 'application/octet-stream' }
-  const before = (await app.inject('/models/catalog.json')).json()
+  const before = (await app.inject('/models/catalog.json')).json<Catalog>()
   assert.equal(before.products.length, 0)
   const install = await app.inject({
     method: 'POST',
@@ -34,9 +37,10 @@ test('API v1 streams an actual .psmodel and publishes changes without rebuilding
   })
   assert.equal(install.statusCode, 201, install.body)
   assert.equal(install.json().revision, 1)
-  const catalog = (await app.inject('/models/catalog.json')).json()
+  const catalog = (await app.inject('/models/catalog.json')).json<Catalog>()
   assert.equal(catalog.products.length, 1)
-  const product = catalog.products[0]
+  const product = required(catalog.products[0])
+  assert.ok(typeof product.modelUrl === 'string')
   assert(!product.ink)
   const u = product.modelUrl.slice(1)
   const asset = await app.inject(u)
@@ -44,7 +48,7 @@ test('API v1 streams an actual .psmodel and publishes changes without rebuilding
   assert.equal(asset.headers['content-type'], 'model/gltf-binary')
   assert.equal(asset.rawPayload.toString('ascii', 0, 4), 'glTF')
   const base = '/api/v1/packages/specimen'
-  const manifest = (await app.inject(base + '/1.0.0/manifest')).json()
+  const manifest = (await app.inject(base + '/1.0.0/manifest')).json<Manifest>()
   assert.equal(manifest.entries.geometry, 'geometry/model.glb')
   const doc = await app.inject('/models/specimen/1.0.0/product.json')
   assert.equal(doc.json().note, './models/specimen/1.0.0/sources.json')
@@ -74,7 +78,7 @@ test('API v1 streams an actual .psmodel and publishes changes without rebuilding
   assert.equal((await action('disable', 1)).statusCode, 200)
   assert.equal((await app.inject('/api/v1/revision')).json().revision, 2)
   assert.equal((await app.inject(u)).statusCode, 404)
-  assert.equal((await app.inject('/models/catalog.json')).json().products.length, 0)
+  assert.equal((await app.inject('/models/catalog.json')).json<Catalog>().products.length, 0)
   assert.equal((await action('enable', 2)).statusCode, 200)
   assert.equal((await app.inject('/api/v1/catalog')).json().products[0].id, 'specimen')
   assert.equal((await app.inject('/api/v1/changes')).json().length, 3)
@@ -104,7 +108,7 @@ test('management is loopback only, rejects unrelated origins and wrong sessions'
   assert.equal(store.revision, 1)
   assert.equal((await app.inject('/models/specimen/1.0.0/other.txt')).statusCode, 404)
   assert.equal((await app.inject('/models/specimen/1.0.0/%2e%2e%2findex.sqlite')).statusCode, 404)
-  const { token } = (await app.inject('/api/v1/session')).json()
+  const { token } = (await app.inject('/api/v1/session')).json<{ token: string }>()
   const upload = await app.inject({
     method: 'POST',
     url: '/api/v1/packages',

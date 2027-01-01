@@ -49,7 +49,7 @@
 - 重新测量时将导出文件另存为 `build.json`，在源码项目根目录执行下面的命令。它使用当前已启用模型，始终复核装入竖卡和原配风扇时的全部已登记方向与后框位置。报告中每个位置分别记录，不会改动已安装模型。涉及工位候选时见[工位步骤](partscope-modeling/references/cooler.zh-CN.md)。
 
 ```powershell
-node apps/workshop/tools/ps-mating.mjs --id nh-c14s --config build.json --out fit-review.json
+node apps/workshop/tools/ps-mating.ts --id nh-c14s --config build.json --out fit-review.json
 ```
 
 ## 影棚和神光同步

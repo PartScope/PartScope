@@ -21,7 +21,7 @@ Use a stable owner ID, description, attachment, motion and evidence for each ser
 
 Category `chassis`. Use millimeters for assembly and meters for GLB. Prefer rear −X, front +X, top +Y, component side +Z. Declare the basis for rotated, horizontal and sandwich layouts. Use the final export center. `ps-kit.finish` may recenter after adding protrusions. Never scale hardware to make it fit.
 
-Generate `chassis.json` alongside the GLB using the same inputs. `tools/ps/chassis.mjs` reads this contract. Identify each physical mounting face and owner. Put dimension-only options into labeled envelopes.
+Generate `chassis.json` alongside the GLB using the same inputs. `tools/ps/chassis.ts` reads this contract. Identify each physical mounting face and owner. Put dimension-only options into labeled envelopes.
 
 | Field | Meaning |
 | --- | --- |
@@ -53,7 +53,7 @@ Test different PSU factors and lengths, then change mount positions. Verify that
 1. Keep a single physical GLB. For a case such as the V99, cite the manual page and footage timestamp for each bracket orientation, cable, cover and lock. In `chassis.json`, give `profiles` a numeric `version` of 1, a `default` ID and up to 16 `options`. Each option has a unique `id`, a `label`, a `rotation` and a `hide` list. The default uses the top-level data. Give every other option a complete `spec` without nested `profiles`. Select the demo with `example.caseProfile` in `rig.json`.
 2. The atlas keeps the physical orientation. Convert GLB meters to millimeters. For each `moves[].ids` group, rotate from its original pose in XYZ Euler degrees, then add `translation`. Hide unused owners. Apply the option’s `rotation` in 90° increments to put the board upright for fitting. Write mounts, openings, limits and cable guides in that frame. Invert only the layout rotation for display. When a front fan consumes card length, record the empty clearance in `maxGpu` and set `reducesGpuLength` on that fan seat.
 3. Pair `layout: "bkb"` with a [rear-slot board](board.md) without a riser. In `mounts.gpu`, use `at/slots/covers` for the rear bank. Set `rearDirect.at` to the expected installed finger tip and `along/up` to the card length and extraction directions. Register `frontSlots`, separate `frontCovers` and optional `frontLowProfile/frontMaxLength` on `rearDirect`. For a receiver whose up axis differs from +Z, supply the 3D bearing point at `receiver.windows[].lock.bearingAt`.
-4. Set `caseProfile` in each build file. From `apps/workshop`, run `node tools/ps-rig.mjs <product.json> --config <build.json> --out <report.json>` per layout. Save window, plug and closed-panel clearances. Test an overlong card or thicker front fan, switch back, then compare screws, posts and covers in both full and lightweight meshes.
+4. Set `caseProfile` in each build file. From `apps/workshop`, run `node tools/ps-rig.ts <product.json> --config <build.json> --out <report.json>` per layout. Save window, plug and closed-panel clearances. Test an overlong card or thicker front fan, switch back, then compare screws, posts and covers in both full and lightweight meshes.
 
 ## Wire the installed hardware
 
@@ -69,7 +69,7 @@ Compare the open side and the back with cable display enabled. Count actual head
 
 Inspect front, rear, oblique, underside, bare frame and rear bracket macro under studio lighting. Check hole walls, seams, fasteners, surface grain and highlights against the same views of the case. Probe the export with sections and rays through posts, panel holes, slots and fan rails. Check screw tails, tools, plug insertion and closure.
 
-Run `tools/ps-rig.mjs` with the exported build. Change the board, PSU, fans, GPU, drives and radiator orientation. Compare a valid assembly and a conflicting one. Confirm free covers stay installed, the correct covers come off and undo restores both. Recheck the installer, atlas, trial and builder on the same revision.
+Run `tools/ps-rig.ts` with the exported build. Change the board, PSU, fans, GPU, drives and radiator orientation. Compare a valid assembly and a conflicting one. Confirm free covers stay installed, the correct covers come off and undo restores both. Recheck the installer, atlas, trial and builder on the same revision.
 
 Deliver `product.glb`, `product.json`, `chassis.json`, the reproducible script, registered references and `review.md`. Keep the source inventory private where required. Report used space, limit, signed margin, affected components and corrective action for each conflict. Separate passed, review, conflicting and unplaced results. Missing registration prevents automatic placement even when a preview is available.
 
@@ -77,4 +77,4 @@ Deliver `product.glb`, `product.json`, `chassis.json`, the reproducible script, 
 
 Watch an installation or teardown of the same case revision before modeling. Record the URL, type and a precise observation or timestamp in the station's `routing-guide.json` under `videos`. For every layout list the orientation, mounts, replacements, tradeoffs and checks in `modes`. Distinguish factory support, observed modifications and estimates. Check the riser host slot separately from rear window count and profile. Exercise sliding panels, removable racks, two radiators together and any displaced stock fans.
 
-Cover atx, eps, gpu, pcie, sata, sataData, ac, pwm, pump, argb, usb2, usb3, typeE, audio, frontPanel, display, riser, hose and gpu-hose in `routes`. Provide the ordered passages and anchors in `via`, practical instructions in `route` and observed or inferred `basis`. Explain every inapplicable family with `na`. Transfer measured holes, rear channels, straps and keepouts to the solver. Run `node tools/ps-wiring.mjs products/<station> --guide`. Regress every case and layout, separating missing ports, disconnected lines, conductor length overruns, visible crossings, intersections and unknowns. Keep front, rear and connector close-ups.
+Cover atx, eps, gpu, pcie, sata, sataData, ac, pwm, pump, argb, usb2, usb3, typeE, audio, frontPanel, display, riser, hose and gpu-hose in `routes`. Provide the ordered passages and anchors in `via`, practical instructions in `route` and observed or inferred `basis`. Explain every inapplicable family with `na`. Transfer measured holes, rear channels, straps and keepouts to the solver. Run `node tools/ps-wiring.ts products/<station> --guide`. Regress every case and layout, separating missing ports, disconnected lines, conductor length overruns, visible crossings, intersections and unknowns. Keep front, rear and connector close-ups.

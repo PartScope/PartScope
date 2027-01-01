@@ -20,7 +20,7 @@ const workshop =
           mkdirSync(db, { recursive: true })
           writeFileSync(join(db, '.partscope-skill-only'), 'PartScope workspace\n', { flag: 'wx' })
         }
-        const { openWorkshop } = await import('../../workshop/server.mjs')
+        const { openWorkshop } = await import('../../workshop/server.ts')
         return openWorkshop({ dir: db, webRoot, portal: !dev, loadExamples: false, verbose: dev })
       })()
 let closing = false

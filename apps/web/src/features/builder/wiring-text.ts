@@ -51,7 +51,8 @@ export function wiringLabel(locale: Locale, label: string | null | undefined, fa
           .trim() || '—'
   return text.replace(/\s+/g, ' ').trim()
 }
-export const routeLabel = (text: string, fallback: string) => wiringLabel(getLocale(), text, fallback)
+export const routeLabel = (text: string | undefined, fallback: string) =>
+  wiringLabel(getLocale(), text, fallback)
 const reasons: readonly (readonly [string, string])[] = [
   ['无法完整通过指定穿线孔', 'Cannot pass through the required opening'],
   ['缺少实际导线轨迹', 'Individual conductor paths unavailable'],

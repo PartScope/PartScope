@@ -58,7 +58,8 @@ function messages(file: string, language: 'en' | 'zh-CN') {
   const parsed: unknown = JSON.parse(readFileSync(new URL(language + '/' + file, directory), 'utf8'))
   assert.ok(parsed && typeof parsed === 'object' && !Array.isArray(parsed))
   const result = new Map<string, string>()
-  for (const [id, text] of Object.entries(parsed)) {
+  const entries: [string, unknown][] = Object.entries(parsed)
+  for (const [id, text] of entries) {
     assert.ok(typeof text === 'string' && text.trim(), file + ' / ' + id)
     result.set(id, text)
   }
@@ -132,15 +133,24 @@ test('UI message calls have a known ID and supply every parameter', () => {
       if (!/\.[jt]sx?$/.test(name)) continue
       const file = join(root, name)
       const text = readFileSync(file, 'utf8')
-      if (!text.includes('@partscope/i18n')) continue
+      if (!text.includes('@partscope/i18n') && !name.endsWith('.tsx')) continue
       const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
       function visit(n: ts.Node) {
+        const issue = (reason: string) =>
+          failures.push(
+            name + ':' + (ast.getLineAndCharacterOfPosition(n.getStart()).line + 1) + ' ' + reason,
+          )
+        // Paths may refer to localized files. Visible JSX copy should always use an ID.
+        if (
+          (ts.isJsxText(n) ||
+            (ts.isStringLiteralLike(n) &&
+              (ts.isJsxExpression(n.parent) ||
+                (ts.isJsxAttribute(n.parent) && n.parent.name.getText(ast) !== 'href')))) &&
+          /[\u3400-\u9fff]/.test(n.text)
+        )
+          issue('Use a message ID for static JSX text')
         if (ts.isCallExpression(n) && ts.isIdentifier(n.expression)) {
           const first = n.arguments[0]
-          const issue = (reason: string) =>
-            failures.push(
-              name + ':' + (ast.getLineAndCharacterOfPosition(n.getStart()).line + 1) + ' ' + reason,
-            )
           if (n.expression.text === 'msgText') {
             if (!first || !ts.isStringLiteral(first)) issue('Expected a literal message ID')
             else if (expected.get(first.text) !== n.arguments.length - 1)

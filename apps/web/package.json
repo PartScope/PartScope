@@ -17,7 +17,7 @@
     "@partscope/i18n": "1.0.0",
     "@partscope/renderer": "1.0.0",
     "@partscope/store": "1.0.0",
-    "@tanstack/react-query": "5.108.11",
+    "@tanstack/react-query": "5.109.0",
     "lucide-react": "^1.96.0",
     "playwright-core": "1.66.1",
     "react": "^19.3.1",

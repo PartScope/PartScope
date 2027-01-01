@@ -11,7 +11,7 @@ For unexpected gaps, misaligned holes, unsupported parts, overlaps or disagreeme
 
 Read [the full modeling guide](../../../docs/partscope-modeling/SKILL.md) and the linked product-specific reference. Read [mounting](../../../docs/partscope-modeling/references/mounting.md) for assembly and [routing](../../../docs/partscope-modeling/references/wiring.md) for wiring changes.
 
-Before drafting geometry, search installed products, sibling model sources and active stations with `node tools/ps-products.mjs` in apps/workshop. Document reuse, revision and any gaps.
+Before drafting geometry, search installed products, sibling model sources and active stations with `node tools/ps-products.ts` in apps/workshop. Document reuse, revision and any gaps.
 
 Check the side elevation as well as the top view for each I/O panel. Measure any rake from a dimensioned view or an orthogonal reference, mark inferred angles as estimates and align cutouts, sockets, buttons, PCB and cable exits to the same plane. Probe each opening along its insertion axis.
 
@@ -41,7 +41,7 @@ Survey every front and rear PCIe socket, including chipset slots. Enter each sea
 
 Watch an installation or teardown of the same case revision before modeling. Record the URL, type and a precise observation or timestamp in the station's `routing-guide.json` under `videos`. For every layout list the orientation, mounts, replacements, tradeoffs and checks in `modes`. Distinguish factory support, observed modifications and estimates. Check the riser host slot separately from rear window count and profile. Exercise sliding panels, removable racks, two radiators together and any displaced stock fans.
 
-Cover atx, eps, gpu, pcie, sata, sataData, ac, pwm, pump, argb, usb2, usb3, typeE, audio, frontPanel, display, riser, hose and gpu-hose in `routes`. Provide the ordered passages and anchors in `via`, practical instructions in `route` and observed or inferred `basis`. Explain every inapplicable family with `na`. Transfer measured holes, rear channels, straps and keepouts to the solver. Run `node tools/ps-wiring.mjs products/<station> --guide`. Regress every case and layout, separating missing ports, disconnected lines, conductor length overruns, visible crossings, intersections and unknowns. Keep front, rear and connector close-ups.
+Cover atx, eps, gpu, pcie, sata, sataData, ac, pwm, pump, argb, usb2, usb3, typeE, audio, frontPanel, display, riser, hose and gpu-hose in `routes`. Provide the ordered passages and anchors in `via`, practical instructions in `route` and observed or inferred `basis`. Explain every inapplicable family with `na`. Transfer measured holes, rear channels, straps and keepouts to the solver. Run `node tools/ps-wiring.ts products/<station> --guide`. Regress every case and layout, separating missing ports, disconnected lines, conductor length overruns, visible crossings, intersections and unknowns. Keep front, rear and connector close-ups.
 
 ## Raised badges and lettering
 

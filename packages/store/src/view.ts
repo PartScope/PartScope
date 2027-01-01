@@ -2,12 +2,13 @@ import { isDeepStrictEqual } from 'node:util'
 import { requireValid, checkBoardRegistration, PackageError } from '@partscope/contract'
 import type { Category, ShellOff } from '@partscope/contract'
 import type { Product } from './inspect.ts'
-const obj = (v: unknown): v is Product => !!v && typeof v === 'object' && !Array.isArray(v)
-const text = (v: unknown) => typeof v === 'string' && v.trim().length > 0
+const isList = (v: unknown): v is unknown[] => Array.isArray(v)
+const obj = (v: unknown): v is Product => !!v && typeof v === 'object' && !isList(v)
+const text = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0
 const positive = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0
-const vector = (v: unknown): v is number[] => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)
+const vector = (v: unknown): v is number[] => isList(v) && v.length === 3 && v.every(Number.isFinite)
 const size = (v: unknown) => vector(v) && v.every(positive)
-const strings = (v: unknown) => Array.isArray(v) && v.length > 0 && v.every(text)
+const strings = (v: unknown): v is string[] => isList(v) && v.length > 0 && v.every(text)
 const direction = (v: unknown): v is number[] => vector(v) && Math.abs(Math.hypot(...v) - 1) < 1e-4
 function surface(v: unknown, second = 'normal') {
   if (!obj(v)) return false
@@ -18,8 +19,8 @@ function surface(v: unknown, second = 'normal') {
   )
 }
 function distinct(rows: unknown, check: (item: Product) => boolean, limit = 32, empty = false) {
-  if (!Array.isArray(rows) || (!empty && !rows.length) || rows.length > limit) return false
-  const ids = new Set()
+  if (!isList(rows) || (!empty && !rows.length) || rows.length > limit) return false
+  const ids = new Set<string>()
   for (const r of rows) {
     if (!obj(r) || !text(r.id) || ids.has(r.id) || !check(r)) return false
     ids.add(r.id)
@@ -34,8 +35,8 @@ const physical: Record<Category, (v: Product) => boolean> = {
     positive(v.h) &&
     text(v.type) &&
     positive(v.positions) &&
-    Array.isArray(v.slots) &&
-    v.slots.every((s) => obj(s) && text(s.name) && Array.isArray(s.formats)),
+    isList(v.slots) &&
+    v.slots.every((s) => obj(s) && text(s.name) && isList(s.formats)),
   cpu: (v) => text(v.socket) && positive(v.power),
   gpu: (v) => size(v.size) && positive(v.tgp),
   ram: (v) => text(v.type) && text(v.kind) && positive(v.gb) && positive(v.height),
@@ -83,22 +84,23 @@ const physical: Record<Category, (v: Product) => boolean> = {
         (s) =>
           surface(s) &&
           text(s.label) &&
-          Array.isArray(s.formats) &&
+          isList(s.formats) &&
           s.formats.length > 0 &&
           (s.dock === undefined
             ? s.formats.every(positive)
             : vector(s.dock) &&
               strings(s.bus) &&
+              s.formats.every(text) &&
               s.formats.every((k) => ['E1.S', 'E3.S'].includes(k)) &&
               s.formats.every((k: string) => {
                 const values = obj(s.heightsByForm) && s.heightsByForm[k]
                 const hide = obj(s.hideByForm) && s.hideByForm[k]
                 const normal = obj(s.normalByForm) && s.normalByForm[k]
                 return (
-                  Array.isArray(values) &&
+                  isList(values) &&
                   values.length > 0 &&
                   values.every(positive) &&
-                  (!hide || (Array.isArray(hide) && hide.every(text))) &&
+                  (!hide || (isList(hide) && hide.every(text))) &&
                   (!normal || surface({ ...s, normal }))
                 )
               })),
@@ -109,7 +111,7 @@ const physical: Record<Category, (v: Product) => boolean> = {
     size(v.size) &&
     strings(v.formats) &&
     strings(v.power) &&
-    Array.isArray(v.fanSizes) &&
+    isList(v.fanSizes) &&
     v.fanSizes.every(positive) &&
     (positive(v.maxGpu) ||
       (v.maxGpu === 0 && obj(v.mounts) && obj(v.mounts.gpu) && v.mounts.gpu.slots === 0)) &&
@@ -162,8 +164,8 @@ export function validateFit(info: Product, category: Category, card: Product) {
           positive(s.pitch) &&
           positive(s.stockThickness) &&
           strings(s.fanParts) &&
-          Array.isArray(s.fanZones) &&
-          Array.isArray(s.clipZones),
+          isList(s.fanZones) &&
+          isList(s.clipZones),
         16,
       ),
       '风扇安装面无效',
@@ -230,7 +232,7 @@ function checkShell(
   for (const key of ['drives', 'power', 'storagePorts', 'headers']) {
     const list = info[key]
     if (list == null) continue
-    requireValid(Array.isArray(list) && list.every(obj), 'rig.info.' + key + ' · 端口声明无效')
+    requireValid(isList(list) && list.every(obj), 'rig.info.' + key + ' · 端口声明无效')
     for (const [i, r] of list.entries()) {
       protect(r.id)
       protect(r.owner)
@@ -251,7 +253,7 @@ function checkShell(
     protect(info.edge.id)
     protect(info.edge.owner)
   }
-  if (Array.isArray(info.keepouts))
+  if (isList(info.keepouts))
     for (const box of info.keepouts)
       if (obj(box) && ['pcb', 'port', 'bracket'].includes(String(box.kind))) protect(box.id)
   for (const options of [info.brackets, data.brackets])
@@ -260,7 +262,7 @@ function checkShell(
         if (obj(r)) {
           if (typeof r.id === 'string') brackets.add(r.id)
           protect(r.id)
-          if (Array.isArray(r.hide)) r.hide.forEach(protect)
+          if (isList(r.hide)) r.hide.forEach(protect)
         }
 
   const byId = new Map(components.map((c) => [c.id, c]))
@@ -284,10 +286,10 @@ function checkShell(
     ['viewer.data', data.rotors],
   ] as const) {
     if (rotors == null) continue
-    requireValid(Array.isArray(rotors), source + '.rotors · 旋转组件无效')
+    requireValid(isList(rotors), source + '.rotors · 旋转组件无效')
     for (const [i, r] of rotors.entries()) {
       requireValid(
-        obj(r) && Array.isArray(r.ids) && r.ids.length && r.ids.every((id) => byId.has(id)),
+        obj(r) && strings(r.ids) && r.ids.every((id) => byId.has(id)),
         source + '.rotors.' + i + '.ids · 旋转组件缺少实体',
       )
       const hidden = r.ids.filter((id) => removed.has(id)).length
@@ -296,7 +298,7 @@ function checkShell(
   }
   if (info.fitHidden !== undefined)
     requireValid(
-      Array.isArray(info.fitHidden) && info.fitHidden.every((id) => removed.has(id)),
+      isList(info.fitHidden) && info.fitHidden.every((id) => typeof id === 'string' && removed.has(id)),
       'rig.info.fitHidden · 不得隐藏拆壳后登记的保留分件',
     )
 
@@ -379,7 +381,7 @@ export async function validateRegistration(
   checkShell(category, card, info, nodes, fitNodes, viewer)
   const owners = () => {
     const data = viewer?.data ?? card.data
-    const entries = obj(data) && Array.isArray(data.components) ? data.components : undefined
+    const entries = obj(data) && isList(data.components) ? data.components : undefined
     const indexed = entries && new Set(entries.filter(obj).map((c) => c.id))
     return new Set(
       [...nodes].filter((id) => (!indexed || indexed.has(id)) && (!fitNodes || fitNodes.has(id))),
@@ -422,7 +424,7 @@ export async function validateRegistration(
   if (selected !== undefined)
     requireValid(
       obj(h.profiles) &&
-        Array.isArray(h.profiles.options) &&
+        isList(h.profiles.options) &&
         h.profiles.options.some((o) => obj(o) && o.id === selected),
       'example.caseProfile · 示例布局未登记',
     )
@@ -447,7 +449,7 @@ export function checkComponents(value: unknown, id: string) {
     obj(dimensions) && [dimensions.width, dimensions.height, dimensions.depth].every(positive),
     'GLB 外形尺寸无效',
   )
-  requireValid(Array.isArray(components) && components.length > 0, '缺少模型分件')
+  requireValid(isList(components) && components.length > 0, '缺少模型分件')
   const ids = new Set<string>()
   for (const c of components) {
     requireValid(obj(c) && typeof c.id === 'string' && text(c.id) && !ids.has(c.id), '分件 ID 缺失或重复')
@@ -459,8 +461,10 @@ export function checkComponents(value: unknown, id: string) {
     const w = c.explodeWindow
     requireValid(
       w === undefined ||
-        (Array.isArray(w) &&
+        (isList(w) &&
           w.length === 2 &&
+          typeof w[0] === 'number' &&
+          typeof w[1] === 'number' &&
           w.every(Number.isFinite) &&
           0 <= w[0] &&
           w[0] < w[1] &&
@@ -485,7 +489,7 @@ export function standardView(
   if (card.profile || card.assembly) {
     const scene = (card.profile || card.scene) as Product
     requireValid(
-      Array.isArray(scene?.parts) &&
+      isList(scene?.parts) &&
         scene.parts.length === labels.length &&
         scene.views &&
         scene.pick &&

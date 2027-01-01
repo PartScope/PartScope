@@ -1,10 +1,11 @@
+import { required } from './assertions.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { writeFile, readFile, stat, readdir, unlink } from 'node:fs/promises'
 import { ModelStore, inspect, readInstalled } from '@partscope/store'
 import { projectLinks } from '@partscope/store'
-import { idSchema, safePath } from '@partscope/contract'
+import { idSchema, safePath, type Manifest } from '@partscope/contract'
 import { revise, seal } from '@partscope/publisher'
 import { sample, sandbox, bytes, read } from './fixture.ts'
 
@@ -13,10 +14,10 @@ test('an installed directory and a .psmodel have identical passive, version-scop
   t.after(close)
   const src = await sample(root, { privateMedia: true })
   await store.install(src)
-  const p = store.catalog().products[0]!
+  const p = required(store.catalog().products[0])
   assert.equal(p.note, './models/specimen/1.0.0/sources.json')
   assert.deepEqual(p.ink, { source: './models/specimen/1.0.0/private/note.txt' })
-  assert.equal('ink' in store.catalog('static').products[0]!, false)
+  assert.equal('ink' in required(store.catalog('static').products[0]), false)
   assert(
     readInstalled(String(p.modelUrl), store.root).equals(await readFile(join(src, 'geometry/model.glb'))),
   )
@@ -45,9 +46,9 @@ test('stage, switch, disable, restore and rollback survive reopening SQLite', as
   const second = await sample(root, { version: '2.3.0' })
   await store.install(second, { activate: false })
   assert.equal(store.files('specimen').version, '1.0.0')
-  assert.equal(store.inventory().items[0]!.releases.length, 2)
+  assert.equal(required(store.inventory().items[0]).releases.length, 2)
   store.change('specimen', { action: 'switch', version: '2.3.0' })
-  assert.equal(store.catalog().products[0]!.name, 'Fixture 2.3.0')
+  assert.equal(required(store.catalog().products[0]).name, 'Fixture 2.3.0')
   assert.throws(() => store.change('specimen', { action: 'disable', revision: 0 }), /已发生变化/)
   assert.throws(() => store.change('specimen', { action: 'switch', version: '9.0.0' }))
   await assert.rejects(store.install(second), /已安装/)
@@ -60,7 +61,7 @@ test('stage, switch, disable, restore and rollback survive reopening SQLite', as
   store.change('specimen', { action: 'switch', version: '1.0.0' })
   const peer = new ModelStore(store.root)
   try {
-    assert.equal(peer.catalog().products[0]!.name, 'Fixture 1.0.0')
+    assert.equal(required(peer.catalog().products[0]).name, 'Fixture 1.0.0')
     assert.equal(peer.log(1)[0]?.previous, '2.3.0')
     assert.equal(peer.revision, 8)
   } finally {
@@ -123,7 +124,7 @@ test('review-only patch is immutable and cannot overwrite a newer edition', asyn
     await d.json('product.json', { ...(await d.read('product.json')), note: 'Updated caption' })
   })
   assert.equal(result?.version, '1.0.1')
-  assert.equal(store.catalog().products[0]!.note, 'Updated caption')
+  assert.equal(required(store.catalog().products[0]).note, 'Updated caption')
   await assert.rejects(revise(store, 'specimen', async () => {}, '1.0.0'))
   await assert.rejects(
     revise(store, 'specimen', async (d) => {
@@ -132,7 +133,7 @@ test('review-only patch is immutable and cannot overwrite a newer edition', asyn
   )
   assert.equal(store.revision, 2)
   store.change('specimen', { action: 'switch', version: '1.0.0' })
-  assert.equal(store.catalog().products[0]!.note, './models/specimen/1.0.0/sources.json')
+  assert.equal(required(store.catalog().products[0]).note, './models/specimen/1.0.0/sources.json')
 })
 test('reject reserved paths, prototype keys, broken links and unsafe file types', async (t) => {
   const { root, store, close } = await sandbox()
@@ -163,7 +164,8 @@ test('reject reserved paths, prototype keys, broken links and unsafe file types'
   ])
     assert.equal(safePath(file), false)
   const src = await sample(root, { privateMedia: true }),
-    m = await read(src)
+    m: Manifest = await read(src)
+  const prototypeKey: unknown = JSON.parse('{"__proto__":{"x":1}}')
   for (const input of [
     'pkg:/private/note.txt',
     'pkg:/gone.glb',
@@ -172,7 +174,7 @@ test('reject reserved paths, prototype keys, broken links and unsafe file types'
     'file:///etc/',
     'blob:temp',
     '/models/other/model.glb',
-    JSON.parse('{"__proto__":{"x":1}}'),
+    prototypeKey,
   ])
     assert.throws(() => projectLinks(input, m))
   await writeFile(join(src, 'script.js'), 'bad')

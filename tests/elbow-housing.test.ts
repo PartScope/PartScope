@@ -1,12 +1,14 @@
+import { xy } from './fit-fixtures.ts'
+import { required } from './assertions.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-const load = (name: string) => import(name)
-const { Euler, MeshBasicMaterial, Raycaster, Vector3 } = await load('three')
-const { FlexPath } = await load('@partscope/fit/flex')
-const { longestConductor } = await load('@partscope/fit/conductors')
-const { elbowOptions } = await load('../packages/fit/src/power-elbows.js')
-const { conductorPaths, loomMesh, powerHousing } = await load('../packages/renderer/src/assembly/harness.js')
+const { Euler, MeshStandardMaterial, Raycaster, Vector3 } = await import('three')
+const { FlexPath } = await import('@partscope/fit/flex')
+const { longestConductor } = await import('@partscope/fit/conductors')
+const { elbowOptions } = await import('../packages/fit/src/power-elbows.ts')
+const { conductorPaths, loomMesh, powerHousing } =
+  await import('../packages/renderer/src/assembly/harness.ts')
 const eps = 0.00005
 const profiles = {
   pcie6: { cores: 6, family: 'pcie' },
@@ -53,7 +55,7 @@ function example(termination: keyof typeof profiles, side: string, rise: number)
   const head = {
     at: from.clone().addScaledVector(dir, -19).toArray(),
     depth: 19,
-    size: [13.1, 8.8],
+    size: xy(13.1, 8.8),
     axis: dir.toArray(),
     up: z.clone().cross(axis).toArray(),
     pins: 8,
@@ -70,14 +72,18 @@ function example(termination: keyof typeof profiles, side: string, rise: number)
       cores,
       radius: cores === 8 ? 3.7 : 3.1,
       plugs: [head, plug],
+      from: from.toArray(),
+      fromAxis: head.axis,
+      to: at.toArray(),
+      toAxis: plug.axis,
       fromStraight: 12,
       toStraight: end,
     },
-    { obstacles: [] },
+    { obstacles: [], bounds: null, separateWires: false },
   )
   for (const { h: line, bodies } of options) {
-    const device = line.plugs[1]
-    if (device.elbow.rise !== rise || device.elbow.side !== side) continue
+    const device = required(line.plugs?.[1])
+    if (required(device.elbow).rise !== rise || required(device.elbow).side !== side) continue
     assert.ok(at.distanceTo(new Vector3(...line.to)) < eps)
     assert.ok(axis.distanceTo(new Vector3(...line.toAxis)) < eps)
     return { plug: device, line, bodies, path, y, z, origin, axis, at }
@@ -88,23 +94,27 @@ function example(termination: keyof typeof profiles, side: string, rise: number)
 for (const type of ['pcie6', 'pcie8', 'eps8'] as const)
   for (const side of ['+x', '-x', '+y', '-y']) {
     test(`${type} wires meet the ${side} outlet within both rigid elbow bounds`, () => {
-      const mat = new MeshBasicMaterial()
+      const mat = new MeshStandardMaterial()
       const { cores } = profiles[type]
       for (const rise of [12, 20]) {
         const { plug, line, bodies, path, y, z, origin, axis, at } = example(type, side, rise)
+        assert.ok(plug != null)
         const shell = powerHousing(plug, cores, mat)
         shell.updateMatrixWorld()
         const { position } = shell.geometry.attributes
+        assert.ok(position != null)
         const [body, exit] = bodies,
           closest = new Vector3()
+        assert.ok(body != null)
+        assert.ok(exit != null)
         let latch = false,
           mouth = false,
           mating = false
         for (let i = 0; i < position.count; i++) {
           const world = new Vector3().fromBufferAttribute(position, i).applyMatrix4(shell.matrixWorld)
           assert.ok(
-            body.obb.clampPoint(world, closest).distanceTo(world) < eps ||
-              exit.obb.clampPoint(world, closest).distanceTo(world) < eps,
+            required(body.obb).clampPoint(world, closest).distanceTo(world) < eps ||
+              required(exit.obb).clampPoint(world, closest).distanceTo(world) < eps,
           )
           const b = world.clone().sub(origin),
             d = b.dot(z)
@@ -113,40 +123,42 @@ for (const type of ['pcie6', 'pcie8', 'eps8'] as const)
           if (Math.abs(d) < eps) mating = true
         }
         assert.ok(latch && mouth && mating)
-        const measured = conductorPaths(path, line, false)
-        const rendered = conductorPaths(path, line)
+        const measured = required(conductorPaths(path, line, false))
+        const rendered = required(conductorPaths(path, line))
         assert.equal(rendered.length, cores)
         const loom = loomMesh(rendered)
         const center = new Vector3()
         let longest = 0
         for (const [i, track] of rendered.entries()) {
-          const points = measured[i].points,
-            tip = points.at(-1),
+          const points = required(measured[i]).points,
+            tip = required(points.at(-1)),
             seat = track.points.at(-1)
-          const inset = tip.distanceTo(seat)
+          const inset = tip.distanceTo(required(seat))
           assert.ok(inset > 0 && inset < 1)
           assert.ok(Math.abs(tip.clone().sub(at).dot(axis)) < eps)
           assert.ok(tip.distanceTo(at) + track.radius <= line.radius + eps)
           center.add(tip)
-          assert.ok(points.at(-2).clone().sub(tip).normalize().dot(axis) > 1 - eps)
-          assert.ok(tip.clone().sub(seat).normalize().dot(axis) > 1 - eps)
-          for (let j = 0; j < i; j++) assert.ok(tip.distanceTo(measured[j].points.at(-1)) > 2 * track.radius)
+          assert.ok(required(points.at(-2)).clone().sub(tip).normalize().dot(axis) > 1 - eps)
+          assert.ok(tip.clone().sub(required(seat)).normalize().dot(axis) > 1 - eps)
+          for (let j = 0; j < i; j++)
+            assert.ok(tip.distanceTo(required(measured[j]?.points.at(-1))) > 2 * track.radius)
           // Probe the actual tube rim. Each ray must pass through its lip
           // and meet the closed moulding exactly at the wire seat.
           for (let k = 0; k < 10; k++) {
             const vertex = (i + 1) * track.points.length * 10 - k - 1
-            const rim = new Vector3().fromBufferAttribute(loom.attributes.position, vertex)
-            assert.ok(exit.obb.clampPoint(rim, closest).distanceTo(rim) < eps)
+            const rim = new Vector3().fromBufferAttribute(required(loom.attributes.position), vertex)
+            assert.ok(required(exit.obb).clampPoint(rim, closest).distanceTo(rim) < eps)
             const ray = new Raycaster(rim.clone().addScaledVector(axis, 1), axis.clone().negate())
             const [hit] = ray.intersectObject(shell)
             assert.ok(hit && hit.point.distanceTo(rim) < eps)
           }
           let length = 0
-          for (let j = 1; j < points.length; j++) length += points[j].distanceTo(points[j - 1])
+          for (let j = 1; j < points.length; j++)
+            length += required(points[j]).distanceTo(required(points[j - 1]))
           longest = Math.max(longest, length)
         }
         assert.ok(center.divideScalar(cores).distanceTo(at) < eps)
-        assert.ok(Math.abs(longest - longestConductor(path, line)) < eps)
+        assert.ok(Math.abs(longest - required(longestConductor(path, line))) < eps)
         loom.dispose()
         shell.geometry.dispose()
       }
@@ -160,17 +172,21 @@ test('straight two-row fittings keep the mating pitch and 12+4 plugs ignore an e
     at: at.clone().addScaledVector(axis, -16).toArray(),
     axis: axis.toArray(),
     up: z.toArray(),
+    size: plug.size,
     depth: 16,
   }
-  const wires = conductorPaths(path, { ...line, plugs: [line.plugs[0], tail] })
-  const tip = wires[0].points.at(-1)
+  const wires = required(conductorPaths(path, { ...line, plugs: [required(line.plugs?.[0]), tail] }))
+  const tip = required(wires[0]?.points.at(-1))
   let pitch = Infinity
-  for (const wire of wires.slice(1)) pitch = Math.min(pitch, tip.distanceTo(wire.points.at(-1)))
+  for (const wire of wires.slice(1)) pitch = Math.min(pitch, tip.distanceTo(required(wire.points.at(-1))))
   assert.ok(Math.abs(pitch - 4.2) < eps)
-  const mat = new MeshBasicMaterial()
+  const mat = new MeshStandardMaterial()
   const plain = powerHousing({ ...plug, elbow: undefined }, 16, mat)
   const stale = powerHousing(plug, 16, mat)
-  assert.deepEqual(stale.geometry.attributes.position.array, plain.geometry.attributes.position.array)
+  assert.deepEqual(
+    required(stale.geometry.attributes.position).array,
+    required(plain.geometry.attributes.position).array,
+  )
   stale.geometry.dispose()
   plain.geometry.dispose()
   mat.dispose()

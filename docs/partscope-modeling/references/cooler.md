@@ -30,9 +30,9 @@ For liquid cooling check the pump, cold plate, paired fittings, tubes, hole pitc
 Run from `apps/workshop` with a candidate and the active package. Substitute the current order and exported build.
 
 ```powershell
-node tools/ps-mating.mjs products/23-noctua-nh-c14s/product.json --config build.json --out trial-check.json
-node tools/ps-mating.mjs --id nh-c14s --config build.json --out active-check.json
-node tools/ps-rig.mjs products/13-formd-t1-reference/product.json --config build.json --out case-check.json
+node tools/ps-mating.ts products/23-noctua-nh-c14s/product.json --config build.json --out trial-check.json
+node tools/ps-mating.ts --id nh-c14s --config build.json --out active-check.json
+node tools/ps-rig.ts products/13-formd-t1-reference/product.json --config build.json --out case-check.json
 ```
 
 The first two commands compare permitted turns and registered rear configurations. Include the board's expansion module. Save intersections and nearest points for each DIMM. The final command checks the selected chassis and surrounding parts. Record package versions, section views, commands and screenshots.

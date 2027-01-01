@@ -3,8 +3,17 @@ import { join, resolve } from 'node:path'
 import { mkdirSync, renameSync, existsSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm, stat, readFile, writeFile, mkdir, copyFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { categories, idSchema, versionSchema, commandSchema, parse, requireValid } from '@partscope/contract'
-import type { Manifest, Category, Inventory, Package, Command, Catalog } from '@partscope/contract'
+import {
+  variants,
+  manifestSchema,
+  categories,
+  idSchema,
+  versionSchema,
+  commandSchema,
+  parse,
+  requireValid,
+} from '@partscope/contract'
+import type { Manifest, Inventory, Package, Command, Catalog } from '@partscope/contract'
 import { archive, copyFolder, extractZip, inside } from './files.ts'
 import { inspect, projectLinks } from './inspect.ts'
 import type { Validated } from './inspect.ts'
@@ -15,16 +24,45 @@ const config = join(projectRoot, '.env.local')
 if (existsSync(config)) process.loadEnvFile(config)
 export const libraryRoot = () => resolve(projectRoot, process.env.PS_MODELS || 'library')
 export const workshopRoot = () => resolve(projectRoot, process.env.PARTSCOPE_LIBRARY || 'storage/workshop')
-type RecordRow = {
-  id: string
-  version: string
-  state: Package['state']
-  category: Category
-  scope: Manifest['scope']
-  data: string
-  installed: string
+const fields = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+function activeRow(row: Record<string, unknown>) {
+  const { id, version, category, scope, data, state } = row
+  requireValid(
+    typeof id === 'string' &&
+      typeof version === 'string' &&
+      typeof data === 'string' &&
+      typeof category === 'string' &&
+      (scope === 'local' || scope === 'public') &&
+      (state === 'enabled' || state === 'disabled' || state === 'removed'),
+    'Invalid installed package record',
+  )
+  return { id, version, category, scope, data, state } satisfies {
+    id: string
+    version: string
+    category: string
+    scope: Manifest['scope']
+    data: string
+    state: Package['state']
+  }
 }
-const decode = (row: RecordRow): Validated => JSON.parse(row.data)
+function decode(row: Record<string, unknown>): Validated {
+  requireValid(typeof row.data === 'string', 'Invalid package record')
+  const value: unknown = JSON.parse(row.data)
+  requireValid(
+    fields(value) && fields(value.product) && fields(value.privateExtras) && typeof value.size === 'number',
+    'Invalid stored package data',
+  )
+  const manifest = parse(manifestSchema, value.manifest, 'manifest.json')
+  requireValid(
+    manifest.id === row.id &&
+      manifest.version === row.version &&
+      manifest.scope === row.scope &&
+      manifest.category === row.category,
+    'Mismatched package record',
+  )
+  return { manifest, product: value.product, privateExtras: value.privateExtras, size: value.size }
+}
 const activeSQL = 'SELECT a.id,a.state,p.* FROM active a JOIN packages p ON a.id=p.id AND a.version=p.version'
 const stamp = () => new Date().toISOString()
 
@@ -100,11 +138,11 @@ export class ModelStore {
     }
   }
   private row(id: string) {
-    return this.db.prepare(activeSQL + ' WHERE a.id=?').get(id) as RecordRow | undefined
+    const result = this.db.prepare(activeSQL + ' WHERE a.id=?').get(id)
+    return result && activeRow(result)
   }
   private get(id: string, version: string) {
-    return this.db.prepare('SELECT * FROM packages WHERE id=? AND version=?').get(id, version) as
-      RecordRow | undefined
+    return this.db.prepare('SELECT * FROM packages WHERE id=? AND version=?').get(id, version)
   }
   private set(
     id: string,
@@ -198,7 +236,11 @@ export class ModelStore {
       requireValid(selected, '未安装指定版本', 404)
       if (action === 'switch') requireValid(to !== row.version, '此版本已在使用', 409)
       if (next === 'enabled')
-        requireValid(existsSync(join(this.location(selected), 'manifest.json')), '磁盘中缺少所选版本', 409)
+        requireValid(
+          existsSync(join(this.location(decode(selected).manifest), 'manifest.json')),
+          '磁盘中缺少所选版本',
+          409,
+        )
       return this.set(id, to, next, action, row.version)
     }, revision)
   }
@@ -207,7 +249,9 @@ export class ModelStore {
     // promote the model, and the catalog needs neither dates nor private gaps.
     const firstSeen = ' ORDER BY (SELECT MIN(v.installed) FROM packages v WHERE v.id=a.id), a.id'
     const visible = " WHERE a.state='enabled'" + (mode === 'static' ? " AND p.scope='public'" : '')
-    return (this.db.prepare(activeSQL + visible + firstSeen).all() as RecordRow[])
+    return this.db
+      .prepare(activeSQL + visible + firstSeen)
+      .all()
       .map((row, i) => {
         const item = decode(row)
         item.product.installOrder = i + 1
@@ -237,7 +281,10 @@ export class ModelStore {
     const versions = this.db.prepare(
       "SELECT version,installed,json_extract(data,'$.size') AS size,json_array_length(data,'$.manifest.files') AS files,json_extract(data,'$.manifest.adapter') AS adapter FROM packages WHERE id=? ORDER BY installed DESC",
     )
-    for (const row of this.db.prepare(activeSQL + ' ORDER BY p.installed DESC').all() as RecordRow[]) {
+    for (const row of this.db
+      .prepare(activeSQL + ' ORDER BY p.installed DESC')
+      .all()
+      .map(activeRow)) {
       const { manifest: m, product } = decode(row)
       items.push({
         id: m.id,
@@ -248,7 +295,18 @@ export class ModelStore {
         brand: m.brand,
         name: m.name,
         cover: String(product.cover),
-        releases: versions.all(row.id) as unknown as Package['releases'],
+        releases: versions.all(row.id).map(({ version, installed, files, size, adapter }) => {
+          const kind = variants.find((v) => v === adapter)
+          if (
+            !kind ||
+            typeof version !== 'string' ||
+            typeof installed !== 'string' ||
+            typeof files !== 'number' ||
+            typeof size !== 'number'
+          )
+            throw Error('Invalid stored release for ' + row.id)
+          return { version, installed, files, size, adapter: kind }
+        }),
       })
     }
     return { revision, items }
@@ -289,8 +347,9 @@ export class ModelStore {
     const fresh = await inspect(this.location(stored.manifest))
     // Legacy indexes predate this derived field. Keep their exact verification
     // contract without backfilling or rehashing models during catalog reads.
-    if (!Object.hasOwn(stored.product._bundle as object, 'geometrySha256')) {
-      const bundle = fresh.product._bundle as Record<string, unknown>
+    requireValid(fields(stored.product._bundle) && fields(fresh.product._bundle), 'Invalid model version')
+    if (!Object.hasOwn(stored.product._bundle, 'geometrySha256')) {
+      const bundle = fresh.product._bundle
       delete bundle.geometrySha256
     }
     requireValid(JSON.stringify(fresh) === JSON.stringify(stored), '模型内容与安装记录不一致，请发布新版本')
@@ -316,7 +375,7 @@ export class ModelStore {
         await mkdir(join(output, '..'), { recursive: true })
         const source = inside(this.location(m), f.path)
         if (f.path.endsWith('.json')) {
-          const json = JSON.parse(await readFile(source, 'utf8'))
+          const json: unknown = JSON.parse(await readFile(source, 'utf8'))
           await writeFile(output, JSON.stringify(projectLinks(json, m)))
         } else await copyFile(source, output)
       }

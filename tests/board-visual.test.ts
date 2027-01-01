@@ -1,17 +1,18 @@
+import { xyz } from './fit-fixtures.ts'
+import { required } from './assertions.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
-const fit = (file: string) => import('../packages/fit/src/' + file + '.js')
-const shop = (file: string) => import('../apps/workshop/tools/ps/' + file + '.mjs')
-const { BoardForm, boardFit } = await fit('specs-board')
-const { CpuSocket, MemoryType, MemoryForm, acceptsMemory } = await fit('specs-platform')
-const { DriveSize, DriveBus, DriveForm } = await fit('specs-storage')
-const { inCylinder, inspectPCB } = await shop('pcb-clearance')
-const { visualGate, visualIssues, checklist, regions } = await shop('visual-review')
-const three = 'three'
-const { Vector3 } = await import(three)
+const { BoardForm, boardFit } = await import('../packages/fit/src/specs-board.ts')
+const { CpuSocket, MemoryType, MemoryForm, acceptsMemory } =
+  await import('../packages/fit/src/specs-platform.ts')
+const { DriveSize, DriveBus, DriveForm } = await import('../packages/fit/src/specs-storage.ts')
+const { inCylinder, inspectPCB } = await import('../apps/workshop/tools/ps/pcb-clearance.ts')
+const { visualGate, visualIssues, checklist, regions } =
+  await import('../apps/workshop/tools/ps/visual-review.ts')
+const { Vector3 } = await import('three')
 
 test('published spellings do not make distinct or unknown standards interchangeable', () => {
   for (const ns of [BoardForm, CpuSocket, MemoryType, MemoryForm, DriveSize, DriveBus, DriveForm]) {
@@ -31,13 +32,13 @@ test('published spellings do not make distinct or unknown standards interchangea
 })
 
 function trial() {
-  const holes = [
+  const holes: [number, number, number][] = [
     [10, -10, 0],
     [165, -10, 0],
     [10, -160, 0],
     [165, -160, 0],
   ]
-  const io = { min: [-3, -154, -3], max: [0, 3, 38] }
+  const io = { min: xyz(-3, -154, -3), max: xyz(0, 3, 38) }
   return {
     b: {
       shape: 'deep mini itx',
@@ -50,7 +51,7 @@ function trial() {
         outliers: [],
         thickness: 1.6,
         io,
-        peg: { min: [30, -164, 0], max: [95, -160, 9] },
+        peg: { min: xyz(30, -164, 0), max: xyz(95, -160, 9) },
       },
     },
     h: {
@@ -60,14 +61,14 @@ function trial() {
       trialEnvelope: { width: 210, height: 175 },
       layout: 'direct',
       mounts: {
-        board: { at: [0, 0, 1.6], holes, trayZ: -6, io: structuredClone(io) },
-        gpu: { at: [0, -160, 1], slots: 2, receiver: { pitch: 20.32 } },
+        board: { at: xyz(0, 0, 1.6), holes, trayZ: -6, io: structuredClone(io) },
+        gpu: { at: xyz(0, -160, 1), slots: 2, receiver: { pitch: 20.32 } },
       },
-      keepouts: [{ min: [211, -100, -5], max: [225, -12, 20] }],
+      keepouts: [{ min: xyz(211, -100, -5), max: xyz(225, -12, 20) }],
       routing: {
         zones: [
-          { id: 'edge', role: 'window', axis: 2, size: [10, 20, 1], at: [179, -48, -5] },
-          { id: 'glass', role: 'window', axis: 2, size: [10, 20, 1], at: [179, -48, 90] },
+          { id: 'edge', role: 'window', axis: 2, size: xyz(10, 20, 1), at: xyz(179, -48, -5) },
+          { id: 'glass', role: 'window', axis: 2, size: xyz(10, 20, 1), at: xyz(179, -48, 90) },
         ],
       },
     },
@@ -83,11 +84,11 @@ test('mechanical trial uses the active drilling pattern, clear volume, rear open
   assert.equal(boardFit(h, { ...b, shape: 'M-ATX' }).fits, false)
   assert.equal(boardFit({ ...h, formats: ['ATX'] }, { shape: 'ATX', w: 244, h: 305 }).fits, false)
   for (const breakDatum of [
-    (c: typeof h) => (c.mounts.board.holes[2]![0] = 11),
+    (c: typeof h) => (required(c.mounts.board.holes[2])[0] = 11),
     (c: typeof h) => (c.mounts.board.io.min[1] = -146),
     (c: typeof h) => (c.mounts.board.trayZ = 1),
     (c: typeof h) => (c.mounts.gpu.at[1] = -151),
-    (c: typeof h) => (c.keepouts[0]!.min[0] = 193),
+    (c: typeof h) => (required(c.keepouts[0]).min[0] = 193),
     (c: typeof h) => (c.keepouts.length = 0),
   ]) {
     const altered = structuredClone(h)
@@ -188,9 +189,9 @@ test('review table matches the guide and blocks missing, copied, failed and stal
     rmSync(tmp, { recursive: true, force: true })
   }
   report.checks.pop()
-  report.checks.push({ ...report.checks[0], status: 'fail' })
+  report.checks.push({ ...required(report.checks[0]), status: 'fail' })
   const err = visualIssues(import.meta.dirname, p, bytes, report).join(' ')
   assert.match(err, /duplicate/)
   assert.match(err, /Missing region modes/)
-  assert.match(visualIssues(import.meta.dirname, p, Buffer.from('revised'), report)[0], /GLB/)
+  assert.match(required(visualIssues(import.meta.dirname, p, Buffer.from('revised'), report)[0]), /GLB/)
 })

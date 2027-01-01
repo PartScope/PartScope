@@ -2,7 +2,7 @@
 
 **English** · [简体中文](materials-and-ux.zh-CN.md)
 
-Use the same renderer and inspection methods in the workshop, atlas and builder. Calibrate against the physical revision. The studio presets live in `packages/renderer/src/studio/finishes.js` and `packages/renderer/src/studio/surface.js`.
+Use the same renderer and inspection methods in the workshop, atlas and builder. Calibrate against the physical revision. The studio presets live in `packages/renderer/src/studio/finishes.ts` and `packages/renderer/src/studio/surface.ts`.
 
 ## Geometry and scale
 
@@ -47,11 +47,11 @@ Use teardown evidence for LED positions. Treat controller profiles as evidence f
 
 For `microscopy` or `dieShot` bind the correct `partscopeId`, aligned crop, orientation, sample relationship and supported functional regions. Give each region a label and explanation. Distinguish a die photo, an original drawing, a comparison sample and a package section. Leave restricted photos local. On the deployed origin open deep links, inspect every layer, zoom tile and source. Investigate 404s, HTML fallbacks or empty crops against the active library revision.
 
-Use the shared `brand-key.js` registry. On the deployed site verify each permitted mark loads locally, decodes and leaves the share button accessible on a narrow screen. Regenerate covers from each published model using `catalogArt` and `portrait-scene` with the same orthographic framing, HDR environment, softboxes and color pipeline. Check revision, orientation and decoding in navigation, search, comparison and the builder. Document fallback rendering.
+Use the shared `brand-key.ts` registry. On the deployed site verify each permitted mark loads locally, decodes and leaves the share button accessible on a narrow screen. Regenerate covers from each published model using `catalogArt` and `portrait-scene` with the same orthographic framing, HDR environment, softboxes and color pipeline. Check revision, orientation and decoding in navigation, search, comparison and the builder. Document fallback rendering.
 
 ## Debug broken highlights and motion
 
-- Inspect the final GLB first. Run `node tools/ps-surface.mjs path/product.json --part part-id` in the workshop. Compare flagged triangles with the image. Check poles, winding, flat cap normals and bevel boundaries before adding more geometry.
+- Inspect the final GLB first. Run `node tools/ps-surface.ts path/product.json --part part-id` in the workshop. Compare flagged triangles with the image. Check poles, winding, flat cap normals and bevel boundaries before adding more geometry.
 - On curved blades keep UVs and tangents consistent along the loft. Check folded UVs, degenerate triangles, duplicate faces, back faces, tangent handedness and normals across seams. Disable normal maps and anisotropy separately. Rotate the light to isolate the cause.
 - Group the impeller, hub decal and rotating pieces around the measured shaft. Compare stopped and rotating frames in product and assembly views. Frames, braces, stators and leads remain fixed.
 - Match HDR image lighting, key, fill and rim, tone mapping and linear-to-sRGB conversion. Check shadow acne, detached shadows, light leaks and transparency sorting on the actual web surface.

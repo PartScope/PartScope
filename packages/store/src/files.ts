@@ -77,7 +77,7 @@ export async function copyFolder(root: string, target: string) {
 export const limitStream = (limit: number) => {
   let read = 0
   return new Transform({
-    transform(chunk, _enc, next) {
+    transform(chunk: Buffer, _enc, next) {
       read += chunk.length
       if (read > limit) next(new PackageError('数据流超过允许大小', 413))
       else next(null, chunk)
@@ -132,7 +132,7 @@ export async function extractZip(file: string, dir: string) {
 }
 export function archive(dir: string, files: Entry[], manifest?: unknown) {
   const z = new yazl.ZipFile()
-  z.on('error', (err) => (z.outputStream as Readable).destroy(err))
+  z.on('error', (err: Error) => (z.outputStream as Readable).destroy(err))
   if (manifest)
     z.addBuffer(Buffer.from(JSON.stringify(manifest, null, 2) + '\n'), 'manifest.json', {
       mtime: new Date(2000, 0, 1),
@@ -158,14 +158,15 @@ function glbLength(head: Buffer) {
   requireValid(length > 0 && length + 20 <= head.readUInt32LE(8) && length <= MAX_JSON, 'GLB 场景头无效')
   return length
 }
-type SceneNode = { name?: string; extras?: { partscopeId?: string }; mesh?: number; children?: number[] }
+type SceneNode = { name?: string; extras?: unknown; mesh?: number; children?: number[] }
 type SceneIndex = {
   nodes: SceneNode[]
   scene?: number
   scenes: { nodes?: number[] }[]
   meshes: { primitives?: unknown[] }[]
 }
-const nameOf = (n?: SceneNode) => n?.extras?.partscopeId || n?.name
+const nameOf = (n?: SceneNode) =>
+  (record(n?.extras) && typeof n.extras.partscopeId === 'string' && n.extras.partscopeId) || n?.name
 // A name left on an empty transform, or on a node outside the active
 // scene, cannot stand in for a physical plate. Walk iteratively so even
 // cyclic or deeply nested input cannot exhaust the JS stack.
@@ -199,29 +200,54 @@ function sceneOwners(doc: SceneIndex) {
   }
   return ids
 }
+const record = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === 'object' && !Array.isArray(v)
+const list = (v: unknown): v is unknown[] => Array.isArray(v)
+const indexes = (v: unknown) => v === undefined || (list(v) && v.every(Number.isSafeInteger))
+function validScene(
+  v: unknown,
+): v is SceneIndex & { asset: { version: string }; buffers?: unknown; images?: unknown } {
+  return (
+    record(v) &&
+    record(v.asset) &&
+    typeof v.asset.version === 'string' &&
+    (v.scene === undefined || Number.isSafeInteger(v.scene)) &&
+    list(v.scenes) &&
+    v.scenes.every((s) => record(s) && indexes(s.nodes)) &&
+    list(v.nodes) &&
+    v.nodes.every(
+      (n) =>
+        record(n) &&
+        indexes(n.children) &&
+        (n.mesh === undefined || Number.isSafeInteger(n.mesh)) &&
+        (n.name === undefined || typeof n.name === 'string'),
+    ) &&
+    list(v.meshes) &&
+    v.meshes.every((m) => record(m) && (m.primitives === undefined || list(m.primitives)))
+  )
+}
 function checkScene(head: Buffer, json: Buffer, bytes: number, physical: boolean) {
   requireValid(head.readUInt32LE(8) === bytes, 'GLB 模型长度不匹配')
-  let doc
+  let doc: unknown
   try {
     doc = JSON.parse(json.toString())
   } catch {
     throw new PackageError('GLB 场景头无法解析')
   }
   requireValid(
-    doc?.asset?.version === '2.0' &&
-      Array.isArray(doc.scenes) &&
+    validScene(doc) &&
+      doc.asset.version === '2.0' &&
       doc.scenes.length &&
-      Array.isArray(doc.nodes) &&
       doc.nodes.length &&
-      Array.isArray(doc.meshes) &&
       doc.meshes.length,
     'GLB 未提供场景和网格',
   )
   for (const group of [doc.buffers, doc.images]) {
-    requireValid(group === undefined || Array.isArray(group), 'GLB 资源集合无效')
-    for (const asset of group || []) requireValid(asset && asset.uri === undefined, '请将 GLB 的外部资源内嵌')
+    requireValid(group === undefined || list(group), 'GLB 资源集合无效')
+    for (const asset of group || [])
+      requireValid(record(asset) && asset.uri === undefined, '请将 GLB 的外部资源内嵌')
   }
-  const names = new Set<string>(doc.nodes.map(nameOf).filter(Boolean))
+  const names = new Set<string>(doc.nodes.map(nameOf).filter((name): name is string => !!name))
   return { names, owners: physical ? sceneOwners(doc) : names }
 }
 export async function glbHeader(file: string, bytes: number, physical = false) {
@@ -259,7 +285,7 @@ export async function gzipModel(file: string, physical = false) {
             count += b.length
             next()
           } catch (e) {
-            next(e as Error)
+            next(e instanceof Error ? e : new Error(String(e)))
           }
         },
       }),
@@ -273,7 +299,10 @@ export async function gzipModel(file: string, physical = false) {
 export async function picture(file: string) {
   const src = createReadStream(file, { start: 0, end: 15 })
   const bytes: Buffer[] = []
-  for await (const piece of src) bytes.push(piece)
+  for await (const piece of src as AsyncIterable<unknown>) {
+    requireValid(Buffer.isBuffer(piece), 'Invalid image bytes')
+    bytes.push(piece)
+  }
   const b = Buffer.concat(bytes)
   requireValid(
     file.endsWith('.webp')

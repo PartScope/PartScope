@@ -13,7 +13,7 @@ description: Create, update and validate an interactive PartScope hardware model
 
 ## 开工前先查成品库，再查标准件库
 
-1. 拆出随附风扇、冷排、转接板、支架和可拔附件的准确型号及别名。进入 `apps/workshop` 运行 `node tools/ps-products.mjs --category fan` 浏览同类，再执行 `node tools/ps-products.mjs Mighty40 --hash` 这类针对型号的查询。可用 `--library` 指向已安装库，用 `--repo` 指向模型仓库的 `models` 目录。检索未命中时，缩短关键词、检查地区别名及进行中的工位，随后运行 `node tools/ps-stock.mjs search 关键词` 查接口与封装。
+1. 拆出随附风扇、冷排、转接板、支架和可拔附件的准确型号及别名。进入 `apps/workshop` 运行 `node tools/ps-products.ts --category fan` 浏览同类，再执行 `node tools/ps-products.ts Mighty40 --hash` 这类针对型号的查询。可用 `--library` 指向已安装库，用 `--repo` 指向模型仓库的 `models` 目录。检索未命中时，缩短关键词、检查地区别名及进行中的工位，随后运行 `node tools/ps-stock.ts search 关键词` 查接口与封装。
 2. 在 `plan.md` 写清查询、候选、是否复用及理由。先核实同款版次、几何、材料、安装孔距、配线和许可。优先读取启用版本的原始 GLB 和同版 assembly、viewer，使用稳定 ID 与版本锁定，记录解压后 GLB 的 SHA-256。仓库、安装包与工位草稿的版本可能不同，不能混用不同修订的旋转轴、坐标与几何。未发布工位要先与负责人对齐，避免重复制作。
 3. 同一部件多次安装时复用一份几何，分别设置实例、分件前缀、变换、转子中心和线根。保留可换装、慢转方向和出线数据。只补建真实差异，记录借件边界、来源、署名和拆换后的净空。若同尺寸不同版或权利不明，不直接套用。交付复核时对照原件与安装件的孔心、轴向、旋向和线束，确认不重复显示。例如 HAF II 500 先查两把前置 Mighty40 F220 和一把后置 V180。
 
@@ -61,7 +61,7 @@ AM5 必须检查装入 CPU 并锁紧后的横截面。两侧压舌要搭在铜�
 
 每款机箱建模前必须查看同版本装机或拆解视频。把链接、视频类型、可复查的画面或时间点记入工位 `routing-guide.json` 的 `videos`，仅有厂图或规格页不能代替视频。按 `modes` 逐一描述安装方向、挂位、替换件、代价及验证方法。分清厂商支持、实拍改装和推断。核对转接线占用的主板槽、独立后窗数量及高低挡片、滑盖和可拆架、双排共存和原扇互斥。
 
-按 `routes` 给 atx、eps、gpu、pcie、sata、sataData、ac、pwm、pump、argb、usb2、usb3、typeE、audio、frontPanel、display、riser、hose、gpu-hose 每类写明顺序途经的穿线口和固定点 `via`、走法 `route`、实拍或推断 `basis`。不适用时写明 `na` 原因。把已量测的孔口、背槽、扎带及禁区同步到求解器。用 `node tools/ps-wiring.mjs products/<工位> --guide` 检查。全机箱逐布局回归，分别记录缺接口、未接通、最长芯线超限、前舱跨越、穿模和未知项，附正反面及弯头证据。
+按 `routes` 给 atx、eps、gpu、pcie、sata、sataData、ac、pwm、pump、argb、usb2、usb3、typeE、audio、frontPanel、display、riser、hose、gpu-hose 每类写明顺序途经的穿线口和固定点 `via`、走法 `route`、实拍或推断 `basis`。不适用时写明 `na` 原因。把已量测的孔口、背槽、扎带及禁区同步到求解器。用 `node tools/ps-wiring.ts products/<工位> --guide` 检查。全机箱逐布局回归，分别记录缺接口、未接通、最长芯线超限、前舱跨越、穿模和未知项，附正反面及弯头证据。
 
 ## 立体字与徽标承托
 

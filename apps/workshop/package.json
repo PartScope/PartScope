@@ -4,18 +4,18 @@
   "type": "module",
   "private": true,
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=26.15.1 <27"
   },
   "scripts": {
-    "reader": "node tools/build-reader.mjs",
+    "reader": "node tools/build-reader.ts",
     "prebuild": "npm run reader",
     "start": "node ../api/src/main.ts",
     "studio": "node ../api/src/main.ts",
-    "ps": "node ps.mjs",
-    "build": "vite build && vite build --config viewer.config.mjs && vite build --config viewer.config.mjs --mode board",
-    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
-    "smoke": "node tests/browser.mjs",
-    "test:contracts": "node --test tests/skill-*.test.mjs"
+    "ps": "node ps.ts",
+    "build": "vite build && vite build --config viewer.config.ts && vite build --config viewer.config.ts --mode board",
+    "test": "node --test --test-concurrency=1 tests/*.test.ts",
+    "smoke": "node tests/browser.ts",
+    "test:contracts": "node --test tests/skill-*.test.ts"
   },
   "dependencies": {
     "@gltf-transform/core": "4.5.1",

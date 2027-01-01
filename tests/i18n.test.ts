@@ -1,7 +1,10 @@
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 import { strict as assert } from 'node:assert'
 import { readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
-import { $t, chooseLanguage, chooseLocale, english, getLocale, setModelText } from '@partscope/i18n'
+import { $t, msgText, chooseLanguage, chooseLocale, english, getLocale, setModelText } from '@partscope/i18n'
 
 test('explicit locale, saved preference, browser and fallback are applied in order', () => {
   assert.equal(chooseLocale('en', 'zh-CN', 'zh-TW'), 'en')
@@ -50,21 +53,56 @@ test('only translated display text changes when switching languages', (t) => {
   assert.equal(raw.name, '主板')
 })
 
-test('every English UI message accounts for all placeholders', () => {
-  const base = new URL('../packages/i18n/en/', import.meta.url)
-  for (const file of readdirSync(base).filter((f) => f.endsWith('.json'))) {
-    const entries: Record<string, string> = JSON.parse(readFileSync(new URL(file, base), 'utf8'))
-    for (const [source, translated] of Object.entries(entries)) {
-      assert.ok(source.trim() && translated.trim(), file + ' / ' + source)
-      assert.doesNotMatch(translated, /[\u3400-\u9fff\u202a-\u202e\u2066-\u2069]/, file + ' / ' + source)
-      const params = new Set([...translated.matchAll(/\{(\d+)\}/g)].map((m) => Number(m[1])))
-      assert.deepEqual(
-        params,
-        new Set(Array.from({ length: source.split('{}').length - 1 }, (_, i) => i)),
-        file + ' / ' + source,
-      )
+const directory = new URL('../packages/i18n/', import.meta.url)
+function messages(file: string, language: 'en' | 'zh-CN') {
+  const parsed: unknown = JSON.parse(readFileSync(new URL(language + '/' + file, directory), 'utf8'))
+  assert.ok(parsed && typeof parsed === 'object' && !Array.isArray(parsed))
+  const result = new Map<string, string>()
+  const entries: [string, unknown][] = Object.entries(parsed)
+  for (const [id, text] of entries) {
+    assert.ok(typeof text === 'string' && text.trim(), file + ' / ' + id)
+    result.set(id, text)
+  }
+  return result
+}
+const slots = (text: string) => new Set([...text.matchAll(/\{(\d+)\}/g)].map((m) => Number(m[1])))
+
+const files = (language: string) =>
+  readdirSync(new URL(language + '/', directory))
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+
+test('English and Chinese catalogs have the same stable IDs and numbered slots', () => {
+  const params = new Map<string, number>()
+  assert.deepEqual(files('en'), files('zh-CN'))
+  for (const file of files('en')) {
+    const en = messages(file, 'en')
+    const zh = messages(file, 'zh-CN')
+    assert.deepEqual(new Set(en.keys()), new Set(zh.keys()))
+    for (const [id, text] of en) {
+      assert.match(id, /^[a-z]+\.[a-zA-Z0-9]+$/)
+      assert.ok(id.startsWith(file.slice(0, -4)) && !params.has(id), id)
+      assert.doesNotMatch(text, /[\u3400-\u9fff\u202a-\u202e\u2066-\u2069]|\{\}/, id)
+      const expected = slots(text)
+      assert.deepEqual(slots(zh.get(id)!), expected, id)
+      assert.deepEqual(expected, new Set(Array.from({ length: expected.size }, (_, i) => i)), id)
+      params.set(id, expected.size)
     }
   }
+})
+
+test('message IDs preserve parameters, plural forms, and the selected language', (t) => {
+  const before = getLocale()
+  t.after(() => chooseLanguage(before))
+  chooseLanguage('en')
+  assert.equal(msgText('shell.hardwareAtlas'), 'Hardware atlas')
+  assert.equal(msgText('phrases.fillEmptyBays', 1), 'Fill 1 empty bay')
+  assert.equal(msgText('phrases.fillEmptyBays', 3), 'Fill 3 empty bays')
+  assert.equal(msgText('phrases.viewIntersectionsParts', 1), 'View intersections · 1 part')
+  assert.equal(msgText('phrases.fillEmptyBays', '$&{0}'), 'Fill $&{0} empty bays')
+  chooseLanguage('zh-CN')
+  assert.equal(msgText('shell.hardwareAtlas'), '硬件图鉴')
+  assert.equal(msgText('phrases.fillEmptyBays', 3), '填满空位 · 3 个')
 })
 
 test('atlas labels preserve electrical terminology and the units of lane counts', () => {
@@ -81,4 +119,55 @@ test('atlas labels preserve electrical terminology and the units of lane counts'
   )
   assert.match(budget, /PCIe 4\.0 ×68 plus 0 SATA ports/)
   assert.doesNotMatch(budget, /[\u3400-\u9fff]/)
+})
+
+test('UI message calls have a known ID and supply every parameter', () => {
+  const expected = new Map<string, number>()
+  for (const file of files('en')) {
+    for (const [id, text] of messages(file, 'en')) expected.set(id, slots(text).size)
+  }
+  const failures: string[] = []
+  for (const dir of ['apps/web/src', 'apps/workshop/ui', 'apps/workshop/player']) {
+    const root = fileURLToPath(new URL('../' + dir, import.meta.url))
+    for (const name of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+      if (!/\.[jt]sx?$/.test(name)) continue
+      const file = join(root, name)
+      const text = readFileSync(file, 'utf8')
+      if (!text.includes('@partscope/i18n') && !name.endsWith('.tsx')) continue
+      const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+      function visit(n: ts.Node) {
+        const issue = (reason: string) =>
+          failures.push(
+            name + ':' + (ast.getLineAndCharacterOfPosition(n.getStart()).line + 1) + ' ' + reason,
+          )
+        // Paths may refer to localized files. Visible JSX copy should always use an ID.
+        if (
+          (ts.isJsxText(n) ||
+            (ts.isStringLiteralLike(n) &&
+              (ts.isJsxExpression(n.parent) ||
+                (ts.isJsxAttribute(n.parent) && n.parent.name.getText(ast) !== 'href')))) &&
+          /[\u3400-\u9fff]/.test(n.text)
+        )
+          issue('Use a message ID for static JSX text')
+        if (ts.isCallExpression(n) && ts.isIdentifier(n.expression)) {
+          const first = n.arguments[0]
+          if (n.expression.text === 'msgText') {
+            if (!first || !ts.isStringLiteral(first)) issue('Expected a literal message ID')
+            else if (expected.get(first.text) !== n.arguments.length - 1)
+              issue(first.text + ' needs ' + expected.get(first.text) + ' parameters')
+          }
+          if (
+            n.expression.text === '$t' &&
+            first &&
+            ts.isStringLiteralLike(first) &&
+            /[\u3400-\u9fff]/.test(first.text)
+          )
+            issue('Use a message ID for static UI text')
+        }
+        ts.forEachChild(n, visit)
+      }
+      visit(ast)
+    }
+  }
+  assert.deepEqual(failures, [])
 })

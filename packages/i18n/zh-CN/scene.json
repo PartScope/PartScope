@@ -1,0 +1,19 @@
+{
+  "scene.front": "正面",
+  "scene.back": "背面",
+  "scene.side": "侧面",
+  "scene.angle": "斜视",
+  "scene.inside": "去盖",
+  "scene.explode": "分解",
+  "scene.clay": "去纹理",
+  "scene.detail": "特写",
+  "scene.controls": "拖动旋转，滚轮缩放，点按选择零件",
+  "scene.captureFailure": "无法生成核对图",
+  "scene.contextLost": "图形上下文丢失，请重新打开模型",
+  "scene.noBracketDatum": "挡片安装基准丢失",
+  "scene.modelError": "模型无法显示。",
+  "scene.checkAssets": "请检查本地资源",
+  "scene.waitUntilReady": "请等待模型及环境光加载完成",
+  "scene.busy": "已经在输出画面",
+  "scene.closed": "视图已关闭"
+}

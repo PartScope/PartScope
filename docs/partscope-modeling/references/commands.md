@@ -6,8 +6,8 @@ Use Node.js 26.15.1 from `apps/workshop` unless a step specifies the repository 
 
 ## Start a revision
 
-1. Check for `tools/ps-stock.mjs`. Run `node tools/ps-slots.mjs list` or create a slot with `node tools/ps-slots.mjs add job.json`. Use a single product directory per model. Record its SKU, revision, components, sources and assembly datums.
-2. For initial migration run `node tools/ps-stock.mjs project 2`. Reuse an existing `products/02-godlike-max/input/baseline.json` if available. Read `input/document.json` for registration and the BOM, `input/sources/` for originals, `input/baseline.glb` for the latest usable frame and `input/inventory.json` for legacy geometry provenance.
+1. Check for `tools/ps-stock.ts`. Run `node tools/ps-slots.ts list` or create a slot with `node tools/ps-slots.ts add job.json`. Use a single product directory per model. Record its SKU, revision, components, sources and assembly datums.
+2. For initial migration run `node tools/ps-stock.ts project 2`. Reuse an existing `products/02-godlike-max/input/baseline.json` if available. Read `input/document.json` for registration and the BOM, `input/sources/` for originals, `input/baseline.glb` for the latest usable frame and `input/inventory.json` for legacy geometry provenance.
 3. Write `plan.md`. List source coordinates, facts, stock matches, geometry, tests and unknowns for each feature. Validate counts, pin maps, memory organization, markings and holes on the correct revision. Keep unlocated switches in the logic layer. Use the [mounting review](mounting.md) for adjustable brackets, replacement fans and radiators.
 
 ## Compare packages and markings
@@ -37,23 +37,23 @@ Put `packages.json` in the product directory. Use relative paths and actual GLB 
 Reuse identical markings. For a different installed face, add `installedNote`, `installedInk` and `installedLines`. For a switchable comparison use two meshes on one owner. Set material extras `partscopeMarkId` to the entry ID and `partscopeMark` to `installed` or `sample`. Default to the installed face. Give the sample `BLEND` with zero alpha and put its selected opacity in `partscopeOpacity`. Verify that a hidden layer cannot intercept picks, cast shadows or write depth.
 
 ```powershell
-node tools/ps-stock.mjs search sff-8639
-node tools/ps-stock.mjs search USB --origin kicad --pins 9 --limit 5
-node tools/ps-stock.mjs export local.standard-sff-8639@1.0.0 --out products/07-p5800x/stock/u2.glb
-node tools/ps-stock.mjs preview local.standard-sff-8639@1.0.0 --out products/07-p5800x/stock/u2.jpg
+node tools/ps-stock.ts search sff-8639
+node tools/ps-stock.ts search USB --origin kicad --pins 9 --limit 5
+node tools/ps-stock.ts export local.standard-sff-8639@1.0.0 --out products/07-p5800x/stock/u2.glb
+node tools/ps-stock.ts preview local.standard-sff-8639@1.0.0 --out products/07-p5800x/stock/u2.jpg
 ```
 
 For new stock use `download CANDIDATE`, `create spec.json` or `import metadata.json model.glb`. Use the same `--session <slot>` for a candidate throughout. Run `preview draft-... --out ...jpg` and check drawings and rights before `add draft-... --review "evidence and limitations"`. Preserve the key and license on version bumps. Stock previews demonstrate geometry only.
 
-Run `node tools/ps-ink.mjs spec.json --out ink.png`. A spec uses `source` relative to itself, a pixel `crop`, a `span` such as 2048 and `lines` with `label, rect, ink, family, weight`. Put only readable text and clean vector artwork on transparent layers. Keep texture, gloss and normals on the package. Inspect each printed side.
+Run `node tools/ps-ink.ts spec.json --out ink.png`. A spec uses `source` relative to itself, a pixel `crop`, a `span` such as 2048 and `lines` with `label, rect, ink, family, weight`. Put only readable text and clean vector artwork on transparent layers. Keep texture, gloss and normals on the package. Inspect each printed side.
 
 ## Build the model
 
-Create `build.mjs` beside the product. Use `@gltf-transform/core` directly or start with the shared kit. Replace placeholders and stale marking layers individually. Use real owners in place of the example IDs.
+Create `build.ts` beside the product. Use `@gltf-transform/core` directly or start with the shared kit. Replace placeholders and stale marking layers individually. Use real owners in place of the example IDs.
 
 ```js
 import * as T from 'three'
-import {openProduct} from '../../tools/ps-kit.mjs'
+import {openProduct} from '../../tools/ps-kit.ts'
 const p=await openProduct(import.meta.url) // Use {empty:true} as the second argument to start without baseline geometry.
 // p.doc and p.scene are glTF Transform objects. p.base holds input/baseline.json.
 // p.parts maps IDs to metadata. p.node(id) gets an owner. p.remove(id) removes the old part and meshes.
@@ -83,8 +83,8 @@ Write `chassis.json` alongside the product as described in the [chassis guide](c
 
 ```powershell
 $product = 'products/13-formd-t1-reference/product.json'
-node tools/ps-rig.mjs $product --out ../qa/chassis/fit.json
-node tools/ps-rig.mjs $product --config ../qa/chassis/build.json --out ../qa/chassis/fit-custom.json
+node tools/ps-rig.ts $product --out ../qa/chassis/fit.json
+node tools/ps-rig.ts $product --config ../qa/chassis/build.json --out ../qa/chassis/fit-custom.json
 ```
 
 Read `layout`, `unplaced`, `outside`, `board.frameContacts`, `board.trayClearances` and `board.envelopes`. Check `#live/<id>/trial` before opening the complete trial. The trial leaves the user's build unchanged. Rerun contact checks on the same revision when old results expire. After publication compare `#<id>` and `#build/case/<id>`. Adding one part and opening an example build have different effects.
@@ -92,11 +92,11 @@ Read `layout`, `unplaced`, `outside`, `board.frameContacts`, `board.trayClearanc
 ## Preview and review
 
 ```powershell
-node products/02-godlike-max/build.mjs
-node tools/ps-publish.mjs products/02-godlike-max/product.json --preview --label "Initial assembly under review"
-node tools/ps-render.mjs products/02-godlike-max/product.json
-node tools/ps-publish.mjs products/02-godlike-max/product.json --check
-node tools/ps-publish.mjs products/02-godlike-max/product.json --stage
+node products/02-godlike-max/build.ts
+node tools/ps-publish.ts products/02-godlike-max/product.json --preview --label "Initial assembly under review"
+node tools/ps-render.ts products/02-godlike-max/product.json
+node tools/ps-publish.ts products/02-godlike-max/product.json --check
+node tools/ps-publish.ts products/02-godlike-max/product.json --stage
 ```
 
 Send a preview once a first GLB and matching component list exist. Read back the frame number and record it in the work order. Preview again after structural changes. Use `--stage` after review. Compare queue, live URL and local ID, count and frame. `--apply` changes the local workshop. Use a pull request in the model repository for the public library.
@@ -111,23 +111,23 @@ Record confirmed installation data in `rig.json`. Use `ps-publish` to generate a
 - Inspect cover on, cover off, half and full separation, and the website overview. Count first hits, ray direction and nearest obstructions. Keep the load plate in view. When tips disappear, inspect frame apertures, shared edges, stray triangles and registration. Preserve the correct contact height.
 - Set molded package material extras `partscopeSurface: "mould"` and `partscopeStockMM: [width, height]` per physical footprint.
 - In `p.finish` a clearance like `clearances:[{low:'pcb',high:'guide',axis:'Y',min:0,open:20}]` samples world-axis gaps at 0, 25, 50, 75 and 100 percent. Verify nested parts with rays and sections. Check both individual separation and full explosion.
-- In `optics.json` set `microscopy` from `microType` in `engine/production/contract.mjs`. Source fields are `id, title, url, width, height, image`. Normalize polygons within the crop to 0–1. Identify the actual die, a matching model or a comparison. For restricted images link to the source or draw a labeled diagram.
+- In `optics.json` set `microscopy` from `microType` in `engine/production/contract.ts`. Source fields are `id, title, url, width, height, image`. Normalize polygons within the crop to 0–1. Identify the actual die, a matching model or a comparison. For restricted images link to the source or draw a labeled diagram.
 
 ## Register photographs and rehearse
 
-Put original `file, url, label, view, owner, role, note` and optional `batch, terms` in `sources.json` for new orders. Keep originals inside their own work order. Preview `node tools/ps-sources.mjs 9 10`, then add `--save` after review. Read back `source-index.json` and the evidence store. Preserve approved upstream records and keep unlicensed originals local.
+Put original `file, url, label, view, owner, role, note` and optional `batch, terms` in `sources.json` for new orders. Keep originals inside their own work order. Preview `node tools/ps-sources.ts 9 10`, then add `--save` after review. Read back `source-index.json` and the evidence store. Preserve approved upstream records and keep unlicensed originals local.
 
-Open `http://127.0.0.1:5193/#workshop/crew`. Compare the source, the same camera in the product, the trial and the exploded assembly. Inspect `#live/<id>/part/<part-id>?view=explode` and the return path. Select the correct frame even if two frames share geometry. For interaction-only changes run `node tools/ps/trial.mjs 6` with one or more slot numbers. Geometry changes need a new frame.
+Open `http://127.0.0.1:5193/#workshop/crew`. Compare the source, the same camera in the product, the trial and the exploded assembly. Inspect `#live/<id>/part/<part-id>?view=explode` and the return path. Select the correct frame even if two frames share geometry. For interaction-only changes run `node tools/ps/trial.ts 6` with one or more slot numbers. Geometry changes need a new frame.
 
 ## Final checks
 
 From the workshop, run a small local batch. The check command does not publish. For microscopy repairs, verify the revision before adding `--apply`. Map chip IDs to relative files in `optics-media.json`, for example `{"chip-id":{"file":"evidence/sample.jpg"}}`. Reserve `authored:true` for original diagrams.
 
 ```powershell
-node tools/ps-slots.mjs list
-node tools/ps-slots.mjs batch check --limit 2
-node tools/ps-optics.mjs --slots 7
-node tools/ps-publish.mjs products/02-godlike-max/product.json --check
+node tools/ps-slots.ts list
+node tools/ps-slots.ts batch check --limit 2
+node tools/ps-optics.ts --slots 7
+node tools/ps-publish.ts products/02-godlike-max/product.json --check
 ```
 
 With the matching fixtures and local services, run these checks from the repository root.
@@ -137,8 +137,8 @@ $env:PS_URL='http://127.0.0.1:5230/'
 npm run model -- verify
 npm run test:viewer
 npm run test:gallery
-node apps/web/test/slimsas-live.mjs
-node apps/web/test/builder-live.mjs
+node apps/web/test/slimsas-live.ts
+node apps/web/test/builder-live.ts
 npm run test:pack
 ```
 

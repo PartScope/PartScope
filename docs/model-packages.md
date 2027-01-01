@@ -34,7 +34,7 @@ Follow the [manifest schema](manifest.schema.json). `entries` identifies the ent
 
 ## Alignment
 
-Register CPU coolers under `cooler` with the [contact face, mounting hardware and rotating parts](partscope-modeling/references/cooler.md). A `rig.example` can supply a complete demonstration. Check the actual models at every supported orientation before writing `coolerSurvey`. Match board and case versions, align the CPU to the cold plate, and check memory and fans. Repeat with `ps-mating.mjs` when the board or case changes. See [assembly checks](assembly-studio.md).
+Register CPU coolers under `cooler` with the [contact face, mounting hardware and rotating parts](partscope-modeling/references/cooler.md). A `rig.example` can supply a complete demonstration. Check the actual models at every supported orientation before writing `coolerSurvey`. Match board and case versions, align the CPU to the cold plate, and check memory and fans. Repeat with `ps-mating.ts` when the board or case changes. See [assembly checks](assembly-studio.md).
 
 ## Plain GLB entry
 
@@ -86,11 +86,11 @@ The `sample` function in [tests/fixture.ts](../tests/fixture.ts) builds a minima
 
 ## Publish from the workshop
 
-Start with the [modeling guide](partscope-modeling/SKILL.md). In `apps/workshop` run `node tools/ps-slots.mjs list` and read the job feedback. Prepare `product.json`, `product.glb` and `rig.json` from the same revision. Add `board.json`, `chassis.json`, `contacts.json`, `optics.json` and `vendor.webp` as appropriate.
+Start with the [modeling guide](partscope-modeling/SKILL.md). In `apps/workshop` run `node tools/ps-slots.ts list` and read the job feedback. Prepare `product.json`, `product.glb` and `rig.json` from the same revision. Add `board.json`, `chassis.json`, `contacts.json`, `optics.json` and `vendor.webp` as appropriate.
 
 | Command or option | Effect |
 | --- | --- |
-| `node tools/ps-publish.mjs path/to/product.json --check` | Local validation only |
+| `node tools/ps-publish.ts path/to/product.json --check` | Local validation only |
 | `--preview` | Refresh work in progress |
 | `--stage` | Prepare a review candidate |
 | `--apply --version 1.1.0` | After review and authorization, publish a new immutable version and update the active pointer |

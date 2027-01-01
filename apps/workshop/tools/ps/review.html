@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>PartScope · 模型复核</title>
+<title>PartScope · Model review</title>
 <style>
 :root{--bg:#0d1319;--base:#111a22;--line:#26323d;--dim:#a2b3c4;--primary:#65e3ce;--title:#edf4fa;--amber:#eabf7b;--round:13px;color:var(--title);font:14px/1.55 Inter,"Microsoft YaHei UI",system-ui,sans-serif;background:var(--bg);font-variant-numeric:tabular-nums}
 *{box-sizing:border-box}
@@ -41,98 +41,19 @@ select{display:none}#empty{padding:18px;color:var(--dim)}[hidden]{display:none!i
 </style>
 </head>
 <body><main>
-<header><div class="logo"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 1 30 8.6l-5.2 2.8L16 6.6 7.1 11.4 2 8.6Z M2 11.6l5.2 2.8v5.4l3.8 2.1v-5.4l4 2.2V31L2 23.7Z M30 11.6 17 18.7v5.2l8-4.4v3.9l-8 4.5V31L30 24Z M10 12.8 16 9.5l6 3.3-6 3.3Z"/></svg>PartScope</div><span class="title">模型复核</span><time></time><a id="home" target="_blank" rel="noopener">进入工坊 ↗</a></header>
+<header><div class="logo"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 1 30 8.6l-5.2 2.8L16 6.6 7.1 11.4 2 8.6Z M2 11.6l5.2 2.8v5.4l3.8 2.1v-5.4l4 2.2V31L2 23.7Z M30 11.6 17 18.7v5.2l8-4.4v3.9l-8 4.5V31L30 24Z M10 12.8 16 9.5l6 3.3-6 3.3Z"/></svg>PartScope</div><span class="title">Model review</span><time></time><a id="home" target="_blank" rel="noopener">Open workshop ↗</a></header>
 <div class="columns">
-<aside><div class="row"><h2>固定工位</h2><span id="count"></span></div><input type="search" placeholder="搜索型号或料号" aria-label="搜索型号或料号"><select aria-label="切换工位"></select><nav id="list" aria-label="产品"></nav><p class="sideHint">点击图片可放大。使用键盘的上下方向键切换产品，左右方向键切换视角。</p></aside>
-<div><div id="empty" hidden>没有匹配的型号。试试品牌、型号或工位编号。</div>
+<aside><div class="row"><h2>Fixed stations</h2><span id="count"></span></div><input type="search" placeholder="Search models or part numbers" aria-label="Search models or part numbers"><select aria-label="Switch station"></select><nav id="list" aria-label="Products"></nav><p class="sideHint">Click an image to enlarge it. Use ↑ and ↓ to switch products and ← and → to change the view.</p></aside>
+<div><div id="empty" hidden>No matching models. Try a brand, model or station number.</div>
 <article id="view">
-<div class="row"><div><p id="eyebrow"></p><h1 aria-live="polite"></h1></div><div class="arrows"><button aria-label="上一件" title="上一件">←</button> <button aria-label="下一件" title="下一件">→</button></div></div>
-<p id="sku"></p><nav id="actions" class="links" aria-label="模型操作"></nav>
-<div class="bodyGrid"><figure><button class="media" aria-label="放大当前图片"><img id="pic" alt=""><span class="zoomer">⤢</span></button><nav aria-label="图片选择" id="tabs"></nav><figcaption></figcaption></figure>
-<div class="review"><div><h2 id="decision">复核结果</h2><p id="result"></p></div><div class="limit"><h2>证据边界</h2><p id="limit"></p></div><div><dl class="stats"></dl><p id="mesh"></p></div><section class="checks"></section></div></div>
-<details id="more"><summary>查看建模依据与资料</summary><p id="scope"></p><div class="evidence"></div></details>
+<div class="row"><div><p id="eyebrow"></p><h1 aria-live="polite"></h1></div><div class="arrows"><button aria-label="Previous product" title="Previous product">←</button> <button aria-label="Next product" title="Next product">→</button></div></div>
+<p id="sku"></p><nav id="actions" class="links" aria-label="Model actions"></nav>
+<div class="bodyGrid"><figure><button class="media" aria-label="Enlarge image"><img id="pic" alt=""><span class="zoomer">⤢</span></button><nav aria-label="Select image" id="tabs"></nav><figcaption></figcaption></figure>
+<div class="review"><div><h2 id="decision">Review result</h2><p id="result"></p></div><div class="limit"><h2>Evidence limits</h2><p id="limit"></p></div><div><dl class="stats"></dl><p id="mesh"></p></div><section class="checks"></section></div></div>
+<details id="more"><summary>View model references and sources</summary><p id="scope"></p><div class="evidence"></div></details>
 </article><div id="extra"></div>
-<footer>图片与复核记录已嵌入本页，可离线查看。实时模型和工位对话需本机 PartScope 运行。每件产品按分件统计，分件数不等同于实物数量。</footer>
+<footer>Images and review records are available offline. Live models and station chats need PartScope running locally. Component counts refer to the model and may differ from physical part counts.</footer>
 </div></div>
-</main><dialog aria-label="查看原图"><button class="close" aria-label="关闭大图">×</button><img alt=""></dialog>
+</main><dialog aria-label="Original image"><button class="close" aria-label="Close enlarged image">×</button><img alt=""></dialog>
 <script type="application/json" id="records">/*REVIEW_DATA*/</script>
-<script>
-const $=s=>document.querySelector(s),data=JSON.parse($('#records').textContent),el=(name,t)=>{const v=document.createElement(name);if(t!==undefined)v.textContent=t;return v}
-const fmt=v=>v?.toLocaleString('zh-CN')||'0',code=n=>String(n).padStart(2,'0'),dialog=$('dialog'),img=$('dialog img')
-function zoom(src,label){if(!src)return;img.classList.remove('full');img.src=src;img.alt=label;dialog.showModal();dialog.scrollTop=dialog.scrollLeft=0}
-$('.close').onclick=()=>dialog.close()
-dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
-img.onclick=()=>img.classList.toggle('full')
-const link=(box,text,href,c)=>{if(!href)return;const a=el('a',text+' ↗');a.target='_blank';a.rel='noopener noreferrer';a.href=href;if(c)a.className=c;box.append(a)}
-$('#home').href=data.home
-$('time').textContent=new Date(data.at).toLocaleString('zh-CN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Shanghai'})+' · 北京时间'
-$('#count').textContent=data.rows.filter(q=>q.catalog).length+' / '+data.rows.length+' 已上架'
-let visible=data.rows,active=Number(location.hash.slice(1))||data.rows.find(t=>t.id===data.focus)?.slot||data.rows[0].slot,index=0,images=[]
-function slide(n){
- if(!images.length)return
- index=(n+images.length)%images.length
- const item=images[index]
- $('#pic').src=item.src;$('#pic').alt=item.title
- $('figcaption').textContent=item.caption||''
- document.querySelectorAll('#tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
-}
-$('figure .media').onclick=()=>zoom($('#pic').src,$('#pic').alt)
-function show(num){
- if(!visible.length)return
- const r=visible.find(q=>q.slot===num)||visible[0];active=r.slot
- $('select').value=active
- document.querySelectorAll('.item').forEach(b=>b.setAttribute('aria-current',Number(b.value)===active))
- $('#eyebrow').textContent='工位 '+code(active)+'   /   '+(r.catalog?'已上正式图鉴':'待复核')+'   /   第 '+(r.frame||'—')+' 帧'
- $('h1').textContent=r.title
- $('#sku').textContent=[r.brand,r.sku,fmt(r.references)+' 项工坊资料'].filter(Boolean).join('　·　')
- let a=$('#actions');a.replaceChildren()
- link(a,'正式图鉴',r.catalog,'primary')
- for(let [label,href] of r.targets||[])link(a,label,href)
- link(a,'实时预览',r.live,r.catalog?'':'primary');link(a,'工位对话',r.chat)
- images=data.media[r.id]||[]
- $('figure').hidden=!images.length
- $('#tabs').replaceChildren()
- images.forEach(({title},i)=>{const b=el('button',title);b.onclick=()=>slide(i);$('#tabs').append(b)})
- slide(0)
- $('#decision').textContent=r.catalog?'通过复核':'复核进度'
- $('#result').textContent=r.issue||r.highlight||'等待核对本帧交付。'
- $('#limit').textContent=r.limit||r.scope||'待提交资料。'
- $('.stats').replaceChildren()
- for(let [label,key] of [['规格核实','verified'],['实物可见','observed'],['结构推定','inferred']]){
- const c=el('div');c.append(el('dt',label),el('dd',fmt(r.grades?.[key])));$('.stats').append(c)}
- $('#mesh').textContent=r.parts?fmt(r.parts)+' 分件　·　'+fmt(r.triangles)+' 三角面':''
- $('.checks').replaceChildren()
- for(const table of r.contacts||[]){
-  $('.checks').append(el('h2','正面逐针检查'))
-  for(const c of table.checks){let t=el('div');t.className='check'
-  const title={closed:'合盖',open:'拆盖',half:'半展开',full:'全展开',overview:'总览'}[c.name]||c.name
-  t.append(el('span',title),el('strong',fmt(c.hits)+' / '+fmt(table.count)));$('.checks').append(t)}
- }
- $('#more').open=false;$('#scope').textContent=r.scope||''
- $('.evidence').replaceChildren();for(let [name,u]of r.links||[])link($('.evidence'),name,u)
-}
-function list(){
- const query=$('input').value.toLowerCase().replace(/\s+/g,'')
- visible=data.rows.filter(r=>[r.title,r.sku,r.name,r.brand,r.id,code(r.slot)].join('').toLowerCase().replace(/\s+/g,'').includes(query))
- $('#list').replaceChildren();$('select').replaceChildren()
- for(const r of visible){
-  const btn=el('button');btn.className='item'+(r.catalog?'':' held');btn.value=r.slot
-  const name=el('b',r.title);name.append(el('i',(r.catalog?'已上架':'待复核')+' · 第 '+(r.frame||'—')+' 帧'))
-  btn.append(el('span',code(r.slot)),name)
-  btn.onclick=()=>show(r.slot);$('#list').append(btn)
-  $('select').add(new Option(code(r.slot)+'　'+r.title,r.slot))
- }
- $('select').disabled=!visible.length;$('#empty').hidden=!!visible.length;$('#view').hidden=!visible.length;show(active)
-}
-function step(d){if(!visible.length)return;const i=visible.findIndex(r=>r.slot===active);show(visible[(i+d+visible.length)%visible.length].slot)}
-$('.arrows button').onclick=()=>step(-1);$('.arrows button:last-child').onclick=()=>step(1)
-$('input').oninput=list;$('select').onchange=e=>show(+e.target.value)
-window.onkeydown=e=>{if(dialog.open||e.target.matches('input,select,textarea')||e.altKey||e.metaKey||e.ctrlKey||!visible.length)return
- if(!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(e.key))return
- e.preventDefault();if(e.key==='ArrowRight'||e.key==='ArrowLeft')slide(index+(e.key==='ArrowRight'?1:-1));else step(e.key==='ArrowDown'?1:-1)}
-for(const item of data.extra||[]){
- const article=el('article');if(item.src){const b=el('button'),i=el('img');i.src=item.src;i.alt=item.title;b.className='media';b.onclick=()=>zoom(item.src,item.title);b.append(i);article.append(b)}
- const txt=el('div'),actions=el('div');actions.className='links';link(actions,'交互视图',item.link);link(actions,item.label||'参考资料',item.url);txt.append(el('h2',item.title),el('p',item.text),actions);article.append(txt);$('#extra').append(article)
-}
-list()
-</script></body></html>
+<script type="module">/*REVIEW_SCRIPT*/</script></body></html>

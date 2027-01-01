@@ -1,4 +1,4 @@
-import { getLocale, changed } from './locale.ts'
+import { getLocale, changed, type Locale } from './locale.ts'
 import shell from '../en/shell.json' with { type: 'json' }
 import catalog from '../en/catalog.json' with { type: 'json' }
 import atlas from '../en/atlas.json' with { type: 'json' }
@@ -9,8 +9,40 @@ import lanes from '../en/lanes.json' with { type: 'json' }
 import power from '../en/power.json' with { type: 'json' }
 import systems from '../en/systems.json' with { type: 'json' }
 
+import localShell from '../zh-CN/shell.json' with { type: 'json' }
+import localCatalog from '../zh-CN/catalog.json' with { type: 'json' }
+import localAtlas from '../zh-CN/atlas.json' with { type: 'json' }
+import localBuilder from '../zh-CN/builder.json' with { type: 'json' }
+import localFit from '../zh-CN/fit.json' with { type: 'json' }
+import localSystems from '../zh-CN/systems.json' with { type: 'json' }
+import localPhrases from '../zh-CN/phrases.json' with { type: 'json' }
+import localPower from '../zh-CN/power.json' with { type: 'json' }
+import localLanes from '../zh-CN/lanes.json' with { type: 'json' }
+import scene from '../en/scene.json' with { type: 'json' }
+import localScene from '../zh-CN/scene.json' with { type: 'json' }
+import cable from '../en/cable.json' with { type: 'json' }
+import localCable from '../zh-CN/cable.json' with { type: 'json' }
+import type workshop from '../en/workshop.json'
+
 export { chooseLanguage, chooseLocale, getLocale, locales, preferenceKey } from './locale.ts'
 export type { Locale } from './locale.ts'
+export type MessageId =
+  | keyof typeof shell
+  | keyof typeof catalog
+  | keyof typeof atlas
+  | keyof typeof builder
+  | keyof typeof fit
+  | keyof typeof systems
+  | keyof typeof phrases
+  | keyof typeof power
+  | keyof typeof lanes
+  | keyof typeof scene
+  | keyof typeof cable
+  | keyof typeof workshop
+
+const originals = new Map<string, string>()
+const localized = new Map<string, string>()
+
 type Format = { chunks: string[]; output: string; weight: number }
 const direct = new Map<string, string>()
 const formats = new Map<string, Format[]>()
@@ -18,9 +50,18 @@ const han = /[\u3400-\u9fff]/
 const cache = new Map<string, string>()
 let descriptions: ReadonlyMap<string, string> = new Map()
 
-/** The source language is also the fallback. Never apply translations to records or solver inputs. */
-export function register(messages: Record<string, string>) {
-  for (const [key, output] of Object.entries(messages)) {
+/** Only legacy model and solver text requires matching by value. UI calls use stable IDs. */
+export function register<Key extends MessageId>(
+  messages: Readonly<Record<Key, string>>,
+  chinese: Readonly<Record<NoInfer<Key>, string>>,
+) {
+  for (const id of Object.keys(messages) as Key[]) {
+    const output = messages[id]
+    originals.set(id, output)
+    const translation = chinese[id]
+    if (!translation) continue
+    localized.set(id, translation)
+    const key = translation.replace(/\{\d+\}/g, '{}')
     const chunks = key.split('{}')
     if (chunks.length === 1) {
       direct.set(key, output)
@@ -35,8 +76,17 @@ export function register(messages: Record<string, string>) {
   for (const list of formats.values()) list.sort((a, b) => b.weight - a.weight)
   cache.clear()
 }
-for (const messages of [shell, catalog, atlas, builder, fit, systems, phrases, power, lanes])
-  register(messages)
+register(scene, localScene)
+register(cable, localCable)
+register(shell, localShell)
+register(catalog, localCatalog)
+register(atlas, localAtlas)
+register(builder, localBuilder)
+register(fit, localFit)
+register(systems, localSystems)
+register(phrases, localPhrases)
+register(power, localPower)
+register(lanes, localLanes)
 
 /** Optional model prose is plain text. It cannot define patterns or change built-in messages. */
 export function modelTextVersion() {
@@ -68,7 +118,7 @@ function renderFormat(value: string, depth: number) {
       }
       if (!values.some(Boolean)) continue
       return output
-        .replace(/\{(\d+)\}/g, (_, n) => translate(values[Number(n)] ?? '', depth + 1))
+        .replace(/\{(\d+)\}/g, (_: string, n: string) => translate(values[Number(n)] ?? '', depth + 1))
         .replaceAll('、', ', ')
         .trim()
     }
@@ -102,7 +152,7 @@ function translate(value: string, depth = 0): string {
         .join('')
         .trim()
     } else {
-      result = key.replace(/[\u3400-\u9fff]+/g, (part, index) => {
+      result = key.replace(/[\u3400-\u9fff]+/g, (part: string, index: number) => {
         const localized = direct.get(part) ?? descriptions.get(part)
         if (!localized) return part
         return (
@@ -134,10 +184,32 @@ const punctuation: Record<string, string> = {
 }
 
 /** Pass display text only. React elements, numbers, booleans and other values pass through unchanged. */
-export function $t<T>(value: T): T {
-  return getLocale() === 'en' && typeof value === 'string' ? (translate(value) as T) : value
+export function $t<T>(value: T): T extends string ? string : T
+export function $t(value: unknown): unknown {
+  return getLocale() === 'en' && typeof value === 'string' ? translate(value) : value
 }
 /** Search both languages regardless of the selected UI language. */
 export function english(value: string) {
   return translate(value)
+}
+
+/** UI messages use English defaults and indexed parameters. Replace in one pass so
+ * braces and dollar signs in model names never become part of the format. */
+export function msgText(id: MessageId, ...args: readonly (string | number)[]): string {
+  return formatMessage(getLocale(), id, ...args)
+}
+export function formatMessage(locale: Locale, id: MessageId, ...args: readonly (string | number)[]): string {
+  const en = locale === 'en'
+  if (en && String(args[0]) === '1') {
+    if (id === 'phrases.fillEmptyBays') id = 'phrases.fill1EmptyBay'
+    if (id === 'phrases.hideIntersectionsParts') id = 'phrases.hideIntersections1Part'
+    if (id === 'phrases.viewIntersectionsParts') id = 'phrases.viewIntersections1Part'
+  }
+  const pattern = (en ? undefined : localized.get(id)) ?? originals.get(id) ?? id
+  return pattern.replace(/\{(\d+)\}/g, (slot: string, index: string) => {
+    const i = Number(index)
+    if (i >= args.length) return slot
+    const value = String(args[i])
+    return en ? translate(value) : value
+  })
 }

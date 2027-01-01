@@ -1,22 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { boardInfo, caseFit, caseMounts, fanMount, sampleCase, xyz } from './fit-fixtures.ts'
+import { required } from './assertions.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-const load = (name: string) => import(name)
-const { Vector3 } = await load('three')
-const { mountPattern } = await load('@partscope/fit/mount-pattern')
-const { riserHidden } = await load('@partscope/fit/riser')
-const { removableSupplyParts } = await load('@partscope/fit/placement')
-const { headerCovers, syncHeaderCovers } = await load('@partscope/fit/routing')
-const { fanBounds } = await load('../packages/fit/src/fan-pose.js')
-const { arcWallGap } = await load('../packages/fit/src/upper-hoses.js')
-const { epsGuidePair, guideRims } = await load('@partscope/fit/loom/choices')
+
+const { Vector3 } = await import('three')
+const { mountPattern } = await import('@partscope/fit/mount-pattern')
+const { riserHidden } = await import('@partscope/fit/riser')
+const { removableSupplyParts } = await import('@partscope/fit/placement')
+const { headerCovers, syncHeaderCovers } = await import('@partscope/fit/routing')
+const { fanBounds } = await import('../packages/fit/src/fan-pose.ts')
+const { arcWallGap } = await import('../packages/fit/src/upper-hoses.ts')
+const { epsGuidePair, guideRims } = await import('@partscope/fit/loom/choices')
 
 test('spring jaws retain the whole radiator stack without any screw inference', () => {
-  const seat = { at: [0, 3, -2], into: [0, 0, -1], clamp: { min: 52, max: 65 } }
+  const seat = {
+    id: 'roof',
+    label: 'Roof',
+    owner: 'frame',
+    size: 240,
+    fanIds: [],
+    along: xyz(1, 0, 0),
+    at: xyz(0, 3, -2),
+    into: xyz(0, 0, -1),
+    clamp: { min: 52, max: 65 },
+  }
   for (const stackDepth of [52, 57, 65]) {
     const fit = mountPattern({ stackDepth }, seat)
     assert.equal(fit.ok, true)
-    assert.equal(fit.clamp.total, stackDepth)
+    assert.equal(required(fit.clamp).total, stackDepth)
     assert.deepEqual(fit.screws, [])
     assert.equal(fit.slide, 0)
   }
@@ -26,36 +38,57 @@ test('spring jaws retain the whole radiator stack without any screw inference', 
     assert.equal(mountPattern({ stackDepth: 57 }, { ...seat, [key]: {} }).ok, false)
 })
 test('a fitted rectangular fan span does not leak into a replacement', () => {
-  const seat = { pattern: 'oblong', installedSpan: [82, 18, 117], into: [0, 1, 0] }
+  const seat = {
+    ...fanMount('installed'),
+    pattern: 'oblong',
+    installedSpan: xyz(82, 18, 117),
+    into: xyz(0, 1, 0),
+  }
   assert.deepEqual(fanBounds(seat, {}, 120, 18), [82, 18, 117])
   assert.deepEqual(fanBounds(seat, { diameter: 120 }, 120, 25), [120, 25, 120])
 })
 test('the PSU grille kit removes only named hardware on the intended supply', () => {
   const h = {
-    mounts: { psu: { removeParts: [{ model: 'reference', ids: ['cover', 'screws', 'supply', 'fan'] }] } },
+    ...sampleCase(),
+    mounts: {
+      ...caseMounts(),
+      psu: {
+        ...caseMounts().psu,
+        removeParts: [{ model: 'reference', ids: ['cover', 'screws', 'supply', 'fan'] }],
+      },
+    },
   }
   const data = [
     { kind: 'guard', id: 'cover' },
     { kind: 'mount', id: 'screws' },
     { kind: 'pcb', id: 'supply' },
     { kind: 'fan', id: 'fan' },
-  ]
+  ].map((item) => ({ ...item, center: xyz(0, 0, 0), size: xyz(1, 1, 1) }))
   assert.deepEqual(removableSupplyParts(h, 'reference', data), ['cover', 'screws'])
   assert.deepEqual(removableSupplyParts(h, 'other', data), [])
   assert.deepEqual(removableSupplyParts(h, 'reference', data.slice(1)), [])
 })
 test('connected header caps follow the actual hub uplink, never the whole bank', () => {
   const board = {
+    ...boardInfo(),
     headers: [
       { id: 'p1', hide: ['c1'] },
       { id: 'p2', hide: ['c2', 'fixed'] },
-    ],
+    ].map((header) => ({
+      ...header,
+      type: 'fan',
+      pins: 4,
+      at: xyz(0, 0, 0),
+      up: xyz(0, 1, 0),
+      out: xyz(0, 0, 1),
+      source: 'test',
+    })),
   }
   const parts = [
     { id: 'c1', kind: 'guard' },
     { id: 'c2', kind: 'cover' },
     { id: 'fixed', kind: 'connector' },
-  ]
+  ].map((item) => ({ ...item, center: xyz(0, 0, 0), size: xyz(1, 1, 1) }))
   assert.deepEqual(
     headerCovers(board, parts, [
       { header: 'p1', hub: true },
@@ -74,24 +107,42 @@ test('connected header caps follow the actual hub uplink, never the whole bank',
 })
 test('a parked riser shows the neutral host ribbon just once', () => {
   const h = {
+    ...sampleCase(),
     mounts: {
+      ...caseMounts(),
       gpu: {
+        slots: 1,
+        at: xyz(0, 0, 0),
         riser: {
+          face: 'pegTip' as const,
+          owner: 'seat',
+          gen: 5,
+          lanes: 16,
+          at: xyz(0, 0, 0),
+          along: xyz(1, 0, 0),
+          up: xyz(0, 0, 1),
+          positions: [],
           folds: ['default', 'long'],
           host: {
+            owner: 'plug',
+            at: xyz(0, 0, 0),
             follow: {
+              ids: ['plug'],
+              axis: xyz(0, 1, 0),
+              min: -10,
+              max: 10,
               paths: [
                 { owner: 'zero', offset: 0 },
                 { owner: 'long', offset: 10 },
                 { owner: 'short', offset: -10 },
-              ],
+              ].map((path) => ({ ...path, mount: 'default', length: 190, bend: 8 })),
             },
           },
         },
       },
     },
   }
-  assert.deepEqual(riserHidden(h, {}), ['long', 'short'])
+  assert.deepEqual(riserHidden(h, caseFit()), ['long', 'short'])
 })
 test('a hose can clear both arc endpoints but intersect a tilted tabletop midway', () => {
   const s = Math.SQRT1_2
@@ -103,7 +154,7 @@ test('a hose can clear both arc endpoints but intersect a tilted tabletop midway
     end: 5 * Math.PI,
     radius: 10,
   }
-  const bounds = { min: [-50, -50, -50], max: [50, 50, 50] }
+  const bounds = { min: xyz(-50, -50, -50), max: xyz(50, 50, 50) }
   assert.ok(arcWallGap(arc, 1, bounds) > 0)
   const gap = arcWallGap(arc, 1, { ...bounds, floor: { normal: [-s, 0, s], level: -2 } })
   assert.ok(Math.abs(gap - (10 * s - 9)) < 1e-6)
@@ -112,23 +163,23 @@ test('EPS crossing uses the real socket side, and never overrules a manual openi
   const eye = (id: string, x: number, y: number) => ({
     id,
     axis: 2,
-    gate: { at: [x, y, -89], size: [22, 20, 2] },
+    gate: { at: xyz(x, y, -89), size: xyz(22, 20, 2) },
   })
   const tray = {
     plane: -88,
-    channels: [{ at: [0, 0, -96], size: [300, 300, 15] }],
+    channels: [{ at: xyz(0, 0, -96), size: xyz(300, 300, 15) }],
     windows: [eye('base', 0, -130), eye('left', -100, 140), eye('right', 100, 140)],
   }
   const world = { tray, obstacles: [] }
   for (const side of [1, -1]) {
     const h = {
       family: 'eps',
-      from: [0, -130, 0],
-      to: [100 * side, 140, -55],
+      from: xyz(0, -130, 0),
+      to: xyz(100 * side, 140, -55),
       cores: 8,
       strandDiameter: 1.85,
     }
-    const q = epsGuidePair(h, world)
+    const q = required(epsGuidePair(h, world))
     assert.equal(q.entry.id, 'base')
     assert.equal(q.exit.id, side > 0 ? 'right' : 'left')
     assert.equal(guideRims(q.exit).length, 4)
@@ -141,7 +192,7 @@ test('EPS crossing uses the real socket side, and never overrules a manual openi
 })
 
 test('page references round-trip as numbered pages, without invented video timestamps', async () => {
-  const { wiringSpec } = await load('../packages/contract/src/wiring.mjs')
+  const { wiringSpec } = await import('../packages/contract/src/wiring.ts')
   const info = {
     id: 'cooling',
     url: 'https://maker.example/guide',
@@ -165,9 +216,9 @@ test('page references round-trip as numbered pages, without invented video times
 })
 
 test('zero GPU or PSU capacity requires an explicit slotless or external mount', async () => {
-  const { validateFit } = await load('../packages/store/src/view.ts')
+  const { validateFit } = await import('../packages/store/src/view.ts')
   const info = {
-    size: [257, 186, 71],
+    size: xyz(257, 186, 71),
     formats: ['YTX'],
     power: ['DC'],
     fanSizes: [],
@@ -186,15 +237,15 @@ test('zero GPU or PSU capacity requires an explicit slotless or external mount',
 })
 
 test('front ports and hub leads retain their evidence without creating new tray openings', async () => {
-  const { wiringSpec, inspectWiring } = await load('../packages/contract/src/wiring.mjs')
+  const { wiringSpec, inspectWiring } = await import('../packages/contract/src/wiring.ts')
   const area = {
     id: 'rim',
     owner: 'frame',
     role: 'window',
     label: 'Top return',
     guideOnly: true,
-    at: [0, 10, 0],
-    size: [30, 5, 10],
+    at: xyz(0, 10, 0),
+    size: xyz(30, 5, 10),
   }
   const source = {
     id: 'lead',

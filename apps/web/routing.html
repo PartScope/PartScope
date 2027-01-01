@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
-    <title>走线试装 · PartScope</title>
+    <title>Cable routing · PartScope</title>
     <link rel="icon" href="./mark.svg" />
   </head>
   <body>
@@ -20,74 +20,74 @@
           </svg>
         </div>
         <b>PartScope</b><span class="sep"></span>
-        <h1>走线试装</h1>
+        <h1>Cable routing</h1>
       </div>
       <div class="links">
-        <a class="labhome" id="builder" href="./#build/wiring">为我的配置走线</a
-        ><a id="source" target="_blank" rel="noopener" href="https://github.com/PartScope/PartScope">源码</a
-        ><a id="language" href="?lang=en">EN</a><small id="headline">走线试装</small
-        ><button id="info" class="light" data-ico="book">依据与限制</button>
+        <a class="labhome" id="builder" href="./#build/wiring">Wire my build</a
+        ><a id="source" target="_blank" rel="noopener" href="https://github.com/PartScope/PartScope">Source</a
+        ><a id="language" href="?lang=zh-CN">ZH</a><small id="headline">Cable routing</small
+        ><button id="info" class="light" data-ico="book">Sources &amp; limits</button>
       </div>
     </header>
-    <nav id="cases" aria-label="选择配置"></nav>
+    <nav id="cases" aria-label="Choose a build"></nav>
     <main>
-      <section id="viewer" aria-label="走线视图">
+      <section id="viewer" aria-label="Cable view">
         <div id="stage">
           <div class="tools">
-            <div class="toggle" id="sides" aria-label="观察方向">
-              <button data-side="f" aria-pressed="true">正面</button><button data-side="r">背面</button>
+            <div class="toggle" id="sides" aria-label="View">
+              <button data-side="f" aria-pressed="true">Front</button><button data-side="r">Back</button>
             </div>
-            <div class="toggle" id="modes" aria-label="显示模式">
-              <button data-mode="color" aria-pressed="true"><i class="wheel"></i>分色</button
-              ><button data-mode="plain">黑线</button><button data-mode="xray">透视</button>
+            <div class="toggle" id="modes" aria-label="Display">
+              <button data-mode="color" aria-pressed="true"><i class="wheel"></i><span>Color</span></button
+              ><button data-mode="plain">Black</button><button data-mode="xray">X-ray</button>
             </div>
-            <button id="compare" data-ico="compare" title="查看相同配置的调整前结果">调整前</button>
+            <button id="compare" data-ico="compare" title="Show this build before rerouting">Before</button>
           </div>
           <div id="viewport">
             <div id="art">
-              <img id="plate" draggable="false" alt="机箱内部" /><canvas
+              <img id="plate" draggable="false" alt="Case interior" /><canvas
                 id="cables"
-                aria-label="按三维路径绘制的线缆"
+                aria-label="Cables drawn along 3D paths"
               ></canvas
-              ><img id="before" draggable="false" alt="改线前的同角度图" hidden />
+              ><img id="before" draggable="false" alt="Original routing from this angle" hidden />
               <div id="markers"></div>
             </div>
           </div>
           <div id="zoom" class="toggle">
-            <button id="minus" data-ico="minus" aria-label="缩小"></button
-            ><button id="pct" title="适合窗口">100%</button
-            ><button id="plus" data-ico="plus" aria-label="放大"></button>
+            <button id="minus" data-ico="minus" aria-label="Zoom out"></button
+            ><button id="pct" title="Fit to view">100%</button
+            ><button id="plus" data-ico="plus" aria-label="Zoom in"></button>
           </div>
           <div id="tag" hidden></div>
-          <div id="veil"><span class="spinner"></span><span id="opening">载入试装模型</span></div>
+          <div id="veil"><span class="spinner"></span><span id="opening">Loading build</span></div>
         </div>
         <div id="meta">
           <div id="kit"></div>
-          <div id="legend" aria-label="按线缆类型高亮"></div>
+          <div id="legend" aria-label="Highlight by cable type"></div>
         </div>
       </section>
       <aside>
         <div class="rail">
           <div id="tabs" role="tablist">
-            <button data-tab="fans" role="tab">风扇接法</button
-            ><button data-tab="gates" role="tab">穿线孔</button
-            ><button data-tab="list" role="tab">逐线查看</button>
+            <button data-tab="fans" role="tab">Fan wiring</button
+            ><button data-tab="gates" role="tab">Openings</button
+            ><button data-tab="list" role="tab">Cables</button>
           </div>
         </div>
         <div id="sidebar" tabindex="-1"></div>
         <div id="action">
           <div role="status" id="report" aria-live="polite"></div>
           <div class="row">
-            <button id="reset" class="light" data-ico="undo">恢复默认</button
-            ><button id="apply" class="primary">应用并重算</button>
+            <button id="reset" class="light" data-ico="undo">Reset</button
+            ><button id="apply" class="primary">Apply &amp; reroute</button>
           </div>
         </div>
       </aside>
     </main>
     <dialog id="help">
       <div class="modaltop">
-        <h2>试装说明与依据</h2>
-        <button data-ico="close" aria-label="关闭说明" onclick="this.closest('dialog').close()"></button>
+        <h2>Routing guide and sources</h2>
+        <button data-ico="close" aria-label="Close guide" onclick="this.closest('dialog').close()"></button>
       </div>
       <div class="docs">
         <p>
@@ -98,88 +98,119 @@
             >PartScope Models · CC BY-SA 4.0</a
           >
         </p>
-        <h3>这版能检查什么</h3>
-        <p>
-          用鼠标滚轮缩放，放大后拖动查看细节。点「逐线查看」可高亮连接。点「透视」可隔着机箱看完整路径。数字标记与孔位按同一台相机投影。
+        <h3 id="guide-preview-checks">What this preview checks</h3>
+        <p id="guide-inspect-help">
+          Scroll to zoom and drag to pan. Open Cables to highlight a connection, or use X-ray to see its full
+          path through the case. The numbered markers and openings share the same camera projection.
         </p>
-        <p>
-          选好风扇接法、测速来源或穿线孔后，点「应用并重算」。计算在本机进行。某条线没通过碰撞、折弯或穿孔检查时，画面保留上次结果。未找到路径不等于实物一定装不下。
+        <p id="guide-apply-help">
+          Choose the fan wiring, RPM source or opening, then click Apply &amp; reroute. Calculations run on
+          this device. If any cable fails a collision, bend or opening check, the last result stays on screen.
+          A real build may still fit even if the solver finds no route.
         </p>
-        <h3>测量范围</h3>
-        <p>
-          正背面用当前装配模型生成的底图和深度图。线缆按三维坐标实时绘制。供电线按独立导线检查，部分信号线按共同护套处理。只检查此处列出的连接，不包含未建模的灯效、额外硬盘和拓展配件。
+        <h3 id="guide-scope">Scope and assumptions</h3>
+        <p id="guide-scope-help">
+          The front and back views use images and depth maps from this build. Cables are drawn in real time
+          from 3D coordinates. Power wires are checked individually. Some signal wires share a sleeve. The
+          checks cover the listed connections only, excluding unmodeled lighting, extra drives and add-ons.
         </p>
-        <p>
-          原线长度不参与电线求解，水管仍使用原有长度约束。弯曲半径、软性护口、出线点与分线器外形含估算。手改路径按结构碰撞体及线间距离检查，未逐个重跑全部三角网格。额定电流核对不涵盖启动峰值。通过仅表示本次几何检查通过，不能代替实物试装。
+        <p id="guide-limits-help">
+          Stock cable lengths are ignored. Hose lengths remain constrained. Bend radii, flexible grommets,
+          cable exits and splitter shapes include estimates. Manual edits use collision volumes and wire
+          spacing without retesting every mesh triangle. Rated current checks exclude startup peaks. Passing
+          the geometry checks still requires verification on real hardware.
         </p>
         <h3>Antec FLUX PRO Noctua Edition</h3>
-        <p>
-          四套采用后置电源，移除一个组合盘架，磁吸 NA-FH1 在背面。六把机箱扇默认走 Hub，SATA
-          供电，一个主板口调速，一路回传转速。分线器为假设另配的双路 PWM 线。主板全速口会单独提示。
+        <p id="guide-flux-help">
+          All four builds use a rear PSU, one fewer combo drive bracket and a magnetic NA-FH1 on the back. By
+          default, six case fans use the SATA-powered hub. One motherboard header controls speed and one fan
+          reports RPM. Splitters are optional two-way PWM cables. Full-speed headers are flagged.
         </p>
         <div class="refs">
           <a
+            id="guide-case-manual"
             target="_blank"
             rel="noopener"
             href="https://cdn.noctua.at/media/f370cd72/Antec%20Flux%20Pro%20Noctua%20Edititon%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf?download=true#page=29"
-            >机箱安装手册</a
-          ><a target="_blank" rel="noopener" href="https://www.bilibili.com/video/BV1f4wRzgEqp/?t=597"
-            >实装背面 09:57</a
+            >Case manual</a
           ><a
+            id="guide-real-rear"
+            target="_blank"
+            rel="noopener"
+            href="https://www.bilibili.com/video/BV1f4wRzgEqp/?t=597"
+            >Rear view of a real build 09:57</a
+          ><a
+            id="guide-hub-guide"
             target="_blank"
             rel="noopener"
             href="https://cdn.noctua.at/media/noctua_na_fh1_manual_spot_en.pdf#page=1"
-            >NA-FH1 接线</a
+            >NA-FH1 wiring</a
           ><a
+            id="guide-splitter-guide"
             target="_blank"
             rel="noopener"
             href="https://www.noctua.at/en/support/faqs/my-y-cable-is-missing-a-pin-at-one-of-the-two-connectors-is-it-faulty"
-            >Y 线测速</a
+            >Y-cable RPM</a
           ><a
+            id="guide-gene-headers"
             target="_blank"
             rel="noopener"
             href="https://dlcdnets.asus.com/pub/ASUS/mb/Socket%20AM5/ROG%20CROSSHAIR%20X670E%20GENE/E21171_ROG_CROSSHAIR_X670E_GENE_UM_V2_WEB.pdf#page=22"
-            >GENE 风扇口</a
-          ><a target="_blank" rel="noopener" href="https://seasonic.com/product/prime-tx-1600-noctua-edition/"
-            >海韵原厂线长</a
+            >GENE fan headers</a
+          ><a
+            id="guide-seasonic-length"
+            target="_blank"
+            rel="noopener"
+            href="https://seasonic.com/product/prime-tx-1600-noctua-edition/"
+            >Seasonic cable lengths</a
           >
         </div>
         <h3>MasterFrame 400 Mesh Gold</h3>
-        <p>
-          本例为单后扇，冷头朝下出管。三把冷排扇在安装平面内旋转
-          180°，转子轴向不变。泵线出口、串接头和线径含估算。VRM
-          缝隙比当前线束薄，保留冷头上方短段。音频口、交流输入、前置接口及水管套环处存在模型端接重叠，详见检查记录。
+        <p id="guide-mf-help">
+          This build has one rear fan and downward-facing pump outlets. The three radiator fans rotate 180° in
+          their mounting plane, preserving airflow. Pump cable exits, daisy-chain connectors and wire
+          diameters include estimates. The VRM gap is too narrow for the bundle, leaving a short run visible
+          above the pump. The check log lists overlaps at the audio, AC, front I/O and hose collar endpoints.
         </p>
         <div class="refs">
           <a
+            id="guide-mf-specs"
             target="_blank"
             rel="noopener"
             href="https://www.coolermaster.com/en-us/products/masterframe-400-mesh-gold-limited-edition.html"
-            >MF400 规格</a
+            >MF400 specs</a
           ><a
+            id="guide-layout"
             target="_blank"
             rel="noopener"
             href="https://gzhls.at/blob/ldb/0/2/2/6/42c1d488002dfe18dd20448f4b6434a7f47f.pdf#page=8"
-            >结构图</a
-          ><a target="_blank" rel="noopener" href="https://www.bilibili.com/video/BV1AXNx6hESW/?t=221.26"
-            >同款装机 03:41</a
+            >Layout</a
           ><a
+            id="guide-real-build"
+            target="_blank"
+            rel="noopener"
+            href="https://www.bilibili.com/video/BV1AXNx6hESW/?t=221.26"
+            >Real build 03:41</a
+          ><a
+            id="guide-g360-specs"
             target="_blank"
             rel="noopener"
             href="https://www.coolermaster.com/en-global/products/masterLiquid-atmos-II-pro-gold-limited-edition.html"
-            >G360 规格</a
+            >G360 specs</a
           ><a
+            id="guide-z890-headers"
             target="_blank"
             rel="noopener"
             href="https://download-2.msi.com/archive/mnu_exe/mb/MPGZ890IEDGETIWIFI_English.pdf"
-            >Z890I 接口</a
+            >Z890I headers</a
           >
         </div>
-        <p>
-          参考资料用于确认固定点、装机方向和接法。精确路径由模型推算，未逐条实机测量。此页面在本机计算，装机方案不上传。
+        <p id="guide-sources-help">
+          The references establish mounting points, orientation and wiring. Exact paths are estimated from the
+          model. Calculations run on this device. Your build is never uploaded.
         </p>
       </div>
     </dialog>
-    <script type="module" src="./src/features/cable-lab/ui.js"></script>
+    <script type="module" src="./src/features/cable-lab/ui.ts"></script>
   </body>
 </html>

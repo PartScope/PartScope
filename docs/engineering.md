@@ -16,14 +16,14 @@ Use the root npm workspace and its single lockfile. Vite builds the local studio
 | `packages/publisher` | Manifests, shared resources and revisions used by the workshop and importer. |
 | `packages/renderer` | Three.js scenes, materials, exploded views, animation, board inspection and assembly rendering. |
 | `packages/fit` | Hardware selection, occupied slots, mounting frames, clearance and routing. Missing geometry may use a dimension envelope. |
-| `packages/i18n` | Browser language choice, UI strings, accessible labels and optional descriptions. Keep solver inputs and product IDs stable. |
+| `packages/i18n` | Define UI message IDs in `en` and supply matching keys and placeholders in `zh-CN`. Call `msgText(id, ...args)` for UI text. Keep solver inputs and product IDs stable. |
 | `tools/cli` | Installation, verification, export, rollback and audit using the same store as the API. |
-| `tools/migrate` | One-time import from the historical library. New installations have no dependency on launch inventory. |
+| `tests/fixtures/editions` | Historical release manifests for edition regression tests. |
 
 ## Development
 
 1. Keep shared modules independent of work orders, private evidence and one-off product lists. New products enter through packages. Define data contracts and fallback behavior before adding renderer capabilities.
-2. Use strict TypeScript for the API, storage, publishing and new platform entry points. Existing JS and JSX graphics and workshop code require behavioral tests and browser review. Keep user data out of web roots, source and example environments.
+2. Use strict TypeScript across the repository, including the renderer, workshop, build tools and tests. Write React components in `tsx` files. Use explicit `.ts` imports in Node entry points and keep syntax erasable. Validate external data as `unknown` and narrow it before use. The tests reject `any`, suppressed type errors and unchecked source files. Keep user data out of web roots, source and example environments.
 3. Update the lockfile with dependencies. Run `npm run format`, inspect changes, then `npm run verify`. Add graphical regression tests separately. Update [manifest.schema.json](manifest.schema.json) and failure cases when changing the contract.
 4. Never overwrite an ID and version pair. Validate in staging, then update the active pointer. A failed upload keeps the previous build active. Send `revision` to reject stale updates. Removal keeps history and files for restoration.
 5. New model revisions need no client rebuild. Build a new client separately, upload dependencies first and replace the entry point last. Let existing tabs finish loading old chunks before cleanup. A distributable includes only that build's assets.

@@ -25,7 +25,10 @@ const isObject = (value: unknown): value is Product =>
 // that the measured triangles are the ones in the manifest's geometry entry.
 async function geometryDigest(file: string) {
   const hash = createHash('sha256')
-  for await (const chunk of createReadStream(file)) hash.update(chunk)
+  for await (const chunk of createReadStream(file) as AsyncIterable<unknown>) {
+    requireValid(Buffer.isBuffer(chunk), 'Invalid model bytes')
+    hash.update(chunk)
+  }
   return hash.digest('hex')
 }
 
@@ -39,7 +42,9 @@ export function projectLinks(
 ): unknown {
   requireValid(depth < 90, '资料嵌套过深')
   if (Array.isArray(value))
-    return value.map((x, i) => projectLinks(x, manifest, isPrivate, allowed, depth + 1, path + '.' + i))
+    return value.map((x: unknown, i) =>
+      projectLinks(x, manifest, isPrivate, allowed, depth + 1, path + '.' + i),
+    )
   if (isObject(value)) {
     const result: Product = {}
     for (const [key, v] of Object.entries(value)) {
@@ -100,7 +105,7 @@ function validateRecipe(geometry: Product, m: Manifest) {
           (m.category === 'fan' &&
             inputs.size.length === 2 &&
             Number(shape(inputs.fan, '风扇').depth) > 0)) &&
-        inputs.size.every((n) => Number.isFinite(n) && n > 0),
+        inputs.size.every((n: unknown) => typeof n === 'number' && Number.isFinite(n) && n > 0),
       '缺少配方的类别或实体尺寸',
     )
     shape(inputs[({ gpu: 'inkBook', fan: 'fan' } as Record<string, string>)[m.category]!], '器件配方')

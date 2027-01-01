@@ -1,4 +1,4 @@
-import { $t, setModelText } from '@partscope/i18n'
+import { $t, msgText, setModelText } from '@partscope/i18n'
 import { loadEnglishText } from '@partscope/renderer/remote'
 import { useLocale, LanguageSwitch } from '@partscope/i18n/react'
 import '@partscope/i18n/style.css'
@@ -7,21 +7,21 @@ import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useEffect, useState, useLayoutEffect } from 'react'
 import { HashRouter, Route, Routes } from 'react-router'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { replaceCatalog } from './data.js'
-import { catalogKey, loadCatalog, request, inventoryKey } from './http.ts'
+import { replaceCatalog } from './data.ts'
+import { catalogKey, loadCatalog, loadRevision, inventoryKey } from './http.ts'
 import '../styles.css'
 import './platform.css'
 const studio = import.meta.env.MODE === 'studio'
-const Portal = lazy(() => import('../shell/main.jsx'))
+const Portal = lazy(() => import('../shell/main.tsx'))
 const Packages = studio ? lazy(() => import('../features/packages/Packages.tsx')) : null
 const client = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30000, refetchOnWindowFocus: false } },
 })
-function Loading({ label = '正在打开 PartScope…' } = {}) {
+function Loading({ label = msgText('shell.openingPartscope') } = {}) {
   return (
     <div className="ps-loading" role="status">
       <img src="./mark.svg" alt="" />
-      {$t(label)}
+      {label}
     </div>
   )
 }
@@ -47,7 +47,7 @@ function PortalRoot() {
   const [ready, setReady] = useState<{ revision: number; empty: boolean }>()
   const status = useQuery({
     queryKey: ['revision'],
-    queryFn: ({ signal }) => request<{ revision: number }>('./api/v1/revision', { signal }),
+    queryFn: ({ signal }) => loadRevision(signal),
     enabled: studio,
     refetchInterval: 2600,
     staleTime: 0,
@@ -69,20 +69,20 @@ function PortalRoot() {
     error && !data ? (
       <div role="alert" className="ps-loading">
         <img src="./mark.svg" alt="" />
-        <strong>{$t('图鉴暂时无法读取')}</strong>
+        <strong>{msgText('shell.couldnTLoadTheAtlas')}</strong>
         <LanguageSwitch />
         {$t(error.message)}
-        <button onClick={() => void refetch()}>{$t('重试')}</button>
+        <button onClick={() => void refetch()}>{msgText('shell.retry')}</button>
       </div>
     ) : ready === undefined ? (
-      <Loading label="正在读取图鉴目录…" />
+      <Loading label={msgText('shell.loadingCatalog')} />
     ) : null
   const portal = <Portal revision={ready?.revision ?? -1} catalogPending={pending} />
   const manager = Packages ? <Packages /> : null
   const view = ready?.empty
     ? manager || (
         <div className="ps-loading">
-          {$t('尚未安装公开模型')}
+          {msgText('shell.noPublicModelsInstalled')}
           <LanguageSwitch />
         </div>
       )
@@ -112,8 +112,8 @@ createRoot(document.getElementById('root')!).render(
   </QueryClientProvider>,
 )
 if (location.protocol !== 'file:' && 'serviceWorker' in navigator && import.meta.env.PROD) {
-  const registry = import.meta.env.VITE_PARTSCOPE_CATALOG
-  if (!studio && registry && !navigator.serviceWorker.controller) {
+  const registry: unknown = import.meta.env.VITE_PARTSCOPE_CATALOG
+  if (!studio && typeof registry === 'string' && registry && !navigator.serviceWorker.controller) {
     // The first page may have displayed images before the worker took control.
     const prefix = new URL('./objects/', registry).href
     navigator.serviceWorker.addEventListener(

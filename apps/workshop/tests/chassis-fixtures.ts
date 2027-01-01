@@ -1,0 +1,38 @@
+const seat = { at: [0, 0, 0], into: [0, 0, -1], owner: 'support' }
+export const chassisBody = {
+  version: 1,
+  layout: 'direct',
+  revision: 'test',
+  size: [315, 225, 145],
+  center: [0, 0, 0],
+  formats: ['Mini-ITX'],
+  power: ['SFX'],
+  maxAir: 110,
+  maxGpu: 290,
+  gpuH: 108,
+  gpuD: 40,
+  maxPsu: 105,
+  topRad: 0,
+  fanSizes: [120],
+  fanPos: 'side',
+  desc: '',
+  manual: 'https://example.test/manual',
+  mounts: {
+    board: {
+      at: [0, 0, 0],
+      holes: [
+        [0, 0, -2],
+        [10, 0, -2],
+        [0, -10, -2],
+        [20, -10, -2],
+      ],
+      io: { min: [-15, -15, 0], max: [0, 0, 20] },
+      owner: 'tray',
+      trayZ: -8,
+    },
+    gpu: { at: [0, -30, 0], slots: 2, riser: undefined },
+    psu: { ...seat, across: [1, 0, 0], ac: undefined },
+    fans: [{ ...seat, id: 'fan1', size: 120, pitch: 105, label: '120 mm' }],
+  },
+  groups: { open: ['panel'], frame: ['panel', 'support'] },
+}

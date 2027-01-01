@@ -121,7 +121,7 @@ export async function sample(
 export const read = async (folder: string, file = 'manifest.json') =>
   JSON.parse(await readFile(join(folder, file), 'utf8'))
 export async function bytes(source: NodeJS.ReadableStream) {
-  const blocks = []
+  const blocks: Buffer<ArrayBuffer>[] = []
   for await (const block of source) blocks.push(Buffer.from(block))
   return Buffer.concat(blocks)
 }

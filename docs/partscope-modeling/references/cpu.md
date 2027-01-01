@@ -18,9 +18,9 @@ In `plan.md` give each layer a material, thickness or reasoned range, orientatio
 
 ## Measure and inspect
 
-Search `node tools/ps-stock.mjs search AM5 --origin library`. For matching geometry, `local.am5-1718-cpu-lands@1.0.0` supplies processor-side pads and mask openings. Socket contacts and signal assignments require independent evidence.
+Search `node tools/ps-stock.ts search AM5 --origin library`. For matching geometry, `local.am5-1718-cpu-lands@1.0.0` supplies processor-side pads and mask openings. Socket contacts and signal assignments require independent evidence.
 
-Report per-row counts, duplicates, missing sites, outliers, pitch and orientation. Hold back an independent corner and an asymmetric gap for checking registration. Validate hits and empty positions on a second sample. Without a matching board report only the land count. Follow the [processor inspection procedure](../../processors.md) for `ps-contacts.mjs`, unique tip matches and maximum projected displacement.
+Report per-row counts, duplicates, missing sites, outliers, pitch and orientation. Hold back an independent corner and an asymmetric gap for checking registration. Validate hits and empty positions on a second sample. Without a matching board report only the land count. Follow the [processor inspection procedure](../../processors.md) for `ps-contacts.ts`, unique tip matches and maximum projected displacement.
 
 Use rays on locating features, feet, lid cavity and die edges. Separate designed contact, preload and intersection. At 0, 25, 50, 75 and 100 percent separation check gaps, occlusion and label targets. Remove the socket cover and its sticker when a CPU is installed. After lifting the lid check adhesive and interface visibility, exposed dies and a dedicated close-up for buried cache.
 

@@ -145,12 +145,12 @@ async function main() {
       const items = id
         ? [store.files(id, version)]
         : store.inventory().items.flatMap((m) => m.releases.map((v) => store.files(m.id, v.version)))
-      const failures = []
+      const failures: { id: string; version: string; reason: string }[] = []
       for (const m of items) {
         try {
           await store.verify(m.id, m.version)
         } catch (e) {
-          failures.push({ id: m.id, version: m.version, reason: (e as Error).message })
+          failures.push({ id: m.id, version: m.version, reason: e instanceof Error ? e.message : String(e) })
         }
       }
       print({ checked: items.length, ok: items.length - failures.length, failures })
@@ -162,7 +162,10 @@ async function main() {
       requireValid(!flags.local, '请使用单件 export --local，将本机备份与公开包分开存放')
       const snapshot = store.inventory()
       return await folder(out(), async (temp) => {
-        const items = []
+        const items: (Pick<Manifest, 'id' | 'brand' | 'name' | 'category' | 'version'> & {
+          file: string
+          bytes: number
+        })[] = []
         for (const m of snapshot.items.filter((p) => p.state === 'enabled' && p.scope === 'public')) {
           const name = m.category + '/' + m.id + '-' + m.version + '.psmodel'
           const { bytes } = await exportOne(store.files(m.id, m.version), join(temp, name))
@@ -190,7 +193,11 @@ async function main() {
       const root = resolve(source())
       const files = (await readdir(root, { recursive: true })).filter((f) => f.endsWith('.psmodel')).sort()
       requireValid(files.length, '目录中没有 .psmodel 文件')
-      const rows = []
+      const rows: (
+        | Awaited<ReturnType<typeof store.install>>
+        | { file: string; skipped: true }
+        | { file: string; error: string }
+      )[] = []
       const installed = new Set(
         store.inventory().items.flatMap((m) => m.releases.map((v) => m.id + '@' + v.version)),
       )
@@ -206,7 +213,7 @@ async function main() {
           rows.push(await store.install(file, { activate: !flags.stage }))
           installed.add(k)
         } catch (e) {
-          rows.push({ file: basename(f), error: (e as Error).message })
+          rows.push({ file: basename(f), error: e instanceof Error ? e.message : String(e) })
           process.exitCode = 1
         }
       }
@@ -219,7 +226,13 @@ async function main() {
     store.close()
   }
 }
-main().catch((e) => {
-  console.error(e?.code === 'EEXIST' ? '输出目标已存在，请换一个路径。' : e.message)
+main().catch((e: unknown) => {
+  console.error(
+    e instanceof Error && 'code' in e && e.code === 'EEXIST'
+      ? '输出目标已存在，请换一个路径。'
+      : e instanceof Error
+        ? e.message
+        : String(e),
+  )
   process.exitCode = 1
 })

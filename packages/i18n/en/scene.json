@@ -1,0 +1,19 @@
+{
+  "scene.front": "Front",
+  "scene.back": "Back",
+  "scene.side": "Side",
+  "scene.angle": "Angled",
+  "scene.inside": "Cover off",
+  "scene.explode": "Exploded",
+  "scene.clay": "Untextured",
+  "scene.detail": "Close-up",
+  "scene.controls": "Drag to rotate, scroll to zoom, and click to select a part",
+  "scene.captureFailure": "Could not render the review image",
+  "scene.contextLost": "Graphics context lost. Reopen the model.",
+  "scene.noBracketDatum": "Missing bracket mounting datum",
+  "scene.modelError": "Couldn’t display the model. ",
+  "scene.checkAssets": "Check the local files.",
+  "scene.waitUntilReady": "Wait for the model and environment lighting to load.",
+  "scene.busy": "A frame is already being exported.",
+  "scene.closed": "The view is closed."
+}

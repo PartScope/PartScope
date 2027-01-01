@@ -1,3 +1,5 @@
+import shell from '../en/shell.json' with { type: 'json' }
+import localShell from '../zh-CN/shell.json' with { type: 'json' }
 /** UI choices are local. Model IDs, units and shared build fragments never depend on this state. */
 export const locales = ['en', 'zh-CN'] as const
 export type Locale = (typeof locales)[number]
@@ -11,8 +13,8 @@ export function chooseLocale(query: string | null, stored: string | null, browse
 }
 
 function initialLocale(): Locale {
-  if (typeof window === 'undefined') return 'zh-CN'
-  let saved = null
+  if (typeof window === 'undefined') return 'en'
+  let saved: string | null = null
   try {
     saved = localStorage.getItem(preferenceKey)
   } catch {
@@ -50,15 +52,13 @@ function updateDocument() {
   document.documentElement.lang = current
   document
     .querySelector('meta[name="description"]')
-    ?.setAttribute(
-      'content',
-      en
-        ? 'Explore PC parts in 3D, compare specifications and check a build for clearance and mounting conflicts.'
-        : '在 PartScope 拆解三维硬件，对比规格并检查整机装配空间与安装冲突。',
-    )
-  document
-    .querySelector('link[rel="manifest"]')
-    ?.setAttribute('href', en ? './manifest.webmanifest' : './manifest.zh-CN.webmanifest')
+    ?.setAttribute('content', (en ? shell : localShell)['shell.explorePcPartsIn3dCompareSpecifications'])
+  // The exported player owns app.webmanifest and shares this locale module.
+  const manifest = document.querySelector('link[rel="manifest"]')
+  const href = manifest?.getAttribute('href')
+  if (href === './manifest.webmanifest' || href === './manifest.zh-CN.webmanifest') {
+    manifest?.setAttribute('href', en ? './manifest.webmanifest' : './manifest.zh-CN.webmanifest')
+  }
 }
 updateDocument()
 

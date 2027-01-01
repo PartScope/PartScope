@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { xyz } from './fit-fixtures.ts'
+import type { Triple } from '@partscope/fit/types'
+import { required } from './assertions.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-const load = (name: string) => import('../packages/fit/src/' + name + '.js')
-const { solveFlexible } = await load('flex')
+const { solveFlexible } = await import('../packages/fit/src/flex.ts')
 
 // Side rail behind the board. The pump and the radiator both face the
 // glass. Each fixed-length tube must swing away from the other before
@@ -15,18 +17,18 @@ const pair = [-12, 12].map((x, i) => {
     bundle: 'pump-loop',
     fromOwner,
     toOwner: 'tank-' + i,
-    from: [x, 0, 31.28],
-    fromAxis: [0, 0, 1],
-    to: [i ? -60 : -35, 149, -92],
-    toAxis: [0, 0, 1],
+    from: xyz(x, 0, 31.28),
+    fromAxis: xyz(0, 0, 1),
+    to: xyz(i ? -60 : -35, 149, -92),
+    toAxis: xyz(0, 0, 1),
     length: 450,
     radius: 6.2,
     minBendRadius: 34,
     fromStraight: 7,
     toStraight: 7,
     swivel: {
-      pivot: [x, 0, 0],
-      axis: [0, -1, 0],
+      pivot: xyz(x, 0, 0),
+      axis: xyz(0, -1, 0),
       parts: [fromOwner],
       min: i ? -55 : -5,
       max: i ? 5 : 55,
@@ -43,12 +45,12 @@ const pair = [-12, 12].map((x, i) => {
 const world = {
   installed: true,
   separateWires: true,
-  bounds: { min: [-131, -351, -156], max: [273, 182, 51.25] },
+  bounds: { min: xyz(-131, -351, -156), max: xyz(273, 182, 51.25) },
   obstacles: [
-    { zoneId: 'spigot', label: 'joint', min: [-31, -8, -23], max: [21, 15, 8.15] },
-    { label: 'backing plate', min: [-31, 13.3, -23], max: [21, 15, 15.15] },
-    { label: 'pump shroud', min: [-53, 10, 7], max: [39, 101, 33] },
-    { label: 'tray', min: [-131, -210, -52], max: [121, 135, -49] },
+    { zoneId: 'spigot', label: 'joint', min: xyz(-31, -8, -23), max: xyz(21, 15, 8.15) },
+    { label: 'backing plate', min: xyz(-31, 13.3, -23), max: xyz(21, 15, 15.15) },
+    { label: 'pump shroud', min: xyz(-53, 10, 7), max: xyz(39, 101, 33) },
+    { label: 'tray', min: xyz(-131, -210, -52), max: xyz(121, 135, -49) },
   ],
 }
 test('parallel fittings use the hinges and fit both tubes behind closed glass, independent of order', () => {
@@ -56,11 +58,14 @@ test('parallel fittings use the hinges and fit both tubes behind closed glass, i
     const original = structuredClone(input)
     const lines = solveFlexible(input, world)
     for (const [index, { report }] of lines.entries()) {
-      const h = input[index]!
+      const h = required(input[index])
       assert.ok(report.ok, report.reason)
       assert.equal(report.length, h.length)
+      assert.ok(report.tightestRadius != null)
       assert.ok(report.tightestRadius >= h.minBendRadius)
-      assert.ok(report.side >= 0 && report.clearance >= 0 && report.separation > 0)
+      assert.ok(report.side != null)
+      assert.ok(report.side >= 0 && required(report.clearance) >= 0 && required(report.separation) > 0)
+      assert.ok(report.swivel != null)
       assert.ok(report.swivel.angle >= h.swivel.min && report.swivel.angle <= h.swivel.max)
       assert.ok(Math.abs(report.swivel.angle) > 35)
       assert.deepEqual(report.swivel.pivot, h.swivel.pivot)
@@ -69,11 +74,11 @@ test('parallel fittings use the hinges and fit both tubes behind closed glass, i
   }
 })
 test('a half turn of the installation reverses the hinge and rail directions together', () => {
-  const turn = (v: number[]) => [-v[0]!, -v[1]!, v[2]!]
-  const rect = <T extends { min: number[]; max: number[] }>(b: T) => ({
+  const turn = (v: Triple): Triple => [-v[0], -v[1], v[2]]
+  const rect = <T extends { min: Triple; max: Triple }>(b: T) => ({
     ...b,
-    min: [-b.max[0]!, -b.max[1]!, b.min[2]!],
-    max: [-b.min[0]!, -b.min[1]!, b.max[2]!],
+    min: xyz(-b.max[0], -b.max[1], b.min[2]),
+    max: xyz(-b.min[0], -b.min[1], b.max[2]),
   })
   const moved = pair.map((h) => ({
     ...h,
@@ -85,17 +90,19 @@ test('a half turn of the installation reverses the hinge and rail directions tog
   for (const { report } of solveFlexible(moved, room)) {
     assert.ok(report.ok, report.reason)
     assert.equal(report.length, 450)
+    assert.ok(report.tightestRadius != null)
     assert.ok(report.tightestRadius >= 34)
   }
 })
 test('the side loop respects a hard stop, the ferrule envelope and the radiator exit', () => {
   const limited = pair.map((h) => ({ ...h, swivel: { ...h.swivel, max: Math.min(30, h.swivel.max) } }))
-  assert.equal(solveFlexible(limited, world)[0].report.ok, false)
+  assert.equal(required(solveFlexible(limited, world)[0]).report.ok, false)
   for (const obstacle of [
-    { label: 'stop', min: [-47, -8, 13], max: [-22, 8, 28] },
-    { label: 'closed tray', min: [-131, 135, -52], max: [121, 175, -49] },
+    { label: 'stop', min: xyz(-47, -8, 13), max: xyz(-22, 8, 28) },
+    { label: 'closed tray', min: xyz(-131, 135, -52), max: xyz(121, 175, -49) },
   ]) {
     const blocked = solveFlexible(pair, { ...world, obstacles: [...world.obstacles, obstacle] })
+    assert.ok(blocked[0] != null)
     assert.equal(blocked[0].report.ok, false, obstacle.label)
   }
 })

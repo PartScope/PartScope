@@ -6,39 +6,37 @@
   "imports": {
     "#model-catalog": {
       "browser": "./src/platform/catalog-browser.ts",
-      "default": "./src/platform/catalog-node.js"
+      "default": "./src/platform/catalog-node.ts"
     }
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/space-grotesk": "^5.3.1",
-    "lucide-react": "^1.96.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "simple-icons": "^16.41.0",
-    "three": "^0.188.0",
     "@partscope/contract": "1.0.0",
-    "react-router": "7.18.8",
-    "@tanstack/react-query": "5.108.11",
     "@partscope/fit": "1.0.0",
     "@partscope/i18n": "1.0.0",
-    "@partscope/store": "1.0.0",
     "@partscope/renderer": "1.0.0",
-    "vite": "^8.4.6",
+    "@partscope/store": "1.0.0",
+    "@tanstack/react-query": "5.108.11",
+    "lucide-react": "^1.96.0",
     "playwright-core": "1.66.1",
-    "sharp": "^0.35.6"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "7.18.8",
+    "sharp": "^0.35.6",
+    "three": "^0.188.0",
+    "vite": "^8.4.6"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.5.1",
     "@vitejs/plugin-react": "^6.4.0",
     "cheerio": "^1.2.0",
-    "manifold-3d": "4.0.0",
     "three-mesh-bvh": "0.10.1"
   },
   "scripts": {
     "dev": "vite --mode studio --host 127.0.0.1",
-    "build": "node ../../tools/build-studio.mjs",
+    "build": "node ../../tools/build-studio.ts",
     "build:public": "vite build --mode public",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.ts"
   }
 }

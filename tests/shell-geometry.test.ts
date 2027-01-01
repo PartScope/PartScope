@@ -1,11 +1,13 @@
+import { xy, xyz } from './fit-fixtures.ts'
+import { required } from './assertions.ts'
+import { Mesh, BatchedMesh, type Group, type Material } from 'three'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { triangle } from './fixture.ts'
 
-const assembly = (name: string) => import('../packages/renderer/src/assembly/' + name + '.js')
-const { readModel } = await assembly('models')
-const { motorSet, placeVisibility, visibleBounds } = await assembly('flow')
-const { drawBatches } = await assembly('batches')
+const { readModel } = await import('../packages/renderer/src/assembly/models.ts')
+const { motorSet, placeVisibility, visibleBounds } = await import('../packages/renderer/src/assembly/flow.ts')
+const { drawBatches } = await import('../packages/renderer/src/assembly/batches.ts')
 
 const moving = ['impeller', 'rotor-ring', 'shaft']
 const removed = ['housing', ...moving]
@@ -20,8 +22,8 @@ function mesh(id: string, width: number, height: number, x: number, z: number) {
     name: id,
     extras: { partscopeId: id },
     mesh: 0,
-    scale: [width / 1000, height / 1000, 0.001],
-    translation: [x / 1000, 0, z / 1000],
+    scale: xyz(width / 1000, height / 1000, 0.001),
+    translation: xyz(x / 1000, 0, z / 1000),
   }
 }
 function modelURL(nodes: unknown[]) {
@@ -42,20 +44,36 @@ function card(proxy: 'complete' | 'merged' | 'empty' = 'complete') {
   const fitUrl =
     proxy === 'complete' ? modelUrl : modelURL(proxy === 'merged' ? fixed : [...fixed, { name: 'housing' }])
   const info = {
-    shellOff: { ids: removed },
-    rotors: [{ ids: moving, center: [213, 9, 2], axis: [0, 0, 1], rpm: 750, sign: 1 }],
+    shellOff: { ids: removed, length: 187, keepouts: [], boardChecks: {}, note: 'Bare board' },
+    rotors: [{ ids: moving, center: xyz(213, 9, 2), axis: xyz(0, 0, 1), rpm: 750, sign: 1 }],
   }
   const data = {
     id: 'trial-card',
+    components: [],
     dimensions: { width: 250, height: 79 },
     spin: moving,
-    shafts: Object.fromEntries(moving.map((id) => [id, [338, 30.5]])),
+    shafts: Object.fromEntries(moving.map((id) => [id, xy(338, 30.5)])),
     brackets: {
-      full: { hide: full, id: low[0], url: modelURL([mesh('bracket-full', 4, 120, -12, -9)]) },
+      full: {
+        profile: 'full',
+        replaces: 'bracket',
+        hide: full,
+        id: low[0],
+        url: modelURL([mesh('bracket-full', 4, 120, -12, -9)]),
+      },
     },
   }
   return readModel(
-    { id: data.id, type: 10, rig: { info }, data, modelUrl, fitUrl },
+    {
+      id: data.id,
+      name: 'Trial card',
+      brand: 'Test',
+      type: 10,
+      rig: { name: 'Trial card', info },
+      data,
+      modelUrl,
+      fitUrl,
+    },
     new AbortController().signal,
     () => {},
     { base: 'https://example.org/', compact: true },
@@ -64,7 +82,7 @@ function card(proxy: 'complete' | 'merged' | 'empty' = 'complete') {
 function close(actual: number, expected: number) {
   assert.ok(Math.abs(actual - expected) < 0.0001, actual + ' vs ' + expected)
 }
-function dimensions(root: unknown, width: number, height: number) {
+function dimensions(root: Group, width: number, height: number) {
   const box = visibleBounds(root)
   close(box.max.x - box.min.x, width)
   close(box.max.y - box.min.y, height)
@@ -79,27 +97,27 @@ test('one cached card can retain its shell and full bracket while another runs b
   placeVisibility(first, [...bare, 'gauge'])
   dimensions(first, 187, 79)
   assert.equal(motorSet(first, []), 0)
-  assert.ok(first.getObjectByName('core-plate').visible)
+  assert.ok(required(first.getObjectByName('core-plate')).visible)
   for (const id of moving) {
-    assert.equal(first.getObjectByName(id).visible, false)
-    assert.equal(first.getObjectByName('mount.' + id).visible, false)
+    assert.equal(required(first.getObjectByName(id)).visible, false)
+    assert.equal(required(first.getObjectByName('mount.' + id)).visible, false)
   }
 
   const second = first.clone(true)
   placeVisibility(second, full)
   dimensions(second, 250, 120)
-  const motors: { rate: number }[] = []
+  const motors: Parameters<typeof motorSet>[1] = []
   assert.equal(motorSet(second, motors), 1)
   assert.equal(motors.length, 3)
   assert.ok(motors.every((m) => m.rate > 0 && m.rate === motors[0]?.rate))
-  assert.equal(second.getObjectByName('gauge').visible, false)
-  assert.equal(first.getObjectByName('bracket').visible, true)
-  assert.equal(second.getObjectByName('bracket').visible, false)
+  assert.equal(required(second.getObjectByName('gauge')).visible, false)
+  assert.equal(required(first.getObjectByName('bracket')).visible, true)
+  assert.equal(required(second.getObjectByName('bracket')).visible, false)
   dimensions(first, 187, 79)
 
   const batch = drawBatches([{ node: first }, { node: second }], motors)
   assert.ok(batch.saved > 0)
-  const hits: { name: string }[] = []
+  const hits: Parameters<typeof batch.pick>[1] = []
   batch.pick(first, hits)
   assert.deepEqual(hits.map((node) => node.name).sort(), ['bracket', 'core-plate', 'pcb'])
   dimensions(first, 187, 79)
@@ -118,17 +136,17 @@ test('one cached card can retain its shell and full bracket while another runs b
   assert.equal(motorSet(second, []), 0)
   placeVisibility(second)
   assert.equal(motorSet(second, []), 1)
-  assert.equal(second.getObjectByName('gauge').visible, false)
+  assert.equal(required(second.getObjectByName('gauge')).visible, false)
 })
 
 test('a pivot with no visible rotor geometry is excluded from slow rotation', async (t) => {
   const asset = await card()
   t.after(asset.dispose)
-  for (const id of moving) asset.group.getObjectByName(id).visible = false
-  const motors: unknown[] = []
+  for (const id of moving) required(asset.group.getObjectByName(id)).visible = false
+  const motors: Parameters<typeof motorSet>[1] = []
   assert.equal(motorSet(asset.group, motors), 0)
   assert.equal(motors.length, 0)
-  asset.group.getObjectByName('impeller').visible = true
+  required(asset.group.getObjectByName('impeller')).visible = true
   assert.equal(motorSet(asset.group, motors), 1)
   assert.equal(motors.length, 1)
 })
@@ -137,15 +155,19 @@ test('multi-draw retains mounted transforms and excludes the alternate bracket f
   const asset = await card()
   t.after(asset.dispose)
   const root = asset.group
-  const material = root.getObjectByName('pcb').material
+  const pcb = root.getObjectByName('pcb')
+  assert.ok(pcb instanceof Mesh && !Array.isArray(pcb.material))
+  const material: Material = pcb.material
   material.onBeforeCompile = () => {}
   material.customProgramCacheKey = () => 'appearance/1-etched'
   placeVisibility(root, low)
   dimensions(root, 250, 79)
-  const motors: unknown[] = []
+  const motors: Parameters<typeof motorSet>[1] = []
   assert.equal(motorSet(root, motors), 1)
   const batch = drawBatches([{ node: root }], motors, { multi: true })
-  assert.equal(root.children.at(-1).isBatchedMesh, true)
+  const batched = root.children.at(-1)
+  assert.ok(batched instanceof BatchedMesh)
+  assert.equal(batched.isBatchedMesh, true)
   dimensions(root, 250, 79)
   batch.dispose()
   placeVisibility(root, bare)

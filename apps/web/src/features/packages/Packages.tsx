@@ -1,4 +1,4 @@
-import { $t } from '@partscope/i18n'
+import { $t, msgText, getLocale } from '@partscope/i18n'
 import { LanguageSwitch, useLocale } from '@partscope/i18n/react'
 import '@partscope/i18n/studio'
 import { useState, useEffect, useLayoutEffect, useRef, useDeferredValue } from 'react'
@@ -29,26 +29,37 @@ import {
 } from 'lucide-react'
 import { categories, labels, packageBase } from '@partscope/contract/client'
 import type { Package, Action, Manifest } from '@partscope/contract'
-import { catalogKey, inventoryKey, inventory, act, metadata, install } from '../../platform/http.ts'
+import { catalogKey, inventoryKey } from '../../platform/http.ts'
+import { inventory, act, metadata, install } from '../../platform/packages.ts'
 import './packages.css'
 
 function reason(message: string) {
-  if (/failed to fetch|networkerror|load failed/i.test(message)) return '无法连接本机服务，请检查连接后重试。'
-  if (/HTTP \d+/.test(message)) return '本机服务暂时没有返回数据，请稍后重试。'
+  if (/failed to fetch|networkerror|load failed/i.test(message))
+    return msgText('workshop.unableToConnectToLocalServicePlease')
+  if (/HTTP \d+/.test(message)) return msgText('workshop.noDataReturnedFromThisMachineService')
   return message
 }
 function Cover({ src, title = '' }: { src: string; title?: string }) {
   const [failed, fail] = useState<string>()
   if (!src || failed === src)
     return (
-      <span className="mp-no-cover" role="img" aria-label={$t('暂无封面')}>
+      <span className="mp-no-cover" role="img" aria-label={msgText('workshop.noCoverAvailable')}>
         <ImageOff size={20} />
       </span>
     )
   return <img src={src} alt={$t(title)} loading={title ? 'eager' : 'lazy'} onError={() => fail(src)} />
 }
-const kinds = { workbench: '工坊 GLB', recipe: '参数化模型', assembly: '装配样品', glb: '分件 GLB' }
-const stateName = { enabled: '已启用', disabled: '已停用', removed: '已卸载' }
+const kinds = {
+  workbench: () => msgText('workshop.studioGlb'),
+  recipe: () => msgText('workshop.parametricModel'),
+  assembly: () => msgText('workshop.assemblySample'),
+  glb: () => msgText('workshop.breakdownGlb'),
+} as const
+const stateName = {
+  enabled: () => msgText('workshop.enabled'),
+  disabled: () => msgText('workshop.disabled'),
+  removed: () => msgText('workshop.alreadyUninstalled'),
+} as const
 const byCategory = (category: Package['category']) => labels[categories.indexOf(category)]
 const size = (n: number) =>
   n < 1024
@@ -59,43 +70,59 @@ const size = (n: number) =>
         ? (n / 1048576).toFixed(1) + ' MB'
         : (n / 1073741824).toFixed(2) + ' GB'
 const formatDate = (iso: string) =>
-  new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
-const names: Record<Action, string> = {
-  enable: '启用',
-  disable: '停用',
-  remove: '卸载',
-  restore: '恢复',
-  switch: '切换版本',
+  new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
+const completed: Record<Action, () => string> = {
+  enable: () => msgText('workshop.modelEnabled'),
+  disable: () => msgText('workshop.modelDisabled'),
+  remove: () => msgText('workshop.modelRemoved'),
+  restore: () => msgText('workshop.modelRestored'),
+  switch: () => msgText('workshop.versionChanged'),
+}
+const names: Record<Action, () => string> = {
+  enable: () => msgText('atlas.enable'),
+  disable: () => msgText('workshop.disable'),
+  remove: () => msgText('shell.uninstall'),
+  restore: () => msgText('builder.restore'),
+  switch: () => msgText('workshop.switchVersion'),
 }
 const normal = (q: string) =>
   q
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[\s.\-_/]/g, '')
-type Task = { action: Action; item: Package; version?: string } | { file: File }
-const describe: Record<string, string> = {
-  cover: '封面',
-  geometry: '主模型',
-  fit: '装机模型',
-  viewer: '分件与交互',
-  catalog: '图鉴资料',
-  sources: '依据',
-  assembly: '装配参数',
-  study: '显微资料',
+type PromptTask =
+  { action: 'switch'; item: Package; version: string } | { action: 'remove'; item: Package } | { file: File }
+type Task = PromptTask | { action: Exclude<Action, 'switch' | 'remove'>; item: Package }
+const describe: Record<string, () => string> = {
+  cover: () => msgText('workshop.cover'),
+  geometry: () => msgText('workshop.mainModel'),
+  fit: () => msgText('workshop.pcAssemblyModel'),
+  viewer: () => msgText('workshop.componentBreakdownAndInteraction'),
+  catalog: () => msgText('workshop.atlasData'),
+  sources: () => msgText('builder.source2'),
+  assembly: () => msgText('workshop.assemblyParameters'),
+  study: () => msgText('workshop.microscopicData'),
 }
 function Contents({ info }: { info: Manifest }) {
-  const registry = new Map(Object.entries(info.entries).map(([key, value]) => [value, describe[key]]))
+  const registry = new Map(Object.entries(info.entries).map(([key, value]) => [value, describe[key]?.()]))
   return (
     <details className="mp-files">
       <summary>
         <Files size={16} />
-        {$t('包内文件')} <span>{info.files.length}</span>
+        {msgText('workshop.filesInsidePackage')} <span>{info.files.length}</span>
         <ChevronDown size={15} />
       </summary>
       <div>
         {info.files.map((f) => (
           <div key={f.path} title={f.path}>
-            <span>{$t(registry.get(f.path) || (f.path.startsWith('private/') ? '本机资料' : '资源'))}</span>
+            <span>
+              {$t(
+                registry.get(f.path) ||
+                  (f.path.startsWith('private/')
+                    ? msgText('workshop.localMachineData')
+                    : msgText('workshop.resources')),
+              )}
+            </span>
             <code>{f.path}</code>
             <small>{$t(size(f.bytes))}</small>
           </div>
@@ -111,7 +138,7 @@ function Modal({
   busy,
   problem,
 }: {
-  task: Task
+  task: PromptTask
   execute: (stage?: boolean) => void
   cancel: () => void
   busy: boolean
@@ -140,33 +167,27 @@ function Modal({
         if (!busy) cancel()
       }}
     >
-      <button className="mp-close" disabled={busy} onClick={cancel} aria-label={$t('关闭')}>
+      <button className="mp-close" disabled={busy} onClick={cancel} aria-label={msgText('builder.off')}>
         <X size={18} />
       </button>
       <PackageOpen size={28} />
-      <h2 id="mp-title">{$t(file ? '安装模型包' : names[task.action])}</h2>
+      <h2 id="mp-title">{file ? msgText('workshop.installModelPack') : names[task.action]()}</h2>
       <strong>{$t(file ? task.file.name : task.item.name)}</strong>
       <p id="mp-description">
-        {$t(
-          file
-            ? size(task.file.size) + '。安装前会检查格式和资源，保留旧版本。选择“仅安装”可保留当前启用版本。'
-            : task.action === 'remove'
-              ? '从图鉴和装机台移除，卸载后可在「已卸载」中恢复。所有版本仍保留在本机，工坊记录不受影响。'
-              : '将当前版本 v' +
-                task.item.version +
-                ' 切换到 v' +
-                task.version +
-                '。图鉴与装机台会同步更新。',
-        )}
+        {file
+          ? msgText('phrases.installationChecksTheFormatAndResourcesAnd', size(task.file.size))
+          : task.action === 'remove'
+            ? msgText('workshop.removeFromAtlasAndPcBuilderUninstalled')
+            : msgText('phrases.switchFromVToVTheAtlas', task.item.version, task.version)}
       </p>
       {problem && <p role="alert">{$t(reason(problem))}</p>}
       <footer>
         <button disabled={busy} onClick={cancel}>
-          {$t('取消')}
+          {msgText('workshop.cancel')}
         </button>
         {file && (
           <button disabled={busy} onClick={() => execute(true)}>
-            {$t('仅安装')}
+            {msgText('workshop.installOnly')}
           </button>
         )}
         <button
@@ -174,18 +195,16 @@ function Modal({
           className={!file && task.action === 'remove' ? 'danger' : 'primary'}
           onClick={() => execute(false)}
         >
-          {$t(
-            busy ? (
-              <>
-                <LoaderCircle className="mp-spin" size={16} />
-                {$t('处理中')}
-              </>
-            ) : file ? (
-              '安装并启用'
-            ) : (
-              names[task.action]
-            ),
-          )}
+          {busy
+            ? $t(
+                <>
+                  <LoaderCircle className="mp-spin" size={16} />
+                  {msgText('workshop.processing')}
+                </>,
+              )
+            : file
+              ? msgText('workshop.installAndEnable')
+              : names[task.action]()}
         </button>
       </footer>
     </dialog>
@@ -214,53 +233,55 @@ function Inspector({
   const active = release.version === item.version
   const cover = details.data ? packageBase(item.id, release.version) + details.data.entries.cover : item.cover
   return (
-    <aside className="mp-detail" aria-label={$t('模型包详情')}>
+    <aside className="mp-detail" aria-label={msgText('workshop.modelPackDetails')}>
       <div className="mp-hero">
         <span>{$t(byCategory(item.category))}</span>
         <Cover src={cover} title={$t(item.name)} />
         {on && active && (
           <a href={'#' + item.id}>
-            {$t('打开图鉴')} <ArrowUpRight size={14} />
+            {msgText('workshop.openAtlas')} <ArrowUpRight size={14} />
           </a>
         )}
       </div>
       <div className="mp-info">
         <div className="mp-identity">
           <small>{$t(details.data?.brand || item.brand)}</small>
-          <span data-state={item.state}>{$t(stateName[item.state])}</span>
+          <span data-state={item.state}>{stateName[item.state]()}</span>
         </div>
         <h2>{$t(details.data?.name || item.name)}</h2>
         <code>{item.id}</code>
         {!active && (
           <p className="mp-preview-version" role="status">
-            {$t('正在查看 v')}
-            {release.version}，{$t(removed ? '恢复时将启用' : '当前版本仍为')} v{item.version}。
+            {msgText('workshop.viewingV')}
+            {release.version}，
+            {removed ? msgText('workshop.enableDuringRestore') : msgText('workshop.currentVersionStillIs')} v
+            {item.version}。
           </p>
         )}
         <div className="mp-actions">
           {removed ? (
             <button className="primary" disabled={busy} onClick={() => ask({ item, action: 'restore' })}>
               <RotateCcw size={15} />
-              {$t('恢复并启用')}
+              {msgText('workshop.restoreAndEnable')}
             </button>
           ) : (
             <button disabled={busy} onClick={() => ask({ item, action: on ? 'disable' : 'enable' })}>
               <Power size={15} />
-              {$t(on ? '停用' : '启用')}
+              {on ? msgText('workshop.disable') : msgText('atlas.enable')}
             </button>
           )}
           {!local && (
             <a href={'./api/v1/packages/' + item.id + '/' + release.version + '/download'} download>
               <Download size={15} />
-              {$t('导出 v')}
+              {msgText('workshop.exportV')}
               {release.version}
             </a>
           )}
           {!removed && (
             <button
               className="mp-remove"
-              aria-label={$t('卸载')}
-              title={$t('卸载')}
+              aria-label={msgText('shell.uninstall')}
+              title={msgText('shell.uninstall')}
               disabled={busy}
               onClick={() => ask({ item, action: 'remove' })}
             >
@@ -270,7 +291,7 @@ function Inspector({
         </div>
         <div className="mp-label">
           <History size={16} />
-          {$t('版本记录')}
+          {msgText('workshop.versionHistory')}
           <small>{item.releases.length}</small>
         </div>
         <div className="mp-versions">
@@ -282,7 +303,7 @@ function Inspector({
               onClick={() => choose(v.version)}
             >
               <b>v{v.version}</b>
-              {item.version === v.version && <em>{$t('当前')}</em>}
+              {item.version === v.version && <em>{msgText('workshop.current')}</em>}
               <span>{$t(size(v.size))}</span>
               {v.version === release.version ? <Check size={15} /> : <i />}
             </button>
@@ -294,16 +315,19 @@ function Inspector({
             disabled={busy}
             onClick={() => ask({ item, action: 'switch', version: release.version })}
           >
-            {$t('切换到 v')}
+            {msgText('workshop.switchToV')}
             {release.version}
           </button>
         )}
         <dl>
           {[
-            ['模型类型', kinds[release.adapter]],
-            ['交付协议', 'PartScope / 1'],
-            ['分发范围', local ? '仅限本机' : '公开版可用'],
-            ['安装时间', formatDate(release.installed)],
+            [msgText('workshop.modelType'), kinds[release.adapter]()],
+            [msgText('workshop.deliveryAgreement'), 'PartScope / 1'],
+            [
+              msgText('workshop.distributionScope'),
+              local ? msgText('workshop.localOnly') : msgText('workshop.publicVersionAvailable'),
+            ],
+            [msgText('workshop.installationTime'), formatDate(release.installed)],
           ].map(([label, value]) => (
             <div key={label}>
               <dt>{$t(label)}</dt>
@@ -316,24 +340,26 @@ function Inspector({
         ) : details.error ? (
           <div className="mp-manifest-state" role="alert">
             <span>
-              {$t('无法读取 v')}
-              {release.version} {$t('的文件清单。')}
+              {msgText('workshop.cannotReadV')}
+              {release.version} {msgText('workshop.theFileList')}
               {$t(reason(details.error.message))}
             </span>
             <button onClick={() => void details.refetch()} disabled={details.isFetching}>
-              {$t('重试')}
+              {msgText('shell.retry')}
             </button>
           </div>
         ) : (
           <p className="mp-manifest-state" role="status">
             <LoaderCircle size={16} className="mp-spin" />
-            {$t('正在读取文件清单…')}
+            {msgText('workshop.readingFileList')}
           </p>
         )}
         {(local || details.data?.files.some((f) => f.path.startsWith('private/'))) && (
           <p className="mp-note">
             <Lock size={14} />
-            {$t(local ? '样品含本机资料，未开放公开下载。' : '导出时自动排除本机显微原片和受限素材。')}
+            {local
+              ? msgText('workshop.sampleIncludesOnboardDataAndIsNot')
+              : msgText('workshop.excludeLocalMicroscopesAndRestrictedMaterialsAutomatically')}
           </p>
         )}
       </div>
@@ -361,14 +387,14 @@ export default function Packages() {
   const fileInput = useRef<HTMLInputElement>(null),
     [drag, dragging] = useState(false),
     [detail, show] = useState(!!selected)
-  const [task, prompt] = useState<Task>()
+  const [task, prompt] = useState<PromptTask>()
   const [fresh, setFresh] = useState<{ id: string; version: string }>()
   const items = data?.items || [],
     needle = normal(useDeferredValue(q))
   const views = ['all', 'enabled', 'disabled', 'removed'] as const
   const stats = views.map((name) => ({
     key: name,
-    label: name === 'all' ? '已安装' : stateName[name],
+    label: name === 'all' ? msgText('workshop.alreadyInstalled') : stateName[name](),
     count: items.filter((p) => (name === 'all' ? p.state !== 'removed' : p.state === name)).length,
   }))
   const total = items.reduce((n, p) => n + p.releases.reduce((bytes, v) => bytes + v.size, 0), 0)
@@ -408,16 +434,20 @@ export default function Packages() {
       const revision = data!.revision
       return 'file' in job
         ? install(job.file, revision, !!stage)
-        : act(job.item.id, { action: job.action, revision, version: job.version })
+        : act(job.item.id, {
+            action: job.action,
+            revision,
+            version: job.action === 'switch' ? job.version : undefined,
+          })
     },
     onSuccess: async (res, { job }) => {
       prompt(undefined)
       const summary =
         'file' in job
           ? res.installed
-            ? '已安装 v' + res.installed + '，当前仍为 v' + res.version
-            : '已安装 v' + res.version
-          : '已' + names[job.action]
+            ? msgText('workshop.stagedVersion', res.installed, res.version)
+            : msgText('workshop.versionActive', res.version)
+          : completed[job.action]()
       setFresh(res.installed ? { id: res.id, version: res.installed } : undefined)
       say(summary + ' · ' + res.id)
       if ('file' in job) {
@@ -444,8 +474,9 @@ export default function Packages() {
   }
   function selectFile(file?: File) {
     if (!file || task || op.isPending || !data) return
-    if (!file.size) return say('这个文件是空的，请选择完整的模型包。')
-    if (!/\.(psmodel|zip)$/i.test(file.name)) return say('请选择 .psmodel 或 ZIP 模型包')
+    if (!file.size) return say(msgText('workshop.thisFileIsEmptyPleaseSelectA'))
+    if (!/\.(psmodel|zip)$/i.test(file.name))
+      return say(msgText('workshop.pleaseSelectPsmodelOrZipModelPack'))
     ask({ file })
   }
   useEffect(() => {
@@ -454,7 +485,7 @@ export default function Packages() {
     return () => clearTimeout(timer)
   }, [message])
   useEffect(() => {
-    document.title = $t('模型包管理') + ' · PartScope'
+    document.title = msgText('shell.modelPackages') + ' · PartScope'
   }, [locale])
   useEffect(() => {
     if (!selected) show(false)
@@ -497,23 +528,28 @@ export default function Packages() {
       onDrop={(e) => {
         e.preventDefault()
         dragging(false)
-        if (e.dataTransfer.files.length > 1) return say('请一次拖入一个模型包。')
+        if (e.dataTransfer.files.length > 1) return say(msgText('workshop.pleaseDragInOneModelPackAt'))
         selectFile(e.dataTransfer.files[0])
       }}
     >
       <header>
-        <a href={back} className="mp-back" aria-label={$t('返回 PartScope')} title={$t('返回 PartScope')}>
+        <a
+          href={back}
+          className="mp-back"
+          aria-label={msgText('workshop.returnToPartscope')}
+          title={msgText('workshop.returnToPartscope')}
+        >
           <ArrowLeft size={18} />
           <img src="./mark.svg" alt="" />
           <span>PartScope</span>
         </a>
         <i />
-        <h1>{$t('模型包管理')}</h1>
+        <h1>{msgText('shell.modelPackages')}</h1>
         <LanguageSwitch />
         <div>
           <HardDrive size={16} />
           {$t(data ? size(total) : '—')}
-          <span>{$t('本机占用')}</span>
+          <span>{msgText('workshop.thisMachineOccupied')}</span>
         </div>
         <input
           type="file"
@@ -531,13 +567,13 @@ export default function Packages() {
           onClick={() => fileInput.current?.click()}
         >
           <Upload size={16} />
-          {$t('安装模型包')}
+          {msgText('workshop.installModelPack')}
         </button>
       </header>
       <main data-empty={!current || !!error}>
-        <section className="mp-table" aria-label={$t('模型包列表')}>
+        <section className="mp-table" aria-label={msgText('workshop.modelPackList')}>
           <div className="mp-toolbar">
-            <nav aria-label={$t('安装状态')}>
+            <nav aria-label={msgText('workshop.installationStatus')}>
               {stats.map((t) => (
                 <button key={t.key} aria-pressed={t.key === state} onClick={() => filter(t.key)}>
                   {$t(t.label)}
@@ -551,18 +587,22 @@ export default function Packages() {
                 <input
                   ref={searchBox}
                   value={q}
-                  aria-label={$t('搜索模型包')}
-                  placeholder={$t('搜索型号、品牌或编号')}
+                  aria-label={msgText('workshop.searchModelPack')}
+                  placeholder={msgText('workshop.searchModelBrandOrNumber')}
                   onChange={(e) => search(e.target.value)}
                 />
                 {q && (
-                  <button aria-label={$t('清空搜索')} onClick={clearSearch}>
+                  <button aria-label={msgText('shell.clearSearch')} onClick={clearSearch}>
                     <X size={16} />
                   </button>
                 )}
               </div>
-              <select aria-label={$t('硬件品类')} value={type} onChange={(e) => category(e.target.value)}>
-                <option value="">{$t('全部品类')}</option>
+              <select
+                aria-label={msgText('workshop.hardwareCategories')}
+                value={type}
+                onChange={(e) => category(e.target.value)}
+              >
+                <option value="">{msgText('workshop.allCategories')}</option>
                 {categories.map((t, i) => (
                   <option key={t} value={t}>
                     {$t(labels[i])}
@@ -573,22 +613,22 @@ export default function Packages() {
           </div>
           <div className="mp-head">
             <span>
-              {$t('硬件型号')}{' '}
-              <small aria-live="polite">{$t(data && !error && '共 ' + list.length + ' 项')}</small>
+              {msgText('workshop.hardwareModel')}{' '}
+              <small aria-live="polite">{$t(data && !error && msgText('phrases.items', list.length))}</small>
             </span>
-            <span>{$t('品类')}</span>
-            <span>{$t('当前版本')}</span>
-            <span>{$t('大小')}</span>
-            <span>{$t('状态')}</span>
+            <span>{msgText('workshop.category')}</span>
+            <span>{msgText('workshop.currentVersion')}</span>
+            <span>{msgText('workshop.size')}</span>
+            <span>{msgText('workshop.status')}</span>
           </div>
           <div className="mp-list" ref={listBox} aria-busy={isFetching}>
             {error ? (
               <div className="mp-empty" role="alert">
                 <AlertCircle />
-                <strong>{$t('暂时无法读取模型包')}</strong>
+                <strong>{msgText('workshop.unableToLoadModelPackTemporarily')}</strong>
                 <p>{$t(reason(error.message))}</p>
                 <button onClick={() => void refetch()} disabled={isFetching}>
-                  {$t(isFetching ? '正在重试…' : '重试')}
+                  {isFetching ? msgText('workshop.retrying') : msgText('shell.retry')}
                 </button>
               </div>
             ) : (
@@ -610,7 +650,9 @@ export default function Packages() {
                       <span>
                         <small>
                           {$t(item.brand)}
-                          {item.scope === 'local' && <Lock size={12} aria-label={$t('仅本机')} />}
+                          {item.scope === 'local' && (
+                            <Lock size={12} aria-label={msgText('workshop.onlyLocal')} />
+                          )}
                         </small>
                         <strong>{$t(item.name)}</strong>
                         <span className="mp-mobile-version">
@@ -622,7 +664,7 @@ export default function Packages() {
                     <span>v{item.version}</span>
                     <span>{$t(size(rel.size))}</span>
                     <span data-state={item.state}>
-                      {$t(stateName[item.state])}
+                      {stateName[item.state]()}
                       <ChevronRight size={16} />
                     </span>
                   </button>
@@ -634,33 +676,33 @@ export default function Packages() {
                 {!data ? (
                   <>
                     <LoaderCircle className="mp-spin" />
-                    {$t('正在读取模型包…')}
+                    {msgText('workshop.loadingModelPack')}
                   </>
                 ) : q || type ? (
                   <>
                     <Search />
-                    <strong>{$t('没有符合条件的模型包')}</strong>
-                    <p>{$t('试试其他型号、品牌或品类。')}</p>
-                    <button onClick={reset}>{$t('清除筛选')}</button>
+                    <strong>{msgText('workshop.noModelPackMatchesTheCriteria')}</strong>
+                    <p>{msgText('workshop.tryOtherModelsBrandsOrCategories')}</p>
+                    <button onClick={reset}>{msgText('workshop.clearFilter')}</button>
                   </>
                 ) : state === 'all' ? (
                   <>
                     <PackageOpen />
-                    <strong>{$t('还没有安装模型包')}</strong>
-                    <p>{$t('拖入 .psmodel 或 ZIP 文件，或选择本机文件。')}</p>
+                    <strong>{msgText('workshop.noModelPackInstalled')}</strong>
+                    <p>{msgText('workshop.dragInPsmodelOrZipFilesOr')}</p>
                     <button onClick={() => fileInput.current?.click()} disabled={op.isPending}>
-                      {$t('选择文件')}
+                      {msgText('workshop.selectFile')}
                     </button>
                   </>
                 ) : (
                   <>
                     <Box />
                     <strong>
-                      {$t('暂无')}
-                      {$t(stateName[state as keyof typeof stateName])}
-                      {$t('的模型包')}
+                      {msgText('workshop.noneAvailable')}
+                      {stateName[state as keyof typeof stateName]()}
+                      {msgText('workshop.theModelPack')}
                     </strong>
-                    <button onClick={reset}>{$t('查看已安装')}</button>
+                    <button onClick={reset}>{msgText('workshop.viewInstalled')}</button>
                   </>
                 )}
               </div>
@@ -671,7 +713,7 @@ export default function Packages() {
           <div className="mp-side" ref={side}>
             <button className="mp-less" onClick={returnToList}>
               <ArrowLeft size={15} />
-              {$t('返回列表')}
+              {msgText('workshop.returnToList')}
             </button>
             <Inspector
               key={current.id + ':' + current.version + ':' + current.releases.length}
@@ -686,7 +728,7 @@ export default function Packages() {
       {drag && (
         <div className="mp-drop">
           <PackageOpen size={40} />
-          {$t('松开以检查模型包')}
+          {msgText('workshop.releaseToInspectModelPack')}
         </div>
       )}
       {task && (

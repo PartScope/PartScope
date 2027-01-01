@@ -43,6 +43,6 @@
 
 ## 复核
 
-从项目根目录执行 `node --test apps/workshop/tests/skill-rear-connectors.test.mjs`。测试覆盖坐标反转、板厚、完整开孔、孔间窄筋、局部深度、缺证回退及普通主板。
+从项目根目录执行 `node --test apps/workshop/tests/skill-rear-connectors.test.ts`。测试覆盖坐标反转、板厚、完整开孔、孔间窄筋、局部深度、缺证回退及普通主板。
 
 以当前工位的 B850M AORUS STEALTH ICE 配合 MasterFrame 400 Mesh 和 FLP02 试算，均缺完整开孔表。对 21 个插座逐个核对侧板上限，最紧的 SATA3_0 按约 24.4 mm 的推定线头，分别剩约 13.01 mm 与短约 1.35 mm。两者保留待核。仅在内存中给两台机箱注入六处测试开窗时，21 个插座全通过，改成实心托盘时 21 个全受阻。真实机箱资料未改动。这组数值不能作为机箱兼容承诺。

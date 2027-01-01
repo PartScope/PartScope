@@ -1,18 +1,21 @@
+import { sampleProduct, xy, xyz } from './fit-fixtures.ts'
+import { required } from './assertions.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-const vec = (x = 0, y = 0, z = 0) => ({ getComponent: (i: number) => [x, y, z][i] })
-const load = (name: string) => import('@partscope/fit/' + name)
-const { fanFitDepth, radiatorFit, compatibleSeat, matchesFanPitch } = await load('cooling')
-const { fanVariant } = await load('fan-bank')
-const { arcWallGap } = await import('../packages/fit/src/' + 'upper-hoses.js')
+const { Vector3 } = await import('three')
+const vec = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
+const { fanFitDepth, radiatorFit, compatibleSeat, matchesFanPitch } = await import('@partscope/fit/cooling')
+const { fanVariant } = await import('@partscope/fit/fan-bank')
+const { arcWallGap } = await import('../packages/fit/src/upper-hoses.ts')
 
 test('parallel padded fans clear a 58 mm rail without discounting fasteners twice', () => {
   const row = { thickness: 29, frameDepth: 27, padDepth: 2 }
-  const raw = { size: [399.5, 120, 30], stackDepth: 59, fans: [row, row, row] }
+  const raw = { size: xyz(399.5, 120, 30), stackDepth: 59, fans: [row, row, row] }
   const fitted = radiatorFit(raw)
   assert.equal(fitted.stackDepth, 57)
-  assert.equal(fitted.fans[0].frameDepth, 25)
-  assert.equal(fitted.fans[0].mountDepth, 27)
+  assert.ok(fitted.fans != null)
+  assert.equal(required(fitted.fans[0]).frameDepth, 25)
+  assert.equal(required(fitted.fans[0]).mountDepth, 27)
   assert.equal(radiatorFit(fitted), fitted)
   assert.equal(raw.stackDepth, 59)
   assert.equal(raw.fans[0]?.frameDepth, 27)
@@ -60,19 +63,22 @@ test('an arc can touch the glass between sample points even when both ends clear
 })
 
 test('installed fan clearances are shared across consumers and do not mutate registered envelopes', async () => {
-  const { caseEquipment } = await import('../packages/fit/src/' + 'case-equipment.js')
+  const { caseEquipment } = await import('../packages/fit/src/case-equipment.ts')
   const seat = { installedThickness: 40, installedPadDepth: 0.64 }
   const source = { mounts: { fans: [seat] } }
   const adjusted = caseEquipment(source)
-  assert.equal(adjusted.mounts.fans[0].installedThickness, 39.36)
-  assert.equal(caseEquipment(adjusted).mounts.fans[0].installedThickness, 39.36)
+  assert.ok(adjusted.mounts != null)
+  assert.equal(required(adjusted.mounts.fans[0]).installedThickness, 39.36)
+  assert.equal(required(caseEquipment(adjusted).mounts?.fans[0]).installedThickness, 39.36)
   assert.equal(seat.installedThickness, 40)
 })
 
 function mountPattern(x: number, y: number) {
   return {
-    pitch: [x, y],
-    holes: [-1, 1].flatMap((u) => [-1, 1].map((v) => [3 + (u * x) / 2, -5 + (v * y) / 2, 7])),
+    pitch: xy(x, y),
+    holes: [-1, 1].flatMap((u) =>
+      [-1, 1].map((v): [number, number, number] => [3 + (u * x) / 2, -5 + (v * y) / 2, 7]),
+    ),
   }
 }
 test('a multi-pattern fan requires four actual bores from the same layout', async () => {
@@ -81,7 +87,7 @@ test('a multi-pattern fan requires four actual bores from the same layout', asyn
     thickness: 32,
     padDepth: 2,
     pitch: 154,
-    center: [3, -5, 7],
+    center: xyz(3, -5, 7),
     mountPatterns: [mountPattern(154, 154), mountPattern(170, 170), mountPattern(110, 180)],
   }
   const base = { size: 200, pitch: 170, maxThickness: 30 }
@@ -96,29 +102,37 @@ test('a multi-pattern fan requires four actual bores from the same layout', asyn
   assert.ok(!compatibleSeat({ ...base, pitch: [180, 110] }, fan))
   assert.ok(compatibleSeat({ ...base, pitch: [180, 110], quarter: 1 }, fan))
   const invalid = mountPattern(170, 170)
-  invalid.holes[1] = invalid.holes[0]!
+  invalid.holes[1] = required(invalid.holes[0])
   assert.ok(!compatibleSeat(base, { ...fan, mountPatterns: [invalid] }))
   assert.ok(!compatibleSeat(base, { ...fan, mountPatterns: [{ pitch: [170, 170] }] }))
-  const { replacement } = await load('cooling-fans')
+  const { replacement } = await import('@partscope/fit/cooling-fans')
   const host = {
     ...base,
     id: 'seat',
     mount: 'screw',
     stockThickness: 30,
-    at: [0, 0, 0],
-    into: [0, 0, 1],
-    up: [0, 1, 0],
-    flow: [0, 0, -1],
+    at: xyz(0, 0, 0),
+    into: xyz(0, 0, 1),
+    up: xyz(0, 1, 0),
+    flow: xyz(0, 0, -1),
     fanParts: ['stock'],
+    clipParts: [],
   }
-  const row = { role: 'fan', product: {}, info: fan }
+  const row = {
+    role: 'fan' as const,
+    id: 'fan',
+    brand: 'Test',
+    name: 'Trial',
+    product: sampleProduct({ id: 'fan', type: 5 }),
+    info: fan,
+  }
   assert.equal(replacement(host, row).reason, undefined)
   assert.ok(replacement({ ...host, pitch: 165 }, row).reason)
   assert.ok(replacement({ ...host, maxThickness: 25.5 }, row).reason)
 })
 
 test('140 mm case through-bolts require radial clearance at all four corners', async () => {
-  const { matchesFanPitch } = await load('cooling')
+  const { matchesFanPitch } = await import('@partscope/fit/cooling')
   const seat = { size: 140, pitch: 124.5, maxThickness: 16 }
   const fan = {
     diameter: 140,
@@ -126,7 +140,7 @@ test('140 mm case through-bolts require radial clearance at all four corners', a
     thickness: 16,
     mountingHoleDiameter: 4.3,
     caseFastenerDiameter: 3,
-    center: [3, -5, 7],
+    center: xyz(3, -5, 7),
     mountPatterns: [mountPattern(125, 125)],
   }
   assert.ok(compatibleSeat(seat, fan))
@@ -162,7 +176,7 @@ test('a dedicated 180 mm frame also fits independently verified 165 mm mounts', 
     diameter: 180,
     thickness: 40,
     padDepth: 0.61,
-    center: [3, -5, 7],
+    center: xyz(3, -5, 7),
     pitch: 165,
     pattern: 'rear-180',
     mountPatterns: [mountPattern(165, 165)],
@@ -177,6 +191,6 @@ test('a dedicated 180 mm frame also fits independently verified 165 mm mounts', 
   assert.ok(!compatibleSeat(seat, { ...f, mountPatterns: undefined }))
   assert.ok(!compatibleSeat(seat, { ...f, mountPatterns: [] }))
   const bad = mountPattern(165, 165)
-  bad.holes[3] = bad.holes[1]!
+  bad.holes[3] = required(bad.holes[1])
   assert.ok(!compatibleSeat(seat, { ...f, mountPatterns: [bad] }))
 })

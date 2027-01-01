@@ -46,7 +46,7 @@ The viewer, export, fit tools and public site share `@partscope/fit`. The cooler
 Use `npm run test:rig` in the app checkout for the demo checks. Set `PS_URL` with a trailing slash if needed. With the matching library enabled, export the build to `build.json` and run
 
 ```sh
-node apps/workshop/tools/ps-mating.mjs --id nh-c14s --config build.json --out fit-review.json
+node apps/workshop/tools/ps-mating.ts --id nh-c14s --config build.json --out fit-review.json
 ```
 
 This checks registered orientations and rear mounts with the expansion card and stock fan. Reports are separate from installed models. See the [cooler guide](partscope-modeling/references/cooler.md) for staged candidates.

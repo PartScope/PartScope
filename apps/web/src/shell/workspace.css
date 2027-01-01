@@ -166,7 +166,7 @@
   .stage .stageTop>.seg.frosted {width:100%;justify-content:safe center}
   .stage .stageTop>.seg.frosted button {flex:1 0 auto;min-width:44px;min-height:36px}
   .stage .stageTop .tools .icon {width:40px}
-  .stage .stageTop .tools .labelSwitch:not(.options button) {
+  .stage .stageTop .tools .labelSwitch {
      min-height:36px;font-size:12px;gap:6px;padding-inline:6px
   }
   .stage .stageTop .tools button.rgb-entry {min-height:34px;min-width:36px}

@@ -5,9 +5,6 @@
 .shellInfo p {font-size:12px;line-height:1.65;color:var(--muted);margin:6px 0 0}
 .stage[data-shell-off] .stageTop {justify-content:flex-start;flex-wrap:wrap;align-items:center;gap:6px}
 .stage[data-shell-off] .stageTop>.tools {margin-inline-start:auto;margin-right:0}
-.stage[data-shell-off] .stageTop .tools>.options {
-  top:calc(100% + 6px);max-height:min(430px,calc(100cqh - 100% - 36px));z-index:5
-}
 .stageTop .shellSwitch {
   pointer-events:auto;white-space:nowrap;flex:none;min-height:38px;display:inline-flex;align-items:center;
   justify-content:center;gap:6px;padding:6px 10px;border-radius:8px;color:var(--t);font-size:13px;font-weight:600;
@@ -33,7 +30,7 @@
   .stage[data-shell-off] .stageTop>.seg.frosted {width:100%}
   .stage[data-shell-off] .stageTop>.seg.frosted button {flex:1 0 auto;padding-inline:4px}
   .stage[data-shell-off] .stageTop>.tools {gap:2px}
-  .stage[data-shell-off] .stageTop>.tools>button.labelSwitch:not(.options button) {font-size:0;gap:0;padding-inline:3px}
+  .stage[data-shell-off] .stageTop>.tools>button.labelSwitch {font-size:0;gap:0;padding-inline:3px}
   .stage[data-shell-off] .stageTop>.tools>.icon {width:34px}
   .stage[data-shell-off] .stageTop>.tools .hiddenTrigger span {display:none}
   .stage[data-shell-off] .stageTop>.tools .hiddenTrigger[data-active=false] b {display:none}

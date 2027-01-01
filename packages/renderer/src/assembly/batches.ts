@@ -142,8 +142,7 @@ function pack(list: Entry[], total: number) {
 function canMulti(m: T.Material) {
   return (
     m.onBeforeCompile !== T.Material.prototype.onBeforeCompile &&
-    /^appearance\/1(?:$|-)/.test(m.customProgramCacheKey()) &&
-    !m.customProgramCacheKey().endsWith('native-metric')
+    /^appearance\/1(?:$|-)/.test(m.customProgramCacheKey())
   )
 }
 export async function warmBatches(group: T.Group, compile: (g: T.Group) => Promise<void>, multi: boolean) {

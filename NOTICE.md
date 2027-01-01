@@ -25,3 +25,5 @@ Copyright PartScope contributors. 程序的原创源码及配套工具采用 [GN
 公开站静态包附带程序许可 `LICENSE`、网页与字体声明 `NOTICE.txt` 和构建时汇总的依赖许可 `THIRD-PARTY.md`。可在「开源与共创」获取运行版本对应源码。工坊单独使用的文件另见 `apps/workshop/licenses/`、`apps/workshop/lib/type/` 和 `apps/workshop/parts/kicad/LICENSE.md`。
 
 README 配图使用 PartScope contributors 按 [CC BY-SA 4.0](https://github.com/PartScope/PartScope-Models/blob/main/LICENSE) 发布的渲染。封面将 MPG Z890I 与 Core Ultra 5 225F 组合排版。两张截图分别展示 G360 拆解与 MasterFrame 400 装机。各型号的署名见[模型源目录](https://github.com/PartScope/PartScope-Models/tree/main/models/)。
+
+The WebGL 2 upscaler adapts [AMD FidelityFX Super Resolution 1.0](https://github.com/GPUOpen-Effects/FidelityFX-FSR) under the MIT license. The copyright and license are reproduced in the web credits (`NOTICE.txt`).

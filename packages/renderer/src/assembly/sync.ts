@@ -1,3 +1,4 @@
+import { photography, type Photography } from '../studio/photography.ts'
 import type { LedPreference, LedPreset } from '../studio/types.ts'
 import { lightRig } from '../studio/rgb.ts'
 import { lightProfile } from '../studio/rgb-atlas.ts'
@@ -7,6 +8,7 @@ import { changeGroups, effects, level, motion, preset, recall } from '../studio/
 // settings and joins devices by product identity, even for shared drivers.
 const key = 'partscope.rig.studio.v1'
 export interface StudioPreset {
+  photography: Photography
   quality: 'compact' | 'studio'
   ev: number
   yaw: number
@@ -22,7 +24,8 @@ export interface StudioPreset {
   paused: boolean
   devices: Record<string, 'off' | 'local'>
 }
-export type StudioSettings = Partial<Omit<StudioPreset, 'quality' | 'devices'>> & {
+export type StudioSettings = Partial<Omit<StudioPreset, 'quality' | 'devices' | 'photography'>> & {
+  photography?: Partial<Photography>
   quality?: string
   devices?: Record<string, string>
 }
@@ -31,6 +34,7 @@ const color = (s: unknown, fallback: string) =>
   typeof s === 'string' && /^#[a-f0-9]{6}$/i.test(s) ? s.toLowerCase() : fallback
 export function studioPreset(s?: StudioSettings | null): StudioPreset {
   return {
+    photography: photography(s?.photography),
     quality: s?.quality === 'compact' ? 'compact' : 'studio',
     ev: level(s?.ev, -1.5, 1.5, 0),
     yaw: level(s?.yaw, -180, 180, 0),

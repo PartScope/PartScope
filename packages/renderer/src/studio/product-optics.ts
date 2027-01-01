@@ -6,7 +6,7 @@ import type { AtlasParts, ModelData } from '@partscope/fit/types'
 import { legacyRoles } from './display-roles.ts'
 import { assemblyLight } from './assemblyLight.ts'
 import { nativeLights } from './skillLight.ts'
-import { caseGlass, caseWindow, glbFinish, packageFinish, isStandard, isPhysical } from './surface.ts'
+import { caseGlass, caseWindow, glbFinish, stockFinish, isStandard, isPhysical } from './surface.ts'
 import { illuminateCover, guides, xtremeGuide } from './panelLight.ts'
 
 // The catalog and the assembly bench must interpret a package identically.
@@ -60,7 +60,7 @@ export function productOptics({
     if (data.skill) {
       const customize = (m: Material) => {
         if (!isStandard(m)) return m
-        const coated = packageFinish(surfaces, m)
+        const coated = stockFinish(surfaces, m)
         const surface = isStandard(coated) ? native.surface(o, coated, owner, aniso) : coated
         if (surface !== m) emitterMaterials.add(m)
         if (data.skill?.category === 'chassis') {

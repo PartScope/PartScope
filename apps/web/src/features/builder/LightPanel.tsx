@@ -107,7 +107,15 @@ function Device({
   )
 }
 
-export default function LightPanel({ studio: s, report, result, config, adjust, setCheck }: SelectorProps) {
+export default function LightPanel({
+  studio: s,
+  report,
+  result,
+  config,
+  adjust,
+  setCheck,
+  openCamera,
+}: SelectorProps) {
   const current = report?.config === config
   const list = current ? report.devices || [] : []
   const actual = list.filter((d) => d.profile)
@@ -327,9 +335,9 @@ export default function LightPanel({ studio: s, report, result, config, adjust, 
         <div className="lightHeading">
           <h3>
             <Aperture />
-            {msgText('builder.photoStudio')}
+            {msgText('atlas.modelQuality')}
           </h3>
-          <button onClick={() => adjust({ ev: 0, yaw: 0 })}>{msgText('builder.resetLighting')}</button>
+          <button onClick={openCamera}>{msgText('atlas.cameraStudio')}</button>
         </div>
         <div className="routeMode">
           {[
@@ -341,23 +349,6 @@ export default function LightPanel({ studio: s, report, result, config, adjust, 
             </button>
           ))}
         </div>
-        <Range
-          label={msgText('builder.exposure')}
-          min={-1.5}
-          max={1.5}
-          step={0.1}
-          unit=" EV"
-          value={s.ev}
-          onChange={(ev) => adjust({ ev })}
-        />
-        <Range
-          label={msgText('builder.lightAngle')}
-          min={-180}
-          max={180}
-          unit="°"
-          value={s.yaw}
-          onChange={(yaw) => adjust({ yaw })}
-        />
         <p className="studioHint">
           {s.quality === 'studio'
             ? msgText('builder.fullModelsWithAdjustableFocalLengthIn')

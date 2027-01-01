@@ -409,7 +409,6 @@
 .panelDyes button[data-recipe=white] i{background:linear-gradient(100deg,#fff1db,#dbedfe)}
 .usbChoice button:first-child{flex-basis:33px;white-space:nowrap}
 .usbChoice button:disabled{opacity:.4}
-.options:has(.panelDyes){max-height:calc(100dvh - 140px);overflow:auto}
 .rcAllocation{margin:9px 0 6px;padding:9px 11px;background:rgba(90,182,191,.065);border:1px solid #30424d;border-radius:8px}
 .rcAllocation a{display:flex;align-items:center;gap:6px;min-height:27px;color:#9be1dc;font-size:12px;text-decoration:none}
 .rcAllocation a span{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums;color:#c4d5df}

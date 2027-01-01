@@ -27,9 +27,6 @@
 }
 .stage[data-case-profile] .stageTop>.tools{grid-column:3;grid-row:2;margin-inline-start:auto;margin-right:0}
 .stage.paper[data-case-profile] .hiddenTrigger:not(:hover,[aria-expanded=true],[data-active=true]){color:#1e2932}
-.stage[data-case-profile] .stageTop .tools>.options{
-  top:calc(100% + 6px);max-height:min(430px,calc(100cqh - 100% - 36px));z-index:5
-}
 .stage[data-case-profile] .stageTop>.stageFinish{
   position:static;grid-column:2;grid-row:2;width:max-content;max-width:100%;gap:3px;
   flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin
@@ -53,7 +50,7 @@
   .stage[data-case-profile] .stageTop>.seg.frosted.caseViews{width:100%;row-gap:2px}
   .stage[data-case-profile] .stageTop>.seg.frosted.caseViews button{flex:1 0 auto;padding-inline:4px;min-height:34px}
   .stage[data-case-profile]:not(:lang(en)) .stageTop>.seg.frosted.caseViews{display:flex}
-  .stage[data-case-profile] .stageTop>.tools>button.labelSwitch:not(.options button){font-size:0;gap:0;padding-inline:3px}
+  .stage[data-case-profile] .stageTop>.tools>button.labelSwitch{font-size:0;gap:0;padding-inline:3px}
   .stage[data-case-profile] .stageTop>.tools>.icon{width:34px}
   .stage[data-case-profile] .stageTop>.tools .hiddenTrigger span{display:none}
   .stage[data-case-profile] .stageTop>.tools{gap:2px}

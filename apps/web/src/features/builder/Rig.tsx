@@ -1,6 +1,6 @@
 import type { PanelReport, SelectorProps, Choice } from './types.ts'
 import type { AssemblyStatus } from '@partscope/renderer/assembly/types'
-import LensControl from '../../shared/LensControl.tsx'
+import { PhotographyControls } from '../PhotographyControls.tsx'
 import { lensDefaults } from '@partscope/renderer/lens'
 import { $t, msgText } from '@partscope/i18n'
 import { routeStatus } from './route-summary.ts'
@@ -54,13 +54,18 @@ export default function Rig({
   change,
   studio,
   openLights,
+  cameraOpen,
+  setCameraOpen,
+  adjust,
   lights,
   reportLights,
   routeProgress,
 }: Pick<
   SelectorProps,
-  'config' | 'result' | 'active' | 'choose' | 'change' | 'studio' | 'openLights' | 'routeProgress'
+  'config' | 'result' | 'active' | 'choose' | 'change' | 'studio' | 'openLights' | 'routeProgress' | 'adjust'
 > & {
+  cameraOpen: boolean
+  setCameraOpen: (next: boolean) => void
   wide: boolean
   openRoutes: () => void
   needsReport: boolean
@@ -231,6 +236,11 @@ export default function Rig({
     (status.display.includes(active) || (guides && status.proxies.includes(active)))
   return (
     <section
+      data-studio={
+        studio.photography.enabled && !ruler && !open && !['front', 'rear', 'back', 'mount'].includes(view)
+          ? 'film'
+          : undefined
+      }
       className={'rig' + (isCase ? ' registeredCase' : '')}
       aria-busy={busy && !fail}
       aria-label={msgText('builder.3dBuild')}
@@ -329,6 +339,24 @@ export default function Rig({
               {!isCase && <Ruler />}
               {msgText('builder.bounds')}
             </button>
+            <PhotographyControls
+              value={studio}
+              change={adjust}
+              viewportKind={studio.quality === 'compact' ? 'compact' : 'assembly'}
+              open={cameraOpen}
+              toggle={setCameraOpen}
+              focal={focal}
+              initial={lensDefaults.assembly}
+              changeFocal={changeFocal}
+              hdr={status.hdr !== false}
+              evLimit={1.5}
+              suspended={open}
+              parallel={!!ruler || ['front', 'rear', 'back', 'mount'].includes(view)}
+              perspective={() => {
+                inspect('')
+                selectView('iso')
+              }}
+            />
           </div>
         </div>
         {isCase && (
@@ -436,16 +464,6 @@ export default function Rig({
             {wide ? <Minimize /> : <Maximize />}
           </button>
         )}
-        <LensControl
-          value={focal}
-          initial={lensDefaults.assembly}
-          onChange={changeFocal}
-          parallel={!!ruler || ['front', 'rear', 'back', 'mount'].includes(view)}
-          perspective={() => {
-            inspect('')
-            selectView('iso')
-          }}
-        />
         <button title={msgText('builder.zoomIn')} onClick={() => controller.current?.zoom(1.24)}>
           <Plus />
         </button>

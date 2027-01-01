@@ -184,14 +184,14 @@ const current = async (o: Insert) => {
   assert.equal(await select(o).getAttribute('aria-pressed'), 'true')
 }
 const capture = async (name: string) => {
-  await page.locator('[title="渲染设置"]').click()
+  await page.locator('.cameraTrigger').click()
   const download = page.waitForEvent('download')
-  await page.locator('.shotButtons button').last().click()
+  await page.locator('.photoExport').last().click()
   const photo = await download
   const bytes = readFileSync(await photo.path())
   assert.equal(bytes.subarray(1, 4).toString(), 'PNG')
   if (qa) writeFileSync(join(qa, name + '.png'), bytes)
-  await page.locator('[title="渲染设置"]').click()
+  await page.locator('.cameraTrigger').click()
   return bytes
 }
 const builderReady = async (o: Insert, n: number) => {

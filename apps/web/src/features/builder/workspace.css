@@ -142,7 +142,7 @@
   .rigToolbar .rigBar {gap:5px}
   .rig .rigToolbar .rigSwitch {gap:0;padding:3px}
   .rig .rigToolbar .rigSwitch button {padding-inline:7px;gap:4px;font-size:12px}
-  .rig .rigToolbar .rigSwitch button svg {display:none}
+  .rig .rigToolbar .rigSwitch button:not(.cameraTrigger) svg {display:none}
   .rig .rigNotes {left:10px;bottom:10px;max-width:calc(100% - 74px)}
   .rig .rigTools {bottom:10px;right:10px}
   .rig .rigNotes .rigActions button {font-size:12px;padding-inline:7px}
@@ -216,7 +216,7 @@
   .rig .rigToolbar .rigBar {display:contents}
   .rig .rigToolbar .rigSwitch {flex:none;padding:2px}
   .rig .rigToolbar .rigSwitch button {font-size:12px;padding-inline:6px;min-height:32px}
-  .rig .rigToolbar .rigSwitch button svg {display:none}
+  .rig .rigToolbar .rigSwitch button:not(.cameraTrigger) svg {display:none}
   .rig .rigTools {padding:2px}
   .rig .rigTools button {width:32px;height:32px}
   .rig .rigNotes {display:flex;max-width:calc(100% - 220px);align-items:center}

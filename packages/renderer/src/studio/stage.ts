@@ -413,6 +413,7 @@ export function mountStage(
     {
       probe: remote?.probe,
       mm: true,
+      technicalView: () => amount > 0 || state.clay || ['back', 'side', 'pcb', 'explode'].includes(view),
       exhibit,
       rig,
       m2Edge,
@@ -496,18 +497,7 @@ export function mountStage(
     const w = host.clientWidth,
       h = host.clientHeight
     if (w <= 1 || h <= 1) return
-    const d = Math.min(
-      3.25,
-      Math.max(
-        1.65,
-        remote?.ratio ?? globalThis.devicePixelRatio,
-        920 / Math.max(w, h),
-        390 / Math.min(w, h),
-      ),
-      Math.sqrt(6300000 / (w * h)),
-    )
-    renderer.setPixelRatio(d)
-    renderer.setSize(w, h, false)
+    light.viewport(w, h, remote?.ratio ?? globalThis.devicePixelRatio, 'studio')
     camera.aspect = w / h
     camera.setFocalLength(focal)
     framing()
@@ -531,6 +521,7 @@ export function mountStage(
     const frame = layout?.frame || (ports && view === 'side' ? 'IO_SHIELD' : closeUp && target ? target : '')
     const box = (frame ? boundsOf(frame) : null) || boundsOf()
     if (!box || !loaded) return
+    if (data.skill?.category === 'chassis') light.ground(frame || closeUp ? null : box)
     const direction = (orientations[view as keyof typeof orientations] || orientations.angle).clone()
     if (exhibit && view === 'angle') direction.set(-0.42, -0.6, 1)
     if (exhibit && view === 'inside') direction.set(0, -0.053, 1)
@@ -937,6 +928,7 @@ export function mountStage(
           'ao',
           'gi',
           'paper',
+          'photography',
           'rgb',
           'ev',
           'recipe',
@@ -949,7 +941,7 @@ export function mountStage(
           if (v[k] !== undefined) Object.assign(state, { [k]: v[k] })
         if (state.suspended) screenDriver.cancel()
         else if (v.pixelScreen !== undefined && baseObject) bindDisplay()
-        userYaw = v.yaw || 0
+        if (v.yaw !== undefined) userYaw = v.yaw
         break
       }
       case 'yaw':

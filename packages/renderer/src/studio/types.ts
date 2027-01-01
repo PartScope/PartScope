@@ -1,3 +1,4 @@
+import type { Photography } from './photography.ts'
 import type {
   SkillLighting,
   AtlasView,
@@ -90,6 +91,7 @@ export interface PixelSetting {
   program?: Partial<PixelProgram>
 }
 export interface StageLighting {
+  photography?: Photography
   ao: boolean
   gi: boolean
   rgb: boolean
@@ -283,6 +285,7 @@ export interface ExplodeModel {
   skill?: { explodeSpace?: string }
 }
 export interface StudioState {
+  photography?: Photography
   ao?: boolean
   gi?: boolean
   rgb?: boolean
@@ -294,6 +297,7 @@ export interface StudioState {
   wifiView?: string
 }
 export interface StudioSettings {
+  technicalView?: () => boolean
   probe?: string
   exhibit?: boolean
   mm?: boolean

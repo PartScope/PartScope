@@ -183,6 +183,19 @@ const position = `
  psLocal=psP*psLength;
  psUV=uv;
 `
+// Stock parts may be scaled in their GLB and later grouped for multi-draw.
+// Use the entire local-to-world basis for millimetres without moving the
+// grain into world space as the batch or the part is rotated.
+const stockPosition = position.replace(
+  'psLocal=psP*psLength;',
+  `
+ mat4 psBasis=modelMatrix;
+ #ifdef USE_BATCHING
+  psBasis=psBasis*batchingMatrix;
+ #endif
+ psLocal=psP*psLength*vec3(length(psBasis[0].xyz),length(psBasis[1].xyz),length(psBasis[2].xyz));
+`,
+)
 const header = `
 varying vec3 psLocal;
 varying vec2 psUV;
@@ -485,12 +498,7 @@ export function surfaceLibrary(mm = 1, relief: ReliefMaps | null = null) {
       }
       s.uniforms.psCut = { value: new T.Vector4(Math.cos(radians), Math.sin(radians), cut, radial ? 1 : 0) }
       s.uniforms.psBraid = { value: new T.Vector2(...(braid || [0, 0])) }
-      const local = options.native
-        ? position.replace(
-            'psP*psLength',
-            'psP*psLength*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz))',
-          )
-        : position
+      const local = options.native ? stockPosition : position
       s.vertexShader =
         vertex + s.vertexShader.replace('#include <project_vertex>', local + '\n#include <project_vertex>')
       const grain = print
@@ -660,6 +668,57 @@ export function packageFinish<M extends object, R>(
     height,
   })
 }
+// Only add a micro-normal when the author supplied an identifiable finish
+// without texture detail. The original reflectance, UV artwork and PBR
+// layers (including clear coat) remain on the cloned native material.
+export function stockFinish(lib: SurfaceLibrary, m: T.MeshStandardMaterial) {
+  const packaged = packageFinish(lib, m)
+  if (packaged !== m) return packaged
+  if (
+    m.userData.finish ||
+    m.userData.partscopeSurface ||
+    m.userData.partscopeLight ||
+    m.userData.partscopeDiffuser ||
+    m.userData.partscopeMark ||
+    m.transparent ||
+    m.opacity < 1 ||
+    m.alphaTest > 0 ||
+    m.alphaMap ||
+    m.emissiveMap ||
+    m.emissive.getHex() !== 0 ||
+    m.normalMap ||
+    m.bumpMap ||
+    m.metalnessMap ||
+    m.roughnessMap ||
+    m.displacementMap ||
+    (isPhysical(m) && (m.transmission > 0 || m.clearcoatNormalMap)) ||
+    m.onBeforeCompile !== T.Material.prototype.onBeforeCompile
+  )
+    return m
+  const role =
+    m.name
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .at(-1) ?? ''
+  let id: keyof typeof finishes | undefined
+  if (m.metalness >= 0.5) {
+    if (/^(polish|polished|chrome)$/.test(role)) id = 'polished'
+    else if (/^(anodized|anode|oxide|goldsatin|satin|roof)$/.test(role)) id = 'satinAl'
+    else if (/^(bright|edgegold|edgeal|cnc)$/.test(role)) id = 'cnc'
+    else if (/^(brushed|machined|turned)$/.test(role)) id = 'brushed'
+    else if (/^(steel|blacksteel|darksteel)$/.test(role)) id = 'steel'
+    else if (role === 'nickel') id = 'nickel'
+    else if (role === 'hub') id = 'radialHub'
+  } else if (m.metalness < 0.2 && m.roughness >= 0.3) {
+    if (/^(blade|vane|sterrox|lcp)$/.test(role)) id = 'rotorPA'
+    else if (/^(abs|plastic|polymer)$/.test(role)) id = 'polymer'
+    else if (role === 'rubber') id = 'rubber'
+  }
+  return id
+    ? lib.apply(m, id, { native: true, keepColor: true, metalness: m.metalness, roughness: m.roughness })
+    : m
+}
+
 export function glbFinish(
   lib: SurfaceLibrary,
   m: T.Material,

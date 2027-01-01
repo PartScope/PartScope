@@ -115,6 +115,16 @@ button.row:hover strong,button.row.on strong,button.row.on{color:var(--t)}
 .product b{font:600 12.5px/1.32 Space,Inter;letter-spacing:.04px;display:block}
 .product.chosen small{color:var(--t)}
 .stage{isolation:isolate;overflow:hidden;position:relative;background:radial-gradient(ellipse at 51% 48%,#303944 0,#202731 42%,#181e27 70%,#151a21 100%)}
+.stage:is([data-studio="film"]),.rig:is([data-studio="film"]){
+  background:
+    radial-gradient(ellipse 67% 14% at 50% 85%,#233348b0,transparent 100%),
+    radial-gradient(ellipse 70% 57% at 24% 61%,#1726375c,transparent),
+    radial-gradient(ellipse 70% 59% at 87% 62%,#221c2252,transparent),
+    radial-gradient(ellipse 90% 75% at 50% 37%,#10171f,#080d14 69%,#04070b);
+}
+.stage[data-studio="film"] .gridpaper{display:none}
+.stage[data-studio="film"] .shadow{opacity:.45;top:74%;height:17%;transform:none}
+.stage[data-studio="film"] canvas{filter:none}
 .stage.immersive{position:fixed;inset:0;z-index:5}
 .gridpaper,.stage canvas,.annotations,.annotations>svg,.shadow{position:absolute;inset:0;width:100%;height:100%;display:block}
 .gridpaper{background-image:linear-gradient(#bdcee30a 1px,transparent 1px),linear-gradient(90deg,#bdcee30a 1px,transparent 1px);background-size:40px 40px;background-position:center;mask-image:radial-gradient(ellipse at center,#000 46%,#0008 95%)}
@@ -293,15 +303,12 @@ th:first-child{z-index:2}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 
-.options{position:absolute;top:47px;right:0;padding:15px 17px;display:grid;width:232px;gap:5px;background:#12171ff8}
-.options button{justify-content:space-between;width:100%}
-.options small{color:var(--gray)}
 .focusPart{color:var(--t);font-size:12px;margin-left:auto;gap:4px}
 .focusPart svg{height:15px;width:15px}
 .tip .focusPart+.icon{margin-left:0}
 .search{white-space:nowrap}
 @media(min-width:981px) and (max-width:1160px){.search{width:229px}}
-@media(max-width:580px){.stageTop .tools .icon{width:30px}.stageTop .tools{gap:0}.tools .labelSwitch:not(.options button){font-size:0;gap:0;padding-right:5px}.options .labelSwitch{font-size:13px}.tip small{display:none}.tip div{gap:4px}}
+@media(max-width:580px){.stageTop .tools .icon{width:30px}.stageTop .tools{gap:0}.tools .labelSwitch{font-size:0;gap:0;padding-right:5px}.tip small{display:none}.tip div{gap:4px}}
 
 
 .sources details{padding:14px 0;line-height:1.6;color:var(--muted);border-top:1px solid var(--line);font-size:13px}
@@ -332,18 +339,6 @@ summary{cursor:pointer}
 @media(max-width:880px){.parthead{position:static}.parthead .input{height:44px}}
 
 
-.tools .options{max-height:min(73vh,430px);overflow-y:auto;overscroll-behavior:contain}
-.lightingControls{border-top:1px solid #ffffff1f;margin-top:5px;padding:14px 0 7px;display:grid;gap:10px;font-size:13px}
-.lightingControls label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;cursor:pointer}
-.lightingControls label span{font:12px 'Inter Variable',sans-serif;font-variant-numeric:tabular-nums;color:#abe6d1}
-.lightingControls input{grid-column:1/-1;accent-color:#82dfc0;width:100%;height:16px;cursor:pointer;margin:0}
-.options button.resetLight{display:flex;align-items:center;justify-content:center;color:#cceade;font-size:12px;height:29px;background:#ffffff0a;border:1px solid #ffffff19;border-radius:7px}
-.options button.resetLight:hover{background:#ffffff1a}
-@media(max-width:760px){.tools .options{max-height:min(48vh,365px);padding:10px 16px}}
-
-
-.shotButtons{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.shotButtons button:last-child{background:#183633;border-color:#347670;color:#8decd5}
 .paper .guide,.paper .tools>.labelSwitch,.paper .tools>.icon{color:#1e2932}
 .paper .tools>.icon:hover{background:#ffffff54}
 .paper .axis{filter:drop-shadow(0 1px 2px #000a)}
@@ -419,7 +414,7 @@ summary{cursor:pointer}
 @container (width < 805px){
  .seg:has(.insideBtn) button{padding-inline:8px;font-size:12px;gap:4px}
  .seg:has(.insideBtn) .rearToggle{display:none}
- .stageTop:has(.insideBtn) .tools .labelSwitch:not(.options button){font-size:0;gap:0}
+ .stageTop:has(.insideBtn) .tools .labelSwitch{font-size:0;gap:0}
 }
 @container (width < 515px){
  .seg:has(.insideBtn) button{padding-inline:6px;white-space:nowrap}
@@ -616,7 +611,7 @@ td .specLink svg{flex:none;width:13px;height:13px;color:#7db6ae}
 @container(max-width:640px){
  .stageTop .seg button,.stageTop .seg .rearToggle{font-size:12px;padding-inline:7px}
  .stageTop .tools{gap:2px;flex-shrink:0}
- .stageTop .tools .labelSwitch:not(.options button){font-size:0;gap:0}
+ .stageTop .tools .labelSwitch{font-size:0;gap:0}
  .stageTop .seg button svg{display:none}
 }
 @container(max-width:470px){

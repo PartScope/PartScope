@@ -8,7 +8,11 @@ const scope = self.registration.scope
 const namespace = 'partscope-' + scope + '/web-'
 const shell = namespace + generation
 const paths = new Set(entries.map((path) => new URL(path, scope).href))
+const assets = new URL('./assets/', scope).href
 const prefix = new URL('./objects/', registry).href
+async function olderShells() {
+  return (await caches.keys()).filter((key) => key.startsWith(namespace) && key !== shell)
+}
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -21,12 +25,30 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      for (const key of await caches.keys())
-        if (key.startsWith(namespace) && key !== shell) await caches.delete(key)
+      // Open tabs can defer an update and still request their previous hashed chunks.
+      // Keep one prior shell, never its navigation responses or a different app's caches.
+      for (const key of (await olderShells()).slice(0, -1)) await caches.delete(key)
       await self.clients.claim()
     })(),
   )
 })
+async function navigate(request: Request): Promise<Response> {
+  // A normal reload must see a deployment even if the old worker still controls this tab.
+  // Leave the precached document paired with its assets for offline / failed connections.
+  try {
+    const response = await fetch(request, { cache: 'no-store', signal: AbortSignal.timeout(4500) })
+    if (response.status < 500) return response
+    return (await caches.match(scope, { cacheName: shell })) ?? response
+  } catch (error) {
+    const fallback = await caches.match(scope, { cacheName: shell })
+    if (fallback) return fallback
+    throw error
+  }
+}
+async function previousAsset(request: Request, key: string) {
+  const previous = (await olderShells()).at(-1)
+  return (previous && (await caches.match(key, { cacheName: previous }))) || fetch(request)
+}
 const imageTypes: Record<string, string> = {
   webp: 'image/webp',
   png: 'image/png',
@@ -58,10 +80,13 @@ self.addEventListener('fetch', (event) => {
   target.search = ''
   target.hash = ''
   const key = target.href === scope + 'index.html' ? scope : target.href
-  if (paths.has(key))
+  if (key === scope && event.request.mode === 'navigate') {
+    event.respondWith(navigate(event.request))
+  } else if (paths.has(key))
     event.respondWith(
       caches.open(shell).then(async (cache) => (await cache.match(key)) || fetch(event.request)),
     )
+  else if (key.startsWith(assets)) event.respondWith(previousAsset(event.request, key))
 })
 // Geometry is fetched on demand by the renderer. The user can explicitly
 // request a resumable offline copy of the current catalog from the install UI.

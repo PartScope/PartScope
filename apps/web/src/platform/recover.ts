@@ -15,7 +15,9 @@ export function enableRecovery() {
   }
   window.addEventListener('vite:preloadError', (e) => {
     if (!navigator.onLine) return
-    const editing = location.hash.startsWith('#workshop') || location.hash.startsWith('#build')
+    const editing =
+      /^#\/?(?:workshop|build|community\/manage)(?:\/|$)/.test(location.hash) ||
+      !!document.querySelector('dialog[open]')
     let recent = true
     try {
       recent = Date.now() - Number(sessionStorage.getItem(recoveryKey) || 0) < 60000

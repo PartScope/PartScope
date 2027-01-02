@@ -3,6 +3,7 @@ import { loadEnglishText } from '@partscope/renderer/remote'
 import { useLocale, LanguageSwitch } from '@partscope/i18n/react'
 import '@partscope/i18n/style.css'
 import { enableRecovery } from './recover.ts'
+import { ReleaseNotice } from './ReleaseNotice.tsx'
 import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useEffect, useState, useLayoutEffect } from 'react'
 import { HashRouter, Route, Routes } from 'react-router'
@@ -113,6 +114,7 @@ createRoot(document.getElementById('root')!).render(
     <HashRouter>
       <FeedbackScope>
         <PortalRoot />
+        {!studio && import.meta.env.PROD && <ReleaseNotice />}
       </FeedbackScope>
     </HashRouter>
   </QueryClientProvider>,
@@ -136,5 +138,5 @@ if (location.protocol !== 'file:' && 'serviceWorker' in navigator && import.meta
       { once: true },
     )
   }
-  void navigator.serviceWorker.register('./sw.js').catch(() => {})
+  void navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {})
 }

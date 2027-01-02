@@ -16,6 +16,12 @@ In [PartScope Models](https://github.com/PartScope/PartScope-Models) run `npm ci
 
 The production Pages projects each follow their own protected `main` branch. The model registry is static. The app can also serve a feedback endpoint. Keep preview deployments disabled and cloud credentials out of CI. A new model index is picked up when the atlas opens again. Check file size, build quotas and device memory before a large update. Retain release packages for rollback.
 
+## Website updates
+
+The page checks the adjacent `release.json` when opened, brought back to the foreground or reconnected, and once a minute while visible. **Refresh to update** reloads the current address, including the product or build link. Save your changes first or choose **Later** to dismiss that release in the current tab.
+
+Deploy `index.html`, `release.json`, `sw.js` and the assets together. Preserve the cache rules in `_headers`. Normal reloads fetch the current page online and use the complete cached version offline. On the first upgrade from a legacy worker, the browser may show a cached page once. Give it a few seconds and reload normally. For independent model releases, reopen the atlas to fetch the catalog.
+
 ## Community requests
 
 Open `#community` to follow requests and view released models. The static build offers GitHub feedback. Enabling on-site submission keeps the GitHub option. A photo attached for private review never goes into the GitHub draft.

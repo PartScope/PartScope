@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { replaceCatalog } from './data.ts'
 import { catalogKey, loadCatalog, loadRevision, inventoryKey } from './http.ts'
 import '../styles.css'
+import { FeedbackButton, FeedbackScope } from '../shared/Feedback.tsx'
 import './platform.css'
 const studio = import.meta.env.MODE === 'studio'
 const Portal = lazy(() => import('../shell/main.tsx'))
@@ -73,6 +74,9 @@ function PortalRoot() {
         <LanguageSwitch />
         {$t(error.message)}
         <button onClick={() => void refetch()}>{msgText('shell.retry')}</button>
+        <FeedbackButton className="fbRetry" entry={{ kind: 'bug' }}>
+          {msgText('shell.bugReport')}
+        </FeedbackButton>
       </div>
     ) : ready === undefined ? (
       <Loading label={msgText('shell.loadingCatalog')} />
@@ -107,7 +111,9 @@ if (import.meta.env.PROD) enableRecovery()
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={client}>
     <HashRouter>
-      <PortalRoot />
+      <FeedbackScope>
+        <PortalRoot />
+      </FeedbackScope>
     </HashRouter>
   </QueryClientProvider>,
 )

@@ -14,7 +14,17 @@ In the app repository run `npm ci` and `npm run build:cloud`. Upload the content
 
 In [PartScope Models](https://github.com/PartScope/PartScope-Models) run `npm ci` and `npm run build:cloud`. Publish `dist/`, including the anonymous cross-origin and cache rules in `_headers`. The reader omits credentials. Serve `catalog.json` and its objects from the same successful build. Preserve the original bytes of gzip metadata (`.psgz`) and Brotli GLB files (`.psbr`). Leave `Content-Encoding` unset for these objects. The app verifies and decompresses them.
 
-The production Pages projects each follow their own protected `main` branch. Only static output is public. Keep preview deployments disabled and cloud credentials out of CI. A new model index is picked up when the atlas opens again. Check file size, build quotas and device memory before a large update. Retain release packages for rollback.
+The production Pages projects each follow their own protected `main` branch. The model registry is static. The app can also serve a feedback endpoint. Keep preview deployments disabled and cloud credentials out of CI. A new model index is picked up when the atlas opens again. Check file size, build quotas and device memory before a large update. Retain release packages for rollback.
+
+## Community requests
+
+Open `#community` to follow requests and view released models. The static build offers GitHub feedback. Enabling on-site submission keeps the GitHub option. A photo attached for private review never goes into the GitHub draft.
+
+- Run `npm run preview:community` from the repository root. The loopback preview uses port 5297 by default or `PS_PUBLIC_PORT`. The local database and reviewer key are in `storage/community-preview/`.
+- For the app's production Pages project, create a dedicated [D1 binding](https://developers.cloudflare.com/pages/functions/bindings/#d1-databases) named `COMMUNITY_DB` and apply the [initial schema](../apps/community/migrations/0001_inbox.sql). Store a random secret of at least 32 characters as `COMMUNITY_ADMIN`. Build from the repository root with the setting below. Only `/api/community` uses Functions.
+- Review at `#community/manage`. Write a public summary, merge duplicates or publish, update progress and link public model and issue IDs. Decisions clear details and images, retaining the receipt subject and outcome. Exclude private data from public text.
+- `#community/mine` needs this browser's local random credential. Clearing site data removes access. Optional moderator-initiated issue creation requires a dedicated server-side `COMMUNITY_GITHUB_TOKEN`. Check for an existing issue before retrying an uncertain result.
+- To revert, rebuild with the flag set to `0`. Unbind the database to stop intake. Retain the database for outstanding reviews.
 
 ## Build options
 
@@ -22,6 +32,7 @@ Set these in the build environment. Values prefixed with `VITE_` are visible to 
 
 | Variable | Purpose |
 | --- | --- |
+| `PARTSCOPE_COMMUNITY` | Set to `1` for on-site submissions and review alongside GitHub. Off by default. |
 | `PARTSCOPE_CATALOG` | Public HTTPS catalog for `build:cloud`. Defaults to `https://partscope-models.madtom.us/catalog.json`. HTTP loopback is allowed for tests. |
 | `VITE_PARTSCOPE_SOURCE` | Public HTTPS link to the source matching a modified deployment. Official builds default to the exact commit. |
 | `VITE_PARTSCOPE_BILIBILI` / `VITE_PARTSCOPE_AFDIAN` | Optional Bilibili and Afdian pages. |

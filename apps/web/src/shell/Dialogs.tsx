@@ -5,6 +5,7 @@ import { compareSheet } from '@partscope/fit/catalog-fields'
 import { $t, msgText } from '@partscope/i18n'
 import React, { useEffect, useRef, useState } from 'react'
 import { Community } from './Community.tsx'
+import { AskForModel, FeedbackButton } from '../shared/Feedback.tsx'
 import {
   CodeXml,
   Search,
@@ -24,6 +25,8 @@ import {
   Microchip,
   PackageOpen,
   MousePointer2,
+  MessageSquarePlus,
+  UsersRound,
   Keyboard,
   Rotate3D,
   ListFilter,
@@ -366,6 +369,8 @@ export default function Dialogs(props: DialogProps) {
     s[p.type] = (s[p.type] || 0) + 1
     return s
   }, {})
+  const offerRequest =
+    !found.length && modal !== 'favorites' && !!q.trim() && !products.some((x) => match(x, q))
   const choices = [msgText('shell.all'), ...cats]
     .map((name, i) => ({ name, id: i - 1, count: i ? stats[i - 1] || 0 : groups.length }))
     .filter((c) => c.id < 0 || products.some((x) => x.type === c.id))
@@ -609,8 +614,14 @@ export default function Dialogs(props: DialogProps) {
                 }}
                 empty={
                   <div className="empty">
-                    <PackageOpen />
-                    <b>{msgText('shell.noMatchingHardware')}</b>
+                    {offerRequest ? (
+                      <AskForModel query={q} category={$t(cats[cat])} />
+                    ) : (
+                      <>
+                        <PackageOpen />
+                        <b>{msgText('shell.noMatchingHardware')}</b>
+                      </>
+                    )}
                     <button
                       className="link lit"
                       onClick={() => {
@@ -681,12 +692,18 @@ export default function Dialogs(props: DialogProps) {
                 ))}
                 {!found.length && (
                   <div className="empty">
-                    <PackageOpen />
-                    <b>
-                      {modal === 'favorites' && !favorite.length
-                        ? msgText('shell.noFavoritesYet')
-                        : msgText('shell.noMatchingHardware')}
-                    </b>
+                    {offerRequest ? (
+                      <AskForModel query={q} category={cat >= 0 ? $t(cats[cat]) : undefined} />
+                    ) : (
+                      <>
+                        <PackageOpen />
+                        <b>
+                          {modal === 'favorites' && !favorite.length
+                            ? msgText('shell.noFavoritesYet')
+                            : msgText('shell.noMatchingHardware')}
+                        </b>
+                      </>
+                    )}
                     <button
                       className="link lit"
                       onClick={() => {
@@ -963,6 +980,21 @@ export default function Dialogs(props: DialogProps) {
         {modal === 'open' && <Community />}
         {modal === 'more' && (
           <div className="utilities">
+            <FeedbackButton>
+              <MessageSquarePlus />
+              {msgText('shell.feedbackMenu')}
+              <ChevronRight />
+            </FeedbackButton>
+            <button
+              onClick={() => {
+                setModal('')
+                location.hash = '#community'
+              }}
+            >
+              <UsersRound />
+              {msgText('community.board')}
+              <ChevronRight />
+            </button>
             {props.manage && (
               <button onClick={props.manage}>
                 <PackageOpen />

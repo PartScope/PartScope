@@ -1,6 +1,7 @@
 import type { BuildRoute } from '../features/atlas/case-profile.ts'
 import type { CardBracket } from '@partscope/fit/types'
 import type { DialogName } from './Dialogs.tsx'
+import { FeedbackButton, AskForModel, useFeedbackTarget } from '../shared/Feedback.tsx'
 import type { IndexedProduct } from '../platform/products.ts'
 import { $t, msgText } from '@partscope/i18n'
 import { LanguageSwitch, useLocale } from '@partscope/i18n/react'
@@ -36,6 +37,7 @@ import {
   MonitorDown,
   Network,
   Ellipsis,
+  UsersRound,
 } from 'lucide-react'
 
 import { usePager } from '../shared/usePager.ts'
@@ -58,6 +60,7 @@ import './workspace.css'
 import './atlas-layout.css'
 import { PanelsTopLeft, Wrench, ListTodo, PcCase } from 'lucide-react'
 const Builder = React.lazy(() => import('../features/builder/Builder.tsx'))
+const Board = React.lazy(() => import('../features/community/Board.tsx'))
 const studio = import.meta.env.MODE === 'studio'
 const Workshop = studio ? React.lazy(() => import('@partscope/workshop')) : null
 const DieLens = React.lazy(() => import('../features/atlas/DieLens.tsx'))
@@ -71,7 +74,9 @@ const emptySelection: IndexedProduct = {
   specs: [],
   _bundle: { source: '', version: '' },
 }
-type Route = (BuildRoute | { area: 'catalog' | 'workshop' | 'live'; id: string; tab?: string }) & {
+type Route = (
+  BuildRoute | { area: 'catalog' | 'workshop' | 'live' | 'community'; id: string; tab?: string }
+) & {
   die?: string
   mate?: string
 }
@@ -83,6 +88,7 @@ const Live = studio ? React.lazy(() => import('../features/live/Live.tsx')) : nu
 function currentArea(): Route {
   const [a = '', id, tab, finish, caseProfile, modifier] = location.hash.slice(1).split('/')
   if (a === 'build') return buildRoute(id, tab, finish, caseProfile, modifier)
+  if (a === 'community') return { area: 'community', id: id || '' }
   if (studio && (a === 'live' || a === 'progress' || a === 'workshop'))
     return { area: a === 'progress' ? 'live' : a, id: id || (a === 'workshop' ? 'unify-x' : 'current'), tab }
   const item = byId(a),
@@ -251,6 +257,18 @@ export default function App({
   const effectiveLayout = caseLayout || shellLayout
   const layoutSuffix = (caseLayout?.suffix || '') + (shellLayout?.bare ? '/shell/off' : '')
   const suffix = layoutSuffix + finishSuffix
+  useFeedbackTarget(
+    inCatalog && !catalogPending && p._bundle.scope === 'public' && !p.draft && !p.trial
+      ? () => ({
+          type: 'model',
+          name: [$t(p.brand), $t(p.name)].filter(Boolean).join(' '),
+          version: 'v' + p._bundle.version,
+          part: selected >= 0 ? $t(p.parts[selected]?.[0]) : undefined,
+          cover: asset(p),
+          url: 'https://partscope.madtom.us/' + catalogPath(p, selected, siteIndex) + suffix,
+        })
+      : null,
+  )
   function chooseShell(off: boolean) {
     const next = atlasShell(p, off)
     if (!next || next.bare === shellLayout?.bare) return
@@ -372,6 +390,7 @@ export default function App({
   }, [p.type])
   const pool = filtered ? all.filter((x) => filtered.includes(x.id)) : all
   const list = term && wide ? pool.filter((x) => match(x, term)) : pool
+  const elsewhere = !list.length && term.trim() && wide ? products.find((x) => match(x, term)) : undefined
   function setModal(name: DialogName) {
     if (route.mate && name !== 'pair') {
       history.replaceState(null, '', catalogPath(p, selected, siteIndex))
@@ -381,6 +400,8 @@ export default function App({
   }
   const handleRoute = () => {
     const next = currentArea()
+    if (next.area === 'community' && inCatalog)
+      previous.current.catalog = catalogPath(p, selected, siteIndex) + suffix
     navigate(next)
     writeModal(next.mate ? 'pair' : '')
     setFull(false)
@@ -400,6 +421,10 @@ export default function App({
     location.hash = '#packages' + (p.id ? '/' + p.id : '')
   }
   function switchTo(area: string) {
+    if (area === 'community') {
+      location.hash = '#community'
+      return
+    }
     if (area === 'catalog' && !products.length) {
       if (resolving) {
         if (inCatalog) setModal('catalog')
@@ -432,7 +457,7 @@ export default function App({
       return
     }
     const item =
-      inCatalog || route.area === 'build'
+      inCatalog || route.area === 'build' || route.area === 'community'
         ? p.id || (inCatalog && localKey()) || previous.current.workshopId || ''
         : inQueue
           ? queueProject.current || previous.current.workshopId || liveProject.current || p.id
@@ -490,11 +515,13 @@ export default function App({
         ? $t(p.name)
         : route.area === 'build'
           ? msgText('shell.pcBuilder')
-          : route.area === 'live'
-            ? msgText('shell.livePreview')
-            : inQueue
-              ? msgText('shell.modelingQueue')
-              : msgText('shell.workshop')) + ' · PartScope'
+          : route.area === 'community'
+            ? msgText('community.board')
+            : route.area === 'live'
+              ? msgText('shell.livePreview')
+              : inQueue
+                ? msgText('shell.modelingQueue')
+                : msgText('shell.workshop')) + ' · PartScope'
   }, [route.area, inQueue, p, locale])
   function select(item?: IndexedProduct, filter: string[] | null = null, part = -1, n = 0) {
     if (!item) {
@@ -658,6 +685,15 @@ export default function App({
                 <Heart />
                 {msgText('shell.favorites')}
               </button>
+              <button
+                data-nav="community"
+                className={route.area === 'community' ? 'active' : ''}
+                onClick={() => switchTo('community')}
+                aria-current={route.area === 'community' ? 'page' : undefined}
+              >
+                <UsersRound />
+                {msgText('community.nav')}
+              </button>
             </>
           )}
         </nav>
@@ -705,6 +741,7 @@ export default function App({
             </button>
           )}
           <LanguageSwitch />
+          <FeedbackButton className="feedbackNav" />
           <button
             className="communityNav"
             type="button"
@@ -756,6 +793,13 @@ export default function App({
           </ViewBoundary>
         </div>
       )}
+      {route.area === 'community' && (
+        <ViewBoundary>
+          <React.Suspense fallback={<div className="paneBusy">{msgText('community.loading')}</div>}>
+            <Board path={route.id} />
+          </React.Suspense>
+        </ViewBoundary>
+      )}
       {resolving && (inCatalog || route.area === 'build') && (
         <main className="catalogPending">{$t(catalogPending)}</main>
       )}
@@ -768,204 +812,243 @@ export default function App({
           </ViewBoundary>
         </div>
       )}
-      {!resolving && !!products.length && p.id && visited.current.catalog && route.area !== 'build' && (
-        <>
-          <aside
-            ref={railRef}
-            onKeyDown={browseButtons}
-            className="rail"
-            aria-label={msgText('shell.categories')}
-            inert={!inCatalog}
-          >
-            {cats.map(
-              (c, i) =>
-                products.some((x) => x.type === i) && (
-                  <button
-                    key={c}
-                    aria-pressed={i === p.type}
-                    title={p.type === i ? msgText('phrases.filter', c) : $t(c)}
-                    onClick={() => showCategory(i)}
-                  >
-                    <Category i={i} />
-                    {$t(c)}
-                  </button>
-                ),
-            )}
-            <IconBtn title={msgText('shell.help')} className="help" onClick={() => setModal('help')}>
-              <CircleHelp />
-            </IconBtn>
-          </aside>
-          <main className="workspace" inert={!inCatalog || !!route.die}>
-            <ViewBoundary key={p.id + '@' + p._bundle?.version}>
-              <Stage
+      {!resolving &&
+        !!products.length &&
+        p.id &&
+        visited.current.catalog &&
+        route.area !== 'build' &&
+        route.area !== 'community' && (
+          <>
+            <aside
+              ref={railRef}
+              onKeyDown={browseButtons}
+              className="rail"
+              aria-label={msgText('shell.categories')}
+              inert={!inCatalog}
+            >
+              {cats.map(
+                (c, i) =>
+                  products.some((x) => x.type === i) && (
+                    <button
+                      key={c}
+                      aria-pressed={i === p.type}
+                      title={p.type === i ? msgText('phrases.filter', c) : $t(c)}
+                      onClick={() => showCategory(i)}
+                    >
+                      <Category i={i} />
+                      {$t(c)}
+                    </button>
+                  ),
+              )}
+              <IconBtn title={msgText('shell.help')} className="help" onClick={() => setModal('help')}>
+                <CircleHelp />
+              </IconBtn>
+            </aside>
+            <main className="workspace" inert={!inCatalog || !!route.die}>
+              <ViewBoundary key={p.id + '@' + p._bundle?.version}>
+                <Stage
+                  caseLayout={caseLayout}
+                  chooseProfile={chooseProfile}
+                  chooseEdition={chooseEdition}
+                  shellLayout={shellLayout}
+                  chooseShell={chooseShell}
+                  visibility={visibility}
+                  plate={plate}
+                  bayPicker={bayPicker}
+                  pickedFinish={finish?.id}
+                  changeFinish={selectFinish}
+                  active={inCatalog && !resolving && !route.die}
+                  {...{ p, full, setFull, selected, setSelected, siteIndex }}
+                />
+              </ViewBoundary>
+              <ProductInfo
                 caseLayout={caseLayout}
                 chooseProfile={chooseProfile}
                 chooseEdition={chooseEdition}
                 shellLayout={shellLayout}
-                chooseShell={chooseShell}
                 visibility={visibility}
+                finish={finish?.id}
                 plate={plate}
+                choosePlate={choosePlate}
                 bayPicker={bayPicker}
-                pickedFinish={finish?.id}
-                changeFinish={selectFinish}
-                active={inCatalog && !resolving && !route.die}
-                {...{ p, full, setFull, selected, setSelected, siteIndex }}
-              />
-            </ViewBoundary>
-            <ProductInfo
-              caseLayout={caseLayout}
-              chooseProfile={chooseProfile}
-              chooseEdition={chooseEdition}
-              shellLayout={shellLayout}
-              visibility={visibility}
-              finish={finish?.id}
-              plate={plate}
-              choosePlate={choosePlate}
-              bayPicker={bayPicker}
-              products={products}
-              variants={p.family ? all.filter((x) => x.family === p.family) : []}
-              {...{
-                select,
-                p,
-                selected,
-                setSelected,
-                tab,
-                setTab,
-                partQuery,
-                setPartQuery,
-                share,
-                review,
-                def,
-              }}
-            >
-              {p.draft ? (
-                <div className="actions reviewActions">
-                  <button className="primary" onClick={() => (location.hash = '#live/' + p.id)}>
-                    {msgText('shell.backToLivePreview')}
-                  </button>
-                  <button className="filter" onClick={() => (location.hash = '#workshop/' + p.id + '/model')}>
-                    {msgText('shell.viewWorkOrder')}
-                  </button>
-                </div>
-              ) : (
-                <div className="actions">
-                  <button
-                    className="primary"
-                    onClick={() =>
-                      chosen ? (setCompareType(p.type), setModal('compare')) : toggleCompare(p.id)
-                    }
-                  >
-                    {chosen ? <Check /> : <Plus />}
-                    {chosen ? msgText('shell.viewComparison') : msgText('shell.compare2')}
-                  </button>
-                  <button
-                    className="toBuild"
-                    title={msgText('shell.addToBuild')}
-                    onClick={() => {
-                      previous.current.catalog = location.hash || '#' + p.id
-                      location.hash = buildPath('add', p.id, finish?.id, caseLayout, shellLayout?.bare)
-                    }}
-                  >
-                    <PcCase />
-                    {msgText('shell.build')}
-                  </button>
-                  <IconBtn
-                    title={saved ? msgText('shell.removeFromFavorites') : msgText('shell.favoriteThisModel')}
-                    className={'save ' + (saved ? 'saved' : '')}
-                    onClick={() => toggleFav(p.id)}
-                  >
-                    <Heart fill={saved ? 'currentColor' : 'none'} />
-                  </IconBtn>
-                </div>
-              )}
-            </ProductInfo>
-            <section className="shelf" aria-label={msgText('shell.switchModel')}>
-              <div className="shelfHead">
-                <h2>
-                  {$t(cats[p.type])}
-                  {locale === 'zh-CN' ? msgText('shell.model') : ''} <small>{list.length}</small>
-                </h2>
-                <button
-                  aria-label={msgText('shell.filterModels')}
-                  title={msgText('shell.filterModels')}
-                  className={'filter ' + (filtered ? 'lit' : '')}
-                  onClick={() => setModal('filter')}
-                >
-                  <SlidersHorizontal />
-                  {msgText('shell.filter')}
-                  {filtered ? msgText('shell.of') : $t('')}
-                </button>
-                {(p.drive || p.module) && (
-                  <button className="filter atlasOpen" onClick={() => setModal('atlas')}>
-                    <Network />
-                    {msgText('shell.componentMap')}
-                  </button>
-                )}
-                {filtered && (
-                  <button className="link clear" onClick={() => setFiltered(null)}>
-                    {msgText('shell.clear')}
-                  </button>
-                )}
-                <button className="link all" onClick={() => setModal('catalog')}>
-                  {msgText('shell.allModels')}
-                  <ChevronRight />
-                </button>
-                {overflow && (
-                  <div className="shelfNav" aria-label={msgText('shell.browseModels')}>
-                    <IconBtn title={msgText('shell.scrollLeft')} disabled={!prev} onClick={() => page(-1)}>
-                      <ChevronLeft />
-                    </IconBtn>
-                    <IconBtn title={msgText('shell.scrollRight')} disabled={!next} onClick={() => page(1)}>
-                      <ChevronRight />
+                products={products}
+                variants={p.family ? all.filter((x) => x.family === p.family) : []}
+                {...{
+                  select,
+                  p,
+                  selected,
+                  setSelected,
+                  tab,
+                  setTab,
+                  partQuery,
+                  setPartQuery,
+                  share,
+                  review,
+                  def,
+                }}
+              >
+                {p.draft ? (
+                  <div className="actions reviewActions">
+                    <button className="primary" onClick={() => (location.hash = '#live/' + p.id)}>
+                      {msgText('shell.backToLivePreview')}
+                    </button>
+                    <button
+                      className="filter"
+                      onClick={() => (location.hash = '#workshop/' + p.id + '/model')}
+                    >
+                      {msgText('shell.viewWorkOrder')}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="actions">
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        chosen ? (setCompareType(p.type), setModal('compare')) : toggleCompare(p.id)
+                      }
+                    >
+                      {chosen ? <Check /> : <Plus />}
+                      {chosen ? msgText('shell.viewComparison') : msgText('shell.compare2')}
+                    </button>
+                    <button
+                      className="toBuild"
+                      title={msgText('shell.addToBuild')}
+                      onClick={() => {
+                        previous.current.catalog = location.hash || '#' + p.id
+                        location.hash = buildPath('add', p.id, finish?.id, caseLayout, shellLayout?.bare)
+                      }}
+                    >
+                      <PcCase />
+                      {msgText('shell.build')}
+                    </button>
+                    <IconBtn
+                      title={
+                        saved ? msgText('shell.removeFromFavorites') : msgText('shell.favoriteThisModel')
+                      }
+                      className={'save ' + (saved ? 'saved' : '')}
+                      onClick={() => toggleFav(p.id)}
+                    >
+                      <Heart fill={saved ? 'currentColor' : 'none'} />
                     </IconBtn>
                   </div>
                 )}
-              </div>
-              <label className="shelfQuick">
-                <Search />
-                <input
-                  type="search"
-                  aria-label={msgText('phrases.searchThisCategory')}
-                  placeholder={msgText('phrases.searchThisCategory')}
-                  value={term}
-                  onChange={(e) => searchShelf(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') searchShelf('')
-                    if (e.key === 'Enter' && list.length && !e.nativeEvent.isComposing)
-                      select(list[0], filtered)
-                  }}
-                />
-              </label>
-              {!list.length && term && wide && (
-                <button className="shelfEmpty link" onClick={() => searchShelf('')}>
-                  {msgText('phrases.noResultsClearSearch')}
-                </button>
-              )}
-              <div className="track" ref={track} onKeyDown={browseButtons}>
-                {list.map((x) => (
+              </ProductInfo>
+              <section className="shelf" aria-label={msgText('shell.switchModel')}>
+                <div className="shelfHead">
+                  <h2>
+                    {$t(cats[p.type])}
+                    {locale === 'zh-CN' ? msgText('shell.model') : ''} <small>{list.length}</small>
+                  </h2>
                   <button
-                    aria-pressed={p === x}
-                    title={$t(x.name)}
-                    key={x.id}
-                    className={'product ' + (p === x ? 'chosen' : '')}
-                    onClick={() => select(x, filtered)}
+                    aria-label={msgText('shell.filterModels')}
+                    title={msgText('shell.filterModels')}
+                    className={'filter ' + (filtered ? 'lit' : '')}
+                    onClick={() => setModal('filter')}
                   >
-                    {/* Cache the entire active shelf while online, including its horizontal overflow. */}
-                    <img src={asset(x)} loading="eager" decoding="async" alt="" />
-                    <span>
-                      <small>
-                        {$t(x.brand)}
-                        {$t(x.variant && ' · ' + x.variant)}
-                      </small>
-                      <b>{$t(x.name)}</b>
-                    </span>
+                    <SlidersHorizontal />
+                    {msgText('shell.filter')}
+                    {filtered ? msgText('shell.of') : $t('')}
                   </button>
-                ))}
-              </div>
-            </section>
-          </main>
-        </>
-      )}
+                  {(p.drive || p.module) && (
+                    <button className="filter atlasOpen" onClick={() => setModal('atlas')}>
+                      <Network />
+                      {msgText('shell.componentMap')}
+                    </button>
+                  )}
+                  {filtered && (
+                    <button className="link clear" onClick={() => setFiltered(null)}>
+                      {msgText('shell.clear')}
+                    </button>
+                  )}
+                  <button className="link all" onClick={() => setModal('catalog')}>
+                    {msgText('shell.allModels')}
+                    <ChevronRight />
+                  </button>
+                  {overflow && (
+                    <div className="shelfNav" aria-label={msgText('shell.browseModels')}>
+                      <IconBtn title={msgText('shell.scrollLeft')} disabled={!prev} onClick={() => page(-1)}>
+                        <ChevronLeft />
+                      </IconBtn>
+                      <IconBtn title={msgText('shell.scrollRight')} disabled={!next} onClick={() => page(1)}>
+                        <ChevronRight />
+                      </IconBtn>
+                    </div>
+                  )}
+                </div>
+                <label className="shelfQuick">
+                  <Search />
+                  <input
+                    type="search"
+                    aria-label={msgText('phrases.searchThisCategory')}
+                    placeholder={msgText('phrases.searchThisCategory')}
+                    value={term}
+                    onChange={(e) => searchShelf(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') searchShelf('')
+                      if (e.key === 'Enter' && list.length && !e.nativeEvent.isComposing)
+                        select(list[0], filtered)
+                    }}
+                  />
+                </label>
+                {!list.length && term && wide && (
+                  <div className="shelfAsk">
+                    {!elsewhere ? (
+                      <AskForModel query={term} category={$t(cats[p.type])} />
+                    ) : elsewhere.type !== p.type ? (
+                      <div className="psMissing">
+                        <span>{msgText('shell.inOtherCategory', $t(cats[elsewhere.type] ?? ''))}</span>
+                        <button type="button" className="askForModel" onClick={() => select(elsewhere)}>
+                          {msgText('shell.openExisting', $t(elsewhere.name))}
+                        </button>
+                      </div>
+                    ) : (
+                      <b>{msgText('shell.noMatchingHardware')}</b>
+                    )}
+                    <button
+                      className="shelfEmpty link"
+                      onClick={() => {
+                        searchShelf('')
+                        setFiltered(null)
+                      }}
+                    >
+                      {msgText('shell.clearSearchAndFilters')}
+                    </button>
+                  </div>
+                )}
+                <div className="track" ref={track} onKeyDown={browseButtons}>
+                  {list.map((x) => (
+                    <button
+                      aria-pressed={p === x}
+                      title={$t(x.name)}
+                      key={x.id}
+                      className={'product ' + (p === x ? 'chosen' : '')}
+                      onClick={() => select(x, filtered)}
+                    >
+                      {/* Cache the entire active shelf while online, including its horizontal overflow. */}
+                      <img src={asset(x)} loading="eager" decoding="async" alt="" />
+                      <span>
+                        <small>
+                          {$t(x.brand)}
+                          {$t(x.variant && ' · ' + x.variant)}
+                        </small>
+                        <b>{$t(x.name)}</b>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {wide && list.length > 0 && (
+                  <div className="fbShelf">
+                    <span>{msgText('shell.wantedPart')}</span>
+                    <FeedbackButton entry={{ kind: 'request', query: term, category: $t(cats[p.type]) }}>
+                      <Plus aria-hidden="true" />
+                      {msgText('shell.requestPart')}
+                    </FeedbackButton>
+                  </div>
+                )}
+              </section>
+            </main>
+          </>
+        )}
       {inCatalog && route.die && microscope(p) && (
         <ViewBoundary key={p.id + '/die'}>
           <React.Suspense fallback={<div className="paneBusy">{msgText('shell.openingChipView')}</div>}>

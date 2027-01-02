@@ -66,6 +66,8 @@ import './builder.css'
 import './workspace.css'
 
 import { partName, memoryPositions } from './types.ts'
+import { useFeedbackTarget } from '../../shared/Feedback.tsx'
+import { publicBuild } from './public-feedback.ts'
 interface BuilderProps {
   products: HardwareProduct[]
   route: BuildRoute
@@ -653,6 +655,7 @@ function Workbench({ products, route, revision, notify = () => {}, trial = false
     fit.coolerTurn != null
       ? { ...config, [result.v.cooler?.radiator ? 'pumpTurn' : 'coolerTurn']: fit.coolerTurn }
       : config
+  useFeedbackTarget(trial ? null : () => publicBuild(snapshot, products))
   const share = async () => {
     const link = location.href.split('#')[0] + encode(snapshot)
     try {

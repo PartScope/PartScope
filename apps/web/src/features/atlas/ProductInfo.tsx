@@ -32,6 +32,8 @@ import {
   Search,
 } from 'lucide-react'
 import { IconBtn } from './Stage.tsx'
+import { CommunityCredit, FeedbackButton } from '../../shared/Feedback.tsx'
+import { PencilLine } from 'lucide-react'
 import { MaterialInsights } from './MaterialInsights.tsx'
 import { PartEye } from './PartVisibility.tsx'
 import { Vendor } from '../../branding/Vendor.tsx'
@@ -233,6 +235,12 @@ export function ProductInfo({
         <div className="brandRow">
           <Vendor p={p} />
           {p.draft && <strong className="reviewFlag">{msgText('atlas.trialFitAwaitingReview')}</strong>}
+          {!standalone && !p.draft && !p.trial && (
+            <FeedbackButton className="fbCorrect" entry={{ kind: 'fix' }}>
+              <PencilLine aria-hidden="true" />
+              {msgText('shell.correctShort')}
+            </FeedbackButton>
+          )}
           <IconBtn title={msgText('atlas.copyShareLink')} onClick={share}>
             <Share2 />
           </IconBtn>
@@ -247,6 +255,9 @@ export function ProductInfo({
             ))}
         </h1>
         <div className="tags">
+          {!standalone && p._bundle?.scope === 'public' && !p.trial && !p.draft && (
+            <CommunityCredit id={p.id} />
+          )}
           {p.tags.map((t) => (
             <span key={t}>{$t(t)}</span>
           ))}

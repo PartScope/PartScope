@@ -14,7 +14,17 @@
 
 模型仓库执行 `npm ci` 和 `npm run build:cloud`，发布 `dist/`。保留 `_headers` 中的匿名跨域与缓存设置。跨站读取端不发送 Cookie。索引位于 `catalog.json`，记录摘要、版本、大小和文件引用。`.psgz` 为 gzip 压缩的元数据，`.psbr` 为 Brotli 压缩的 GLB，服务器需按原始字节提供。不要给这两种文件额外设置 Content-Encoding。程序按内容地址校验资源并解压。模型独立更新后，重新打开图鉴即可读取新索引。
 
-两个 Pages 项目均使用 Git 集成，生产分支 `main`，关闭分支预览。只部署静态目录。CI 无需云平台令牌。发布新模型前检查单文件大小、浏览器内存及构建配额。大规模更新宜合并提交。保留旧版发布包用于回退。
+两个 Pages 项目均使用 Git 集成，生产分支 `main`，关闭分支预览。模型站只部署静态目录。程序站可以另开站内反馈。CI 无需云平台令牌。发布新模型前检查单文件大小、浏览器内存及构建配额。大规模更新宜合并提交。保留旧版发布包用于回退。
+
+## 玩家共创
+
+打开 `#community` 查看需求、进度和已收录模型。图鉴、搜索和装机检查提供反馈入口。默认静态版本使用 GitHub 表单。启用站内提交后仍保留 GitHub 入口。申请收录、模型纠错、装机问题、软件问题与功能建议可任选渠道，待审核的照片仅通过站内提交。
+
+- 在仓库根目录运行 `npm run preview:community`。本机预览默认使用 127.0.0.1 和端口 5297，端口可用 `PS_PUBLIC_PORT` 调整。本机测试数据库和审核密钥位于 `storage/community-preview/`，不接入公网服务。
+- 在正式程序站启用时，为共创建立独立的 [D1 数据库](https://developers.cloudflare.com/pages/functions/bindings/#d1-databases)，执行 [初始迁移](../apps/community/migrations/0001_inbox.sql)，用 `COMMUNITY_DB` 绑定到生产环境。将至少 32 字符的独立随机密钥存为程序站的加密变量 `COMMUNITY_ADMIN`。在仓库根目录构建并发布 Pages 项目，启用下表的开关。只有 `/api/community` 需要 Functions。
+- 审核入口为 `#community/manage`。整理公开标题和摘要，合并同款或发布，更新制作状态，按需关联公开模型和既有 Issue。决定后会清除工单详情和附件，回执仍保留主题和审核结果。不要把私人信息复制到公开字段。
+- `#community/mine` 依赖当前浏览器的本地随机凭据。清除站点数据后无法找回。站内提交不会自动创建 Issue。仅当服务器另配专用 `COMMUNITY_GITHUB_TOKEN` 并由审核员明确确认时，才会使用审核后的摘要创建 Issue。若响应不确定，先查对应仓库并关联已有编号。
+- 设置开关为 `0` 并重新构建可恢复 GitHub 单通道。停止接收时同时解除生产数据库绑定。保留数据库供后续处理。
 
 ## 构建变量
 
@@ -22,6 +32,7 @@
 
 | 变量 | 作用 |
 | --- | --- |
+| `PARTSCOPE_COMMUNITY` | 设为 `1` 开启免登录站内提交与审核，默认关闭。保留 GitHub 反馈 |
 | `PARTSCOPE_CATALOG` | 模型库 HTTPS 清单，默认 `https://partscope-models.madtom.us/catalog.json`。本地测试允许 HTTP 回环地址 |
 | `VITE_PARTSCOPE_SOURCE` | 部署改版时填入对应源码的公开 HTTPS 地址。官方站默认指向本次构建提交 |
 | `VITE_PARTSCOPE_BILIBILI` / `VITE_PARTSCOPE_AFDIAN` | 自选的 B 站、爱发电主页 |

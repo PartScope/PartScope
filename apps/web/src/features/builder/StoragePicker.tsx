@@ -1,4 +1,6 @@
 import type { Choose, PickerProps, SelectorProps } from './types.ts'
+import { AskForModel } from '../../shared/Feedback.tsx'
+import { title as roleTitle } from '@partscope/fit/inventory'
 import { hardwareRole } from './types.ts'
 import type {
   MountedRack,
@@ -692,7 +694,12 @@ export default function StoragePicker({
                   </button>
                 )
               })}
-            {!options.length && <p className="diskHint">{msgText('builder.noMatchingDrives')}</p>}
+            {!options.length &&
+              (query.trim() ? (
+                <AskForModel query={query} category={$t(roleTitle.drive)} />
+              ) : (
+                <p className="diskHint">{msgText('builder.noMatchingDrives')}</p>
+              ))}
           </>
         )}
         {bulk && (

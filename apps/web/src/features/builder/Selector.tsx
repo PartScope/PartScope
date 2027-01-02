@@ -54,6 +54,8 @@ import {
   X,
 } from 'lucide-react'
 import { asset } from '../../platform/preview.ts'
+import { AskForModel, FeedbackButton } from '../../shared/Feedback.tsx'
+import { MessageSquarePlus } from 'lucide-react'
 import { exampleFor, roles, title } from '@partscope/fit/inventory'
 import { moduleOptions, radiatorChoices } from '@partscope/fit/cooling'
 import { rearOptions, powerPositions, matchesPowerPosition } from '@partscope/fit/case-fit'
@@ -1784,7 +1786,13 @@ function Pick({
         ))}
         {!shown.length && (
           <div className="nothingFit">
-            {msgText('builder.noMatches')}
+            {query.trim() &&
+            terms.length &&
+            !options.some(({ matches }) => matches(complete) || terms.every(matches)) ? (
+              <AskForModel query={query} category={$t(title[active])} />
+            ) : (
+              msgText('builder.noMatches')
+            )}
             <button
               onClick={() => {
                 setQuery('')
@@ -1828,6 +1836,13 @@ function Checks({ result, choose, report, config, setCheck, routeProgress }: Sel
             : msgText('builder.noKnownHardConflictsBetweenSelectedParts')}
         {msgText('builder.checksUsePublishedDataAndSizeEstimates')}
       </p>
+      <div className="fbFit">
+        <span>{msgText('shell.notAccurate')}</span>
+        <FeedbackButton entry={{ kind: 'fit' }}>
+          <MessageSquarePlus aria-hidden="true" />
+          {msgText('shell.checkFeedback')}
+        </FeedbackButton>
+      </div>
       {routesFor(report, config)
         .filter((r) => !r.ok)
         .map((r) => (

@@ -1,0 +1,33 @@
+.ccAdmin{padding-bottom:40px}
+.ccAdmin .ccIntro{margin:18px 0 24px}
+.ccAdmin .ccIntro h1{font-size:26px}
+.ccAdmin .ccGate{max-width:470px;margin:40px 0}
+.ccAdmin label{display:grid;gap:7px;color:var(--muted);font-size:14px;margin-block:15px;min-width:0}
+.ccAdmin label.ccCheck{display:flex;align-items:center}
+.ccAdmin :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;min-width:0;max-width:100%;background:var(--panel);border:1px solid #354250;border-radius:8px;min-height:44px;color:var(--bright);font:inherit;line-height:1.6;padding:9px 12px}
+.ccAdmin fieldset{border:0;min-width:0;margin:0;padding:0}
+.ccAdmin fieldset legend{font-size:19px;font-weight:600;margin-bottom:8px}
+.ccAdmin p{color:var(--muted);line-height:1.7;white-space:pre-wrap}
+.ccAdmin p[role=status]{color:var(--t)}
+.ccDesk{display:grid;grid-template-columns:minmax(260px,32%) minmax(0,1fr);gap:40px;align-items:start;margin-top:22px}
+.ccDesk .ccTabs{margin-top:0}
+.ccDesk>div{min-width:0}
+.ccAdminList{max-height:65vh;overflow-y:auto}
+.ccAdminList button{display:grid;justify-content:stretch;grid-template-columns:minmax(0,1fr);text-align:left;width:100%;padding:15px;line-height:1.6;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.ccAdminList button[aria-pressed=true]{color:var(--t);background:var(--wash)}
+.ccAdminList small{color:var(--muted)}
+.ccReview{max-width:740px;min-width:0}
+.ccReview .ccRaw{background:var(--panel);border-radius:10px;padding:20px;margin-bottom:16px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.ccRaw h2{display:block;white-space:pre-wrap}
+.ccRaw strong{display:block;font-size:13px;margin-bottom:4px}
+.ccRaw img{display:block;max-width:100%;max-height:75vh;object-fit:contain}
+.ccRaw a,.ccSync a{display:inline-flex;align-items:center;min-height:44px;color:var(--t);gap:7px}
+.ccReview .ccDecline,.ccReview .ccSync,.ccDecision{border-top:1px solid var(--line);margin:20px 0;padding-top:13px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ccDecision label{width:100%;margin-block:4px}
+.ccAdmin .ccBtn.danger,.ccAdmin [role=alert]{color:#ffb496}
+.ccAdmin .ccBtn.danger:hover{border-color:#a7786e;background:#462f30}
+@media(max-width:760px){
+ .ccDesk{display:block}
+ .ccAdminList{max-height:25vh;margin-bottom:24px}
+ .ccAdmin :is(input:not([type=checkbox]),textarea,select){font-size:16px}
+}

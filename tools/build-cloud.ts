@@ -66,6 +66,10 @@ writeFileSync(
   Cache-Control: no-cache, must-revalidate
 /remote.json
   Cache-Control: no-cache, must-revalidate
+/release.json
+  Cache-Control: no-store
+/index.html
+  Cache-Control: no-cache, must-revalidate
 /
   Cache-Control: no-cache, must-revalidate
 `,
@@ -76,13 +80,24 @@ function inventory() {
     .map((e) => relative(out, join(e.parentPath, e.name)).split(sep).join('/'))
     .sort()
 }
-const entries = inventory().filter((p) => !['_headers', 'sw.js', '404.html'].includes(p))
+const entries = inventory().filter((p) => !['_headers', 'sw.js', '404.html', 'release.json'].includes(p))
 const hash = createHash('sha256')
 for (const path of entries) {
   if (!/^(assets\/[\w.-]+|[\w.-]+)$/.test(path)) throw Error('Unexpected public file ' + path)
   hash.update(path).update(readFileSync(join(out, path)))
 }
 const generation = hash.digest('hex').slice(0, 18)
+// Identify the actual bundle, including rebuilds with different feature flags at one commit.
+// Keep the tiny probe outside the offline shell. Only the document knows which UI it loaded.
+const index = join(out, 'index.html')
+writeFileSync(
+  index,
+  readFileSync(index, 'utf8').replace(
+    '</head>',
+    `<meta name="partscope-release" content="${generation}"/>\n</head>`,
+  ),
+)
+writeFileSync(join(out, 'release.json'), JSON.stringify({ generation }) + '\n')
 const worker = fileURLToPath(new URL('cloud-worker.ts', import.meta.url))
 await build({
   configFile: false,

@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 import { registryCache } from '@partscope/renderer/remote'
 import { publicServer } from '../tools/static-server.ts'
+import { checkCloudUpdate } from './cloud-update.ts'
 import marks from '../apps/web/src/branding/brands.json' with { type: 'json' }
 import { productBrands } from '../apps/web/src/branding/brand-key.ts'
 const root = resolve('apps/web/dist-public')
@@ -46,6 +47,7 @@ try {
     channel: process.env.PS_CHROME || 'chrome',
     args: ['--enable-unsafe-swiftshader'],
   })
+  await checkCloudUpdate(browser, root)
   const context = await browser.newContext({
     locale: 'zh-CN',
     viewport: { width: 1420, height: 920 },

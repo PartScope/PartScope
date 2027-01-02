@@ -91,6 +91,100 @@
   font-weight: 600;
   margin-left: 12px;
 }
+.psUpdate {
+  position: fixed;
+  z-index: 4900;
+  inset-inline: 0;
+  margin-inline: auto;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 9px 8px 16px;
+  background: #192129;
+  color: var(--bright);
+  border: 1px solid #384852;
+  border-radius: 12px;
+  box-shadow: 0 6px 28px #0007;
+}
+.psUpdate [role='status'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 12px;
+  line-height: 1.4;
+}
+.psUpdate svg {
+  color: var(--t);
+}
+.psUpdate strong {
+  font-weight: 600;
+}
+.psUpdate small {
+  display: block;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.psUpdate button {
+  border-radius: 7px;
+  padding: 0 11px;
+  min-height: 36px;
+  font-weight: 550;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.psUpdate button:hover {
+  background: var(--hover);
+  color: var(--bright);
+}
+.psUpdate .psUpdateNow {
+  color: #0a2a26;
+  background: var(--t);
+  font-weight: 650;
+}
+.psUpdate .psUpdateNow:hover {
+  color: #0a2a26;
+  background: #85efdf;
+}
+.psUpdate .psUpdateNow:focus-visible {
+  outline-color: #12312d;
+  outline-offset: -4px;
+}
+body:has(dialog[open], #ps-refresh) .psUpdate {
+  display: none;
+}
+@media (max-width: 600px) {
+  .psUpdate {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    font-size: 13px;
+    padding: 6px 6px 6px 12px;
+    gap: 2px;
+  }
+  .psUpdate [role='status'] {
+    margin-right: 10px;
+    gap: 7px;
+  }
+  .psUpdate button {
+    min-height: 44px;
+    padding: 0 9px;
+  }
+  .psUpdate svg {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  html[lang='en'] .psUpdate {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 10px;
+  }
+  html[lang='en'] .psUpdate [role='status'] {
+    width: 100%;
+    margin: 0 0 6px;
+  }
+}
 .catalogPending {
   grid-area: 2 / 1 / 3 / -1;
   flex: 1;

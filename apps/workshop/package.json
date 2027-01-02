@@ -21,7 +21,7 @@
     "@gltf-transform/core": "4.5.1",
     "@gltf-transform/extensions": "4.5.1",
     "@gltf-transform/functions": "4.5.1",
-    "@napi-rs/canvas": "0.1.100",
+    "@napi-rs/canvas": "1.2.1",
     "@partscope/contract": "1.0.0",
     "@partscope/fit": "1.0.0",
     "@partscope/i18n": "1.0.0",

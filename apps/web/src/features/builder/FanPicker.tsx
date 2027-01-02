@@ -2,6 +2,8 @@ import type { PickerProps, SelectorProps } from './types.ts'
 import type { FanMount, HardwareRole, BuildConfig, Evaluation, FanChoice } from '@partscope/fit/types'
 import { $t, msgText } from '@partscope/i18n'
 import FinishPicker from '../FinishPicker.tsx'
+import { AskForModel } from '../../shared/Feedback.tsx'
+import { title as roleTitle } from '@partscope/fit/inventory'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Check,
@@ -243,15 +245,10 @@ function FanControls({
       })
       .sort((a, b) => a.rank - b.rank || a.i - b.i)
   }, [config, index, result, active.id, targetIds.join('|')])
-  const shown = options.filter(
-    ({ r, bad }) =>
-      (!hide || !bad) &&
-      query
-        .toLowerCase()
-        .trim()
-        .split(/\s+/)
-        .every((t) => [r.name, r.id, r.brand, r.sub, r.product?.cn].join(' ').toLowerCase().includes(t)),
-  )
+  const terms = query.toLowerCase().trim().split(/\s+/)
+  const matches = (r: (typeof index.groups.fan)[number]) =>
+    terms.every((t) => [r.name, r.id, r.brand, r.sub, r.product?.cn].join(' ').toLowerCase().includes(t))
+  const shown = options.filter(({ r, bad }) => (!hide || !bad) && matches(r))
   const error =
     errors.find((e) => targetIds.includes(e.choice.slot))?.reason ||
     (!config.fans &&
@@ -677,9 +674,13 @@ function FanControls({
             ))}
             {!shown.length && (
               <div className="nothingFit">
-                {options.length
-                  ? msgText('builder.noResultsWithTheseFilters')
-                  : msgText('builder.noFansMatchThisMount')}
+                {query.trim() && !index.groups.fan.some(matches) ? (
+                  <AskForModel query={query} category={$t(roleTitle.fan)} />
+                ) : options.length ? (
+                  msgText('builder.noResultsWithTheseFilters')
+                ) : (
+                  msgText('builder.noFansMatchThisMount')
+                )}
                 {(query || hide) && (
                   <button
                     onClick={() => {

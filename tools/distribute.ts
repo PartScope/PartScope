@@ -86,6 +86,7 @@ const sourceExclusions = (path: string, base: string) =>
     'secrets',
     'sandbox',
     '.vite',
+    '.wrangler',
     '__pycache__',
     'node_modules',
     'storage',
@@ -96,14 +97,14 @@ const sourceExclusions = (path: string, base: string) =>
     '.DS_Store',
     'Thumbs.db',
   ].includes(base) ||
-  /^(?:\.env(?:\..*)?|id_(?:ed25519|rsa))$/i.test(base) ||
+  /^(?:\.(?:env|dev\.vars)(?:\..*)?|id_(?:ed25519|rsa))$/i.test(base) ||
   /\.(?:pyc|log|sqlite.*|bak|tmp|pem|key|p12|pfx|jks|kdbx)$/i.test(base) ||
   (path.startsWith('apps/web/src/branding/marks/') && !publicMarks.has(path)) ||
   /^apps\/workshop\/(?:lib\/type\/marks|products|work|web|player-dist|board-dist|reader\/player\.js)(?:$|\/)/.test(
     path,
   )
 if (type === 'source' || type === 'win') {
-  for (const rel of ['apps', 'packages', 'tools', 'docs', 'tests', '.github', '.agents'])
+  for (const rel of ['apps', 'functions', 'packages', 'tools', 'docs', 'tests', '.github', '.agents'])
     await walk(join(projectRoot, rel), rel, sourceExclusions)
   for (const rel of [
     'README.md',

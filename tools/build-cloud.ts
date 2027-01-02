@@ -9,7 +9,10 @@ import { build } from 'vite'
 import { registryURL } from '../packages/renderer/src/remote.ts'
 
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url))
-const out = join(web, 'dist-public')
+export const out = join(
+  web,
+  process.env.PS_COMMUNITY_PREVIEW === '1' ? '.tmp/community-static' : 'dist-public',
+)
 const registry = registryURL(
   process.env.PARTSCOPE_CATALOG || 'https://partscope-models.madtom.us/catalog.json',
 )
@@ -28,11 +31,14 @@ const revision = () => {
 }
 process.env.VITE_PARTSCOPE_CATALOG = registry
 process.env.VITE_PARTSCOPE_REVISION = revision()
+// Independent downloads stay static. Pages can serve a single server route.
+const community = process.env.PARTSCOPE_COMMUNITY === '1'
+process.env.VITE_PARTSCOPE_COMMUNITY = community ? '1' : '0'
 await build({
   root: web,
   mode: 'public',
   envDir: false,
-  build: { license: { fileName: 'THIRD-PARTY.md' } },
+  build: { outDir: out, license: { fileName: 'THIRD-PARTY.md' } },
 })
 copyFileSync(new URL('../LICENSE', import.meta.url), join(out, 'LICENSE.txt'))
 writeFileSync(
@@ -100,6 +106,11 @@ await build({
     lib: { entry: worker, formats: ['iife'], name: 'PartScopeOffline', fileName: () => 'sw.js' },
   },
 })
+if (community)
+  writeFileSync(
+    join(out, '_routes.json'),
+    JSON.stringify({ version: 1, include: ['/api/community'], exclude: [] }) + '\n',
+  )
 const files = inventory()
 if (files.length > 20000 || files.some((p) => statSync(join(out, p)).size > 25 * 1024 * 1024))
   throw Error('Cloudflare Pages Free static limits exceeded')

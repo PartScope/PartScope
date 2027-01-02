@@ -1,5 +1,7 @@
 import { getLocale, changed, type Locale } from './locale.ts'
 import shell from '../en/shell.json' with { type: 'json' }
+import community from '../en/community.json' with { type: 'json' }
+import localCommunity from '../zh-CN/community.json' with { type: 'json' }
 import catalog from '../en/catalog.json' with { type: 'json' }
 import atlas from '../en/atlas.json' with { type: 'json' }
 import builder from '../en/builder.json' with { type: 'json' }
@@ -28,6 +30,7 @@ export { chooseLanguage, chooseLocale, getLocale, locales, preferenceKey } from 
 export type { Locale } from './locale.ts'
 export type MessageId =
   | keyof typeof shell
+  | keyof typeof community
   | keyof typeof catalog
   | keyof typeof atlas
   | keyof typeof builder
@@ -79,6 +82,7 @@ export function register<Key extends MessageId>(
 register(scene, localScene)
 register(cable, localCable)
 register(shell, localShell)
+register(community, localCommunity)
 register(catalog, localCatalog)
 register(atlas, localAtlas)
 register(builder, localBuilder)

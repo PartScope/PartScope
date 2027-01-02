@@ -25,6 +25,7 @@
     "noUnusedLocals": true
   },
   "include": [
+    "functions/**/*.ts",
     "docs/examples/**/*.ts",
     "apps/**/*.ts",
     "apps/**/*.tsx",

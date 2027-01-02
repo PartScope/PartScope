@@ -2,27 +2,27 @@
 /* One navigation path for switching workspaces. Adding the current item is
    a separate action in the inspector and never replaces the current list. */
 @media(max-width:880px){
- .app:not(.unified):is([data-area=catalog],[data-area=build]) .header{padding-inline:12px;gap:10px}
- .app:not(.unified):is([data-area=catalog],[data-area=build]) .header nav{display:flex;align-items:center;margin:0;gap:14px;flex:none}
- .app:not(.unified):is([data-area=catalog],[data-area=build]) .header nav button:not([data-nav]){display:none}
- .app:not(.unified):is([data-area=catalog],[data-area=build]) .header nav button[data-nav]{display:flex;padding-inline:2px;gap:5px;min-height:42px;font-size:14px}
+ .app:not(.unified):is([data-area=catalog],[data-area=build],[data-area=community]) .header{padding-inline:12px;gap:10px}
+ .app:not(.unified):is([data-area=catalog],[data-area=build],[data-area=community]) .header nav{display:flex;align-items:center;margin:0;gap:14px;flex:none}
+ .app:not(.unified):is([data-area=catalog],[data-area=build],[data-area=community]) .header nav button:not([data-nav]){display:none}
+ .app:not(.unified):is([data-area=catalog],[data-area=build],[data-area=community]) .header nav button[data-nav]{display:flex;padding-inline:2px;gap:5px;min-height:42px;font-size:14px}
  .app:not(.unified) .header .rightHeader{gap:2px;min-width:0}
 }
 @media(max-width:650px){
- .app:not(.unified):is([data-area=catalog],[data-area=build]) .header .brand{font-size:0;gap:0;width:32px}
- .app:not(.unified):is([data-area=catalog],[data-area=build]) .header .brand img{width:26px}
- .app:not(.unified):is([data-area=catalog],[data-area=build]) .header nav button[data-nav] svg{display:none}
+ .app:not(.unified):is([data-area=catalog],[data-area=build],[data-area=community]) .header .brand{font-size:0;gap:0;width:32px}
+ .app:not(.unified):is([data-area=catalog],[data-area=build],[data-area=community]) .header .brand img{width:26px}
+ .app:not(.unified):is([data-area=catalog],[data-area=build],[data-area=community]) .header nav button[data-nav] svg{display:none}
  .app:not(.unified) .header .rightHeader .icon:not(.more){display:none}
 }
 @media(max-width:440px){
- .app:not(.unified):is([data-area=catalog],[data-area=build]) .header{padding-inline:7px;gap:6px}
- .app:not(.unified):is([data-area=catalog],[data-area=build]) .header nav{gap:10px}
- .app:not(.unified):is([data-area=catalog],[data-area=build]) .header nav button[data-nav]{font-size:13px}
+ .app:not(.unified):is([data-area=catalog],[data-area=build],[data-area=community]) .header{padding-inline:7px;gap:6px}
+ .app:not(.unified):is([data-area=catalog],[data-area=build],[data-area=community]) .header nav{gap:10px}
+ .app:not(.unified):is([data-area=catalog],[data-area=build],[data-area=community]) .header nav button[data-nav]{font-size:13px}
  .app:not(.unified) .header .rightHeader :is(.search,.icon.more){width:34px}
 }
 @media(max-width:360px){
- .app:not(.unified):is([data-area=catalog],[data-area=build]) .header nav button[data-nav]{font-size:12px;padding-inline:0}
- .app:not(.unified):is([data-area=catalog],[data-area=build]) .header nav{gap:7px}
+ .app:not(.unified):is([data-area=catalog],[data-area=build],[data-area=community]) .header nav button[data-nav]{font-size:12px;padding-inline:0}
+ .app:not(.unified):is([data-area=catalog],[data-area=build],[data-area=community]) .header nav{gap:7px}
  .app:not(.unified) .header .rightHeader{gap:0}
 }
 .shelfQuick{display:none}
